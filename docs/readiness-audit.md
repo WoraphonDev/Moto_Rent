@@ -157,3 +157,11 @@ scripts/audit/run.sh $S/run
 7. delta review ของ F6/F7/BUG-01 · parent รัน harness เต็มกับ candidate · ตรวจ BUG-01 ในเบราว์เซอร์ (ข้อ 6.1) · ผู้ดูแลเครื่องรัน `deploy.sh` ใหม่ (ขั้นตรวจบนเครื่องจริงยังไม่เคยรัน) · ยังไม่มีการยืนยันว่าเบราว์เซอร์ทดสอบครบทุกหน้า (รอรายงาน QA)
 - ข้อมูลที่แก้ (data-changing) ของ live test รอบแรก (1d740a0) ที่ลง `rental-dev` ในเครื่อง = ใช้เป็นหลักฐานไม่ได้ทั้งหมด
 8. **ผลข้างเคียงจากรอบแรก (F5) รอเจ้าของตัดสินใจ:** ร้านทดสอบ 5 ร้านในฐานข้อมูล dev ของ checkout หลัก (`rental-dev`): `audit-mwq6mm8z`, `ma-mwq6n1xq`, `mb-mwq6n1xq`, `ma-mwq6n5us`, `mb-mwq6n5us` (มีลูกค้า/รถ/คำขอจอง/สัญญาทดสอบ) และไฟล์ PNG 1x1 `Motocycle/apps/api/.data/uploads/org/01a1fd5a-6b9e-7244-b25b-71a8d903b71a/document/01a1fd5a-6bd9-767c-8a5b-0f83337db466.png` · ไม่ใช่ Friday ไม่ใช่ VPS · ไม่ได้ลบ เพราะงานนี้ห้ามแตะ DB ของ checkout หลักเพิ่ม
+
+## 9. แก้ guard ปลายทางรอบสุดท้าย (final review · F8)
+- ปัญหา: `checkService` ตรวจแค่ authority ของ URL แต่ pg/libpq และ redis client อ่าน `host`/`port`/`dbname` จาก query ได้ → `postgres://…@127.0.0.1:54391/rental?port=54330` ผ่าน guard แต่จะต่อ `rental-dev`
+- แก้ (`scripts/audit/target.mjs`): ปฏิเสธ URL ที่มี `?` หรือ `#` ในสตริงดิบทุกแบบ (รวม `?`/`#` เปล่า) · DB ต้องเป็น `postgres:`/`postgresql:` · Valkey ต้องเป็น `redis:` · กติกา loopback/port/`/rental` เดิมไม่เปลี่ยน
+- RED `guard-v4-red.log`: 17 กรณีใหม่ตก (query port/host/dbname/database ทับ · key encode `%70ort` · param ซ้ำ · `?`/`#` เปล่า · hash · protocol ผิด ทั้ง DB และ Valkey)
+- GREEN `guard-v4-tests.log`: 36/36 (mock ทั้งหมด) · ทุกกรณีผ่าน `prepareHarness` ทั้งทาง :3391 และ :4191 → HTTP 0 ครั้ง
+- ตรวจกับ stack audit จริงของ parent แบบอ่านอย่างเดียว `guard-v4-live-positive.log`: ผ่าน :3391 และ :4191
+- ไม่ได้รัน harness เต็มหรือ suite อื่นในรอบนี้ (ไม่ได้แก้ส่วนอื่น)

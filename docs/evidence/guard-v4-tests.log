@@ -1,0 +1,39 @@
+ok 1 - ผ่าน: Next proxy ที่ฝังไว้ → API :4191 → DB/Valkey ของ moto-audit · สรุปไม่มีรหัส
+ok 2 - ผ่าน: ยิง API ตรง
+ok 3 - ปฏิเสธ: API ใช้ Valkey ของ audit แต่ DB = rental-dev
+ok 4 - ปฏิเสธ: ยิง API ตรงแต่ DB = rental-dev
+ok 5 - ปฏิเสธ: Next ฝัง proxy ไว้ที่ :4100 (เหตุการณ์จริงรอบแรก)
+ok 6 - ปฏิเสธ: Next ฝัง proxy ไปเครื่องอื่น
+ok 7 - ปฏิเสธ: API ไม่มี DATABASE_APP_URL ใน env (โหลดจาก .env file)
+ok 8 - ปฏิเสธ: DATABASE_APP_URL กำกวม (2 ค่า)
+ok 9 - ปฏิเสธ: DB ชื่ออื่น
+ok 10 - ปฏิเสธ: DB host ไม่ใช่ loopback
+ok 11 - ปฏิเสธ: Valkey ไม่ใช่ของ audit
+ok 12 - ปฏิเสธ: ไม่มีใครฟัง port API
+ok 13 - ปฏิเสธ: หลาย process ฟัง port เดียวกัน
+ok 14 - ปฏิเสธ: process บน :3391 ไม่ใช่ Next
+ok 15 - ปฏิเสธ: container audit ไม่ publish port
+ok 16 - ปฏิเสธ: port ที่ไม่ใช่ของ audit / host ไม่ใช่ loopback
+ok 17 - ต่อผิด DB → prepareHarness throw โดยไม่มีคำขอ HTTP ออกไปเลย (0 POST / 0 request)
+ok 18 - ต่อถูก → ได้ client และ client ใช้ fetch ที่ส่งเข้าไป
+ok 19 - ปฏิเสธผ่าน prepareHarness: query port ทับ (?port=54330 = rental-dev) · 0 HTTP
+ok 20 - ปฏิเสธผ่าน prepareHarness: query host ทับ · 0 HTTP
+ok 21 - ปฏิเสธผ่าน prepareHarness: query dbname ทับ · 0 HTTP
+ok 22 - ปฏิเสธผ่าน prepareHarness: query database ทับ · 0 HTTP
+ok 23 - ปฏิเสธผ่าน prepareHarness: key ถูก encode (%70ort) · 0 HTTP
+ok 24 - ปฏิเสธผ่าน prepareHarness: routing param ซ้ำ · 0 HTTP
+ok 25 - ปฏิเสธผ่าน prepareHarness: query ว่าง (?) · 0 HTTP
+ok 26 - ปฏิเสธผ่าน prepareHarness: hash ว่าง (\#) · 0 HTTP
+ok 27 - ปฏิเสธผ่าน prepareHarness: hash มีค่า · 0 HTTP
+ok 28 - ปฏิเสธผ่าน prepareHarness: sslmode ก็ไม่รับ (ไม่ต้องใช้ query เลย) · 0 HTTP
+ok 29 - ปฏิเสธผ่าน prepareHarness: DB protocol ผิด (mysql) · 0 HTTP
+ok 30 - ปฏิเสธผ่าน prepareHarness: DB protocol ผิด (http) · 0 HTTP
+ok 31 - ปฏิเสธผ่าน prepareHarness: Valkey query ทับ · 0 HTTP
+ok 32 - ปฏิเสธผ่าน prepareHarness: Valkey query ว่าง · 0 HTTP
+ok 33 - ปฏิเสธผ่าน prepareHarness: Valkey hash · 0 HTTP
+ok 34 - ปฏิเสธผ่าน prepareHarness: Valkey protocol ผิด (http) · 0 HTTP
+ok 35 - ปฏิเสธผ่าน prepareHarness: Valkey protocol ผิด (postgres) · 0 HTTP
+ok 36 - ยังผ่าน: postgresql:// และ redis:// ที่ไม่มี query/hash
+# tests 36
+# pass 36
+# fail 0

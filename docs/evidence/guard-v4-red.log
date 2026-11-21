@@ -1,0 +1,20 @@
+not ok 19 - ปฏิเสธผ่าน prepareHarness: query port ทับ (?port=54330 = rental-dev) · 0 HTTP
+not ok 20 - ปฏิเสธผ่าน prepareHarness: query host ทับ · 0 HTTP
+not ok 21 - ปฏิเสธผ่าน prepareHarness: query dbname ทับ · 0 HTTP
+not ok 22 - ปฏิเสธผ่าน prepareHarness: query database ทับ · 0 HTTP
+not ok 23 - ปฏิเสธผ่าน prepareHarness: key ถูก encode (%70ort) · 0 HTTP
+not ok 24 - ปฏิเสธผ่าน prepareHarness: routing param ซ้ำ · 0 HTTP
+not ok 25 - ปฏิเสธผ่าน prepareHarness: query ว่าง (?) · 0 HTTP
+not ok 26 - ปฏิเสธผ่าน prepareHarness: hash ว่าง (\#) · 0 HTTP
+not ok 27 - ปฏิเสธผ่าน prepareHarness: hash มีค่า · 0 HTTP
+not ok 28 - ปฏิเสธผ่าน prepareHarness: sslmode ก็ไม่รับ (ไม่ต้องใช้ query เลย) · 0 HTTP
+not ok 29 - ปฏิเสธผ่าน prepareHarness: DB protocol ผิด (mysql) · 0 HTTP
+not ok 30 - ปฏิเสธผ่าน prepareHarness: DB protocol ผิด (http) · 0 HTTP
+not ok 31 - ปฏิเสธผ่าน prepareHarness: Valkey query ทับ · 0 HTTP
+not ok 32 - ปฏิเสธผ่าน prepareHarness: Valkey query ว่าง · 0 HTTP
+not ok 33 - ปฏิเสธผ่าน prepareHarness: Valkey hash · 0 HTTP
+not ok 34 - ปฏิเสธผ่าน prepareHarness: Valkey protocol ผิด (http) · 0 HTTP
+not ok 35 - ปฏิเสธผ่าน prepareHarness: Valkey protocol ผิด (postgres) · 0 HTTP
+# tests 36
+# pass 19
+# fail 17

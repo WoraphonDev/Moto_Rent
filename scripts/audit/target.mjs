@@ -64,13 +64,18 @@ function oneValue(env, key) {
 }
 
 /** ตรวจ URL ของบริการ · คืนเฉพาะส่วนที่ไม่ลับ */
-function checkService(raw, key, allowedPorts, wantPath) {
+function checkService(raw, key, allowedPorts, wantPath, protocols) {
+  // libpq/pg และ redis client อ่าน host/port/dbname จาก query ได้ (ทับ authority) · URL ของ audit ไม่ต้องมี query/hash
+  // ตรวจจากสตริงดิบ: '?' หรือ '#' เปล่า ๆ ทำให้ URL.search/hash เป็น '' จึงเช็กผ่าน parser ไม่พอ
+  if (/[?#]/.test(raw)) fail(`${key} must not contain a query string or fragment`);
   let u;
   try {
     u = new URL(raw);
   } catch {
     fail(`${key} is not a URL`);
   }
+  if (!protocols.includes(u.protocol)) fail(`${key} protocol ${u.protocol} is not one of [${protocols}]`);
+  if (u.search || u.hash) fail(`${key} must not contain a query string or fragment`);
   if (!LOOPBACK.has(u.hostname)) fail(`${key} host ${u.hostname} is not loopback`);
   if (!allowedPorts.includes(u.port)) fail(`${key} port ${u.port || '(default)'} is not the moto-audit published port [${allowedPorts}]`);
   if (wantPath !== undefined && u.pathname !== wantPath) fail(`${key} database ${u.pathname} is not ${wantPath}`);
@@ -123,7 +128,7 @@ export function verifyTarget(base, { webPorts = ['3391'], apiPorts = ['4191'], d
   const env = deps.env(apiPid, ['DATABASE_APP_URL', 'VALKEY_URL']);
   const ports = deps.auditPorts();
   if (!ports.postgres?.length || !ports.valkey?.length) fail('moto-audit containers do not publish postgres/valkey ports');
-  const db = checkService(oneValue(env, 'DATABASE_APP_URL'), 'DATABASE_APP_URL', ports.postgres, '/rental');
-  const vk = checkService(oneValue(env, 'VALKEY_URL'), 'VALKEY_URL', ports.valkey);
+  const db = checkService(oneValue(env, 'DATABASE_APP_URL'), 'DATABASE_APP_URL', ports.postgres, '/rental', ['postgres:', 'postgresql:']);
+  const vk = checkService(oneValue(env, 'VALKEY_URL'), 'VALKEY_URL', ports.valkey, undefined, ['redis:']);
   return { via, db, valkey: vk };
 }

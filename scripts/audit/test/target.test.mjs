@@ -76,3 +76,39 @@ test('ต่อถูก → ได้ client และ client ใช้ fetch �
   await req('x', 'GET', '/api/health');
   assert.deepEqual(calls, [[`${WEB}/api/health`, 'GET']]);
 });
+
+// ---- final review: libpq/ioredis อ่าน host/port/dbname จาก query ได้ (ทับ authority) → ต้องปฏิเสธ query/hash ทุกแบบ + บังคับ protocol
+const A = '127.0.0.1:54391';
+const overrides = [
+  ['query port ทับ (?port=54330 = rental-dev)', { db: [`postgres://u:p@${A}/rental?port=54330`] }],
+  ['query host ทับ', { db: [`postgres://u:p@${A}/rental?host=10.0.0.5`] }],
+  ['query dbname ทับ', { db: [`postgres://u:p@${A}/rental?dbname=other`] }],
+  ['query database ทับ', { db: [`postgresql://u:p@${A}/rental?database=other`] }],
+  ['key ถูก encode (%70ort)', { db: [`postgres://u:p@${A}/rental?%70ort=54330`] }],
+  ['routing param ซ้ำ', { db: [`postgres://u:p@${A}/rental?port=54391&port=54330`] }],
+  ['query ว่าง (?)', { db: [`postgres://u:p@${A}/rental?`] }],
+  ['hash ว่าง (#)', { db: [`postgres://u:p@${A}/rental#`] }],
+  ['hash มีค่า', { db: [`postgres://u:p@${A}/rental#port=54330`] }],
+  ['sslmode ก็ไม่รับ (ไม่ต้องใช้ query เลย)', { db: [`postgres://u:p@${A}/rental?sslmode=disable`] }],
+  ['DB protocol ผิด (mysql)', { db: [`mysql://u:p@${A}/rental`] }],
+  ['DB protocol ผิด (http)', { db: [`http://u:p@${A}/rental`] }],
+  ['Valkey query ทับ', { vk: ['redis://localhost:63891?port=63800'] }],
+  ['Valkey query ว่าง', { vk: ['redis://localhost:63891?'] }],
+  ['Valkey hash', { vk: ['redis://localhost:63891#x'] }],
+  ['Valkey protocol ผิด (http)', { vk: ['http://localhost:63891'] }],
+  ['Valkey protocol ผิด (postgres)', { vk: ['postgres://localhost:63891'] }],
+];
+for (const [name, w] of overrides) {
+  test(`ปฏิเสธผ่าน prepareHarness: ${name} · 0 HTTP`, () => {
+    let calls = 0;
+    const spy = async () => {
+      calls++;
+      throw new Error('must not be called');
+    };
+    for (const base of [WEB, API]) assert.throws(() => prepareHarness(base, { deps: world(w), fetchImpl: spy, checkContainers: false }), /target verification failed/);
+    assert.equal(calls, 0);
+  });
+}
+test('ยังผ่าน: postgresql:// และ redis:// ที่ไม่มี query/hash', () => {
+  assert.equal(verifyTarget(API, { deps: world({ db: [`postgresql://u:p@${A}/rental`] }) }).db, `${A}/rental`);
+});
