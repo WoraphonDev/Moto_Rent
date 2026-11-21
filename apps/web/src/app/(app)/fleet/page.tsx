@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Suspense, useMemo, useState, type FormEvent } from 'react';
 import { AssetCard } from '@/components/asset-card';
 import { AssetPopup, GearPopup } from '@/components/asset-popup';
 import { AssetImage, visualKind } from '@/components/asset-visual';
@@ -16,6 +16,7 @@ import { api, type Asset, type AssetState, type AssetType } from '@/lib/api';
 import { baht, dueText, overdueText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './fleet.module.css';
+import { useFleetQuery } from './use-fleet-query';
 
 type Filter = 'all' | AssetState;
 const FILTERS: Array<[Filter, string]> = [
@@ -64,11 +65,21 @@ function FleetPage() {
   const groups = unitTypes.map((t) => ({ type: t, items: shown.filter((a) => a.assetTypeId === t.id) })).filter((g) => g.items.length > 0);
   const shownIds = groups.flatMap((g) => g.items.map((a) => a.id));
 
-  // ลิงก์จาก popup (?edit / ?asset) · ล้าง query หลังเปิด
-  useEffect(() => {
-    if (params.get('edit') || params.get('asset')) router.replace('/fleet', { scroll: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // ลิงก์จาก popup (?edit / ?asset) · ทั้งเปิดหน้าใหม่และกดจากหน้าเดิม · ล้าง query หลังเปิด
+  useFleetQuery(
+    params,
+    (i) => {
+      if ('edit' in i) {
+        setOpenId(null);
+        setEditId(i.edit);
+      } else {
+        setEditId(null);
+        setOpenId(i.asset);
+        setFromScan(i.scan);
+      }
+    },
+    () => router.replace('/fleet', { scroll: false }),
+  );
 
   if (!assets.data || !types.data) return assets.error ? <Notice notice={{ kind: 'danger', text: assets.error }} /> : <PageSkeleton />;
   const editing = list.find((a) => a.id === editId) ?? null;

@@ -18,3 +18,15 @@ moto_render() {
 }
 
 moto_sha() { if command -v sha256sum >/dev/null; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
+
+# ---- ใช้ config ที่ตรวจแล้วเท่านั้น (กัน TOCTOU) ----
+# FROZEN = ไฟล์ JSON ที่ Mac ตรวจผ่านแล้วส่งขึ้นมาตามไบต์เดิม (ไม่แทนค่า env · ไม่มี secret)
+# compose แทนค่าได้แค่ค่า scalar จาก .env ตอนใช้ (validator ห้าม ${...} ในช่องโครงสร้าง)
+# ไม่อ่าน compose.yml / compose.override.yml อีกเลยหลังตรวจ
+moto_frozen_ok() { [ -f "$1" ] && [ "$(moto_sha < "$1")" = "$2" ]; }
+
+moto_dc() {
+  moto_frozen_ok "$FROZEN" "$EXPECTED_HASH" || { echo "config ที่ตรึงไว้ไม่ตรงกับที่ตรวจ (hash) · หยุด" >&2; return 1; }
+  env -u COMPOSE_FILE -u COMPOSE_PROJECT_NAME -u COMPOSE_PROFILES \
+    docker compose -p moto --project-directory "$APP_DIR" -f "$FROZEN" "$@"
+}

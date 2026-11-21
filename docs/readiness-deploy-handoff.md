@@ -11,8 +11,9 @@
 | `infra/vps/isolation-validate.mjs` (ใหม่) | validator แบบเข้ม (project/service/network/alias/volume/mount/namespace) | รันบน Mac |
 | `infra/vps/remote-render.sh` (ใหม่) | ฟังก์ชัน render effective config (`-p moto` · compose.yml + override · `--no-interpolate` · ตัด `COMPOSE_*` จาก env) ใช้ร่วมกัน deploy/เทสต์ | ส่งไปรันบนเครื่องทาง ssh stdin (อ่านอย่างเดียว) |
 | `infra/vps/check-isolation.sh` | ตรวจในเครื่องด้วย render+validator ชุดเดียวกัน · `OVERRIDE=<สำเนา override>` ตรวจรวม override ได้ | รันบน Mac |
-| `infra/vps/deploy.sh` | **ลำดับใหม่:** (1) ตรวจในเครื่อง → (2) render effective config บนเครื่องจริงแบบอ่านอย่างเดียวแล้วตรวจบน Mac — ไม่ผ่าน = หยุดก่อนเขียนอะไรบนเครื่อง → ส่ง image/ไฟล์ → (3) บนเครื่อง render ซ้ำ hash ต้องตรง (ก่อนและหลังเตรียม `.env`) · ต้องมี `moto_edge` + `friday-caddy-1` ต่ออยู่ · ตรึง config ที่แทนค่าแล้วที่ `/opt/moto/.deploy/compose.<TAG>.<เวลา>.yml` (0400 ในโฟลเดอร์ 0700 · มี secret · ไม่พิมพ์) · ทุกคำสั่ง compose ใช้ไฟล์นี้ + `-p moto` → network จริงของทุก container ต้องตรงพอดี → (4) ค่อยเขียน `/opt/friday/sites/moto.caddy` + reload Caddy | ไม่สร้าง/ต่อ network ให้เอง · เพิ่มไฟล์ใหม่บนเครื่องแค่ `.deploy/*` |
-| `scripts/audit/*` (ใหม่) | harness ตรวจในเครื่อง · ปฏิเสธ URL ที่ไม่ใช่ loopback :3391/:4191 | **ห้ามใช้กับเครื่องจริง** (ออกแบบให้ใช้ไม่ได้) |
+| `infra/vps/deploy.sh` | **ลำดับใหม่:** (1) ตรวจในเครื่อง → (2) render effective config บนเครื่องจริงแบบอ่านอย่างเดียวแล้วตรวจบน Mac — ไม่ผ่าน = หยุดก่อนเขียนอะไรบนเครื่อง → ส่ง image/ไฟล์ → (3) ส่ง **JSON ที่ตรวจผ่านตามไบต์เดิม** ไปตรึงที่ `/opt/moto/.deploy/compose.<TAG>.<เวลา>.json` (0400 · ไม่แทนค่า env จึงไม่มี secret) · ต้องมี `moto_edge` + `friday-caddy-1` ต่ออยู่ · ทุกคำสั่ง compose (migrate/up/run/ps) ผ่าน `moto_dc` = `-p moto --project-directory /opt/moto -f <ไฟล์ตรึง>` และตรวจ sha256 ก่อนทุกครั้ง · **ไม่อ่าน compose.yml/override ซ้ำหลังตรวจ** (แก้ไฟล์เหล่านั้นระหว่าง deploy ไม่มีผล) · `.env` ให้ได้แค่ค่า scalar (validator ห้าม `${…}` ในช่องโครงสร้าง) → network จริงของทุก container ต้องตรงพอดี → (4) ค่อยเขียน `/opt/friday/sites/moto.caddy` + reload Caddy | ไม่สร้าง/ต่อ network ให้เอง · เพิ่มไฟล์ใหม่บนเครื่องแค่ `.deploy/*` |
+| `scripts/audit/*` (ใหม่) | harness ตรวจในเครื่อง · ปฏิเสธ URL ที่ไม่ใช่ loopback :3391/:4191 · ก่อนคำขอแรกพิสูจน์ว่า API ปลายทางต่อ DB/Valkey ของ moto-audit (`target.mjs`) | **ห้ามใช้กับเครื่องจริง** (ออกแบบให้ใช้ไม่ได้) |
+| `apps/web/src/app/(app)/fleet/*` | BUG-01: ลิงก์ “แก้ไข / รูป / QR” ใน popup เปิด editor ได้ (sync query ทุกครั้งที่เปลี่ยน) | image ของ web เปลี่ยน |
 | `infra/vps/README.md` | แก้ข้อความ network | – |
 | `apps/api/test/owner-totp-override.e2e.test.ts` (ใหม่) | เทสต์อย่างเดียว | image ของ API **ไม่เปลี่ยน** (TAG คิดจาก `apps/` จึงเปลี่ยน → deploy.sh จะ build ใหม่ แต่โค้ดที่รันเหมือนเดิม) |
 
@@ -81,7 +82,7 @@ ssh -i ~/.ssh/friday_vps root@45.141.26.85 '
 ```sh
 ssh -i ~/.ssh/friday_vps root@45.141.26.85 'cp /opt/moto/backups/moto.caddy.bak-<เวลา> /opt/friday/sites/moto.caddy && docker exec friday-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile'
 ```
-ไม่มี migration ในรอบนี้ จึงไม่ต้องกู้ฐานข้อมูล · ห้าม `down -v` · ไฟล์ใน `/opt/moto/.deploy/` มี secret (แทนค่าแล้ว) ลบได้เมื่อไม่ใช้ (`rm /opt/moto/.deploy/compose.*.yml`) ห้ามคัดลอกออกนอกเครื่อง
+ไม่มี migration ในรอบนี้ จึงไม่ต้องกู้ฐานข้อมูล · ห้าม `down -v` · ไฟล์ใน `/opt/moto/.deploy/compose.*.json` = config ที่ตรวจแล้วแต่ละรอบ (ไม่แทนค่า env · ไม่มี secret) · rollback แบบเข้มใช้ไฟล์ของรอบก่อนได้: `docker compose -p moto --project-directory /opt/moto -f /opt/moto/.deploy/<ไฟล์รอบก่อน>.json up -d api web` (TAG ใน `.env` ต้องคืนก่อน)
 
 ## หลัง deploy (ฝั่งร้าน ไม่ใช่งานเครื่อง)
 - เปิดหน้าจองของ `zo-test`: เจ้าของเข้าระบบ → ตั้งค่า → ร้าน → เปิด “หน้าจองออนไลน์” แล้ว `/api/v1/public/shops/zo-test` จะได้ 200

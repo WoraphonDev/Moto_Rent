@@ -1,10 +1,9 @@
 // flow ธุรกิจหลักผ่าน Next proxy (ระบบ audit ในเครื่องเท่านั้น)
 //   AUDIT_BASE=http://127.0.0.1:3391 node scripts/audit/flow.mjs
-import { assertSlugInAuditDb, guardAuditStack, guardBase, guardWiring, makeChecker, makeClient, run } from './lib.mjs';
+import { assertSlugInAuditDb, guardBase, guardWiring, makeChecker, prepareHarness, run } from './lib.mjs';
 
 const BASE = guardBase(process.env.AUDIT_BASE ?? 'http://127.0.0.1:3391');
-guardAuditStack();
-const req = makeClient(BASE);
+const req = prepareHarness(BASE);
 const ck = makeChecker();
 const { check } = ck;
 const hrs = (h) => new Date(Date.now() + h * 3600_000).toISOString();

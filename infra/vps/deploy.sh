@@ -9,8 +9,9 @@
 #   1. ตรวจ compose ในเครื่อง
 #   2. [อ่านอย่างเดียว] render effective config บนเครื่องจริง (compose.yml ใหม่ทาง stdin + override ของเครื่อง)
 #      แล้วตรวจด้วย isolation-validate.mjs บน Mac · ไม่ผ่าน = หยุด ก่อนเขียนอะไรบนเครื่องทั้งสิ้น
-#   3. ส่ง image + ไฟล์ · บนเครื่อง render ซ้ำจากไฟล์ที่วางแล้ว ต้องได้ hash เดิม (ไม่งั้นหยุด ก่อน migrate/สร้าง container)
-#      แล้วตรึง config ที่แทนค่าแล้วไว้ในไฟล์ส่วนตัว (.deploy/, 0400) · ทุกคำสั่ง compose หลังจากนั้นใช้ไฟล์นี้
+#   3. ส่ง image + ไฟล์ · ส่ง JSON ที่ตรวจผ่าน (ไบต์เดิม · ไม่มี secret) ไปตรึงที่ .deploy/ (0400)
+#      ทุกคำสั่ง compose (migrate/up/run/ps) ใช้ไฟล์นี้เท่านั้นผ่าน moto_dc ซึ่งตรวจ hash ก่อนทุกครั้ง
+#      ไม่อ่าน compose.yml / override ซ้ำหลังตรวจ (กัน TOCTOU) · .env ให้ได้แค่ค่า scalar
 #   4. ตรวจ network จริงของ container หลัง up · ผ่านแล้วค่อยเขียน site ของ Caddy และ reload
 set -euo pipefail
 
@@ -54,14 +55,16 @@ fi
 echo "== 3. ส่งไฟล์ตั้งค่า (ของ Moto เท่านั้น)"
 "${SSH[@]}" "mkdir -p $APP_DIR/backups && chmod 700 $APP_DIR $APP_DIR/backups"
 scp -i "$VPS_KEY" -o IdentitiesOnly=yes -q infra/vps/compose.yml infra/prod/postgres-init.sh infra/vps/backup.sh infra/vps/set-r2.sh "$VPS_HOST:$APP_DIR/"
+# config ที่ตรวจผ่านในขั้น 2 (ไบต์เดิม · ไม่แทนค่า env · ไม่มี secret) = config ที่จะใช้จริง
+FROZEN="$APP_DIR/.deploy/compose.$TAG.$(date +%Y%m%d%H%M%S).json"
+"${SSH[@]}" "umask 077 && mkdir -p $APP_DIR/.deploy && cat > $FROZEN && chmod 400 $FROZEN" < "$WORK/rendered.json"
 
 echo "== เตรียม .env (สุ่มรหัสบนเครื่อง ครั้งแรกเท่านั้น · ไม่แสดงบนจอ) แล้ว deploy ด้วย config ที่ตรวจแล้ว"
 { cat infra/vps/remote-render.sh; cat <<'REMOTE'
 set -euo pipefail
 cd "$APP_DIR"
-# config บนดิสก์ต้องเป็นชุดเดียวกับที่ตรวจ (มีใครแก้ override/compose ระหว่างนั้น = หยุด)
-GOT="$(moto_render compose.yml | moto_sha)"
-[ "$GOT" = "$EXPECTED_HASH" ] || { echo "config บนเครื่องเปลี่ยนหลังตรวจ ($GOT ≠ $EXPECTED_HASH) · หยุด ยังไม่ได้ migrate/สร้าง container" >&2; exit 1; }
+# ไฟล์ที่ตรึงต้องตรงกับที่ตรวจทุกไบต์ ก่อนคำสั่ง compose ใด ๆ (moto_dc ตรวจซ้ำทุกครั้ง)
+moto_frozen_ok "$FROZEN" "$EXPECTED_HASH" || { echo "config ที่ตรึงไว้ไม่ตรงกับที่ตรวจ · หยุด ยังไม่ได้ migrate/สร้าง container" >&2; exit 1; }
 # การแยกจาก Friday (ห้ามข้าม): moto_edge ต้องมีอยู่แล้ว และ Caddy ของ Friday ต้องต่อไว้แล้ว
 # (สร้าง/ต่อ network เป็นงานของผู้ดูแลเครื่อง ไม่ทำอัตโนมัติ · ดู docs/readiness-deploy-handoff.md)
 docker network inspect moto_edge >/dev/null || { echo "ไม่มี network moto_edge · หยุด" >&2; exit 1; }
@@ -90,18 +93,9 @@ else
   echo "คำเตือน: ยังไม่ได้ตั้ง R2 · เก็บรูปบนดิสก์ของ VPS ชั่วคราว (ssh -t <vps> $APP_DIR/set-r2.sh เมื่อพร้อม)" >&2
 fi
 
-# .env เปลี่ยนแค่ค่า (โครงสร้างที่ตรวจไม่มี ${...} · validator บังคับ) → ตรวจ hash ซ้ำอีกรอบ แล้วตรึง config ที่แทนค่าแล้ว
-GOT="$(moto_render compose.yml | moto_sha)"
-[ "$GOT" = "$EXPECTED_HASH" ] || { echo "config เปลี่ยนหลังเตรียม .env · หยุด" >&2; exit 1; }
-umask 077
-mkdir -p .deploy
-FROZEN=".deploy/compose.$TAG.$(date +%Y%m%d%H%M%S).yml"
-args=(); while IFS= read -r a; do args+=("$a"); done < <(moto_files compose.yml)
-env -u COMPOSE_FILE -u COMPOSE_PROJECT_NAME -u COMPOSE_PROFILES \
-  docker compose -p moto --project-directory "$APP_DIR" "${args[@]}" config > "$FROZEN"
-chmod 400 "$FROZEN"
-# ทุกคำสั่งหลังจากนี้ใช้ config ที่ตรึงไว้ (project/ไฟล์ชุดเดียวกับที่ตรวจ)
-dc() { env -u COMPOSE_FILE -u COMPOSE_PROJECT_NAME -u COMPOSE_PROFILES docker compose -p moto --project-directory "$APP_DIR" -f "$APP_DIR/$FROZEN" "$@"; }
+# .env เปลี่ยนได้แค่ค่า scalar (validator ห้าม ${...} ในช่องโครงสร้าง) · ทุกคำสั่ง compose ใช้ไฟล์ที่ตรึงเท่านั้น
+# ไม่อ่าน compose.yml / compose.override.yml อีก (แก้ไฟล์เหล่านั้นตอนนี้ไม่มีผลกับรอบนี้)
+dc() { moto_dc "$@"; }
 
 dc up -d postgres valkey
 # -T และ </dev/null: สคริปต์นี้มาทาง stdin ของ ssh · compose run ที่อ่าน stdin จะกินคำสั่งที่เหลือทั้งหมด
@@ -130,7 +124,7 @@ done
 # (ยังไม่มี crontab = crontab -l คืน 1 · ห้ามให้ set -e หยุดสคริปต์)
 { { crontab -l 2>/dev/null || true; } | grep -v "$APP_DIR/backup.sh" || true; echo "30 3 * * * $APP_DIR/backup.sh >> $APP_DIR/backups/backup.log 2>&1"; } | crontab -
 REMOTE
-} | "${SSH[@]}" "APP_DIR=$APP_DIR APP_HOST=$APP_HOST TAG=$TAG EXPECTED_HASH=$EXPECTED_HASH bash -s"
+} | "${SSH[@]}" "APP_DIR=$APP_DIR APP_HOST=$APP_HOST TAG=$TAG EXPECTED_HASH=$EXPECTED_HASH FROZEN=$FROZEN bash -s"
 
 echo "== 4. site ของเราใน Caddy ของ Friday + reload (หลังตรวจผ่านแล้วเท่านั้น)"
 sed "s/__APP_HOST__/$APP_HOST/" infra/vps/moto.caddy | "${SSH[@]}" "mkdir -p $FRIDAY_DIR/sites && cat > $FRIDAY_DIR/sites/moto.caddy"

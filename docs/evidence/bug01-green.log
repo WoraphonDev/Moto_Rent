@@ -1,0 +1,5 @@
+ ✓ test/safe-next.test.ts (9 tests) 8ms
+ ✓ test/parse-scan.test.ts (3 tests) 3ms
+ ✓ test/fleet-query.test.tsx (4 tests) 13ms
+ ✓ test/messages.test.ts (6 tests) 31ms
+      Tests  22 passed (22)

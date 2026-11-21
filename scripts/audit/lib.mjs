@@ -2,6 +2,7 @@
 // กันชี้ผิดที่: BASE ต้องเป็น loopback + port ของ audit · container moto-audit ต้องรันอยู่
 // · หลังสมัครร้านแรก ต้องเจอ slug นั้นในฐานข้อมูล moto-audit (ไม่เจอ = API ต่อฐานข้อมูลอื่น → หยุดทันที)
 import { execFileSync } from 'node:child_process';
+import { verifyTarget } from './target.mjs';
 
 export const AUDIT_PROJECT = 'moto-audit';
 const ALLOWED_PORTS = new Set(['3391', '4191']);
@@ -23,9 +24,16 @@ function docker(args) {
   return execFileSync('docker', args, { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 }
 
-export function guardAuditStack() {
+/**
+ * ก่อนส่งคำขอใด ๆ: container ของ audit ต้องรันอยู่ และ API ปลายทาง (ตรง หรือผ่าน proxy ที่ Next ฝังไว้)
+ * ต้องต่อ DATABASE_APP_URL/VALKEY_URL ของ moto-audit (verifyTarget · อ่านอย่างเดียว · ไม่พิมพ์ค่าลับ)
+ */
+export function guardAuditStack(base, deps) {
   const names = docker(['ps', '--filter', `label=com.docker.compose.project=${AUDIT_PROJECT}`, '--format', '{{.Names}}']).split('\n');
   for (const n of [`${AUDIT_PROJECT}-postgres-1`, `${AUDIT_PROJECT}-valkey-1`]) if (!names.includes(n)) throw new Error(`audit container ${n} is not running`);
+  if (!base) throw new Error('guardAuditStack requires the target base');
+  const t = verifyTarget(base, deps ? { deps } : undefined);
+  console.log(`target verified: ${t.via} · db ${t.db} · valkey ${t.valkey}`);
 }
 
 /**
@@ -71,12 +79,12 @@ export function makeChecker() {
 }
 
 /** fetch + cookie jar ต่อ "คน" */
-export function makeClient(base) {
+function makeClient(base, fetchImpl = fetch) {
   const jars = {};
   return async function req(who, method, path, body, { headers = {}, raw, noCsrf } = {}) {
     const h = { ...(noCsrf ? {} : { 'x-requested-with': 'fetch' }), ...(body && !raw ? { 'content-type': 'application/json' } : {}), ...headers };
     if (jars[who]) h.cookie = Object.entries(jars[who]).map(([k, v]) => `${k}=${v}`).join('; ');
-    const r = await fetch(base + path, { method, headers: h, body: raw ?? (body ? JSON.stringify(body) : undefined), redirect: 'manual' });
+    const r = await fetchImpl(base + path, { method, headers: h, body: raw ?? (body ? JSON.stringify(body) : undefined), redirect: 'manual' });
     for (const c of r.headers.getSetCookie()) {
       const [kv] = c.split(';');
       const i = kv.indexOf('=');
@@ -102,4 +110,17 @@ export function run(main, checker) {
       checker.finish();
       process.exitCode = 1;
     });
+}
+
+/**
+ * จุดเดียวที่ได้ client สำหรับยิงคำขอ: ตรวจ container + ปลายทาง (verifyTarget) ให้ผ่านก่อน
+ * ตรวจไม่ผ่าน = throw โดยยังไม่มีคำขอ HTTP ใด ๆ ออกไป
+ */
+export function prepareHarness(base, { deps, fetchImpl = fetch, checkContainers = true } = {}) {
+  if (checkContainers) guardAuditStack(base, deps);
+  else {
+    const t = verifyTarget(base, deps ? { deps } : undefined);
+    console.log(`target verified: ${t.via} · db ${t.db} · valkey ${t.valkey}`);
+  }
+  return makeClient(base, fetchImpl);
 }

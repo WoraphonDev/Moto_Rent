@@ -1,0 +1,5 @@
+old step: hash check passes (a5a777b409c3)
+override mutated to friday_default after hash check
+ISOLATION FAIL:
+  network edge must be named moto_edge (got "friday_default")
+ac49c71 frozen config validator exit=1 (non-zero = unsafe config would have been used by up/migrate)

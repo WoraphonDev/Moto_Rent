@@ -1,10 +1,9 @@
 // ไฟล์เอกสาร: อัปโหลด/อ่าน/ข้ามร้าน/ชนิดไฟล์/CSRF (ระบบ audit ในเครื่องเท่านั้น)
 //   AUDIT_BASE=http://127.0.0.1:3391 node scripts/audit/media.mjs
-import { assertSlugInAuditDb, guardAuditStack, guardBase, guardWiring, makeChecker, makeClient, run } from './lib.mjs';
+import { assertSlugInAuditDb, guardBase, guardWiring, makeChecker, prepareHarness, run } from './lib.mjs';
 
 const BASE = guardBase(process.env.AUDIT_BASE ?? 'http://127.0.0.1:3391');
-guardAuditStack();
-const req = makeClient(BASE);
+const req = prepareHarness(BASE);
 const ck = makeChecker();
 const { check } = ck;
 const s = Date.now().toString(36);
