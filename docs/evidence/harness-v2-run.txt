@@ -1,0 +1,13 @@
+selftest ok: flow.mjs detects wrong fixture1.overlap-request-when-full (exit 1, only that check failed)
+selftest ok: flow.mjs detects wrong fixture2.confirm-same-asset-overlap (exit 1, only that check failed)
+selftest ok: flow.mjs detects wrong page/settings/shop.status (exit 1, only that check failed)
+selftest ok: flow.mjs detects wrong media.list-unfiltered.rejected (exit 1, only that check failed)
+selftest ok: media.mjs detects wrong read.own.header.nosniff (exit 1, only that check failed)
+selftest ok: media.mjs detects wrong read.own.bytes-identical (exit 1, only that check failed)
+selftest ok: media.mjs detects wrong read.other-shop (exit 1, only that check failed)
+selftest ok: media.mjs detects wrong upload.other-shop-customer.rejected (exit 1, only that check failed)
+flow.mjs exit=0 {"total":61,"pass":61,"fail":0,"mutate":null}
+media.mjs exit=0 {"total":15,"pass":15,"fail":0,"mutate":null}
+guard ok: refused https://rent.45-141-26-85.sslip.io
+guard ok: refused http://127.0.0.1:3100
+guard ok: refused http://10.0.0.5:3391

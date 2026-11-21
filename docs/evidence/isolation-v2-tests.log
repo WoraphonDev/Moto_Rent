@@ -1,0 +1,32 @@
+ok 1 - ผ่าน: compose.yml อย่างเดียว
+ok 2 - ผ่าน: compose.yml + override ของเครื่อง (moto_edge + OWNER_TOTP_REQUIRED=false)
+ok 3 - ไม่ผ่าน: edge ชี้ friday_default
+ok 4 - ไม่ผ่าน: api เข้า network ของ Friday เพิ่ม
+ok 5 - ไม่ผ่าน: network ภายนอกชื่ออื่น (ไม่ใช่แค่ friday_default)
+ok 6 - ไม่ผ่าน: postgres เข้า edge
+ok 7 - ไม่ผ่าน: alias web (ชนกับ Friday)
+ok 8 - ไม่ผ่าน: alias api บน internal
+ok 9 - ไม่ผ่าน: volume ชี้ friday_pgdata
+ok 10 - ไม่ผ่าน: volume external
+ok 11 - ไม่ผ่าน: volume driver_opts bind
+ok 12 - ไม่ผ่าน: bind docker.sock
+ok 13 - ไม่ผ่าน: bind โฟลเดอร์ของ Friday
+ok 14 - ไม่ผ่าน: privileged
+ok 15 - ไม่ผ่าน: pid host
+ok 16 - ไม่ผ่าน: ipc แชร์กับ container อื่น
+ok 17 - ไม่ผ่าน: cap_add
+ok 18 - ไม่ผ่าน: เปิด port ตรง
+ok 19 - ไม่ผ่าน: service เกิน
+ok 20 - ไม่ผ่าน: ชื่อ network ใช้ ${VAR}
+ok 21 - ไม่ผ่าน: ชื่อ project ไม่ใช่ moto
+ok 22 - ไม่ผ่าน: network_mode host / service
+ok 23 - ไม่ผ่าน: service หาย
+ok 24 - ไม่ผ่าน: bind นอกโฟลเดอร์ project แม้ชื่อไฟล์ตรง
+ok 25 - ไม่ผ่าน: ไม่ใช่ JSON object
+ok 26 - ขั้น 2 ผ่าน validator (project=moto แม้ .env ตั้ง COMPOSE_PROJECT_NAME/COMPOSE_FILE) · ขั้น 3 ได้ hash เดียวกัน
+ok 27 - override ถูกแก้ระหว่างขั้น 2 กับ 3 → hash ไม่ตรง (deploy หยุด)
+ok 28 - override บนเครื่องพาเข้า friday_default → ขั้น 2 ไม่ผ่าน (ก่อนเขียนอะไร)
+ok 29 - ไฟล์ config ที่ตรึงไว้ (แทนค่า env แล้ว) ยังผ่าน validator และใช้ project moto
+# tests 29
+# pass 29
+# fail 0

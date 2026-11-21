@@ -1,0 +1,3 @@
+FAIL exception: http://127.0.0.1:3391 is not wired to the moto-audit API (probe status 500, no rate-limit key in audit Valkey); aborting before any write
+{"total":0,"pass":0,"fail":0,"mutate":null}
+exit=1

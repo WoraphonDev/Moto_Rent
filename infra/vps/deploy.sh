@@ -4,6 +4,14 @@
 #   VPS_HOST=root@<ip> VPS_KEY=~/.ssh/<key> APP_HOST=<host> infra/vps/deploy.sh
 # VPS มี RAM 2 GB ไม่พอ build Next.js → build image linux/amd64 บน Mac แล้วส่งด้วย docker save | ssh docker load
 # ไม่ต้องมี registry และไม่ต้องเก็บ token บนเครื่อง
+#
+# ลำดับ (กันกระทบ Friday):
+#   1. ตรวจ compose ในเครื่อง
+#   2. [อ่านอย่างเดียว] render effective config บนเครื่องจริง (compose.yml ใหม่ทาง stdin + override ของเครื่อง)
+#      แล้วตรวจด้วย isolation-validate.mjs บน Mac · ไม่ผ่าน = หยุด ก่อนเขียนอะไรบนเครื่องทั้งสิ้น
+#   3. ส่ง image + ไฟล์ · บนเครื่อง render ซ้ำจากไฟล์ที่วางแล้ว ต้องได้ hash เดิม (ไม่งั้นหยุด ก่อน migrate/สร้าง container)
+#      แล้วตรึง config ที่แทนค่าแล้วไว้ในไฟล์ส่วนตัว (.deploy/, 0400) · ทุกคำสั่ง compose หลังจากนั้นใช้ไฟล์นี้
+#   4. ตรวจ network จริงของ container หลัง up · ผ่านแล้วค่อยเขียน site ของ Caddy และ reload
 set -euo pipefail
 
 VPS_HOST="${VPS_HOST:-root@45.141.26.85}"
@@ -14,14 +22,24 @@ FRIDAY_DIR=/opt/friday
 # tag ตามโค้ดของแอป (apps/packages/Dockerfile) · แก้แค่สคริปต์ deploy ไม่ต้อง build/ส่ง image ใหม่
 TAG="$(git rev-parse HEAD:apps HEAD:packages HEAD:infra/docker HEAD:pnpm-lock.yaml | shasum | cut -c1-10)"
 SSH=(ssh -i "$VPS_KEY" -o IdentitiesOnly=yes -o BatchMode=yes "$VPS_HOST")
-
-# ตรวจในเครื่องก่อน: compose ต้องไม่พา web/api เข้า friday_default
-infra/vps/check-isolation.sh
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
 
 if [ -n "$(git status --porcelain)" ]; then
   echo "มีไฟล์ที่ยังไม่ commit · deploy เฉพาะโค้ดที่ commit แล้ว (TAG=$TAG)" >&2
   exit 1
 fi
+
+echo "== 1. ตรวจ compose ในเครื่อง"
+infra/vps/check-isolation.sh
+
+echo "== 2. ตรวจ effective config บนเครื่อง (อ่านอย่างเดียว)"
+COMPOSE_B64="$(base64 < infra/vps/compose.yml | tr -d '\n')"
+{ cat infra/vps/remote-render.sh; printf '\nset -euo pipefail\ncd "$APP_DIR"\nprintf %%s "%s" | base64 -d | moto_render -\n' "$COMPOSE_B64"; } \
+  | "${SSH[@]}" "APP_DIR=$APP_DIR bash -s" > "$WORK/rendered.json"
+node infra/vps/isolation-validate.mjs --project-dir "$APP_DIR" < "$WORK/rendered.json"
+EXPECTED_HASH="$(shasum -a 256 < "$WORK/rendered.json" | cut -d' ' -f1)"
+echo "   config hash $EXPECTED_HASH"
 
 if "${SSH[@]}" "docker image inspect moto-api:$TAG moto-web:$TAG" >/dev/null 2>&1; then
   echo "== image $TAG มีบนเครื่องแล้ว · ข้าม build/ส่ง"
@@ -33,15 +51,23 @@ else
   docker save "moto-api:$TAG" "moto-web:$TAG" | gzip -1 | "${SSH[@]}" 'gunzip | docker load'
 fi
 
-echo "== ส่งไฟล์ตั้งค่า"
+echo "== 3. ส่งไฟล์ตั้งค่า (ของ Moto เท่านั้น)"
 "${SSH[@]}" "mkdir -p $APP_DIR/backups && chmod 700 $APP_DIR $APP_DIR/backups"
 scp -i "$VPS_KEY" -o IdentitiesOnly=yes -q infra/vps/compose.yml infra/prod/postgres-init.sh infra/vps/backup.sh infra/vps/set-r2.sh "$VPS_HOST:$APP_DIR/"
-sed "s/__APP_HOST__/$APP_HOST/" infra/vps/moto.caddy | "${SSH[@]}" "mkdir -p $FRIDAY_DIR/sites && cat > $FRIDAY_DIR/sites/moto.caddy"
 
-echo "== เตรียม .env (สุ่มรหัสบนเครื่อง ครั้งแรกเท่านั้น · ไม่แสดงบนจอ)"
-"${SSH[@]}" APP_DIR="$APP_DIR" APP_HOST="$APP_HOST" TAG="$TAG" 'bash -s' <<'REMOTE'
+echo "== เตรียม .env (สุ่มรหัสบนเครื่อง ครั้งแรกเท่านั้น · ไม่แสดงบนจอ) แล้ว deploy ด้วย config ที่ตรวจแล้ว"
+{ cat infra/vps/remote-render.sh; cat <<'REMOTE'
 set -euo pipefail
 cd "$APP_DIR"
+# config บนดิสก์ต้องเป็นชุดเดียวกับที่ตรวจ (มีใครแก้ override/compose ระหว่างนั้น = หยุด)
+GOT="$(moto_render compose.yml | moto_sha)"
+[ "$GOT" = "$EXPECTED_HASH" ] || { echo "config บนเครื่องเปลี่ยนหลังตรวจ ($GOT ≠ $EXPECTED_HASH) · หยุด ยังไม่ได้ migrate/สร้าง container" >&2; exit 1; }
+# การแยกจาก Friday (ห้ามข้าม): moto_edge ต้องมีอยู่แล้ว และ Caddy ของ Friday ต้องต่อไว้แล้ว
+# (สร้าง/ต่อ network เป็นงานของผู้ดูแลเครื่อง ไม่ทำอัตโนมัติ · ดู docs/readiness-deploy-handoff.md)
+docker network inspect moto_edge >/dev/null || { echo "ไม่มี network moto_edge · หยุด" >&2; exit 1; }
+docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' friday-caddy-1 | tr ' ' '\n' | grep -qx moto_edge \
+  || { echo "friday-caddy-1 ยังไม่ได้ต่อ moto_edge · หยุด" >&2; exit 1; }
+
 chmod 700 backup.sh set-r2.sh
 # postgres (ใน container ไม่ใช่ root) ต้องอ่านได้ตอนสร้างฐานข้อมูลครั้งแรก · ไฟล์นี้ไม่มีรหัส (รหัสมาจาก env)
 chmod 644 postgres-init.sh
@@ -63,19 +89,26 @@ else
   echo "ALLOW_LOCAL_STORAGE=true" >> .env
   echo "คำเตือน: ยังไม่ได้ตั้ง R2 · เก็บรูปบนดิสก์ของ VPS ชั่วคราว (ssh -t <vps> $APP_DIR/set-r2.sh เมื่อพร้อม)" >&2
 fi
-# การแยกจาก Friday (ห้ามข้าม): moto_edge ต้องมีอยู่แล้ว และ Caddy ของ Friday ต้องต่อไว้แล้ว
-# (สร้าง/ต่อ network เป็นงานของผู้ดูแลเครื่อง ไม่ทำอัตโนมัติ · ดู docs/readiness-deploy-handoff.md)
-docker network inspect moto_edge >/dev/null || { echo "ไม่มี network moto_edge · หยุด" >&2; exit 1; }
-docker inspect -f '{{json .NetworkSettings.Networks}}' friday-caddy-1 | grep -q '"moto_edge"' \
-  || { echo "friday-caddy-1 ยังไม่ได้ต่อ moto_edge · หยุด" >&2; exit 1; }
-# override ของเครื่อง (/opt/moto/compose.override.yml) ต้องอยู่ต่อ · compose โหลดให้เองเมื่อไม่ใช้ -f
-[ -f compose.override.yml ] || echo "คำเตือน: ไม่พบ $APP_DIR/compose.override.yml (compose.yml ใช้ moto_edge อยู่แล้ว)" >&2
-docker compose up -d postgres valkey
+
+# .env เปลี่ยนแค่ค่า (โครงสร้างที่ตรวจไม่มี ${...} · validator บังคับ) → ตรวจ hash ซ้ำอีกรอบ แล้วตรึง config ที่แทนค่าแล้ว
+GOT="$(moto_render compose.yml | moto_sha)"
+[ "$GOT" = "$EXPECTED_HASH" ] || { echo "config เปลี่ยนหลังเตรียม .env · หยุด" >&2; exit 1; }
+umask 077
+mkdir -p .deploy
+FROZEN=".deploy/compose.$TAG.$(date +%Y%m%d%H%M%S).yml"
+args=(); while IFS= read -r a; do args+=("$a"); done < <(moto_files compose.yml)
+env -u COMPOSE_FILE -u COMPOSE_PROJECT_NAME -u COMPOSE_PROFILES \
+  docker compose -p moto --project-directory "$APP_DIR" "${args[@]}" config > "$FROZEN"
+chmod 400 "$FROZEN"
+# ทุกคำสั่งหลังจากนี้ใช้ config ที่ตรึงไว้ (project/ไฟล์ชุดเดียวกับที่ตรวจ)
+dc() { env -u COMPOSE_FILE -u COMPOSE_PROJECT_NAME -u COMPOSE_PROFILES docker compose -p moto --project-directory "$APP_DIR" -f "$APP_DIR/$FROZEN" "$@"; }
+
+dc up -d postgres valkey
 # -T และ </dev/null: สคริปต์นี้มาทาง stdin ของ ssh · compose run ที่อ่าน stdin จะกินคำสั่งที่เหลือทั้งหมด
-docker compose run -T --rm migrate </dev/null
+dc run -T --rm migrate </dev/null
 # volume รูป (ใช้ตอนยังไม่มี R2) ให้ผู้ใช้ node ใน container เขียนได้
-docker compose run -T --rm --no-deps --user 0 --entrypoint sh api -c 'chown node:node /data/uploads' </dev/null >/dev/null
-docker compose up -d --remove-orphans api web
+dc run -T --rm --no-deps --user 0 --entrypoint sh api -c 'chown node:node /data/uploads' </dev/null >/dev/null
+dc up -d --remove-orphans api web
 for i in $(seq 1 40); do
   bad=""
   for svc in postgres valkey api web; do
@@ -85,21 +118,24 @@ for i in $(seq 1 40); do
   [ -z "$bad" ] && break
   sleep 3
 done
-docker compose ps
-# ยืนยันหลัง deploy: container ของเราต้องไม่อยู่ใน friday_default
-for c in moto-api-1 moto-web-1 moto-postgres-1 moto-valkey-1; do
-  if docker inspect -f '{{json .NetworkSettings.Networks}}' "$c" | grep -q '"friday_default"'; then
-    echo "$c อยู่ใน friday_default · ผิดกติกาการแยกระบบ · หยุดก่อน reload Caddy" >&2
-    exit 1
-  fi
+dc ps
+# ชั้นเสริมหลัง deploy: network จริงของแต่ละ container ต้องตรงที่กำหนดพอดี
+want() { case "$1" in api) echo "moto_edge moto_internal";; web) echo "moto_edge";; *) echo "moto_internal";; esac; }
+for svc in api web postgres valkey; do
+  got="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "moto-$svc-1" | tr ' ' '\n' | grep -v '^$' | sort | tr '\n' ' ' | sed 's/ $//')"
+  [ "$got" = "$(want "$svc")" ] || { echo "moto-$svc-1 อยู่ใน network [$got] (ต้องเป็น [$(want "$svc")]) · หยุดก่อนแตะ Caddy" >&2; exit 1; }
 done
 [ -z "${bad:-}" ] || { echo "service ยังไม่ healthy: $bad" >&2; exit 1; }
-# Caddy ของ Friday โหลด site ของเราใหม่ (ไม่ตัดการเชื่อมต่อของ Friday)
-docker exec friday-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 # สำรองฐานข้อมูลทุกวัน 03:30
 # (ยังไม่มี crontab = crontab -l คืน 1 · ห้ามให้ set -e หยุดสคริปต์)
 { { crontab -l 2>/dev/null || true; } | grep -v "$APP_DIR/backup.sh" || true; echo "30 3 * * * $APP_DIR/backup.sh >> $APP_DIR/backups/backup.log 2>&1"; } | crontab -
 REMOTE
+} | "${SSH[@]}" "APP_DIR=$APP_DIR APP_HOST=$APP_HOST TAG=$TAG EXPECTED_HASH=$EXPECTED_HASH bash -s"
+
+echo "== 4. site ของเราใน Caddy ของ Friday + reload (หลังตรวจผ่านแล้วเท่านั้น)"
+sed "s/__APP_HOST__/$APP_HOST/" infra/vps/moto.caddy | "${SSH[@]}" "mkdir -p $FRIDAY_DIR/sites && cat > $FRIDAY_DIR/sites/moto.caddy"
+# Caddy ของ Friday โหลด site ของเราใหม่ (ไม่ตัดการเชื่อมต่อของ Friday)
+"${SSH[@]}" "docker exec friday-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile"
 
 echo "== ตรวจจากภายนอก"
 curl -fsS -o /dev/null -w "web %{http_code}\n" "https://$APP_HOST/login"

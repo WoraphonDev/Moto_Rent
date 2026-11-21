@@ -1,8 +1,9 @@
 # ตรวจความพร้อมใช้งานทดลอง (เฟส 0–3) · 2026-11-21
 
 - branch `fix/moto-readiness-audit` · ฐาน `origin/main` 4326e76
-- ทั้งหมดทดสอบในเครื่อง กับฐานข้อมูลแยกเฉพาะงานนี้ (compose project `moto-audit` · Postgres `127.0.0.1:54391` · Valkey `:63891` · role `rental_api` รหัสสำหรับทดสอบ) — **ไม่แตะ VPS, ไม่แตะ Friday, ไม่ใช้ `.env` เดิม, ไม่ใช้ `rental-dev` ของ checkout หลัก**
-- ค่าที่ใช้: `docs/evidence/local-env.example.sh` · หลักฐานทั้งหมดอยู่ใน `docs/evidence/`
+- ทั้งหมดทดสอบในเครื่อง กับฐานข้อมูลแยกเฉพาะงานนี้ (compose project `moto-audit` · Postgres `127.0.0.1:54391` · Valkey `:63891` · role `rental_api` รหัสสำหรับทดสอบ) — **ไม่แตะ VPS, ไม่แตะ Friday, ไม่ใช้ `.env` เดิม**
+- ⚠️ ข้อยกเว้นที่เกิดจริง (รอบแรก 1d740a0): harness live รอบแรกยิงผ่าน web ที่ build ชี้ `:4100` = API dev ของ checkout หลัก → เขียนข้อมูลทดสอบลง `rental-dev` (ดู F5 และข้อ 7.8) · รอบนี้แก้แล้วและมี guard
+- คำสั่ง/ค่าที่ใช้: ข้อ 6 · หลักฐานปัจจุบัน `docs/evidence/` · หลักฐานเก่า `docs/evidence/historical-1d740a0/` (มีป้ายว่าอันไหนใช้ไม่ได้)
 - ไม่ได้อ้างว่าครอบคลุม OWASP ทั้งหมด · ไม่ได้ทดสอบด้วยเบราว์เซอร์จริง (ไม่มีเครื่องมือเบราว์เซอร์ในงานนี้) — ทดสอบหน้าเว็บที่ระดับ HTTP ผ่าน Next proxy
 
 ## 1. อาการ `/book/zo-test` 200 แต่ `/api/v1/public/shops/zo-test` 404
@@ -11,7 +12,7 @@
 
 - `/book/[slug]` เป็นหน้าเปล่าฝั่ง client → ได้ 200 เสมอ แล้วค่อยถาม API
 - API เช็ก `pub.booking_enabled(slug)` (migration 0009) = `org_settings.public_booking_enabled` ของร้านที่ `status='active'` · ค่าเริ่มต้นของร้านใหม่ = `false` (จงใจ กันคำขอจองปลอมก่อนร้านพร้อม) → ตอบ `404 {"error":"shop_not_found"}` ตามที่ออกแบบ
-- ทำซ้ำ (`docs/evidence/live-flow.log`): สมัครร้านใหม่ → หน้า 200 / API 404 `shop_not_found` → เจ้าของเปิดสวิตช์ → API 200
+- ทำซ้ำ (`docs/evidence/harness-v2-flow.log` ข้อ `public-shop.disabled` / `public-shop.enabled.status`): สมัครร้านใหม่ → หน้า 200 / API 404 `shop_not_found` → เจ้าของเปิดสวิตช์ → API 200
 - มีเทสต์อยู่แล้ว: `apps/api/test/fixes-public.e2e.test.ts` (“ร้านต้องเปิดหน้าจองเอง” · พนักงานเปิดไม่ได้ 403)
 - **วิธีแก้สำหรับผู้ใช้ (ไม่ได้แก้ข้อมูลจริงให้):** เจ้าของ (`zo.owner`) เข้าระบบ → ตั้งค่า → ร้าน → การ์ด “หน้าจองออนไลน์” → เปิดสวิตช์ (บันทึกทันที + ลง audit) · ควรมีของให้เช่าอย่างน้อย 1 ประเภทก่อน ไม่งั้นหน้าจองว่าง
 - ไม่ได้เลี่ยงกติกาปิดหน้าจองเพื่อให้ 404 หาย
@@ -20,7 +21,11 @@
 
 | # | ปัญหา | ระดับ | แก้ | หลักฐาน |
 |---|---|---|---|---|
-| F1 | `infra/vps/compose.yml` ใน source ยังให้ network `edge` = **`friday_default`** · บนเครื่องที่ใช้ได้เพราะมี `/opt/moto/compose.override.yml` เท่านั้น ถ้า deploy ด้วย `-f` เอง หรือ override หาย web/api ของเราจะกลับเข้า network ของ Friday (เหตุการณ์ 404 สลับระบบที่เคยเกิด) | สูง (กระทบ Friday) | เปลี่ยนเป็น external `moto_edge` · เพิ่ม `infra/vps/check-isolation.sh` (render `docker compose config` แล้วตรวจ) · `deploy.sh` ตรวจก่อน (ต้องมี `moto_edge` + `friday-caddy-1` ต่ออยู่) และหลัง (container ของเราต้องไม่อยู่ใน `friday_default`) ก่อน reload Caddy · ไม่สร้าง/ต่อ network อัตโนมัติ | RED `docs/evidence/isolation-red.log` → GREEN `isolation-green.log` (ทั้งไฟล์เดียว และรวมกับสำเนา override ตามที่บันทึกไว้) · `bash -n deploy.sh` ผ่าน · **ยังไม่ได้รันบน VPS** |
+| F1 | `infra/vps/compose.yml` ใน source ยังให้ network `edge` = **`friday_default`** · บนเครื่องที่ใช้ได้เพราะมี `/opt/moto/compose.override.yml` เท่านั้น ถ้า deploy ด้วย `-f` เอง หรือ override หาย web/api ของเราจะกลับเข้า network ของ Friday | สูง (กระทบ Friday) | เปลี่ยนเป็น external `moto_edge` · ไม่สร้าง/ต่อ network อัตโนมัติ | ดู F2/F3 (guard รุ่นแรกถูก review ว่าไม่พอ) |
+| F2 (review P1) | guard รุ่นแรกตรวจ `compose.yml` อย่างเดียว (ไม่รวม override ของเครื่อง) และตรวจหลัง migrate/up ไปแล้ว | สูง | `deploy.sh` ใหม่: (2) render effective config **บนเครื่อง** แบบอ่านอย่างเดียว (compose.yml ใหม่ทาง stdin + override จริง · `-p moto` · `--no-interpolate` · ตัด `COMPOSE_FILE/PROJECT_NAME/PROFILES`) แล้วตรวจบน Mac **ก่อนเขียนอะไรบนเครื่อง** (ก่อนส่ง image/ไฟล์/site Caddy) → (3) render ซ้ำจากไฟล์ที่วางแล้วต้องได้ hash เดิม (ตรวจ 2 รอบ: ก่อนและหลังเตรียม `.env`) ไม่งั้นหยุดก่อน migrate → ตรึง config ที่แทนค่าแล้วเป็น `.deploy/compose.<TAG>.<เวลา>.yml` (umask 077 · 0400 · ไม่พิมพ์ออกจอ) ทุกคำสั่ง compose หลังจากนั้นใช้ไฟล์นี้ → (4) network จริงของทุก container ต้องตรงพอดี → แล้วค่อยเขียน site + reload Caddy · ฟังก์ชัน render ใช้ร่วมกันใน `infra/vps/remote-render.sh` | `infra/vps/test/render.test.mjs` 4 ข้อ (จำลอง /opt/moto ใน scratch): hash ตรงกันทั้งสองขั้นแม้ `.env` ตั้ง `COMPOSE_PROJECT_NAME=friday`/`COMPOSE_FILE` · override ถูกแก้ระหว่างขั้น → hash ไม่ตรง · override ชี้ friday_default → ตกที่ขั้น 2 · ไฟล์ตรึงยังผ่าน validator · `bash -n` ผ่าน · **ยังไม่ได้รันบน VPS** |
+| F3 (review P1) | validator รุ่นแรกเช็กแค่ชื่อ `friday_default` | สูง | `infra/vps/isolation-validate.mjs`: project = `moto` · service ครบพอดี 5 ตัว · network ต่อ service ตรงพอดี · alias ได้เฉพาะ `moto-*` ที่กำหนด · network/volume ชื่อ `moto_*` พอดี · volume ห้าม external/`driver_opts` · mount ตรงรายการ (bind ได้เฉพาะ `<project>/postgres-init.sh` read-only) · ห้าม `network_mode`/`pid`/`ipc`/`uts`/`userns_mode`/`privileged`/`cap_add`/`devices`/`ports`/`container_name`/`extra_hosts`/`volumes_from` ฯลฯ · ห้าม docker.sock · ห้าม `${...}` ในช่องที่ตรวจ | RED: validator เดิมรับ friday_pgdata / pid host / docker.sock / alias web (`isolation-v2-red-old-validator.log`) → GREEN 29/29 (`isolation-v2-tests.log`: ผ่าน 2 แบบ = compose อย่างเดียว และ + override ของเครื่อง moto_edge + `OWNER_TOTP_REQUIRED=false` · ไม่ผ่าน 23 แบบ) |
+| F4 (review P2) | harness รุ่นแรกมี assertion ที่ผ่านเสมอ, สรุปหน้าเว็บผ่านเสมอ, media ไม่ใส่ filter, exit 0 แม้ตก · ไม่ assert header/เนื้อไฟล์ | กลาง | ย้ายไป `scripts/audit/` · เทียบค่าตรงตัว (status+error) ทุกข้อ · fixture แยก: รถ 1 คันเต็ม → `409 not_available` / รถ 2 คันยืนยันซ้ำคันเดิม → `409 asset_reserved` แล้วลูกค้ายกเลิก → `cancelled` · ผลรายหน้า · media มี filter (200) + ไม่มี filter (`400 invalid_input`) · ไฟล์: bytes ตรงกัน, `content-type`, `nosniff`, `private, no-store` · ตก/exception = exit 1 · `AUDIT_MUTATE` คาดผิดโดยตั้งใจ (ต้องตกข้อเดียวคือข้อนั้น) · แก้ fixture บิล (บิลรวมต่อลูกค้า ไม่ใช่ต่อสัญญา) โดยไม่ลดสัญญา | `harness-v2-run.txt`: self-test 8/8 · flow 61/61 · media 15/15 · ปฏิเสธ URL สาธารณะ/พอร์ตอื่น/IP อื่น 3/3 |
+| F5 (พบเองระหว่างแก้) | **หลักฐาน live รอบแรกยิงผิดระบบ**: Next ฝัง `API_ORIGIN` ตอน build ไม่ใช่ตอน start → proxy ไป `:4100` = API dev ของ checkout หลัก | สูง (กระบวนการ) | harness ต้องผ่าน `guardWiring` ก่อนเขียน (GET อ่านอย่างเดียวแล้วต้องเห็น key rate limit ใน Valkey ของ moto-audit) + หลังสมัครร้านต้องเจอ slug ในฐานข้อมูล moto-audit · build web ใหม่ด้วย `API_ORIGIN=http://127.0.0.1:4191` | RED: `harness-v2-red-miswired-proxy.log` (หยุดก่อนเขียน exit 1) · ผลข้างเคียงดูข้อ 7.8 |
 | T1 | `OWNER_TOTP_REQUIRED=false` (ใช้อยู่บนเครื่องทดลอง) ไม่มีเทสต์เลย | กลาง | เพิ่ม `apps/api/test/owner-totp-override.e2e.test.ts` (เทสต์อธิบายพฤติกรรม ไม่ได้แก้โค้ด) | 3/3 ผ่าน |
 
 ผลของ `OWNER_TOTP_REQUIRED=false` ที่ล็อกด้วยเทสต์แล้ว: เจ้าของที่**ยังไม่เปิด 2 ชั้น** เข้าจากเครื่องใหม่ได้ด้วยรหัสผ่านอย่างเดียว (ใครได้รหัสผ่านไปก็เข้าได้) และบันทึก `device.owner_self_approved` เป็นรายการเสี่ยง · งานสำคัญ (เชิญพนักงาน ฯลฯ) ยังต้องเปิด 2 ชั้น · เปิด 2 ชั้นแล้วเครื่องใหม่ต้องใส่รหัส 6 หลักเหมือนเดิม · ค่าเริ่มต้นในโค้ดยังเป็น `true` · ไม่เกี่ยวกับ Friday
@@ -28,7 +33,7 @@
 ## 3. รายการ route ทั้งหมด
 
 ### API (118 decorator · `apps/api/src`)
-สถานะ: **E** = ผ่านการใช้งานจริงในงานนี้ (live flow) · **T** = มี e2e/DB test ผ่าน · **N** = ไม่มีหน้าเว็บเรียก
+สถานะ: **E** = ผ่าน harness v2 (`scripts/audit/*`, ระบบ audit ในเครื่อง) · **T** = มี e2e/DB test ผ่าน · **N** = ไม่มีหน้าเว็บเรียก
 
 | กลุ่ม | route | สถานะ |
 |---|---|---|
@@ -80,27 +85,40 @@
 
 | เรื่อง | ผล | วิธี |
 |---|---|---|
-| CSRF | ผ่าน | middleware `jsonOnly` (`app.module.ts`): POST ไม่มี body ต้องมี `x-requested-with` → 403 (E) · body ที่ไม่ใช่ JSON → 415 (E) · multipart ต้องมี header → 403 (E) · cookie `SameSite=Lax; HttpOnly; Secure` (production) |
-| แยกข้อมูลข้ามร้าน | ผ่าน | RLS tests (`packages/db/test/rls.test.ts` 17 ข้อ) + E: ลูกค้า/เอกสารร้านอื่น 404 |
+| CSRF | ผ่าน | middleware `jsonOnly` (`app.module.ts`): POST ไม่มี body ไม่มี `x-requested-with` → `403 csrf_header_required` · body ไม่ใช่ JSON → `415 json_required` และค่าไม่เปลี่ยน · multipart ไม่มี header → `403` (E) · cookie `SameSite=Lax; HttpOnly; Secure` (production) |
+| แยกข้อมูลข้ามร้าน | ผ่าน | RLS tests (`packages/db/test/rls.test.ts` 17 ข้อ) + E: ลูกค้า/เอกสารร้านอื่น `404 not_found` · ผูกไฟล์กับลูกค้าร้านอื่น `404 not_found` |
 | สิทธิ์ตามบทบาท | ผ่าน (T) | พนักงานเปิดหน้าจอง/ดู audit/เชิญ ไม่ได้ |
-| อัปโหลด | ผ่าน | ตรวจ magic bytes (SVG ปลอมเป็น PNG → 415 E) · จำกัด 15 MB/1 ไฟล์ · key สร้างฝั่งเซิร์ฟเวอร์ |
+| อัปโหลด/อ่านไฟล์ | ผ่าน (E) | magic bytes (SVG ปลอมเป็น PNG → `415 image_only`) · อ่านคืนได้ไบต์ตรงกัน + `content-type: image/png` + `nosniff` + `private, no-store` · ไม่เข้าระบบ 401 · จำกัด 15 MB/1 ไฟล์ · key สร้างฝั่งเซิร์ฟเวอร์ |
 | rate limit | มี (T) | login/signup(5/ชม./IP)/หน้าจองสาธารณะ/QR · `trust proxy 1` ถูกต้องเมื่ออยู่หลัง Caddy ชั้นเดียว |
 | secret | ไม่พบใน source · production ต้องมี `TOTP_ENC_KEY` (ไม่มี = API ไม่ขึ้น) | ไม่ได้อ่าน `.env` ของเครื่องจริง |
 | Caddy header | CSP/HSTS/nosniff/frame-ancestors none ตั้งใน `moto.caddy` | ตรวจจากไฟล์เท่านั้น |
 
-## 6. หลักฐาน (รันจริงในงานนี้)
+## 6. หลักฐาน (source สุดท้ายของ branch นี้ · `docs/evidence/`)
 
 | ชุด | คำสั่ง | ผล |
 |---|---|---|
-| typecheck | `pnpm typecheck` | ผ่านทั้ง 4 package (`typecheck.log`) |
-| test ก่อนแก้ | `pnpm test` | web 18 · core 18 · db 56 · api 153 — ผ่านทั้งหมด 0 skip (`test-baseline.summary.txt`) |
-| test หลังแก้ | `pnpm test` | web 18 · core 18 · db 56 · api 156 — ผ่านทั้งหมด 0 skip (`test-final.summary.txt`) |
-| build | `pnpm --filter @rental/api build` · `pnpm --filter @rental/web build` | ผ่าน (`web-build.log`) |
-| live flow | `node docs/evidence/flow.mjs` (ผ่าน `next start` :3391 → API :4191) | 30/31 ผ่าน · ข้อที่ตก = `GET /v1/media` ไม่มี filter → 400 เป็นการเรียกผิดของสคริปต์ (API บังคับ filter ตามออกแบบ หน้าเว็บส่ง filter เสมอ) (`live-flow.log`) |
-| live media | `node docs/evidence/media.mjs` | 6/6 ผ่าน (`live-media.log`) |
-| isolation | `infra/vps/check-isolation.sh` | ก่อนแก้ FAIL → หลังแก้ ok |
+| typecheck | `pnpm typecheck` | ผ่านทั้ง 4 package (`typecheck-v2.log`) |
+| unit/DB/e2e | `pnpm test` (env ชี้ moto-audit) | web 18 · core 18 · db 56 · api 156 — ผ่านทั้งหมด 0 skip (`test-v2.summary.txt`) |
+| isolation | `node --test infra/vps/test/*.test.mjs` | 29/29 (`isolation-v2-tests.log`) · RED ของ validator เดิม (`isolation-v2-red-old-validator.log`) |
+| harness | `scripts/audit/run.sh <dir>` (web :3391 → api :4191 → moto-audit) | self-test 8/8 · flow 61/61 · media 15/15 · guard 3/3 (`harness-v2-run.txt`, `harness-v2-flow.log`, `harness-v2-media.log`) |
+| guard ผิดระบบ | `node scripts/audit/flow.mjs` กับ web ที่ build ชี้ :4100 | หยุดก่อนเขียน exit 1 (`harness-v2-red-miswired-proxy.log`) |
+| build | `pnpm --filter @rental/api build` · `API_ORIGIN=http://127.0.0.1:4191 pnpm --filter @rental/web build` | ผ่าน |
 
-ทุกคำสั่งรันหลัง `source docs/evidence/local-env.example.sh` (ฐานข้อมูล `moto-audit` เท่านั้น)
+ไม่ได้ทดสอบในเบราว์เซอร์จริง: “หน้า … 200” = ได้ HTML shell ผ่าน `next start` เท่านั้น
+
+คำสั่งรันซ้ำ (ในเครื่อง · รหัสสำหรับทดสอบเท่านั้น · `S` = โฟลเดอร์ scratch แยกของงานนี้):
+```sh
+sed -e 's/54330:5432/54391:5432/; s/63800:6379/63891:6379/; s/name: rental-dev/name: moto-audit/' infra/dev/compose.yml > $S/compose.yml
+docker compose -f $S/compose.yml up -d --wait
+export DATABASE_OWNER_URL=postgres://rental_owner:rental_owner_dev@localhost:54391/rental
+export DATABASE_APP_URL=postgres://rental_api:audit_api_pw@localhost:54391/rental RENTAL_API_DB_PASSWORD=audit_api_pw
+export VALKEY_URL=redis://localhost:63891 COOKIE_SECURE=false WEB_ORIGIN=http://localhost:3391 STORAGE_DIR=$S/storage AUDIT_SCRATCH=$S
+pnpm db:migrate && pnpm db:roles && pnpm typecheck && pnpm test
+node --test infra/vps/test/*.test.mjs
+pnpm --filter @rental/api build && (cd apps/api && API_PORT=4191 node dist/main.js &)
+(cd apps/web && API_ORIGIN=http://127.0.0.1:4191 pnpm build && npx next start --port 3391 --hostname 127.0.0.1 &)   # API_ORIGIN ต้องตั้งตอน build
+scripts/audit/run.sh $S/run
+```
 
 ## 7. ยังค้าง (ต้องทำต่อ)
 
@@ -110,4 +128,5 @@
 4. **deploy config ใหม่ขึ้น VPS** — ทำตาม `docs/readiness-deploy-handoff.md` (ผู้ดูแลเครื่องเท่านั้น) แล้วตรวจทั้งสองระบบ
 5. ตั้ง `OWNER_TOTP_REQUIRED=true` (หรือลบบรรทัด) เมื่อเลิกทดลอง/เจ้าของเปิด 2 ชั้นแล้ว
 6. outbox consumer (Marketplace) · R2 เมื่อจะมี API มากกว่า 1 ตัว
-7. review อิสระของ branch นี้
+7. delta review ของการแก้รอบนี้ · ผู้ดูแลเครื่องรัน `deploy.sh` ใหม่ (ขั้นตรวจบนเครื่องจริงยังไม่เคยรัน)
+8. **ผลข้างเคียงจากรอบแรก (F5) รอเจ้าของตัดสินใจ:** ร้านทดสอบ 5 ร้านในฐานข้อมูล dev ของ checkout หลัก (`rental-dev`): `audit-mwq6mm8z`, `ma-mwq6n1xq`, `mb-mwq6n1xq`, `ma-mwq6n5us`, `mb-mwq6n5us` (มีลูกค้า/รถ/คำขอจอง/สัญญาทดสอบ) และไฟล์ PNG 1x1 `Motocycle/apps/api/.data/uploads/org/01a1fd5a-6b9e-7244-b25b-71a8d903b71a/document/01a1fd5a-6bd9-767c-8a5b-0f83337db466.png` · ไม่ใช่ Friday ไม่ใช่ VPS · ไม่ได้ลบ เพราะงานนี้ห้ามแตะ DB ของ checkout หลักเพิ่ม

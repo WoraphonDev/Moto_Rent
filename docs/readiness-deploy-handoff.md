@@ -8,8 +8,11 @@
 | ไฟล์ | เปลี่ยน | ผลบนเครื่อง |
 |---|---|---|
 | `infra/vps/compose.yml` | network `edge` = external **`moto_edge`** (เดิม `friday_default`) + คอมเมนต์กติกา | ตรงกับ `/opt/moto/compose.override.yml` ที่ใช้อยู่ → พฤติกรรมไม่เปลี่ยน แต่ไม่พึ่ง override อีก |
-| `infra/vps/check-isolation.sh` (ใหม่) | ตรวจในเครื่องว่า compose ไม่พา service เข้า `friday_default` | รันบน Mac ก่อน deploy |
-| `infra/vps/deploy.sh` | เรียก check-isolation · หยุดถ้าไม่มี `moto_edge` หรือ `friday-caddy-1` ไม่ได้ต่อ `moto_edge` · หลัง `up` หยุดก่อน reload Caddy ถ้า container ของเราอยู่ใน `friday_default` · เลิกเช็ก `friday_default` | ไม่สร้าง/ต่อ network ให้เอง |
+| `infra/vps/isolation-validate.mjs` (ใหม่) | validator แบบเข้ม (project/service/network/alias/volume/mount/namespace) | รันบน Mac |
+| `infra/vps/remote-render.sh` (ใหม่) | ฟังก์ชัน render effective config (`-p moto` · compose.yml + override · `--no-interpolate` · ตัด `COMPOSE_*` จาก env) ใช้ร่วมกัน deploy/เทสต์ | ส่งไปรันบนเครื่องทาง ssh stdin (อ่านอย่างเดียว) |
+| `infra/vps/check-isolation.sh` | ตรวจในเครื่องด้วย render+validator ชุดเดียวกัน · `OVERRIDE=<สำเนา override>` ตรวจรวม override ได้ | รันบน Mac |
+| `infra/vps/deploy.sh` | **ลำดับใหม่:** (1) ตรวจในเครื่อง → (2) render effective config บนเครื่องจริงแบบอ่านอย่างเดียวแล้วตรวจบน Mac — ไม่ผ่าน = หยุดก่อนเขียนอะไรบนเครื่อง → ส่ง image/ไฟล์ → (3) บนเครื่อง render ซ้ำ hash ต้องตรง (ก่อนและหลังเตรียม `.env`) · ต้องมี `moto_edge` + `friday-caddy-1` ต่ออยู่ · ตรึง config ที่แทนค่าแล้วที่ `/opt/moto/.deploy/compose.<TAG>.<เวลา>.yml` (0400 ในโฟลเดอร์ 0700 · มี secret · ไม่พิมพ์) · ทุกคำสั่ง compose ใช้ไฟล์นี้ + `-p moto` → network จริงของทุก container ต้องตรงพอดี → (4) ค่อยเขียน `/opt/friday/sites/moto.caddy` + reload Caddy | ไม่สร้าง/ต่อ network ให้เอง · เพิ่มไฟล์ใหม่บนเครื่องแค่ `.deploy/*` |
+| `scripts/audit/*` (ใหม่) | harness ตรวจในเครื่อง · ปฏิเสธ URL ที่ไม่ใช่ loopback :3391/:4191 | **ห้ามใช้กับเครื่องจริง** (ออกแบบให้ใช้ไม่ได้) |
 | `infra/vps/README.md` | แก้ข้อความ network | – |
 | `apps/api/test/owner-totp-override.e2e.test.ts` (ใหม่) | เทสต์อย่างเดียว | image ของ API **ไม่เปลี่ยน** (TAG คิดจาก `apps/` จึงเปลี่ยน → deploy.sh จะ build ใหม่ แต่โค้ดที่รันเหมือนเดิม) |
 
@@ -39,12 +42,21 @@ ssh -i ~/.ssh/friday_vps root@45.141.26.85 '/opt/moto/backup.sh && ls -lt /opt/m
   grep "^TAG=" /opt/moto/.env'   # จด TAG เดิมไว้ใช้ rollback (ไม่แสดงค่าอื่นใน .env)
 ```
 
-deploy (บน Mac จาก worktree ที่ commit แล้ว):
+ตรวจก่อน deploy (บน Mac · อ่านอย่างเดียวบนเครื่อง · ไม่มี secret ออกจอเพราะ `--no-interpolate`):
 ```sh
-infra/vps/check-isolation.sh
+node --test infra/vps/test/*.test.mjs               # 29/29
+scp -i ~/.ssh/friday_vps root@45.141.26.85:/opt/moto/compose.override.yml "$S/host-override.yml"   # ไฟล์นี้ไม่ควรมี secret · ตรวจด้วยตาก่อน
+OVERRIDE="$S/host-override.yml" infra/vps/check-isolation.sh
+```
+ถ้า override ของเครื่องมีอะไรนอกจาก `networks.edge` (moto_edge) และ `services.api.environment` → validator จะไม่ผ่าน = **หยุด** แล้วแจ้งกลับ (อย่าแก้ validator ให้ผ่าน)
+
+deploy (บน Mac จาก worktree ที่ commit แล้ว · ขั้น 2 ของ deploy.sh ตรวจ effective config บนเครื่องซ้ำเองก่อนเขียน):
+```sh
 infra/vps/deploy.sh
 ```
-- ไม่ใช้ `-f` เอง (ให้ compose โหลด `compose.override.yml` อัตโนมัติ) · `scp` เขียนทับเฉพาะ `compose.yml`/`postgres-init.sh`/`backup.sh`/`set-r2.sh` — **override ทั้งสองไฟล์ยังอยู่**
+- ไม่ใช้ `-f` เอง · `scp` เขียนทับเฉพาะ `compose.yml`/`postgres-init.sh`/`backup.sh`/`set-r2.sh` — **override ทั้งสองไฟล์ยังอยู่** และถูกรวมใน config ที่ตรวจ/ตรึง
+- `backup.sh`/`set-r2.sh` ยังใช้ `docker compose` แบบปกติใน `/opt/moto` (compose.yml + override = ชุดเดียวกับที่ตรวจ)
+- ถ้าหยุดที่ขั้น 2: ยังไม่มีอะไรถูกเขียนบนเครื่อง · ถ้าหยุดที่ขั้น 3 ก่อน “ตรึง config”: มีแค่ image/ไฟล์ใน `/opt/moto` ถูกวาง ยังไม่ได้ migrate/สร้าง container · ถ้าหยุดที่การตรวจ network หลัง up: ยังไม่ได้แตะ Caddy
 
 ตรวจหลัง deploy:
 ```sh
@@ -56,16 +68,20 @@ for i in 1 2 3 4 5 6; do curl -s -o /dev/null -w "%{http_code} " https://rent.45
 ```
 
 ## Rollback (Motocycle เท่านั้น)
+**อย่าคืน `compose.yml` เดิม** (ตัวเดิมชี้ `friday_default` ปลอดภัยได้เพราะ override อย่างเดียว) · โครงสร้างใหม่ให้ผลเหมือนเดิมเมื่อรวม override จึงย้อนแค่ image (TAG):
 ```sh
 ssh -i ~/.ssh/friday_vps root@45.141.26.85 '
-  cd /opt/moto
-  cp compose.yml.bak-<เวลา> compose.yml
+  set -e; cd /opt/moto
   sed -i "s/^TAG=.*/TAG=<TAG เดิม>/" .env
-  docker compose up -d --remove-orphans api web
-  cp backups/moto.caddy.bak-<เวลา> /opt/friday/sites/moto.caddy
-  docker exec friday-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile'
+  docker compose -p moto config --no-interpolate --format json > /dev/null   # ต้องไม่ error
+  docker compose -p moto up -d api web
+  for c in moto-api-1 moto-web-1; do docker inspect -f "{{range \$k,\$v := .NetworkSettings.Networks}}{{\$k}} {{end}}" $c; done'   # ต้องไม่มี friday_default
 ```
-ไม่มี migration ในรอบนี้ จึงไม่ต้องกู้ฐานข้อมูล · ห้าม `down -v`
+ถ้าต้องคืน site ของ Caddy ด้วย (ไฟล์นี้รอบนี้ไม่เปลี่ยน ปกติไม่ต้อง) — ประสานกับ Friday ก่อน:
+```sh
+ssh -i ~/.ssh/friday_vps root@45.141.26.85 'cp /opt/moto/backups/moto.caddy.bak-<เวลา> /opt/friday/sites/moto.caddy && docker exec friday-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile'
+```
+ไม่มี migration ในรอบนี้ จึงไม่ต้องกู้ฐานข้อมูล · ห้าม `down -v` · ไฟล์ใน `/opt/moto/.deploy/` มี secret (แทนค่าแล้ว) ลบได้เมื่อไม่ใช้ (`rm /opt/moto/.deploy/compose.*.yml`) ห้ามคัดลอกออกนอกเครื่อง
 
 ## หลัง deploy (ฝั่งร้าน ไม่ใช่งานเครื่อง)
 - เปิดหน้าจองของ `zo-test`: เจ้าของเข้าระบบ → ตั้งค่า → ร้าน → เปิด “หน้าจองออนไลน์” แล้ว `/api/v1/public/shops/zo-test` จะได้ 200
