@@ -2,7 +2,8 @@
 
 - ระบบอยู่ที่ `/opt/moto` (docker compose project `moto`) · ไม่ยุ่งกับ container ของ Friday
 - HTTPS ผ่าน Caddy ของ Friday: site ของเราอยู่ที่ `/opt/friday/sites/moto.caddy` (Friday import ไว้ · PR Friday_Manage#276)
-- web/api เข้า network `friday_default` ด้วยชื่อ `moto-web` / `moto-api` · Postgres/Valkey อยู่ใน network ภายในเท่านั้น
+- web/api อยู่ใน network `moto_edge` (ของเราเอง) ด้วยชื่อ `moto-web` / `moto-api` · **ห้ามเข้า `friday_default`** · Postgres/Valkey อยู่ใน network ภายในเท่านั้น
+- `friday-caddy-1` เป็นตัวเดียวที่อยู่ทั้งสอง network · ตรวจก่อน deploy: `infra/vps/check-isolation.sh` · รายละเอียด: `docs/readiness-deploy-handoff.md`
 - จำกัดหน่วยความจำทุก service (เครื่อง 2 GB ใช้ร่วมกับ Friday)
 
 ## ยังไม่มี R2 (ช่วงทดลอง)

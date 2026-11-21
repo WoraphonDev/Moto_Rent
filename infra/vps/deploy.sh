@@ -15,6 +15,9 @@ FRIDAY_DIR=/opt/friday
 TAG="$(git rev-parse HEAD:apps HEAD:packages HEAD:infra/docker HEAD:pnpm-lock.yaml | shasum | cut -c1-10)"
 SSH=(ssh -i "$VPS_KEY" -o IdentitiesOnly=yes -o BatchMode=yes "$VPS_HOST")
 
+# ตรวจในเครื่องก่อน: compose ต้องไม่พา web/api เข้า friday_default
+infra/vps/check-isolation.sh
+
 if [ -n "$(git status --porcelain)" ]; then
   echo "มีไฟล์ที่ยังไม่ commit · deploy เฉพาะโค้ดที่ commit แล้ว (TAG=$TAG)" >&2
   exit 1
@@ -60,7 +63,13 @@ else
   echo "ALLOW_LOCAL_STORAGE=true" >> .env
   echo "คำเตือน: ยังไม่ได้ตั้ง R2 · เก็บรูปบนดิสก์ของ VPS ชั่วคราว (ssh -t <vps> $APP_DIR/set-r2.sh เมื่อพร้อม)" >&2
 fi
-docker network inspect friday_default >/dev/null
+# การแยกจาก Friday (ห้ามข้าม): moto_edge ต้องมีอยู่แล้ว และ Caddy ของ Friday ต้องต่อไว้แล้ว
+# (สร้าง/ต่อ network เป็นงานของผู้ดูแลเครื่อง ไม่ทำอัตโนมัติ · ดู docs/readiness-deploy-handoff.md)
+docker network inspect moto_edge >/dev/null || { echo "ไม่มี network moto_edge · หยุด" >&2; exit 1; }
+docker inspect -f '{{json .NetworkSettings.Networks}}' friday-caddy-1 | grep -q '"moto_edge"' \
+  || { echo "friday-caddy-1 ยังไม่ได้ต่อ moto_edge · หยุด" >&2; exit 1; }
+# override ของเครื่อง (/opt/moto/compose.override.yml) ต้องอยู่ต่อ · compose โหลดให้เองเมื่อไม่ใช้ -f
+[ -f compose.override.yml ] || echo "คำเตือน: ไม่พบ $APP_DIR/compose.override.yml (compose.yml ใช้ moto_edge อยู่แล้ว)" >&2
 docker compose up -d postgres valkey
 # -T และ </dev/null: สคริปต์นี้มาทาง stdin ของ ssh · compose run ที่อ่าน stdin จะกินคำสั่งที่เหลือทั้งหมด
 docker compose run -T --rm migrate </dev/null
@@ -77,6 +86,13 @@ for i in $(seq 1 40); do
   sleep 3
 done
 docker compose ps
+# ยืนยันหลัง deploy: container ของเราต้องไม่อยู่ใน friday_default
+for c in moto-api-1 moto-web-1 moto-postgres-1 moto-valkey-1; do
+  if docker inspect -f '{{json .NetworkSettings.Networks}}' "$c" | grep -q '"friday_default"'; then
+    echo "$c อยู่ใน friday_default · ผิดกติกาการแยกระบบ · หยุดก่อน reload Caddy" >&2
+    exit 1
+  fi
+done
 [ -z "${bad:-}" ] || { echo "service ยังไม่ healthy: $bad" >&2; exit 1; }
 # Caddy ของ Friday โหลด site ของเราใหม่ (ไม่ตัดการเชื่อมต่อของ Friday)
 docker exec friday-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile

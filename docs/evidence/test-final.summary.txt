@@ -1,0 +1,34 @@
+ ✓ test/safe-next.test.ts (9 tests) 5ms
+ ✓ test/parse-scan.test.ts (3 tests) 2ms
+ ✓ test/messages.test.ts (6 tests) 14ms
+ Test Files  3 passed (3)
+      Tests  18 passed (18)
+   Duration  955ms (transform 208ms, setup 0ms, collect 342ms, tests 21ms, environment 1.58s, prepare 205ms)
+ ✓ test/availability.test.ts (8 tests) 2ms
+ ✓ test/pricing.test.ts (10 tests) 2ms
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+   Duration  292ms (transform 47ms, setup 0ms, collect 74ms, tests 5ms, environment 0ms, prepare 79ms)
+ ✓ test/fixes.test.ts (6 tests) 127ms
+ ✓ test/rls.test.ts (17 tests) 157ms
+ ✓ test/photos-qr.test.ts (10 tests) 164ms
+ ✓ test/rental.test.ts (12 tests) 196ms
+ ✓ test/p3.test.ts (11 tests) 205ms
+ Test Files  5 passed (5)
+      Tests  56 passed (56)
+   Duration  877ms (transform 175ms, setup 0ms, collect 2.02s, tests 849ms, environment 0ms, prepare 307ms)
+ ✓ test/photos-qr.e2e.test.ts (21 tests) 1562ms
+ ✓ test/p2.e2e.test.ts (16 tests) 1184ms
+ ✓ test/owner-totp-override.e2e.test.ts (3 tests) 688ms
+ ✓ test/p3.e2e.test.ts (18 tests) 971ms
+ ✓ test/rental.e2e.test.ts (27 tests) 959ms
+ ✓ test/fixes-logic.e2e.test.ts (11 tests) 951ms
+ ✓ test/fixes-2fa.e2e.test.ts (7 tests) 771ms
+ ✓ test/p1.e2e.test.ts (15 tests) 762ms
+ ✓ test/fixes-auth.e2e.test.ts (3 tests) 705ms
+ ✓ test/fixes-public.e2e.test.ts (13 tests) 686ms
+ ✓ test/auth.e2e.test.ts (20 tests) 497ms
+ ✓ test/storage.test.ts (2 tests) 4ms
+ Test Files  12 passed (12)
+      Tests  156 passed (156)
+   Duration  13.82s (transform 259ms, setup 0ms, collect 2.20s, tests 9.74s, environment 1ms, prepare 357ms)

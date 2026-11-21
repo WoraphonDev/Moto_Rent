@@ -1,8 +1,10 @@
 # ช่วงทดลอง: ระบบร้านเช่าบน VPS เครื่องเดียวกับ Friday (RAM 2 GB) · project แยก (moto) ไม่ยุ่งกับ container ของ Friday
-# สำคัญ: api อยู่ทั้ง network ของเราและของ Friday · ชื่อ postgres/valkey ซ้ำกับของ Friday
-#   จึงต้องเรียกด้วย alias ที่ไม่ซ้ำเสมอ (moto-postgres / moto-valkey) ไม่งั้นจะไปต่อของ Friday
-# HTTPS: ใช้ Caddy ของ Friday ที่ถือพอร์ต 80/443 อยู่แล้ว · Caddy เห็น web/api ของเราผ่าน network friday_default
-#   (alias moto-web / moto-api กันชื่อชนกับ web/api ของ Friday) · Postgres/Valkey อยู่ใน network ภายในของเราเท่านั้น
+# การแยกระบบ (Zo อนุมัติ 2026-11-21 · ดู docs/readiness-deploy-handoff.md):
+#   - web/api อยู่ใน network moto_edge (สร้างแยก external) · ห้ามเข้า friday_default เด็ดขาด
+#     (alias ไม่ซ้ำอย่างเดียวไม่พอ: compose ยังใส่ชื่อ service web/api ให้ด้วย → Friday เคยวิ่งมาหาเราแล้วได้ 404)
+#   - Postgres/Valkey อยู่ใน network ภายในเท่านั้น · เรียกด้วย alias moto-postgres / moto-valkey
+#   - HTTPS: Caddy ของ Friday (friday-caddy-1) เป็นตัวเดียวที่อยู่ทั้ง friday_default และ moto_edge
+#   - ตรวจก่อน deploy: infra/vps/check-isolation.sh
 # ย้ายไปเครื่องของตัวเองทีหลัง: ใช้ infra/prod/compose.yml (มี Caddy + load balancer ของตัวเอง)
 name: moto
 
@@ -108,10 +110,11 @@ services:
 
 networks:
   internal: {}
-  # network ของ Friday (Caddy อยู่ในนี้) · สร้างโดย project friday
+  # network ขาเข้าของเราเอง · Caddy ของ Friday ต่อเข้ามา (ไม่ใช่ network ของ Friday)
+  # สร้างครั้งเดียวบนเครื่อง: docker network create moto_edge
   edge:
     external: true
-    name: friday_default
+    name: moto_edge
 
 volumes:
   pgdata:
