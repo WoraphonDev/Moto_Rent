@@ -8,7 +8,8 @@ const patch = vi.fn();
 const post = vi.fn();
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => params, useRouter: () => ({ replace }) }));
-vi.mock('@/components/shell', () => ({ useMe: () => ({ me: { role: 'staff' } }) }));
+let role = 'staff';
+vi.mock('@/components/shell', () => ({ useMe: () => ({ me: { role } }) }));
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), patch: (...a: unknown[]) => patch(...a), post: (...a: unknown[]) => post(...a) } }));
 
 const { default: MaintenancePage } = await import('../src/app/(app)/maintenance/page');
@@ -33,6 +34,9 @@ beforeEach(() => {
   params = new URLSearchParams('');
   replace.mockReset();
   get.mockReset();
+  patch.mockReset();
+  post.mockReset();
+  role = 'staff';
 });
 afterEach(cleanup);
 
@@ -92,5 +96,93 @@ describe('F06 ?asset=<id> จากหน้ารถ', () => {
     await act(async () => screen.getByRole('button', { name: 'ปิดข้อความ' }).click());
     expect(screen.queryByRole('status')).toBeNull();
     expect(select().value).toBe('a1');
+  });
+});
+
+describe('review P2-1: สถานะเช่าต้อง refresh และไม่ค้าง', () => {
+  const card = (code: string) => screen.getByText(code, { selector: 'span' }).closest('article')!;
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((a, b) => ((resolve = a), (reject = b)));
+    return { promise, resolve, reject };
+  }
+
+  it('หลัง action (run) โหลดสถานะเช่าใหม่: ว่าง → เช่าอยู่ · ระหว่างรอไม่แสดง “ว่าง” ค้าง', async () => {
+    role = 'owner';
+    let fleetCall = 0;
+    const second = deferred<{ data: unknown }>();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/v1/maintenance/due') return { data: { today: '2026-11-21', assets: [due('a1', 'QA-01')] } };
+      if (url === '/v1/maintenance') return { data: [] };
+      fleetCall++;
+      return fleetCall === 1 ? { data: [{ id: 'a1', state: 'available' }] } : second.promise;
+    });
+    patch.mockResolvedValue({ data: {} });
+    render(<MaintenancePage />);
+    await waitFor(() => expect(card('QA-01').textContent).toContain('· ว่าง'));
+    await act(async () => screen.getByRole('button', { name: 'ส่งซ่อม' }).click());
+    await waitFor(() => expect(fleetCall).toBe(2));
+    expect(card('QA-01').textContent).not.toContain('ว่าง');
+    await act(async () => second.resolve({ data: [{ id: 'a1', state: 'rented' }] }));
+    await waitFor(() => expect(card('QA-01').textContent).toContain('เช่าอยู่ ยังไม่คืน'));
+  });
+
+  it('refresh สถานะเช่าล้มเหลว → ไม่แสดงสถานะเก่า', async () => {
+    role = 'owner';
+    let fleetCall = 0;
+    get.mockImplementation(async (url: string) => {
+      if (url === '/v1/maintenance/due') return { data: { today: '2026-11-21', assets: [due('a1', 'QA-01')] } };
+      if (url === '/v1/maintenance') return { data: [] };
+      fleetCall++;
+      if (fleetCall === 1) return { data: [{ id: 'a1', state: 'available' }] };
+      throw new Error('down');
+    });
+    patch.mockResolvedValue({ data: {} });
+    render(<MaintenancePage />);
+    await waitFor(() => expect(card('QA-01').textContent).toContain('· ว่าง'));
+    await act(async () => screen.getByRole('button', { name: 'ส่งซ่อม' }).click());
+    await waitFor(() => expect(fleetCall).toBe(2));
+    await waitFor(() => expect(card('QA-01').textContent).not.toMatch(/ว่าง|เช่าอยู่/));
+  });
+
+  it('คำตอบเก่ามาทีหลังคำตอบใหม่ → ไม่ทับ', async () => {
+    role = 'owner';
+    const calls: Array<ReturnType<typeof deferred<{ data: unknown }>>> = [];
+    get.mockImplementation(async (url: string) => {
+      if (url === '/v1/maintenance/due') return { data: { today: '2026-11-21', assets: [due('a1', 'QA-01')] } };
+      if (url === '/v1/maintenance') return { data: [] };
+      const d = deferred<{ data: unknown }>();
+      calls.push(d);
+      return d.promise;
+    });
+    patch.mockResolvedValue({ data: {} });
+    render(<MaintenancePage />);
+    await screen.findByText('QA-01', { selector: 'span' });
+    await act(async () => screen.getByRole('button', { name: 'ส่งซ่อม' }).click());
+    await waitFor(() => expect(calls.length).toBe(2));
+    await act(async () => calls[1]!.resolve({ data: [{ id: 'a1', state: 'rented' }] }));
+    await act(async () => calls[0]!.resolve({ data: [{ id: 'a1', state: 'available' }] }));
+    expect(card('QA-01').textContent).toContain('เช่าอยู่ ยังไม่คืน');
+    expect(card('QA-01').textContent).not.toContain('· ว่าง');
+  });
+});
+
+describe('review P2-2: ?asset เปลี่ยนจากคันที่ถูกต้อง → id ไม่รู้จัก', () => {
+  it('a1 → zzz ล้างรถที่เลือก + เตือน · ไม่ POST/PATCH · แล้ว a2 กลับมาใช้ได้', async () => {
+    params = new URLSearchParams('asset=a1');
+    setup([]);
+    const { rerender } = render(<MaintenancePage />);
+    await waitFor(() => expect(select().value).toBe('a1'));
+    params = new URLSearchParams('asset=zzz');
+    rerender(<MaintenancePage />);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('ไม่พบรถจากลิงก์'));
+    expect(select().value).toBe('');
+    expect(post).not.toHaveBeenCalled();
+    expect(patch).not.toHaveBeenCalled();
+    params = new URLSearchParams('asset=a2');
+    rerender(<MaintenancePage />);
+    await waitFor(() => expect(select().value).toBe('a2'));
+    expect(screen.getByRole('status').textContent).toContain('QA-02');
   });
 });

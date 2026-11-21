@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMe } from '@/components/shell';
 import { Segmented, Skeleton, useShowMore } from '@/components/motion';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
@@ -66,9 +66,27 @@ function MaintenancePage() {
   const [formAsset, setFormAsset] = useState<string>('');
   const [historyAsset, setHistoryAsset] = useState<string>('');
   const [notice, setNotice] = useState<NoticeT>(null);
-  // สถานะเช่าจริงจากหน้ารถ · โหลดไม่ได้ = ไม่บอกว่าว่าง (ไม่เดา)
-  const fleet = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data));
-  const rentState = useMemo(() => new Map((fleet.data ?? []).map((a) => [a.id, a.state])), [fleet.data]);
+  // สถานะเช่าจริงจากหน้ารถ · ระหว่างโหลด/โหลดไม่ได้ = ไม่แสดง (ไม่เดา ไม่ค้างของเก่า)
+  // เลขรุ่นคำขอ: คำตอบเก่าที่มาทีหลังจะไม่ทับคำตอบใหม่
+  const [fleetData, setFleetData] = useState<Asset[] | null>(null);
+  const fleetGen = useRef(0);
+  const reloadFleet = useCallback(async () => {
+    const gen = ++fleetGen.current;
+    setFleetData(null);
+    try {
+      const { data } = await api.get<Asset[]>('/v1/assets');
+      if (gen === fleetGen.current) setFleetData(data);
+    } catch {
+      if (gen === fleetGen.current) setFleetData(null);
+    }
+  }, []);
+  useEffect(() => {
+    void reloadFleet();
+    return () => {
+      fleetGen.current++;
+    };
+  }, [reloadFleet]);
+  const rentState = useMemo(() => new Map((fleetData ?? []).map((a) => [a.id, a.state])), [fleetData]);
   // F06 · ลิงก์ “ส่งซ่อม” จากหน้ารถ (?asset=<id>) → เลือกรถในฟอร์มให้ · ไม่บันทึก/ไม่ส่งซ่อมเอง
   const [linkNote, setLinkNote] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
   const linkAsset = params.get('asset');
@@ -80,6 +98,7 @@ function MaintenancePage() {
       setFormAsset(a.id);
       setLinkNote({ kind: 'ok', text: `เลือก ${a.code} จากหน้ารถให้แล้วในฟอร์มบันทึกงานซ่อม · ยังไม่ได้บันทึกหรือเปลี่ยนสถานะเป็นส่งซ่อม · ประวัติด้านล่างยังแสดงทุกคัน` });
     } else {
+      setFormAsset('');
       setLinkNote({ kind: 'warn', text: 'ไม่พบรถจากลิงก์ (อาจถูกลบ ปลดระวาง หรือไม่ใช่ของร้านนี้) · เลือกรถเองในฟอร์ม' });
     }
     router.replace('/maintenance', { scroll: false });
@@ -95,7 +114,7 @@ function MaintenancePage() {
     try {
       await action();
       setNotice({ kind: 'ok', text: ok });
-      await Promise.all([due.reload(), records.reload()]);
+      await Promise.all([due.reload(), records.reload(), reloadFleet()]);
     } catch (e) {
       setNotice({ kind: 'danger', text: messageFor(e) });
     }
