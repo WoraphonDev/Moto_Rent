@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AssetCard } from '@/components/asset-card';
@@ -236,7 +237,18 @@ export default function CheckoutPage() {
                     ))}
                   </div>
                 )}
-                {assets.data && filtered.length === 0 && <Empty>{available.length === 0 ? 'ไม่มีรถที่ว่างตอนนี้' : 'ไม่พบรถที่ค้นหา'}</Empty>}
+                {assets.data && filtered.length === 0 && (
+                  <Empty>
+                    {available.length === 0 ? (
+                      <>
+                        ไม่มีรถที่ว่างตอนนี้ · รถที่เหลือเช่าอยู่หรือส่งซ่อม{' '}
+                        <Link href="/rentals">ดูสัญญาที่เช่าอยู่และเวลาคืน →</Link>
+                      </>
+                    ) : (
+                      'ไม่พบรถที่ค้นหา'
+                    )}
+                  </Empty>
+                )}
                 <div className={`${styles.cards} motion-list`}>
                   {filtered.map((a) => (
                     <AssetCard
@@ -376,9 +388,14 @@ export default function CheckoutPage() {
               <span className={paymentMode === 'pay_now' ? 'badge badge-info' : 'badge badge-warn'} style={{ alignSelf: 'flex-start' }}>
                 {paymentMode === 'pay_now' ? 'จ่ายเลย' : 'จ่ายตอนเช็คเอาท์'}
               </span>
-              <button className={`btn btn-primary btn-block ${styles.desktopSubmit}`} disabled={!ready}>
+              <button className={`btn btn-primary btn-block ${styles.desktopSubmit}`} disabled={!ready} aria-describedby={!ready && !busy ? 'checkout-why' : undefined}>
                 {busy ? 'กำลังบันทึก…' : 'ยืนยันปล่อยเช่า'}
               </button>
+              {!ready && !busy && (
+                <span id="checkout-why" className="muted" role="status" style={{ fontSize: 13 }}>
+                  {!customer ? 'ยังยืนยันไม่ได้: เลือกลูกค้าก่อน' : customer.doNotRent ? 'ยังยืนยันไม่ได้: ลูกค้านี้ถูกระงับการเช่า' : 'ยังยืนยันไม่ได้: เลือกรถหรืออุปกรณ์อย่างน้อย 1 รายการ'}
+                </span>
+              )}
               <span className="muted" style={{ fontSize: 12 }}>
                 ของที่เลือกมีรูปเล็กให้ตรวจถูกคันก่อนยืนยัน
               </span>
