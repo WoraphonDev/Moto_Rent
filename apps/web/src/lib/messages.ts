@@ -94,11 +94,13 @@ export function passwordChecks(
   identity: Array<string | null | undefined>,
   identityLabel = 'ไม่มีชื่อผู้ใช้หรือเบอร์โทรอยู่ในรหัส',
 ) {
-  const p = password.toLowerCase();
-  // กฎเดียวกับ passwordProblems ฝั่ง API · แต่ค่าที่ตัดแล้วว่าง (เช่น ชื่อย่อร้านพิมพ์ไทย) ไม่นับ ไม่งั้น includes('') เป็นจริงเสมอ
+  // กฎเดียวกับ passwordProblems ใน apps/api/src/auth/password-policy.ts: ตัดเหลือ a-z0-9 ทั้งรหัสและชื่อ
+  // (ton.sairee99 มี ton.sairee) · ชื่อที่ตัดแล้วสั้นกว่า 3 ตัวไม่นับ (รวมชื่อย่อร้านพิมพ์ไทยที่ตัดแล้วว่าง)
+  const bare = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const p = bare(password);
   const containsIdentity = identity.some((i) => {
-    const n = (i ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    return !!i && i.length >= 3 && n.length > 0 && p.includes(n);
+    const n = bare(i ?? '');
+    return n.length >= 3 && p.includes(n);
   });
   return [
     { label: 'อย่างน้อย 8 ตัว', ok: password.length >= 8 },

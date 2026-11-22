@@ -78,7 +78,7 @@ describe('หน้าสมัครร้าน', () => {
 
   it('รหัสมีชื่อผู้ใช้อยู่ → ปุ่มกดไม่ได้ และบอกว่าข้อไหนไม่ผ่าน', () => {
     render(<SignupPage />);
-    fill({ password: 'tonsairee99' });
+    fill({ password: 'ton.sairee99' });
     expect(createBtn().disabled).toBe(true);
     const item = screen.getByText(/ไม่มีชื่อผู้ใช้ เบอร์โทร หรือชื่อย่อร้านอยู่ในรหัส/).closest('li')!;
     expect(item.getAttribute('data-ok')).toBe('false');

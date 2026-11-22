@@ -28,6 +28,13 @@ describe('passwordChecks', () => {
   it('สองช่องไม่ตรงกัน', () => {
     expect(passwordChecks('Sunrise-island-7', 'Sunrise-island-8', []).at(-1)!.ok).toBe(false);
   });
+  it('ชื่อผู้ใช้มีจุด และรหัสมีชื่อนั้นแบบมีจุดหรือตัวคั่นอื่น → จับได้ (ตรงกับ API)', () => {
+    expect(passwordChecks('ton.sairee99', 'ton.sairee99', ['ton.sairee'])[1]!.ok).toBe(false);
+    expect(passwordChecks('Ton_Sairee!26', 'Ton_Sairee!26', ['ton.sairee'])[1]!.ok).toBe(false);
+  });
+  it('ชื่อที่ตัดแล้วสั้นกว่า 3 ตัวไม่นับ', () => {
+    expect(passwordChecks('abcdefgh-1', 'abcdefgh-1', ['a.b'])[1]!.ok).toBe(true);
+  });
   it('ค่าที่ไม่มี a-z0-9 เลย (เช่น ชื่อย่อร้านพิมพ์ไทย) ไม่ทำให้ข้อชื่อในรหัสล้มเสมอ', () => {
     expect(passwordChecks('Sunrise-island-7', 'Sunrise-island-7', ['ร้านเรา'])[1]!.ok).toBe(true);
   });
