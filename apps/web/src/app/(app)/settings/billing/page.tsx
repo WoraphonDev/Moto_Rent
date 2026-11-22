@@ -62,7 +62,7 @@ export default function BillingPage() {
           />
         }
       />
-      <span className="badge badge-info" style={{ alignSelf: 'flex-start' }}>
+      <span className={`badge badge-info ${styles.note}`}>
         ไม่มีค่ารายเดือน · คันละ {baht(u.feePerRelease)} เมื่อปล่อยรถออกจริง · เดือนไหนไม่มีการเช่า ไม่มีบิล
       </span>
 

@@ -3,6 +3,12 @@
   flex-direction: column;
   gap: 16px;
 }
+/* ป้ายเงื่อนไขค่าบริการ: จอกว้างอยู่บรรทัดเดียว (mock AllNewWBilling) · จอแคบตัดบรรทัดในจอ ไม่ดันหน้าให้เลื่อนข้าง (mock AllNewMBilling) */
+.note {
+  align-self: flex-start;
+  max-width: 100%;
+  white-space: normal;
+}
 .kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
