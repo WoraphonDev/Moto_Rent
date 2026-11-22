@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AssetCard } from '@/components/asset-card';
@@ -127,6 +128,16 @@ export default function CheckoutPage() {
     (depositMethod === 'passport' && passportNo.trim().length >= 3 && passportName.trim().length > 0 && drawerSlot.trim().length > 0) ||
     (depositMethod === 'cash' && !!cashMinor && cashMinor > 0);
   const ready = !!customer && !customer.doNotRent && lines.length > 0 && depositOk && !busy;
+  /** เหตุผลที่ยังกดต่อไม่ได้ (ตามลำดับขั้น ลูกค้า → รถ/ของ → มัดจำ) */
+  const notReadyReason = !customer
+    ? 'ยังยืนยันไม่ได้: เลือกลูกค้าก่อน'
+    : customer.doNotRent
+      ? 'ยังยืนยันไม่ได้: ลูกค้านี้ถูกระงับการเช่า'
+      : lines.length === 0
+        ? 'ยังยืนยันไม่ได้: เลือกรถหรืออุปกรณ์อย่างน้อย 1 รายการ'
+        : depositMethod === 'passport'
+          ? 'ยังยืนยันไม่ได้: ใส่เลขพาสปอร์ต ชื่อ และช่องลิ้นชักให้ครบ'
+          : 'ยังยืนยันไม่ได้: ใส่ยอดมัดจำเงินสด';
   // ชื่อในพาสปอร์ตตั้งต้นจากชื่อลูกค้า (แก้ได้)
   useEffect(() => {
     if (customer) setPassportName((n) => n || customer.fullName.toUpperCase());
@@ -274,7 +285,18 @@ export default function CheckoutPage() {
                     ))}
                   </div>
                 )}
-                {assets.data && filtered.length === 0 && <Empty>{available.length === 0 ? 'ไม่มีรถที่ว่างตอนนี้' : 'ไม่พบรถที่ค้นหา'}</Empty>}
+                {assets.data && filtered.length === 0 && (
+                  <Empty>
+                    {available.length === 0 ? (
+                      <>
+                        ไม่มีรถที่ว่างตอนนี้ · รถที่เหลือเช่าอยู่หรือส่งซ่อม{' '}
+                        <Link href="/rentals">ดูสัญญาที่เช่าอยู่และเวลาคืน →</Link>
+                      </>
+                    ) : (
+                      'ไม่พบรถที่ค้นหา'
+                    )}
+                  </Empty>
+                )}
                 <div className={`${styles.cards} motion-list`}>
                   {filtered.map((a) => (
                     <AssetCard
@@ -474,9 +496,14 @@ export default function CheckoutPage() {
                   {depositMethod === 'passport' ? `พาสปอร์ต${drawerSlot ? ` · ${drawerSlot}` : ''}` : depositMethod === 'cash' ? `มัดจำ ${cashMinor ? baht(cashMinor) : '-'}` : 'ไม่มีมัดจำ'}
                 </span>
               </span>
-              <button className={`btn btn-primary btn-block ${styles.desktopSubmit}`} disabled={!ready}>
+              <button className={`btn btn-primary btn-block ${styles.desktopSubmit}`} disabled={!ready} aria-describedby={!ready && !busy ? 'checkout-why' : undefined}>
                 {busy ? 'กำลังบันทึก…' : 'ต่อไป: ถ่ายรูปรถ'}
               </button>
+              {!ready && !busy && (
+                <span id="checkout-why" className="muted" role="status" style={{ fontSize: 13 }}>
+                  {notReadyReason}
+                </span>
+              )}
               <span className="muted" style={{ fontSize: 12 }}>
                 ขั้นถัดไปถ่ายรูปรอบคัน 5 มุม แล้วกดปล่อยรถ
               </span>
@@ -493,7 +520,7 @@ export default function CheckoutPage() {
           </span>
           <b className={styles.mobileTotal}>{baht(total)}</b>
         </div>
-        <button className="btn btn-primary" style={{ minHeight: 48 }} disabled={!ready}>
+        <button className="btn btn-primary" style={{ minHeight: 48 }} disabled={!ready} aria-describedby={!ready && !busy ? 'checkout-why' : undefined}>
           {busy ? 'กำลังบันทึก…' : 'ต่อไป: ถ่ายรูป'}
         </button>
       </div>

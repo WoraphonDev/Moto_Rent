@@ -1,0 +1,8 @@
+   ✓ fleetIntent > อ่าน edit / asset / scan 1ms
+   ✓ useFleetQuery > ลิงก์ตรง /fleet?edit=… (เปิดหน้าใหม่) → เปิด editor แล้วล้าง query 6ms
+   × useFleetQuery > BUG-01: กด “แก้ไข / รูป / QR” ใน popup = เปลี่ยน query บนหน้าเดิม (ไม่ mount ใหม่) → ต้องเปิด editor 4ms
+   ✓ useFleetQuery > query ไม่เปลี่ยนระหว่าง render ซ้ำ → ไม่เปิดซ้ำ 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/fleet-query.test.tsx > useFleetQuery > BUG-01: กด “แก้ไข / รูป / QR” ใน popup = เปลี่ยน query บนหน้าเดิม (ไม่ mount ใหม่) → ต้องเปิด editor
+AssertionError: expected "spy" to be called with arguments: [ { edit: 'a1' } ][90m
+      Tests  1 failed | 3 passed (4)

@@ -2,29 +2,39 @@
 
 - ระบบอยู่ที่ `/opt/moto` (docker compose project `moto`) · ไม่ยุ่งกับ container ของ Friday
 - HTTPS ผ่าน Caddy ของ Friday: site ของเราอยู่ที่ `/opt/friday/sites/moto.caddy` (Friday import ไว้ · PR Friday_Manage#276)
-- network แยกจาก Friday (ห้ามเอา container ของเราเข้า `friday_default`)
-  - `moto_edge`: web/api ของเรา (`moto-web` / `moto-api`) + `friday-caddy-1` เท่านั้น
-  - `moto_internal`: api + Postgres/Valkey ของเรา
-  - Caddy ของ Friday เข้า `moto_edge` ผ่าน `/opt/friday/compose.override.yml` · ห้ามแก้/ลบ
+- network แยกจาก Friday (**ห้าม**เอา container ของเราเข้า `friday_default`)
+  - `moto_edge` (ของเราเอง · external): web/api ของเรา (`moto-web` / `moto-api`) + `friday-caddy-1` เท่านั้น
+  - `moto_internal`: api + Postgres/Valkey ของเรา (alias `moto-postgres` / `moto-valkey`)
+  - `friday-caddy-1` เป็นตัวเดียวที่อยู่ทั้งสอง network · เข้า `moto_edge` ผ่าน `/opt/friday/compose.override.yml` · ห้ามแก้/ลบ
   - `/opt/moto/compose.override.yml` เก็บค่าชั่วคราวช่วงทดสอบ (`OWNER_TOTP_REQUIRED=false`) · `docker compose` โหลดให้เอง ห้ามลบ · ถ้าใช้ `-f` เองต้องใส่ไฟล์นี้ด้วย
-- `deploy.sh` ตรวจก่อน/หลังว่า network แยกจริง และ container ของ Friday ไม่ถูก restart · reload Caddy เฉพาะเมื่อไฟล์ site เปลี่ยนและผ่าน validate
-- ห้าม `down -v`, prune หรือแตะ volume/ข้อมูลของ Friday
+  - ผู้ดูแลเครื่องสร้าง `moto_edge` และต่อ Caddy ไว้เอง · `deploy.sh` ไม่สร้าง/ต่อให้ (ไม่มี = หยุด)
+- `deploy.sh` (รายละเอียด: `docs/readiness-deploy-handoff.md`)
+  - ตรวจในเครื่องด้วย `infra/vps/check-isolation.sh` · แล้ว render effective config บนเครื่องจริง (compose.yml ใหม่ + override) แบบอ่านอย่างเดียว ตรวจด้วย `isolation-validate.mjs` **ก่อนเขียนอะไรบนเครื่อง**
+  - ตรึง config ที่ตรวจผ่านไว้ที่ `/opt/moto/.deploy/compose.<TAG>.<เวลา>.json` (ไม่มี secret) · ทุกคำสั่ง compose ใช้ไฟล์นี้และตรวจ hash ก่อน
+  - หลัง up ตรวจ network จริง (ของเราตรงพอดี · สมาชิก `moto_edge`/`moto_internal` ตรงรายชื่อตายตัว · ไม่มี `moto-*` ใน `friday_default` · inspect ไม่สำเร็จ = หยุด) · reload Caddy เฉพาะเมื่อไฟล์ site เปลี่ยนและผ่าน validate (validate หรือ reload ไม่ผ่าน = คืนไฟล์เดิม · คืนไม่ได้ = แจ้งชัดแล้วหยุด) · ท้ายสุดตรวจว่า container ของ Friday ไม่ถูก restart
+  - **ตอนนี้ยังไม่ได้รับอนุญาตให้ rollout จริง หรือเขียน/reload Caddy ที่ใช้ร่วมกับ Friday** · ต้องขอ Zo แยกทุกครั้ง
+  - rollback/กู้คืน: ห้ามย้อนแค่ TAG แล้ว `docker compose up` (release นี้มี migration `0014`–`0017` · ข้ามการตรวจ config) · ดูหัวข้อ “การกู้คืน” ใน `docs/readiness-deploy-handoff.md`
+- ห้าม `down -v`, prune หรือแตะ volume/ข้อมูลของ Friday (`friday_pgdata`, `friday_valkeydata`, `friday_uploads`) · volume ของเรา: `moto_pgdata`, `moto_valkeydata`, `moto_uploads`
 - จำกัดหน่วยความจำทุก service (เครื่อง 2 GB ใช้ร่วมกับ Friday)
 
-## ยังไม่มี R2 (ช่วงทดลอง)
-deploy ได้เลย · รูปเก็บบนดิสก์ของ VPS (volume `moto_uploads`) และสำรองทุกคืนใน `backups/uploads-*.tar.gz`
-ข้อจำกัด: API ได้ตัวเดียว · เครื่องเสีย = ต้องกู้จาก backup · ตั้ง R2 แล้วต้องย้ายไฟล์ขึ้น bucket ก่อนเปิดใช้
+## ที่เก็บรูป: ดิสก์ของเครื่อง (ช่วงทดลอง) หรือ R2
+- **ยังไม่ตั้ง R2:** deploy ได้เลย · `deploy.sh` ตั้ง `ALLOW_LOCAL_STORAGE=true` ให้ · รูป (รวมรูปปล่อยรถ/รูปพาสปอร์ต) อยู่ใน volume `moto_uploads`
+  ข้อจำกัด: API ได้ตัวเดียว · เครื่องเสีย = ต้องกู้จาก backup
+- **ตั้ง R2 แล้ว** (`S3_BUCKET` ใน `.env`): `deploy.sh` ตั้ง `ALLOW_LOCAL_STORAGE=false` · ต้องย้ายไฟล์จาก `moto_uploads` ขึ้น bucket ก่อนเปิดใช้
 
 ## ครั้งแรก
-1. สร้าง Cloudflare R2 bucket + API token (Object Read & Write เฉพาะ bucket นั้น)
-2. `infra/vps/deploy.sh` (ส่ง image + สุ่มรหัสใน `.env` บนเครื่อง · หยุดรอ R2)
-3. `ssh -t -i ~/.ssh/friday_vps root@45.141.26.85 /opt/moto/set-r2.sh` (ใส่ค่า R2 บนเครื่อง ไม่ผ่านแชต)
-4. `infra/vps/deploy.sh` อีกครั้ง → https://rent.45-141-26-85.sslip.io
+1. `infra/vps/deploy.sh` (ส่ง image + สุ่มรหัสใน `.env` บนเครื่อง · ยังไม่มี R2 = เก็บรูปบนดิสก์) → https://rent.45-141-26-85.sslip.io
+2. เมื่อพร้อมใช้ R2: สร้าง Cloudflare R2 bucket + API token (Object Read & Write เฉพาะ bucket นั้น)
+3. `ssh -t -i ~/.ssh/friday_vps root@45.141.26.85 /opt/moto/set-r2.sh` (ใส่ค่า R2 บนเครื่อง ไม่ผ่านแชต) · ย้ายไฟล์เดิมขึ้น bucket
+4. `infra/vps/deploy.sh` อีกครั้ง
 
 ## ทุกครั้งที่อัปเดต
-commit แล้ว `infra/vps/deploy.sh` (build linux/amd64 บน Mac → `docker save | ssh docker load` → migrate → up)
+commit แล้ว `infra/vps/deploy.sh` (ตรวจ config บนเครื่อง → build linux/amd64 บน Mac → `docker save | ssh docker load` → migrate → up → ตรวจ network → Caddy)
 ใส่ `FRIDAY_URL=https://<friday>/login` เพื่อให้ตรวจหน้า Friday จากภายนอกด้วย
 
-## สำรองข้อมูล
-cron 03:30 ทุกวัน → `/opt/moto/backups` เก็บ 14 วัน · รูปอยู่ที่ R2
-ห้ามเปลี่ยน `TOTP_ENC_KEY` ใน `.env` (เปลี่ยน = เจ้าของทุกร้านต้องตั้ง 2 ชั้นใหม่) · สำรอง `.env` เก็บไว้ที่ปลอดภัย
+## สำรองข้อมูล (`backup.sh` · cron 03:30 ทุกวัน → `/opt/moto/backups`)
+- ฐานข้อมูล: `rental-*.sql.gz` เก็บ 14 ชุดล่าสุด
+- รูป: ถ้า `ALLOW_LOCAL_STORAGE=true` (ยังไม่มี R2) สำรอง `moto_uploads` เป็น `uploads-*.tar.gz` เก็บ 7 ชุดล่าสุด · ถ้าใช้ R2 รูปอยู่ที่ R2 (ไม่สำรองที่นี่)
+- ไฟล์สำรองมีข้อมูลลูกค้า/พาสปอร์ต (0600) · ห้าม commit หรืออัปโหลดที่สาธารณะ
+- ห้ามเปลี่ยน `TOTP_ENC_KEY` ใน `.env` (เปลี่ยน = เจ้าของทุกร้านต้องตั้ง 2 ชั้นใหม่) · สำรอง `.env` เก็บไว้ที่ปลอดภัย
+- สำรองเฉพาะของ Motocycle · ข้อมูล Friday มีขั้นตอนของตัวเอง ห้ามกู้/เขียนทับ

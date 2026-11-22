@@ -1,0 +1,30 @@
+ ✓ test/safe-next.test.ts (9 tests) 5ms
+ ✓ test/parse-scan.test.ts (3 tests) 3ms
+ ✓ test/messages.test.ts (6 tests) 29ms
+ Test Files  3 passed (3)
+      Tests  18 passed (18)
+ ✓ test/availability.test.ts (8 tests) 2ms
+ ✓ test/pricing.test.ts (10 tests) 2ms
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+ ✓ test/fixes.test.ts (6 tests) 125ms
+ ✓ test/photos-qr.test.ts (10 tests) 152ms
+ ✓ test/rls.test.ts (17 tests) 155ms
+ ✓ test/rental.test.ts (12 tests) 197ms
+ ✓ test/p3.test.ts (11 tests) 212ms
+ Test Files  5 passed (5)
+      Tests  56 passed (56)
+ ✓ test/photos-qr.e2e.test.ts (21 tests) 1647ms
+ ✓ test/p2.e2e.test.ts (16 tests) 1379ms
+ ✓ test/p3.e2e.test.ts (18 tests) 969ms
+ ✓ test/rental.e2e.test.ts (27 tests) 991ms
+ ✓ test/fixes-logic.e2e.test.ts (11 tests) 1013ms
+ ✓ test/fixes-2fa.e2e.test.ts (7 tests) 793ms
+ ✓ test/p1.e2e.test.ts (15 tests) 828ms
+ ✓ test/fixes-auth.e2e.test.ts (3 tests) 680ms
+ ✓ test/owner-totp-override.e2e.test.ts (3 tests) 720ms
+ ✓ test/fixes-public.e2e.test.ts (13 tests) 664ms
+ ✓ test/auth.e2e.test.ts (20 tests) 533ms
+ ✓ test/storage.test.ts (2 tests) 4ms
+ Test Files  12 passed (12)
+      Tests  156 passed (156)

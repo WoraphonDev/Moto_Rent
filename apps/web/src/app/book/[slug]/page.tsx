@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { thb, type PublicShop } from '@/lib/api-p3';
 import { publicMessage } from '@/lib/messages-p3';
+import { detailIssues, type DetailField } from '../details-check';
 import { PublicFrame } from '../public-frame';
 import styles from '../public.module.css';
 
@@ -40,6 +41,8 @@ export default function BookPage() {
   const [form, setForm] = useState({ fullName: '', whatsapp: '', email: '', hotel: 'yes', hotelRoom: '', checkoutDate: '', hasLicense: false, notes: '', website: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // ช่องที่ลูกค้าแตะแล้ว (blur) · ไม่ฟ้อง error ช่องที่ยังไม่ได้แตะ
+  const [touched, setTouched] = useState<Partial<Record<DetailField, boolean>>>({});
 
   useEffect(() => {
     api
@@ -100,7 +103,16 @@ export default function BookPage() {
   }, [calendar, lines]);
 
   const returnDate = pickupDate ? new Date(new Date(`${pickupDate}T${String(hour).padStart(2, '0')}:00:00`).getTime() + days * 86_400_000) : null;
-  const detailsOk = form.fullName.trim().length >= 2 && /^\+?[0-9 ()-]{8,20}$/.test(form.whatsapp.trim()) && form.hasLicense && (form.hotel === 'no' || form.hotelRoom.trim().length > 0);
+  const issues = detailIssues(form);
+  const detailsOk = issues.length === 0;
+  const issueOf = (k: DetailField) => (touched[k] ? issues.find((i) => i.field === k) : undefined);
+  const touch = (k: DetailField) => () => setTouched((t) => (t[k] ? t : { ...t, [k]: true }));
+  /** aria ของช่องที่มี error (แสดงเมื่อแตะแล้วเท่านั้น) */
+  const errProps = (k: DetailField) => (issueOf(k) ? { 'aria-invalid': true as const, 'aria-describedby': `err-${k}` } : {});
+  const errText = (k: DetailField) => {
+    const i = issueOf(k);
+    return i ? <small id={`err-${k}`} className={styles.fieldError}>⚠ {i.message}</small> : null;
+  };
   const ready = !!shop && lines.length > 0 && !!pickedDay && detailsOk && !busy;
 
   async function submit(e: FormEvent) {
@@ -230,11 +242,13 @@ export default function BookPage() {
             <h2 id="s3"><span className={styles.step}>3</span>Your details</h2>
             <label className={styles.field}>
               Full name <small>as in your passport</small>
-              <input className={styles.input} autoComplete="name" required value={form.fullName} onChange={set('fullName')} />
+              <input className={styles.input} autoComplete="name" required value={form.fullName} onChange={set('fullName')} onBlur={touch('fullName')} {...errProps('fullName')} />
+              {errText('fullName')}
             </label>
             <label className={styles.field}>
               WhatsApp number <small>with country code, e.g. +49 170 1234567</small>
-              <input className={styles.input} inputMode="tel" autoComplete="tel" required value={form.whatsapp} onChange={set('whatsapp')} placeholder="+" />
+              <input className={styles.input} inputMode="tel" autoComplete="tel" required value={form.whatsapp} onChange={set('whatsapp')} onBlur={touch('whatsapp')} placeholder="+" {...errProps('whatsapp')} />
+              {errText('whatsapp')}
             </label>
             <label className={styles.field}>
               Email <small>optional</small>
@@ -250,8 +264,9 @@ export default function BookPage() {
             {form.hotel === 'yes' && (
               <div className={styles.row2}>
                 <label className={styles.field}>
-                  Room number
-                  <input className={styles.input} maxLength={10} value={form.hotelRoom} onChange={set('hotelRoom')} />
+                  Room number <small>required for hotel guests</small>
+                  <input className={styles.input} maxLength={10} aria-required="true" value={form.hotelRoom} onChange={set('hotelRoom')} onBlur={touch('hotelRoom')} {...errProps('hotelRoom')} />
+                  {errText('hotelRoom')}
                 </label>
                 <label className={styles.field}>
                   Hotel check-out date <small>optional</small>
@@ -264,9 +279,10 @@ export default function BookPage() {
               <input className={styles.input} maxLength={500} value={form.notes} onChange={set('notes')} />
             </label>
             <label className={styles.check}>
-              <input type="checkbox" checked={form.hasLicense} onChange={(e) => setForm((f) => ({ ...f, hasLicense: e.target.checked }))} />
+              <input type="checkbox" checked={form.hasLicense} onChange={(e) => setForm((f) => ({ ...f, hasLicense: e.target.checked }))} onBlur={touch('hasLicense')} {...errProps('hasLicense')} />
               I have a valid driving licence for this vehicle and will bring it with my passport.
             </label>
+            {errText('hasLicense')}
             {/* กับดัก bot: คนมองไม่เห็นช่องนี้ */}
             <div className={styles.honeypot} aria-hidden="true">
               <label>
@@ -314,10 +330,10 @@ export default function BookPage() {
             </div>
             <div className={`${styles.note} ${styles.noteGreen}`}>No online payment. Pay at the shop.</div>
             {error && <div className={`${styles.note} ${styles.noteRed}`} role="alert">{error}</div>}
-            <button className={styles.primary} disabled={!ready}>{busy ? 'Sending…' : 'Send booking request'}</button>
+            <button className={styles.primary} disabled={!ready} aria-describedby={!ready && !busy ? 'send-why' : undefined}>{busy ? 'Sending…' : 'Send booking request'}</button>
             {!ready && !busy && (
-              <span className="muted" style={{ fontSize: 13 }}>
-                {lines.length === 0 ? 'Choose what you want to rent.' : !pickedDay ? 'Choose a pickup date.' : 'Fill in your details and confirm your licence.'}
+              <span id="send-why" className="muted" style={{ fontSize: 13 }} role="status" aria-live="polite">
+                {lines.length === 0 ? 'Choose what you want to rent.' : !pickedDay ? 'Choose a pickup date.' : `Still needed: ${issues.map((i) => i.short).join(', ')}.`}
               </span>
             )}
           </section>

@@ -1,0 +1,21 @@
+ok 1 - ผ่าน: Next proxy ที่ฝังไว้ → API :4191 → DB/Valkey ของ moto-audit · สรุปไม่มีรหัส
+ok 2 - ผ่าน: ยิง API ตรง
+ok 3 - ปฏิเสธ: API ใช้ Valkey ของ audit แต่ DB = rental-dev
+ok 4 - ปฏิเสธ: ยิง API ตรงแต่ DB = rental-dev
+ok 5 - ปฏิเสธ: Next ฝัง proxy ไว้ที่ :4100 (เหตุการณ์จริงรอบแรก)
+ok 6 - ปฏิเสธ: Next ฝัง proxy ไปเครื่องอื่น
+ok 7 - ปฏิเสธ: API ไม่มี DATABASE_APP_URL ใน env (โหลดจาก .env file)
+ok 8 - ปฏิเสธ: DATABASE_APP_URL กำกวม (2 ค่า)
+ok 9 - ปฏิเสธ: DB ชื่ออื่น
+ok 10 - ปฏิเสธ: DB host ไม่ใช่ loopback
+ok 11 - ปฏิเสธ: Valkey ไม่ใช่ของ audit
+ok 12 - ปฏิเสธ: ไม่มีใครฟัง port API
+ok 13 - ปฏิเสธ: หลาย process ฟัง port เดียวกัน
+ok 14 - ปฏิเสธ: process บน :3391 ไม่ใช่ Next
+ok 15 - ปฏิเสธ: container audit ไม่ publish port
+ok 16 - ปฏิเสธ: port ที่ไม่ใช่ของ audit / host ไม่ใช่ loopback
+ok 17 - ต่อผิด DB → prepareHarness throw โดยไม่มีคำขอ HTTP ออกไปเลย (0 POST / 0 request)
+ok 18 - ต่อถูก → ได้ client และ client ใช้ fetch ที่ส่งเข้าไป
+# tests 18
+# pass 18
+# fail 0

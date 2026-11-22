@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMe } from '@/components/shell';
 import { Segmented, Skeleton, useShowMore } from '@/components/motion';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, type Asset, type AssetState } from '@/lib/api';
 import type { DueAsset, DueItem, MaintenanceKind, MaintenanceRecord, Urgency } from '@/lib/api-p2';
 import { baht, dateText, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
@@ -23,7 +24,10 @@ const KIND_LABEL: Record<MaintenanceKind, string> = {
   tax: 'ต่อภาษี',
   other: 'อื่นๆ',
 };
-const STATUS_LABEL = { available: 'พร้อมให้เช่า', maintenance: 'ส่งซ่อมอยู่', retired: 'ปลดระวาง' } as const;
+/** สภาพ/สถานะซ่อมที่เก็บไว้ (ไม่ใช่ “ว่างให้เช่า”) · UX-B01 */
+const STATUS_LABEL = { available: 'สภาพพร้อมใช้', maintenance: 'ส่งซ่อมอยู่', retired: 'ปลดระวาง' } as const;
+/** สถานะเช่าจริง (คำนวณจากสัญญา เหมือนหน้ารถ) · แสดงเมื่อสภาพพร้อมใช้เท่านั้น */
+const RENT_LABEL: Partial<Record<AssetState, string>> = { available: 'ว่าง', rented: 'เช่าอยู่ ยังไม่คืน', overdue: 'เช่าอยู่ เลยกำหนดคืน' };
 
 function localToday() {
   const d = new Date();
@@ -42,9 +46,19 @@ function dueText(i: DueItem): string {
   return `${name} · หมดใน ${i.remaining} วัน (${on})`;
 }
 
+export default function MaintenancePageWrap() {
+  return (
+    <Suspense fallback={null}>
+      <MaintenancePage />
+    </Suspense>
+  );
+}
+
 /** ซ่อมบำรุง (mock 2.02 / 2.W2) */
-export default function MaintenancePage() {
+function MaintenancePage() {
   const { me } = useMe();
+  const params = useSearchParams();
+  const router = useRouter();
   const canAdmin = me.role === 'owner' || me.role === 'manager';
   const due = useLoad(() => api.get<{ today: string; assets: DueAsset[] }>('/v1/maintenance/due').then((r) => r.data));
   const records = useLoad(() => api.get<MaintenanceRecord[]>('/v1/maintenance').then((r) => r.data));
@@ -52,6 +66,44 @@ export default function MaintenancePage() {
   const [formAsset, setFormAsset] = useState<string>('');
   const [historyAsset, setHistoryAsset] = useState<string>('');
   const [notice, setNotice] = useState<NoticeT>(null);
+  // สถานะเช่าจริงจากหน้ารถ · ระหว่างโหลด/โหลดไม่ได้ = ไม่แสดง (ไม่เดา ไม่ค้างของเก่า)
+  // เลขรุ่นคำขอ: คำตอบเก่าที่มาทีหลังจะไม่ทับคำตอบใหม่
+  const [fleetData, setFleetData] = useState<Asset[] | null>(null);
+  const fleetGen = useRef(0);
+  const reloadFleet = useCallback(async () => {
+    const gen = ++fleetGen.current;
+    setFleetData(null);
+    try {
+      const { data } = await api.get<Asset[]>('/v1/assets');
+      if (gen === fleetGen.current) setFleetData(data);
+    } catch {
+      if (gen === fleetGen.current) setFleetData(null);
+    }
+  }, []);
+  useEffect(() => {
+    void reloadFleet();
+    return () => {
+      fleetGen.current++;
+    };
+  }, [reloadFleet]);
+  const rentState = useMemo(() => new Map((fleetData ?? []).map((a) => [a.id, a.state])), [fleetData]);
+  // F06 · ลิงก์ “ส่งซ่อม” จากหน้ารถ (?asset=<id>) → เลือกรถในฟอร์มให้ · ไม่บันทึก/ไม่ส่งซ่อมเอง
+  const [linkNote, setLinkNote] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
+  const linkAsset = params.get('asset');
+  const dueReady = !!due.data;
+  useEffect(() => {
+    if (!linkAsset || !due.data) return;
+    const a = due.data.assets.find((x) => x.id === linkAsset);
+    if (a) {
+      setFormAsset(a.id);
+      setLinkNote({ kind: 'ok', text: `เลือก ${a.code} จากหน้ารถให้แล้วในฟอร์มบันทึกงานซ่อม · ยังไม่ได้บันทึกหรือเปลี่ยนสถานะเป็นส่งซ่อม · ประวัติด้านล่างยังแสดงทุกคัน` });
+    } else {
+      setFormAsset('');
+      setLinkNote({ kind: 'warn', text: 'ไม่พบรถจากลิงก์ (อาจถูกลบ ปลดระวาง หรือไม่ใช่ของร้านนี้) · เลือกรถเองในฟอร์ม' });
+    }
+    router.replace('/maintenance', { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkAsset, dueReady]);
 
   const assets = due.data?.assets ?? [];
   const counts = useMemo(() => ({ overdue: assets.filter((a) => a.urgency === 'overdue').length, soon: assets.filter((a) => a.urgency === 'soon').length, ok: assets.filter((a) => a.urgency === 'ok').length }), [assets]);
@@ -62,7 +114,7 @@ export default function MaintenancePage() {
     try {
       await action();
       setNotice({ kind: 'ok', text: ok });
-      await Promise.all([due.reload(), records.reload()]);
+      await Promise.all([due.reload(), records.reload(), reloadFleet()]);
     } catch (e) {
       setNotice({ kind: 'danger', text: messageFor(e) });
     }
@@ -97,6 +149,14 @@ export default function MaintenancePage() {
         }
       />
       <Notice notice={notice ?? (due.error ? { kind: 'danger', text: due.error } : null)} />
+      {linkNote && (
+        <div className={`alert alert-${linkNote.kind}`} role="status" style={{ display: 'flex', gap: 8, alignItems: 'start' }}>
+          <span style={{ flex: 1 }}>{linkNote.text}</span>
+          <button type="button" className="btn btn-sm" aria-label="ปิดข้อความ" onClick={() => setLinkNote(null)}>
+            ✕
+          </button>
+        </div>
+      )}
 
       <div className="split">
         <div className="split-main">
@@ -128,6 +188,7 @@ export default function MaintenancePage() {
                   key={a.id}
                   asset={a}
                   canAdmin={canAdmin}
+                  rent={rentState.get(a.id)}
                   onRecord={() => {
                     setFormAsset(a.id);
                     document.getElementById('record')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -144,7 +205,7 @@ export default function MaintenancePage() {
               <h2>ประวัติงานซ่อม</h2>
               <label className={styles.inlineField}>
                 <span className="muted">รถ</span>
-                <select className="input" value={historyAsset} onChange={(e) => setHistoryAsset(e.target.value)}>
+                <select className="input" aria-label="ประวัติของรถ" value={historyAsset} onChange={(e) => setHistoryAsset(e.target.value)}>
                   <option value="">ทุกคัน</option>
                   {assets.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -223,7 +284,7 @@ export default function MaintenancePage() {
   );
 }
 
-function DueCard({ asset: a, canAdmin, onRecord, run }: { asset: DueAsset; canAdmin: boolean; onRecord: () => void; run: (f: () => Promise<unknown>, ok: string) => Promise<void> }) {
+function DueCard({ asset: a, canAdmin, rent, onRecord, run }: { asset: DueAsset; canAdmin: boolean; rent?: AssetState; onRecord: () => void; run: (f: () => Promise<unknown>, ok: string) => Promise<void> }) {
   const [editing, setEditing] = useState(false);
   const [ins, setIns] = useState(a.insuranceExpiresOn ?? '');
   const [tax, setTax] = useState(a.taxExpiresOn ?? '');
@@ -240,6 +301,7 @@ function DueCard({ asset: a, canAdmin, onRecord, run }: { asset: DueAsset; canAd
           <b>{a.typeName}</b> {a.model && <span className="muted">· {a.model}</span>}
           <div className="muted" style={{ fontSize: 13 }}>
             ไมล์ {a.odometer?.toLocaleString() ?? '—'} · {STATUS_LABEL[a.status]}
+            {a.status === 'available' && rent && RENT_LABEL[rent] ? ` · ${RENT_LABEL[rent]}` : ''}
           </div>
         </div>
         <span className={`badge ${URGENCY_BADGE[a.urgency]}`}>{URGENCY_LABEL[a.urgency]}</span>
@@ -270,11 +332,11 @@ function DueCard({ asset: a, canAdmin, onRecord, run }: { asset: DueAsset; canAd
             onClick={() =>
               run(
                 () => api.patch(`/v1/assets/${a.id}`, { status: a.status === 'maintenance' ? 'available' : 'maintenance' }),
-                a.status === 'maintenance' ? `${a.code} พร้อมให้เช่าแล้ว` : `ส่ง ${a.code} ซ่อมแล้ว · หายจากรายการให้เช่า`,
+                a.status === 'maintenance' ? `${a.code} กลับมาพร้อมใช้แล้ว` : `ส่ง ${a.code} ซ่อมแล้ว · หายจากรายการให้เช่า`,
               )
             }
           >
-            {a.status === 'maintenance' ? 'พร้อมให้เช่า' : 'ส่งซ่อม'}
+            {a.status === 'maintenance' ? 'ซ่อมเสร็จ พร้อมใช้' : 'ส่งซ่อม'}
           </button>
         )}
         {canAdmin && (
@@ -344,7 +406,7 @@ function RecordForm({ assets, assetId, setAssetId, today, run }: { assets: DueAs
       <h2>บันทึกงานซ่อม</h2>
       <label className="field">
         รถ
-        <select className="input" value={assetId} onChange={(e) => setAssetId(e.target.value)} required>
+        <select id="record-asset" className="input" value={assetId} onChange={(e) => setAssetId(e.target.value)} required>
           <option value="">เลือกรถ</option>
           {assets.map((a) => (
             <option key={a.id} value={a.id}>

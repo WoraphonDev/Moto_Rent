@@ -1,0 +1,7 @@
+PASS upload document PNG (local storage) 201 {"id":"01a1fd5a-6bda-7f36-b0c6-59f0d940878d","kind":"documen
+PASS owner reads own document 200 nosniff=nosniff cache=private, no-store
+PASS other shop cannot read document 404
+PASS other shop cannot read customer 404
+PASS non-image disguised as PNG rejected 415 {"error":"image_only"}
+PASS multipart without x-requested-with => 403 403
+{"fail":0,"total":6}

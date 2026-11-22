@@ -1,0 +1,13 @@
+
+> rental-platform@ typecheck ~/Documents/Project-Me/Motocycle-readiness
+> pnpm -r typecheck
+
+Scope: 4 of 5 workspace projects
+apps/web typecheck$ tsc --noEmit
+packages/core typecheck$ tsc --noEmit
+packages/db typecheck$ tsc --noEmit
+packages/core typecheck: Done
+apps/web typecheck: Done
+packages/db typecheck: Done
+apps/api typecheck$ tsc --noEmit
+apps/api typecheck: Done

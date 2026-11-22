@@ -1,0 +1,16 @@
+PASS signup.a.status :: actual=201
+PASS signup.b.status :: actual=201
+PASS customer.create.status :: actual=201
+PASS upload.document :: actual=[201,"document","passport"]
+PASS read.own.status :: actual=200
+PASS read.own.bytes-identical :: actual=true
+PASS read.own.content-type :: actual="image/png"
+PASS read.own.header.nosniff :: actual="nosniff"
+PASS read.own.header.cache-control :: actual="private, no-store"
+PASS read.other-shop :: actual=[404,"not_found"]
+PASS customer.other-shop :: actual=[404,"not_found"]
+PASS read.unauthenticated.status :: actual=401
+PASS upload.svg-disguised-as-png :: actual=[415,"image_only"]
+PASS upload.multipart-without-csrf-header :: actual=[403,"csrf_header_required"]
+PASS upload.other-shop-customer.rejected :: actual=[404,"not_found"]
+{"total":15,"pass":15,"fail":0,"mutate":null}

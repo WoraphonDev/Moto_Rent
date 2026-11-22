@@ -204,6 +204,13 @@
   font-weight: 400;
   color: var(--muted);
 }
+/* F05 · ข้อความใต้ช่องที่ยังไม่ถูกต้อง (ใช้สี danger เดิม) */
+.field small.fieldError,
+small.fieldError {
+  display: block;
+  font-weight: 400;
+  color: var(--danger-text);
+}
 .input {
   width: 100%;
   min-height: 48px;

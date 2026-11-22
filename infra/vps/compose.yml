@@ -1,12 +1,15 @@
 # ช่วงทดลอง: ระบบร้านเช่าบน VPS เครื่องเดียวกับ Friday (RAM 2 GB) · project แยก (moto) ไม่ยุ่งกับ container ของ Friday
-# แยก network จาก Friday (ห้ามเอา web/api ไปเข้า friday_default เด็ดขาด):
-#   moto_edge     = web/api ของเรา + friday-caddy-1 เท่านั้น (ทางเข้า HTTPS ร่วม)
-#   moto_internal = api/postgres/valkey ของเรา
-#   ถ้าอยู่ network เดียวกับแอปของ Friday ชื่อ service web/api/postgres/valkey จะชนกัน
-#   → เคยทำให้ Friday ได้ 404 เป็นพัก ๆ และ API ของเราไปต่อ Valkey ของ Friday
-# HTTPS: ใช้ Caddy ของ Friday ที่ถือพอร์ต 80/443 อยู่แล้ว · Caddy เข้า moto_edge ผ่าน /opt/friday/compose.override.yml
-#   แล้วเรียก moto-web / moto-api · เรียก postgres/valkey ด้วย alias moto-postgres / moto-valkey เสมอ
-# บนเครื่องมี /opt/moto/compose.override.yml (ค่าชั่วคราวช่วงทดสอบ) · docker compose โหลดให้เอง ห้ามลบ
+# การแยกระบบ (Zo อนุมัติ 2026-11-21 · ดู docs/readiness-deploy-handoff.md · .claude/rules/vps-system-isolation.md):
+#   - moto_edge     = web/api ของเรา + friday-caddy-1 เท่านั้น (ทางเข้า HTTPS ร่วม · network external ของเราเอง)
+#   - moto_internal = api/postgres/valkey ของเรา · เรียก postgres/valkey ด้วย alias moto-postgres / moto-valkey เสมอ
+#   - ห้ามเอา web/api เข้า friday_default เด็ดขาด
+#     (alias ไม่ซ้ำอย่างเดียวไม่พอ: compose ยังใส่ชื่อ service web/api ให้ด้วย → Friday เคยได้ 404 เป็นพัก ๆ
+#      และ API ของเราเคยไปต่อ Valkey ของ Friday)
+#   - HTTPS: Caddy ของ Friday (friday-caddy-1) เป็นตัวเดียวที่อยู่ทั้ง friday_default และ moto_edge
+#     (Caddy เข้า moto_edge ผ่าน /opt/friday/compose.override.yml · แล้วเรียก moto-web / moto-api)
+#   - บนเครื่องมี /opt/moto/compose.override.yml (ค่าชั่วคราวช่วงทดสอบ) · docker compose โหลดให้เอง ห้ามลบ
+#     deploy.sh render compose.yml + override นี้แล้วตรวจด้วย isolation-validate.mjs ก่อนเขียนอะไรบนเครื่อง
+#   - ตรวจในเครื่องก่อน deploy: infra/vps/check-isolation.sh
 # ย้ายไปเครื่องของตัวเองทีหลัง: ใช้ infra/prod/compose.yml (มี Caddy + load balancer ของตัวเอง)
 name: moto
 
@@ -112,7 +115,8 @@ services:
 
 networks:
   internal: {}
-  # ทางเข้า HTTPS ร่วมกับ Caddy ของ Friday เท่านั้น · deploy.sh สร้างให้ถ้ายังไม่มี
+  # network ขาเข้าของเราเอง · ทางเข้า HTTPS ร่วมกับ Caddy ของ Friday เท่านั้น (ไม่ใช่ network ของ Friday)
+  # ผู้ดูแลเครื่องสร้างครั้งเดียว: docker network create moto_edge · deploy.sh ไม่สร้าง/ต่อให้เอง (ไม่มี = หยุด)
   edge:
     external: true
     name: moto_edge

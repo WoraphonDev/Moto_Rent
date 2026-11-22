@@ -1,0 +1,32 @@
+PASS signup owner via API 201
+PASS GET /book/:slug page shell 200
+PASS public shop while booking disabled => 404 shop_not_found (symptom reproduced) 404 {"error":"shop_not_found"}
+PASS settings shows publicBookingEnabled=false 
+PASS owner enables booking page 200
+PASS public shop after enable => 200 200
+PASS create asset type 201
+PASS create asset 201
+PASS public booking submit 201 AM-Q8RN
+PASS manage page shell /b/:token 200
+PASS manage booking via token requested
+PASS owner confirms booking with asset 200 {"id":"01a1fd5a-0963-7c5d-aa87-3f4280739fd3","orgId":"01a1fd5a-0893-729f-b239-10
+PASS overlapping public request when no unit free 409 {"error":"not_available"}
+PASS create customer 201
+PASS checkout rental 201 {"id":"4372d13f-1bb4-4080-9e6c-550c78538835","orgId":"01a1fd5a-0893-729f-b239-10495057c398","branchI
+PASS return preview 200
+PASS return rental 200 {"id":"4372d13f-1bb4-4080-9e6c-550c78538835","orgId":"01a1fd5a-0893-729f-b239-10495057c398","branchI
+PASS pay bill in full 200 bal=70000 {"id":"01a1fd5a-09d1-7dab-a1a0-4f59d08b6f5d","orgId":"01a1fd5a-0893-729f-b239-10
+PASS day-close preview 200
+PASS GET /api/v1/today 200
+PASS GET /api/v1/reports/summary 200
+PASS GET /api/v1/audit 200
+PASS GET /api/v1/maintenance/due 200
+PASS GET /api/v1/members 200
+PASS GET /api/v1/devices 200
+PASS GET /api/v1/message-templates 200
+FAIL GET /api/v1/media 400
+PASS unauthenticated staff API => 401 401
+PASS body-less POST without x-requested-with => 403 403
+PASS text/plain PATCH (form CSRF) => 415 415
+PASS 20 staff page shells served 
+{"fail":1,"total":31}

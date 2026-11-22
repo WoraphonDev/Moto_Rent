@@ -1,0 +1,3 @@
+ISOLATION FAIL:
+  network edge -> friday_default
+  no external network named moto_edge

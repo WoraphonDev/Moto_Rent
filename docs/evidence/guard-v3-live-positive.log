@@ -1,0 +1,4 @@
+PASS http://127.0.0.1:3391 {"via":"next:3391→api:4191","db":"localhost:54391/rental","valkey":"localhost:63891"}
+PASS http://127.0.0.1:4191 {"via":"api:4191","db":"localhost:54391/rental","valkey":"localhost:63891"}
+refused http://127.0.0.1:3100 :: target verification failed: port 3100 is not an audit web/api port
+refused http://127.0.0.1:4100 :: target verification failed: port 4100 is not an audit web/api port

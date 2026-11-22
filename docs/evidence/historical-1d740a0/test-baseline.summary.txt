@@ -1,0 +1,34 @@
+ ✓ test/safe-next.test.ts (9 tests) 4ms
+ ✓ test/parse-scan.test.ts (3 tests) 2ms
+ ✓ test/messages.test.ts (6 tests) 31ms
+ Test Files  3 passed (3)
+      Tests  18 passed (18)
+   Duration  976ms (transform 158ms, setup 0ms, collect 220ms, tests 38ms, environment 1.63s, prepare 155ms)
+ ✓ test/availability.test.ts (8 tests) 2ms
+ ✓ test/pricing.test.ts (10 tests) 3ms
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+   Duration  290ms (transform 45ms, setup 0ms, collect 71ms, tests 5ms, environment 0ms, prepare 85ms)
+ ✓ test/fixes.test.ts (6 tests) 144ms
+ ✓ test/rls.test.ts (17 tests) 176ms
+ ✓ test/photos-qr.test.ts (10 tests) 175ms
+ ✓ test/rental.test.ts (12 tests) 215ms
+ ✓ test/p3.test.ts (11 tests) 232ms
+ Test Files  5 passed (5)
+      Tests  56 passed (56)
+   Duration  1.03s (transform 178ms, setup 0ms, collect 2.63s, tests 943ms, environment 0ms, prepare 376ms)
+ ✓ test/photos-qr.e2e.test.ts (21 tests) 2146ms
+   ✓ โหมดลูกค้า: เห็นรูปหน้าปกของรถในสัญญานี้เท่านั้น > ปล่อยเช่า C-01 → รายละเอียดสัญญามี coverMediaId · โหมดลูกค้าเปิดรูปของคัน/ประเภทในสัญญาได้ รูปอื่นไม่ได้  390ms
+ ✓ test/rental.e2e.test.ts (27 tests) 1031ms
+ ✓ test/p2.e2e.test.ts (16 tests) 1146ms
+ ✓ test/fixes-logic.e2e.test.ts (11 tests) 994ms
+ ✓ test/p3.e2e.test.ts (18 tests) 1075ms
+ ✓ test/auth.e2e.test.ts (20 tests) 513ms
+ ✓ test/p1.e2e.test.ts (15 tests) 740ms
+ ✓ test/fixes-public.e2e.test.ts (13 tests) 673ms
+ ✓ test/fixes-2fa.e2e.test.ts (7 tests) 830ms
+ ✓ test/fixes-auth.e2e.test.ts (3 tests) 723ms
+ ✓ test/storage.test.ts (2 tests) 4ms
+ Test Files  11 passed (11)
+      Tests  153 passed (153)
+   Duration  13.74s (transform 263ms, setup 0ms, collect 2.12s, tests 9.87s, environment 1ms, prepare 335ms)

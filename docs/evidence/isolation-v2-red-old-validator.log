@@ -1,0 +1,12 @@
+--- override: volumes:   pgdata:     name: friday_pgdata 
+isolation ok: edge=moto_edge (external) · no friday_default
+old-validator-exit=0
+--- override: services:   web:     pid: host 
+isolation ok: edge=moto_edge (external) · no friday_default
+old-validator-exit=0
+--- override: services:   api:     volumes:       - /var/run/docker.sock:/var/run/docker.sock 
+isolation ok: edge=moto_edge (external) · no friday_default
+old-validator-exit=0
+--- override: services:   web:     networks:       edge:         aliases: [web] 
+isolation ok: edge=moto_edge (external) · no friday_default
+old-validator-exit=0

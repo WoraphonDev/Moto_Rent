@@ -1,0 +1,57 @@
+
+> @rental/web@0.0.0 build ~/Documents/Project-Me/Motocycle-readiness/apps/web
+> next build
+
+▲ Next.js 16.4.5 (Turbopack)
+✓ Running next.config.ts took 909ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1773ms
+  Running TypeScript ...
+  Finished TypeScript in 3.6s ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/24) ...
+  Generating static pages using 7 workers (6/24) 
+  Generating static pages using 7 workers (12/24) 
+  Generating static pages using 7 workers (18/24) 
+✓ Generating static pages using 7 workers (24/24) in 312ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /audit
+├ ƒ /b/[token]
+├ ○ /bills
+├ ƒ /bills/[id]
+├ ƒ /book/[slug]
+├ ƒ /book/[slug]/done
+├ ○ /bookings
+├ ○ /bookings/calendar
+├ ○ /checkout
+├ ○ /customers
+├ ƒ /customers/[id]
+├ ○ /day-close
+├ ○ /dev/responsive
+├ ○ /fleet
+├ ○ /fleet/stickers
+├ ƒ /invite/[token]
+├ ○ /login
+├ ○ /maintenance
+├ ○ /manifest.webmanifest
+├ ○ /more
+├ ƒ /q/[token]
+├ ○ /rentals
+├ ƒ /rentals/[id]
+├ ○ /reports
+├ ○ /settings/assets
+├ ○ /settings/messages
+├ ○ /settings/poster
+├ ○ /settings/shop
+├ ○ /settings/staff
+└ ƒ /sign/[rentalId]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
