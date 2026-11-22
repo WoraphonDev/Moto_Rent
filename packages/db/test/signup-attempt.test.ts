@@ -171,6 +171,28 @@ describe('auth.signup_recovery_claim (ตรวจภายใต้ lock แถ
   });
 });
 
+describe('สิทธิ์ของฟังก์ชัน', () => {
+  it('ฟังก์ชันรหัสคำขอ: rental_app เรียกได้ · PUBLIC เรียกไม่ได้ · เป็น SECURITY DEFINER และกำหนด search_path', async () => {
+    const r = await ownerDb.$client.query<{ fn: string; app: boolean; public_exec: boolean; definer: boolean; path_set: boolean }>(
+      `select p.oid::regprocedure::text as fn,
+              has_function_privilege('rental_app', p.oid, 'EXECUTE') as app,
+              coalesce(exists(select 1 from aclexplode(p.proacl) a where a.grantee = 0 and a.privilege_type = 'EXECUTE'), true) as public_exec,
+              p.prosecdef as definer,
+              exists(select 1 from unnest(p.proconfig) c where c like 'search_path=%') as path_set
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'auth' and p.proname in ('create_org', 'signup_attempt_resolve', 'signup_attempt_lookup', 'signup_recovery_claim', 'totp_check')`,
+    );
+    expect(r.rows.map((x) => x.fn).sort()).toEqual([
+      'auth.create_org(text,text,text,text,text,text,text)',
+      'auth.signup_attempt_lookup(text)',
+      'auth.signup_attempt_resolve(text)',
+      'auth.signup_recovery_claim(text,text)',
+      'auth.totp_check(uuid,boolean,bigint,boolean,uuid,integer,integer)',
+    ]);
+    for (const f of r.rows) expect(f, f.fn).toMatchObject({ app: true, public_exec: false, definer: true, path_set: true });
+  });
+});
+
 describe('สิทธิ์', () => {
   it('แอปอ่าน/เขียนตาราง signup_attempts ตรงไม่ได้', async () => {
     await rejects(db.execute(sql`select * from signup_attempts`), /permission denied/);
