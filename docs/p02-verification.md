@@ -40,6 +40,19 @@ The current manager authority and TOTP requirement are retained; no new manager 
 
 ## Remaining acceptance
 
+> **Update 2026-11-23 (Claude Code, source `6c7cc5f`).** The browser acceptance for A1–A15 has now been run in Chrome at 390 and 1440, on a fresh isolated fixture.
+>
+> - The current status is in the A1–A15 matrix in [p02-shop-readiness.md](p02-shop-readiness.md), section "สรุปปัจจุบัน".
+> - Evidence: `/Users/mickitang/Documents/Project-Me/Motocycle-review-evidence/20261123-claude-p02-acceptance/`.
+> - **Result:**
+>   - **PASS:** A1, A2, A4–A15, the timezone day boundary for "today" and for shift close, the role menus, and invite-link reuse/expiry.
+>   - **FAIL:** A3. The "half-day < grace" error is shown at the bottom of the card, not at the field. A mock is waiting for Zo's approval.
+>   - **Defect fixed:** the billing page overflowed on a 390px screen. Fixed in commit `6c7cc5f`.
+>   - **NOT_RUN:** real camera, printer, mobile network and phone.
+>   - **BLOCKED:** owner recovery and terms/PDPA.
+>
+> The paragraph below is the earlier checkpoint and is kept for history.
+
 Browser-only invitation/device approval/reset flows, manager-specific matrix, reset/closed-account UI, timezone boundary behavior, UI vehicle/type creation, physical camera/printing and owner recovery require further scoped evidence or approved design. Existing P01 API/RLS regression results are inherited source-matched evidence, not fresh P02 execution of every scenario A1–A15. No new defect has been proven by this checkpoint; product gaps remain explicitly unimplemented pending policy/mock approval.
 
 Work is currently stopped after this local checkpoint; no workers or test services are intended to remain running. Continue after owner decisions by recording accepted policy and producing a consolidated mock/story plus scoped app/Ops/security contract before implementation. Selecting a policy is not permission to deploy or modify Friday Manage.
