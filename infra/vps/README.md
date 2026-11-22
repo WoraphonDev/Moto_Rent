@@ -2,7 +2,13 @@
 
 - ระบบอยู่ที่ `/opt/moto` (docker compose project `moto`) · ไม่ยุ่งกับ container ของ Friday
 - HTTPS ผ่าน Caddy ของ Friday: site ของเราอยู่ที่ `/opt/friday/sites/moto.caddy` (Friday import ไว้ · PR Friday_Manage#276)
-- web/api เข้า network `friday_default` ด้วยชื่อ `moto-web` / `moto-api` · Postgres/Valkey อยู่ใน network ภายในเท่านั้น
+- network แยกจาก Friday (ห้ามเอา container ของเราเข้า `friday_default`)
+  - `moto_edge`: web/api ของเรา (`moto-web` / `moto-api`) + `friday-caddy-1` เท่านั้น
+  - `moto_internal`: api + Postgres/Valkey ของเรา
+  - Caddy ของ Friday เข้า `moto_edge` ผ่าน `/opt/friday/compose.override.yml` · ห้ามแก้/ลบ
+  - `/opt/moto/compose.override.yml` เก็บค่าชั่วคราวช่วงทดสอบ (`OWNER_TOTP_REQUIRED=false`) · `docker compose` โหลดให้เอง ห้ามลบ · ถ้าใช้ `-f` เองต้องใส่ไฟล์นี้ด้วย
+- `deploy.sh` ตรวจก่อน/หลังว่า network แยกจริง และ container ของ Friday ไม่ถูก restart · reload Caddy เฉพาะเมื่อไฟล์ site เปลี่ยนและผ่าน validate
+- ห้าม `down -v`, prune หรือแตะ volume/ข้อมูลของ Friday
 - จำกัดหน่วยความจำทุก service (เครื่อง 2 GB ใช้ร่วมกับ Friday)
 
 ## ยังไม่มี R2 (ช่วงทดลอง)
@@ -17,6 +23,7 @@ deploy ได้เลย · รูปเก็บบนดิสก์ของ
 
 ## ทุกครั้งที่อัปเดต
 commit แล้ว `infra/vps/deploy.sh` (build linux/amd64 บน Mac → `docker save | ssh docker load` → migrate → up)
+ใส่ `FRIDAY_URL=https://<friday>/login` เพื่อให้ตรวจหน้า Friday จากภายนอกด้วย
 
 ## สำรองข้อมูล
 cron 03:30 ทุกวัน → `/opt/moto/backups` เก็บ 14 วัน · รูปอยู่ที่ R2
