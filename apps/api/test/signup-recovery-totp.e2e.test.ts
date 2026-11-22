@@ -18,7 +18,7 @@ afterAll(async () => {
 });
 
 describe('กู้การสมัครหลังเจ้าของเปิด 2 ชั้นแล้ว', () => {
-  it('ส่งคำขอเดิมซ้ำ / resume จากเบราว์เซอร์ใหม่ → ไม่ได้ session · เข้าระบบใหม่ต้องใส่รหัส 6 หลัก', async () => {
+  it('ส่งคำขอเดิมซ้ำ / resolve จากเบราว์เซอร์ใหม่ → สร้างแล้วแต่กู้ไม่ได้ ไม่ได้ session · เข้าระบบใหม่ต้องใส่รหัส 6 หลัก', async () => {
     const k = randomBytes(32).toString('base64url');
     const payload = { shopName: `Totp ${s}`, slug: `totp-${s}`, username: `totp.${s}`, displayName: 'เจ้าของ', password: 'Coconut-Beach-77', attempt: k };
     const owner = request.agent(app.getHttpServer());
@@ -29,8 +29,10 @@ describe('กู้การสมัครหลังเจ้าของเ�
     const again = await other.post('/v1/auth/signup').set(json).send(payload);
     expect(again.status).toBe(409);
     expect(again.body.recovered).toBeUndefined();
-    const resume = await other.post('/v1/auth/signup/resume').set(json).send({ attempt: k, password: 'Coconut-Beach-77' });
-    expect(resume.status).toBe(404);
+    expect(again.body.error).toBe('signup_attempt_unrecoverable');
+    const resolve = await other.post('/v1/auth/signup/resolve').set(json).send({ attempt: k, password: 'Coconut-Beach-77' });
+    expect(resolve.status).toBe(409);
+    expect(resolve.body).toMatchObject({ error: 'signup_attempt_unrecoverable', slug: `totp-${s}`, username: `totp.${s}` });
     expect((await other.get('/v1/auth/me')).status).toBe(401);
 
     const login = await other.post('/v1/auth/login').set(json).send({ identifier: `totp.${s}`, password: 'Coconut-Beach-77' });

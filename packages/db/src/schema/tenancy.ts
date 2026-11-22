@@ -15,16 +15,10 @@ export const orgs = pgTable(
     currency: text().notNull().default('THB'),
     locale: text().notNull().default('th'),
     status: text().notNull().default('active'),
-    /**
-     * sha256 ของรหัสคำขอสมัคร (สุ่มในเบราว์เซอร์ อยู่ในหน่วยความจำของหน้าสมัครเท่านั้น)
-     * ใช้กู้ผลการสมัครเมื่อคำตอบหายระหว่างทาง (auth.signup_attempt_lookup · ภายใน 30 นาที) · ร้านที่ไม่ได้สมัครผ่านเว็บเป็น null
-     */
-    signupAttemptHash: text(),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex('orgs_slug_key').on(sql`lower(${t.slug})`),
-    uniqueIndex('orgs_signup_attempt_key').on(t.signupAttemptHash),
     check('orgs_status_check', sql`${t.status} in ('active', 'suspended', 'closed')`),
     check('orgs_slug_format', sql`${t.slug} ~ '^[a-z0-9][a-z0-9-]{1,40}$'`),
   ],
@@ -214,6 +208,28 @@ export const sessions = pgTable(
     totpVerifiedAt: timestamp({ withTimezone: true }),
   },
   (t) => [uniqueIndex('sessions_token_key').on(t.tokenHash), index('sessions_user_idx').on(t.userId)],
+);
+
+/**
+ * คำขอสมัครร้าน (รหัสสุ่มจากหน้าสมัคร · เก็บแค่ sha256) · วงจร:
+ * - created: auth.create_org จองรหัสเป็นคำสั่งแรกของธุรกรรมสร้างร้าน (คำขอซ้ำ/resolve ที่มาทีหลังต้องรอธุรกรรมนี้จบ)
+ * - abandoned: auth.signup_attempt_resolve ปักว่า "ไม่ได้สร้าง" · หลังจากนี้คำขอเดิมสร้างร้านไม่ได้อีก (ชนรหัส)
+ * ตารางระดับ auth: แอปไม่มีสิทธิ์ตรง (เปิด RLS ไม่มี policy) · ใช้ผ่านฟังก์ชัน auth.* เท่านั้น
+ */
+export const signupAttempts = pgTable(
+  'signup_attempts',
+  {
+    attemptHash: text().primaryKey(),
+    state: text().notNull(),
+    orgId: uuid().references(() => orgs.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    resolvedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    check('signup_attempts_state_check', sql`${t.state} in ('created', 'abandoned')`),
+    check('signup_attempts_hash_format', sql`${t.attemptHash} ~ '^[0-9a-f]{64}$'`),
+  ],
 );
 
 /**

@@ -106,6 +106,17 @@ export function payloadKeyOf(body: SignupBody): string {
   return JSON.stringify([body.shopName, body.slug, body.displayName, body.username, body.phone ?? null, body.password]);
 }
 
+/**
+ * คำตอบนี้ตัดสินคำขอสมัครแล้วหรือยัง (ลืมสถานะ "ไม่รู้ผล" ได้ไหม)
+ * ตัดสินแล้ว = server ตรวจข้อมูลแล้วปฏิเสธ: 400 (ข้อมูลผิด/รหัสอ่อน) หรือ 409 ชื่อซ้ำ (create_org ทำงานแล้วล้ม)
+ * ไม่นับ: เน็ตขาด, คำตอบไม่ครบ, 5xx, 429 (ถูกพักก่อนถึงขั้นสร้าง) และ 4xx อื่นที่ไม่รู้ความหมาย
+ */
+export function resolvesSignupAttempt(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false;
+  if (err.status === 400) return true;
+  return err.status === 409 && ['slug_taken', 'username_taken', 'phone_taken'].includes(err.code);
+}
+
 /** แปลงคำตอบ error จาก API เป็นข้อความที่ช่อง (ถ้าชี้ได้) หรือข้อความรวมด้านบน */
 export function signupErrorFrom(err: unknown): { fields: SignupErrors; banner: string | null } {
   if (!(err instanceof ApiError)) return { fields: {}, banner: messageFor(err) };

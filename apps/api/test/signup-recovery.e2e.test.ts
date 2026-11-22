@@ -71,17 +71,17 @@ describe('A · สมัครสำเร็จแต่คำตอบหา�
     expect(devices.body).toHaveLength(1);
   });
 
-  it('กู้แบบไม่สร้างร้าน (resume): ร้านจากคำขอเดิมมีอยู่ → เข้าร้านนั้น · ไม่มี → 404 ไม่สร้างอะไร', async () => {
+  it('ถามผล (resolve) ไม่สร้างร้าน: ร้านจากคำขอเดิมมีอยู่ → เข้าร้านนั้น · คำขอที่ไม่เคยถึง server → not_created', async () => {
     const k = attempt();
     await browser().post('/v1/auth/signup').set(json).send(body('c', k));
     const b = browser();
-    const r = await b.post('/v1/auth/signup/resume').set(json).send({ attempt: k, password: 'Coconut-Beach-77' });
+    const r = await b.post('/v1/auth/signup/resolve').set(json).send({ attempt: k, password: 'Coconut-Beach-77' });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ status: 'ok', recovered: true });
     expect((await b.get('/v1/auth/me')).body.org.slug).toBe(`lost-c-${s}`);
 
-    const none = await browser().post('/v1/auth/signup/resume').set(json).send({ attempt: attempt(), password: 'Coconut-Beach-77' });
-    expect(none.status).toBe(404);
-    expect(none.body.error).toBe('signup_attempt_not_found');
+    const none = await browser().post('/v1/auth/signup/resolve').set(json).send({ attempt: attempt(), password: 'Coconut-Beach-77' });
+    expect(none.status).toBe(200);
+    expect(none.body).toEqual({ status: 'not_created' });
   });
 });

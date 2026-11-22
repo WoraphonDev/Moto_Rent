@@ -231,19 +231,16 @@ export class AuthService {
     } catch (e) {
       const pe = pgError(e);
       if (pe.code === '23505') {
-        // คำขอเดิมที่ commit ไปแล้ว (หรือคำขอเดียวกันที่ส่งพร้อมกันและเพิ่ง commit) → คืนผลเดิม
-        if (attemptHash) {
-          const recovered = await this.recoverSignup(attemptHash, input.password, input, deviceSecret, meta);
-          if (recovered) return { ...recovered, recovered: true };
-        }
         const msg = pe.message ?? '';
-        const field = msg.includes('orgs_slug')
-          ? 'slug_taken'
-          : msg.includes('signup_attempt')
-            ? 'signup_attempt_mismatch'
-            : msg.includes('phone')
-              ? 'phone_taken'
-              : 'username_taken';
+        // ชนรหัสคำขอ = คำขอนี้เคยถูกตัดสินแล้ว (create_org จองรหัสเป็นคำสั่งแรก จึงชนก่อนชื่อซ้ำเสมอ)
+        // คำขอเดียวกันที่ส่งพร้อมกันจะรอจนคำขอแรก commit แล้วมาถึงตรงนี้
+        if (attemptHash && msg.includes('signup_attempts')) {
+          const outcome = await this.settleAttempt(attemptHash, input.password, input, deviceSecret, meta);
+          if (outcome.kind === 'recovered') return { ...outcome.result, recovered: true };
+          if (outcome.kind === 'not_created') throw new AppError(HttpStatus.CONFLICT, 'signup_attempt_resolved');
+          throw new AppError(HttpStatus.CONFLICT, 'signup_attempt_unrecoverable', { slug: outcome.slug, username: outcome.username });
+        }
+        const field = msg.includes('orgs_slug') ? 'slug_taken' : msg.includes('phone') ? 'phone_taken' : 'username_taken';
         throw new AppError(HttpStatus.CONFLICT, field);
       }
       if (pe.code === '23514') throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
@@ -255,9 +252,32 @@ export class AuthService {
     return this.startSession(ids.user_id, ids.org_id, 'owner', device.id, meta.ip);
   }
 
-  /** กู้ผลการสมัครที่คำตอบหาย โดยไม่สร้างร้าน (ผู้สมัครแก้ข้อมูลไปแล้ว) · null = ไม่มีร้านจากคำขอนี้ หรือพิสูจน์ไม่ได้ */
-  async resumeSignup(attempt: string, password: string, deviceSecret: string, meta: { ip: string | null; userAgent?: string }) {
-    return this.recoverSignup(tokenHash(attempt), password, null, deviceSecret, meta);
+  /**
+   * ผลของคำขอสมัครที่ไม่รู้ผล (ไม่สร้างอะไรใหม่) · ตอบได้แน่นอนเสมอ:
+   * - not_created: ยืนยันว่าไม่ได้สร้าง และคำขอเดิมจะสร้างทีหลังไม่ได้อีก (ปักรหัสไว้)
+   * - recovered: สร้างแล้วและกู้ได้ → เข้าร้านเดิม
+   * - unrecoverable: สร้างแล้วแต่กู้ไม่ได้ (เกิน 30 นาที / เปิด 2 ชั้นแล้ว / หลักฐานใช้ไม่ได้) → ห้ามตีความว่าไม่มีร้าน
+   * คำขอเดิมยังอยู่ในธุรกรรม → รอจนจบก่อนตอบ (ดู migration 0021)
+   */
+  async resolveSignup(attempt: string, password: string, deviceSecret: string, meta: { ip: string | null; userAgent?: string }) {
+    return this.settleAttempt(tokenHash(attempt), password, null, deviceSecret, meta);
+  }
+
+  private async settleAttempt(
+    attemptHash: string,
+    password: string,
+    payload: SignupInput | null,
+    deviceSecret: string,
+    meta: { ip: string | null; userAgent?: string },
+  ): Promise<{ kind: 'not_created' } | { kind: 'recovered'; result: LoginResult } | { kind: 'unrecoverable'; slug: string | null; username: string | null }> {
+    const r = await this.db.execute<{ state: string; slug: string | null; username: string | null }>(
+      sql`select state, slug, username from auth.signup_attempt_resolve(${attemptHash})`,
+    );
+    const row = r.rows[0]!;
+    if (row.state === 'abandoned') return { kind: 'not_created' };
+    const result = await this.recoverSignup(attemptHash, password, payload, deviceSecret, meta);
+    if (result) return { kind: 'recovered', result };
+    return { kind: 'unrecoverable', slug: row.slug, username: row.username };
   }
 
   /**

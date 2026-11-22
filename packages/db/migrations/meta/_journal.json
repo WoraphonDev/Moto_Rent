@@ -141,6 +141,20 @@
       "when": 1795367863798,
       "tag": "0019_signup_attempt_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795370838226,
+      "tag": "0020_signup_attempt_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795370846811,
+      "tag": "0021_signup_attempt_resolve",
+      "breakpoints": true
     }
   ]
 }

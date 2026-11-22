@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { api, ApiError, isUncertainOutcome } from '@/lib/api';
-import { passwordChecks } from '@/lib/messages';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError } from '@/lib/api';
+import { messageFor, passwordChecks } from '@/lib/messages';
 import {
   newSignupAttempt,
   normalizePhone,
   payloadKeyOf,
+  resolvesSignupAttempt,
   signupBody,
   signupErrorFrom,
   slugFromName,
@@ -33,10 +34,12 @@ export default function SignupPage() {
   const [errors, setErrors] = useState<SignupErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // คำขอล่าสุด (รหัสสุ่ม + ข้อมูลชุดที่ส่ง) · ส่งข้อมูลชุดเดิมซ้ำใช้รหัสเดิม แก้ข้อมูลแล้วได้รหัสใหม่
-  const attempt = useRef<SignupAttempt | null>(null);
-  // คำขอที่ส่งไปแล้วไม่รู้ผล (เน็ตขาด/คำตอบไม่ครบ/server ล้ม) · ผูกกับคำขอนั้น ไม่ใช่กับฟอร์ม (mock "สมัครร้าน · ไม่รู้ผล")
+  // คำขอที่ส่งไปแล้วยังไม่รู้ผล (เน็ตขาด/คำตอบไม่ครบ/server ล้ม/429) · ผูกกับคำขอนั้น ไม่ใช่กับฟอร์ม
+  // ลืมได้เมื่อ server ตัดสินคำขอนั้นแล้วเท่านั้น (mock "สมัครร้าน · ไม่รู้ผล" และ "สร้างไว้แล้วแต่กู้ไม่ได้ / ลองบ่อยเกินไป")
   const [uncertain, setUncertain] = useState<SignupAttempt | null>(null);
+  const [rateLimited, setRateLimited] = useState(false);
+  // คำขอก่อนหน้าสร้างร้านแล้วแต่กู้จากหน้านี้ไม่ได้ → ไปเข้าระบบ · ไม่สมัครร้านใหม่จากหน้านี้ (Zo เลือก 2026-11-23)
+  const [unrecoverable, setUnrecoverable] = useState<{ slug: string; username: string } | null>(null);
 
   const phone = normalizePhone(form.phone);
   const currentKey = payloadKeyOf(signupBody(form));
@@ -71,7 +74,7 @@ export default function SignupPage() {
 
   async function submit(ev: FormEvent) {
     ev.preventDefault();
-    if (busy) return;
+    if (busy || unrecoverable) return;
     setBanner(null);
     const local = validateSignup(form);
     if (Object.keys(local).length) {
@@ -96,39 +99,46 @@ export default function SignupPage() {
       setBusy(false);
     }
 
-    // แก้ข้อมูลหลังคำขอก่อนหน้าไม่รู้ผล: ตรวจคำขอนั้นก่อน (ไม่สร้างอะไร) · เคยสร้างแล้ว → เข้าร้านนั้น ไม่สร้างร้านที่สอง
+    function stillUnknown(attempt: SignupAttempt, err: unknown) {
+      const limited = err instanceof ApiError && err.code === 'rate_limited';
+      setUncertain(attempt);
+      setRateLimited(limited);
+      setErrors({});
+      setBanner(limited ? messageFor(err) : null);
+      setBusy(false);
+    }
+
+    // มีคำขอที่ยังไม่รู้ผล: ถามผลคำขอนั้นก่อนเสมอ (ไม่สร้างร้าน · server รอคำขอเดิมที่ยังทำงานอยู่ให้จบก่อนตอบ)
     const pending = uncertain;
-    if (pending && pending.payloadKey !== payloadKeyOf(body)) {
+    if (pending) {
       try {
-        await api.post('/v1/auth/signup/resume', { attempt: pending.key, password: pending.body.password });
-        return enter(pending.body.username);
-      } catch (err) {
-        if (isUncertainOutcome(err)) {
-          setBusy(false);
-          return; // ยังไม่รู้ผลของคำขอเดิม · ไม่สมัครด้วยข้อมูลใหม่จนกว่าจะรู้
-        }
-        if (!(err instanceof ApiError) || err.code !== 'signup_attempt_not_found') return fail(err);
-        // คำขอเดิมไม่ได้สร้างร้าน (หรือพิสูจน์ไม่ได้) → สมัครด้วยข้อมูลใหม่ตามปกติ
+        const { data } = await api.post<{ status: string }>('/v1/auth/signup/resolve', { attempt: pending.key, password: pending.body.password });
+        if (data.status === 'ok') return enter(pending.body.username);
+        // not_created: ยืนยันแล้วว่าไม่ได้สร้าง และคำขอเดิมจะสร้างทีหลังไม่ได้อีก → สมัครตามข้อมูลบนหน้าจอด้วยรหัสใหม่
         setUncertain(null);
+        setRateLimited(false);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409 && err.code === 'signup_attempt_unrecoverable') {
+          // สร้างแล้วแต่กู้จากหน้านี้ไม่ได้ ≠ ไม่ได้สร้าง · ห้ามสมัครใหม่เอง
+          const text = (v: unknown, fallback: string) => (typeof v === 'string' && v ? v : fallback);
+          setUnrecoverable({ slug: text(err.data.slug, pending.body.slug), username: text(err.data.username, pending.body.username) });
+          setUncertain(null);
+          setRateLimited(false);
+          setBusy(false);
+          return;
+        }
+        return stillUnknown(pending, err); // ยังไม่รู้ผล (เน็ต/คำตอบไม่ครบ/5xx/429) → จำคำขอเดิมไว้
       }
     }
 
-    // ข้อมูลชุดเดิม = รหัสคำขอเดิม (server คืนผลเดิมถ้าเคยสร้างแล้ว) · ข้อมูลใหม่ = รหัสใหม่
-    const current = attempt.current?.payloadKey === payloadKeyOf(body) ? attempt.current : newSignupAttempt(body);
-    attempt.current = current;
+    const current = newSignupAttempt(body);
     try {
       await api.post('/v1/auth/signup', { ...body, attempt: current.key });
       enter(body.username);
     } catch (err) {
-      if (isUncertainOutcome(err)) {
-        setUncertain(current);
-        setErrors({});
-        setBusy(false);
-        return;
-      }
-      // server ตอบชัดแล้ว: คำขอนี้ไม่ได้สร้างร้านที่กู้ได้ · แสดง error ตามจริง
-      if (uncertain?.key === current.key) setUncertain(null);
-      fail(err);
+      // ตัดสินแล้ว (ข้อมูลผิด/ชื่อซ้ำ) → แสดงตามจริง · นอกนั้น (รวม 429) ยังไม่รู้ผลของคำขอนี้
+      if (resolvesSignupAttempt(err)) return fail(err);
+      stillUnknown(current, err);
     }
   }
 
@@ -164,10 +174,30 @@ export default function SignupPage() {
             </div>
           )}
 
-          {uncertain && (
+          {unrecoverable && (
             <div className="alert alert-warn" role="alert">
               <span>
-                {editedSinceUncertain ? (
+                <b>คำขอก่อนหน้าสร้างร้านไว้แล้ว</b>
+                <br />
+                ร้าน <b>{unrecoverable.slug}</b> ถูกสร้างไว้แล้ว แต่กู้ต่อจากหน้านี้ไม่ได้ (เกิน 30 นาที หรือเปิดยืนยันตัวตน 2 ชั้นแล้ว) · เข้าระบบด้วยชื่อผู้ใช้ <b>{unrecoverable.username}</b>
+                <br />
+                <Link href="/login" style={{ fontWeight: 600 }}>
+                  ไปหน้าเข้าระบบ
+                </Link>
+              </span>
+            </div>
+          )}
+
+          {uncertain && (
+            <div className="alert alert-warn" role={rateLimited ? 'status' : 'alert'}>
+              <span>
+                {rateLimited ? (
+                  <>
+                    <b>ยังไม่รู้ว่าสร้างร้านสำเร็จหรือยัง</b>
+                    <br />
+                    ระบบยังจำคำขอก่อนหน้าไว้ · รอแล้วกด สร้างร้าน อีกครั้ง ระบบจะไม่สร้างร้านซ้ำ ถ้าร้านถูกสร้างไว้แล้วจะพาเข้าร้านนั้น
+                  </>
+                ) : editedSinceUncertain ? (
                   <>
                     <b>แก้ข้อมูลแล้ว · คำขอก่อนหน้ายังไม่รู้ผล</b>
                     <br />
@@ -255,9 +285,14 @@ export default function SignupPage() {
               </ul>
             </section>
 
-            <button className="btn btn-primary btn-block" disabled={busy || !passwordReady}>
+            <button className="btn btn-primary btn-block" disabled={busy || !passwordReady || !!unrecoverable}>
               {busy ? 'กำลังสร้างร้าน…' : 'สร้างร้าน'}
             </button>
+            {unrecoverable && (
+              <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
+                ปุ่มสร้างร้านกดไม่ได้ในหน้านี้ เพื่อไม่ให้เกิดร้านที่สองโดยไม่ตั้งใจ
+              </p>
+            )}
           </form>
 
           <p className={`muted ${styles.foot}`}>

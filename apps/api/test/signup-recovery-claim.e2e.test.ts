@@ -54,7 +54,8 @@ describe('E · ยึดร้านด้วยหลักฐานไม่�
     const b = browser();
     const r = await b.post('/v1/auth/signup').set(json).send({ ...payload, password: 'Other-Island-2026', attempt: k });
     expect(r.status).toBe(409);
-    expect(r.body.error).toBe('slug_taken');
+    // ผู้ถือรหัสคำขอรู้ว่าร้านถูกสร้างแล้ว แต่กู้ไม่ได้ (ไม่ใช่ "ไม่มีร้าน")
+    expect(r.body.error).toBe('signup_attempt_unrecoverable');
     noDeviceCookie(r);
     await noSession(b);
   });
@@ -68,12 +69,12 @@ describe('E · ยึดร้านด้วยหลักฐานไม่�
     await noSession(b);
   });
 
-  it('resume: รหัสผ่านผิด / รหัสคำขอผิดรูป → ไม่ได้ session', async () => {
+  it('resolve: รหัสผ่านผิด → สร้างแล้วแต่กู้ไม่ได้ (ไม่ได้ session) · รหัสคำขอผิดรูป → 400', async () => {
     const b = browser();
-    const wrong = await b.post('/v1/auth/signup/resume').set(json).send({ attempt: k, password: 'Other-Island-2026' });
-    expect(wrong.status).toBe(404);
-    expect(wrong.body.error).toBe('signup_attempt_not_found');
-    const bad = await b.post('/v1/auth/signup/resume').set(json).send({ attempt: 'short', password: 'Coconut-Beach-77' });
+    const wrong = await b.post('/v1/auth/signup/resolve').set(json).send({ attempt: k, password: 'Other-Island-2026' });
+    expect(wrong.status).toBe(409);
+    expect(wrong.body.error).toBe('signup_attempt_unrecoverable');
+    const bad = await b.post('/v1/auth/signup/resolve').set(json).send({ attempt: 'short', password: 'Coconut-Beach-77' });
     expect(bad.status).toBe(400);
     noDeviceCookie(wrong);
     noDeviceCookie(bad);

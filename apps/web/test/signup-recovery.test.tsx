@@ -1,4 +1,5 @@
-// สมัครร้านเมื่อไม่รู้ผล (Friday review findings 1–3) · ผ่าน API wrapper จริง (lib/api) โดยจำลองแค่ fetch
+// สมัครร้านเมื่อไม่รู้ผล (Friday review findings 1–3 และ re-review P1/P2) · ผ่าน API wrapper จริง (lib/api) โดยจำลองแค่ fetch
+// protocol: มีคำขอที่ไม่รู้ผล → ถามผล (/signup/resolve) ก่อนเสมอ · ลืมได้เมื่อ server ตัดสินแล้วเท่านั้น
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -49,10 +50,15 @@ const create = () => fireEvent.click(screen.getByRole('button', { name: 'สร�
 const UNKNOWN = /ยังไม่รู้ว่าสร้างร้านสำเร็จหรือยัง/;
 const EDITED = /แก้ข้อมูลแล้ว · คำขอก่อนหน้ายังไม่รู้ผล/;
 const OK = json(201, { status: 'ok', orgId: 'o1', userId: 'u1', role: 'owner' });
+const RECOVERED = json(200, { status: 'ok', recovered: true });
+const NOT_CREATED = json(200, { status: 'not_created' });
+const LIMITED = json(429, { error: 'rate_limited', retryAfterSeconds: 480 });
+const RATE = /ลองบ่อยเกินไป/;
+const paths = () => calls.map((c) => c.path);
 
 describe('C · headers มาถึงแต่อ่าน body ไม่ได้', () => {
-  it('เข้าสถานะไม่รู้ผล · กดซ้ำส่งรหัสคำขอเดิม + ข้อมูลเดิม → เข้าร้าน (server คืนผลเดิม)', async () => {
-    replies = [bodyFails(201), json(201, { status: 'ok', recovered: true })];
+  it('เข้าสถานะไม่รู้ผล · กดซ้ำ → ถามผลคำขอเดิม (รหัสเดิม + รหัสผ่าน) → server กู้ได้ → เข้าร้าน', async () => {
+    replies = [bodyFails(201), RECOVERED];
     render(<SignupPage />);
     fill();
     create();
@@ -61,9 +67,9 @@ describe('C · headers มาถึงแต่อ่าน body ไม่ได
     expect(screen.queryByText(/มีร้านอื่นใช้แล้ว/)).toBeNull();
     create();
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    expect(calls.map((c) => c.path)).toEqual(['/v1/auth/signup', '/v1/auth/signup']);
-    expect(calls[1]!.body).toEqual(calls[0]!.body); // คำขอเดิมทุกช่อง รวมรหัสคำขอ
+    expect(paths()).toEqual(['/v1/auth/signup', '/v1/auth/signup/resolve']);
     expect(calls[0]!.body.attempt).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(calls[1]!.body).toEqual({ attempt: calls[0]!.body.attempt, password: PW });
   });
 });
 
@@ -86,9 +92,9 @@ describe('D · คำตอบ JSON ขาด/ผิดรูป', () => {
   });
 });
 
-describe('B · คำขอแรกไม่ถึง server แล้วแก้ข้อมูลไปชนร้านอื่น', () => {
-  it('ตรวจคำขอเดิมก่อน (ไม่เจอ) → สมัครด้วยรหัสใหม่ → ชื่อย่อซ้ำแดงที่ช่องตามจริง ไม่อ้างว่าสร้างร้านแล้ว', async () => {
-    replies = [offline, json(404, { error: 'signup_attempt_not_found' }), json(409, { error: 'slug_taken' })];
+describe('ถามผลคำขอเดิมก่อนเสมอ', () => {
+  it('ไม่ได้สร้าง (ยืนยันแล้ว) → สมัครข้อมูลใหม่ด้วยรหัสใหม่ → ชื่อย่อซ้ำแดงที่ช่องตามจริง ไม่อ้างว่าสร้างร้านแล้ว', async () => {
+    replies = [offline, NOT_CREATED, json(409, { error: 'slug_taken' })];
     render(<SignupPage />);
     fill();
     create();
@@ -101,16 +107,14 @@ describe('B · คำขอแรกไม่ถึง server แล้วแก
     expect(screen.queryByText(UNKNOWN)).toBeNull();
     expect(screen.queryByText(EDITED)).toBeNull();
     expect(replace).not.toHaveBeenCalled();
-
-    expect(calls.map((c) => c.path)).toEqual(['/v1/auth/signup', '/v1/auth/signup/resume', '/v1/auth/signup']);
-    const first = calls[0]!.body;
-    expect(calls[1]!.body).toEqual({ attempt: first.attempt, password: PW });
-    expect(calls[2]!.body.attempt).not.toBe(first.attempt); // ข้อมูลใหม่ = คำขอใหม่
+    expect(paths()).toEqual(['/v1/auth/signup', '/v1/auth/signup/resolve', '/v1/auth/signup']);
+    expect(calls[1]!.body.attempt).toBe(calls[0]!.body.attempt);
+    expect(calls[2]!.body.attempt).not.toBe(calls[0]!.body.attempt); // รหัสเดิมถูกปักว่าไม่สร้างแล้ว
     expect(calls[2]!.body.slug).toBe('koh-tao-rental');
   });
 
-  it('คำขอเดิมสร้างร้านไว้แล้ว → เข้าร้านนั้น ไม่สมัครร้านที่สอง', async () => {
-    replies = [offline, json(200, { status: 'ok', recovered: true })];
+  it('คำขอเดิมสร้างร้านไว้แล้ว (แม้แก้ข้อมูลไปแล้ว) → เข้าร้านนั้น ไม่สมัครร้านที่สอง', async () => {
+    replies = [offline, RECOVERED];
     render(<SignupPage />);
     fill();
     create();
@@ -118,10 +122,10 @@ describe('B · คำขอแรกไม่ถึง server แล้วแก
     fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: 'koh-tao-rental' } });
     create();
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    expect(calls.map((c) => c.path)).toEqual(['/v1/auth/signup', '/v1/auth/signup/resume']);
+    expect(paths()).toEqual(['/v1/auth/signup', '/v1/auth/signup/resolve']);
   });
 
-  it('ตรวจคำขอเดิมแล้วยังไม่รู้ผลอีก → ไม่สมัครด้วยข้อมูลใหม่ คงแถบเตือนไว้', async () => {
+  it('ถามผลแล้วยังไม่รู้อีก → ไม่สมัครด้วยข้อมูลใหม่ คงแถบเตือนไว้', async () => {
     replies = [offline, offline];
     render(<SignupPage />);
     fill();
@@ -135,9 +139,62 @@ describe('B · คำขอแรกไม่ถึง server แล้วแก
   });
 });
 
-describe('สถานะไม่รู้ผลผูกกับคำขอ ไม่ติดค้าง', () => {
-  it('ส่งคำขอเดิมซ้ำแล้ว server ตอบชัด (ชื่อซ้ำ) → แสดงตามจริง ล้างแถบไม่รู้ผล', async () => {
-    replies = [offline, json(409, { error: 'username_taken' })];
+describe('สร้างแล้วแต่กู้ไม่ได้ ≠ ไม่ได้สร้าง', () => {
+  it('409 signup_attempt_unrecoverable → บอกชื่อย่อร้าน/ชื่อผู้ใช้เดิม + ไปเข้าระบบ · ปุ่มสร้างร้านกดไม่ได้ ไม่สมัครใหม่', async () => {
+    replies = [offline, json(409, { error: 'signup_attempt_unrecoverable', slug: 'sairee-bike', username: 'ton.sairee' })];
+    render(<SignupPage />);
+    fill();
+    create();
+    await screen.findByText(UNKNOWN);
+    fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: 'sairee-bike-north' } });
+    create();
+    expect(await screen.findByText('คำขอก่อนหน้าสร้างร้านไว้แล้ว')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ไปหน้าเข้าระบบ' }).getAttribute('href')).toBe('/login');
+    expect(document.body.textContent).toContain('sairee-bike');
+    expect(document.body.textContent).toContain('ton.sairee');
+    const btn = screen.getByRole('button', { name: 'สร้างร้าน' }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    fireEvent.submit(btn.closest('form')!);
+    expect(calls).toHaveLength(2); // ไม่สมัครใหม่
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('429 ไม่ล้างคำขอที่ยังไม่รู้ผล (re-review P2)', () => {
+  it('ไม่รู้ผล → ถามผลได้ 429 → แก้ฟอร์ม → กดใหม่ → ยังถามผลคำขอเดิม (ไม่สมัครใหม่) → กู้ได้', async () => {
+    replies = [bodyFails(201), LIMITED, RECOVERED];
+    render(<SignupPage />);
+    fill();
+    create();
+    await screen.findByText(UNKNOWN);
+    create();
+    expect(await screen.findByText(RATE)).toBeTruthy();
+    expect(screen.getByText(/ระบบยังจำคำขอก่อนหน้าไว้/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: 'sairee-bike-north' } });
+    create();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(paths()).toEqual(['/v1/auth/signup', '/v1/auth/signup/resolve', '/v1/auth/signup/resolve']);
+    expect(calls[2]!.body.attempt).toBe(calls[0]!.body.attempt);
+  });
+
+  it('สมัครครั้งแรกได้ 429 → ยังถือว่าไม่รู้ผล · กดใหม่ถามผลคำขอนั้นก่อน', async () => {
+    replies = [LIMITED, NOT_CREATED, OK];
+    render(<SignupPage />);
+    fill();
+    create();
+    expect(await screen.findByText(RATE)).toBeTruthy();
+    expect(screen.getByText(UNKNOWN)).toBeTruthy();
+    create();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(paths()).toEqual(['/v1/auth/signup', '/v1/auth/signup/resolve', '/v1/auth/signup']);
+    expect(calls[1]!.body.attempt).toBe(calls[0]!.body.attempt);
+    expect(calls[2]!.body.attempt).not.toBe(calls[0]!.body.attempt);
+  });
+});
+
+describe('ลืมสถานะเมื่อ server ตัดสินแล้วเท่านั้น', () => {
+  it('ไม่ได้สร้าง → สมัครข้อมูลเดิมด้วยรหัสใหม่ → ชื่อผู้ใช้ซ้ำ → แสดงตามจริง ล้างแถบไม่รู้ผล', async () => {
+    replies = [offline, NOT_CREATED, json(409, { error: 'username_taken' })];
     render(<SignupPage />);
     fill();
     create();
@@ -145,22 +202,6 @@ describe('สถานะไม่รู้ผลผูกกับคำขอ 
     create();
     expect(await screen.findByText(/ชื่อผู้ใช้นี้มีคนใช้แล้ว/)).toBeTruthy();
     expect(screen.queryByText(UNKNOWN)).toBeNull();
-    expect(calls[1]!.body.attempt).toBe(calls[0]!.body.attempt);
-  });
-
-  it('แก้ข้อมูลแล้วแก้กลับเป็นชุดเดิม → ใช้รหัสคำขอเดิม (ไม่ต้องตรวจแยก)', async () => {
-    replies = [offline, OK];
-    render(<SignupPage />);
-    fill();
-    create();
-    await screen.findByText(UNKNOWN);
-    fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: 'other' } });
-    fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: 'sairee-bike' } });
-    expect(screen.getByText(UNKNOWN)).toBeTruthy();
-    create();
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    expect(calls.map((c) => c.path)).toEqual(['/v1/auth/signup', '/v1/auth/signup']);
-    expect(calls[1]!.body.attempt).toBe(calls[0]!.body.attempt);
   });
 
   it('รหัสคำขอและรหัสผ่านไม่ถูกเก็บลง storage', async () => {

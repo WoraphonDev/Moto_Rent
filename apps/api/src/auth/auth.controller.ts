@@ -9,7 +9,7 @@ import { RateLimiter } from '../common/rate-limit.js';
 import { DB } from '../infra.js';
 import { AuthService, SIGNUP_ATTEMPT_RE, type LoginResult } from './auth.service.js';
 import { Auth, DEVICE_COOKIE, SESSION_COOKIE, type AuthCtx } from './context.js';
-import { newToken } from './crypto.js';
+import { newToken, tokenHash } from './crypto.js';
 import { passwordProblems, passwordSchema } from './password-policy.js';
 import { SessionGuard } from './session.guard.js';
 
@@ -54,8 +54,8 @@ const signupBody = z.object({
   attempt: z.string().regex(SIGNUP_ATTEMPT_RE, 'attempt_format').optional(),
 });
 
-/** กู้ผลการสมัครที่คำตอบหาย โดยไม่สร้างร้าน (ผู้สมัครแก้ข้อมูลไปแล้ว แต่คำขอก่อนหน้ายังไม่รู้ผล) */
-const resumeBody = z.object({
+/** ถามผลของคำขอสมัครที่ไม่รู้ผล (ไม่สร้างร้าน) */
+const resolveBody = z.object({
   attempt: z.string().regex(SIGNUP_ATTEMPT_RE, 'attempt_format'),
   password: z.string().min(1).max(128),
 });
@@ -132,17 +132,25 @@ export class AuthController {
     return { ...(this.respond(result, res) as object), ...(recovered ? { recovered: true } : {}) };
   }
 
-  /** คำขอสมัครก่อนหน้ายังไม่รู้ผล และผู้สมัครแก้ข้อมูลไปแล้ว: เข้าร้านที่คำขอนั้นสร้างไว้ถ้ามี · ไม่สร้างอะไรใหม่ */
-  @Post('signup/resume')
+  /**
+   * ผลของคำขอสมัครที่ไม่รู้ผล (ไม่สร้างร้านใหม่) · 200 not_created / 200 ok (กู้แล้ว) / 409 signup_attempt_unrecoverable
+   * โควตาแยกจากการสมัครร้านใหม่ (เพดานสมัคร 5/ชม. ต้องไม่ทำให้เสียทางกู้ที่มีอายุ 30 นาที)
+   * กันเดา: ต่อ IP 30/10 นาที + ต่อรหัสคำขอ 10/10 นาที (การเดารหัสผ่านต้องมีรหัสคำขอ 256 บิตก่อน)
+   */
+  @Post('signup/resolve')
   @HttpCode(200)
-  async resumeSignup(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const input = parse(resumeBody, body);
-    await this.limiter.hit('signup-resume-ip', req.ip ?? 'unknown', 10, 600);
+  async resolveSignup(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const input = parse(resolveBody, body);
+    await this.limiter.hit('signup-resolve-ip', req.ip ?? 'unknown', 30, 600);
+    await this.limiter.hit('signup-resolve-attempt', tokenHash(input.attempt), 10, 600);
     const secret = this.deviceSecret(req) ?? this.auth.signupDeviceSecret(input.attempt);
-    const result = await this.auth.resumeSignup(input.attempt, input.password, secret, { ip: req.ip ?? null, userAgent: req.get('user-agent') });
-    if (!result) throw new AppError(HttpStatus.NOT_FOUND, 'signup_attempt_not_found');
+    const outcome = await this.auth.resolveSignup(input.attempt, input.password, secret, { ip: req.ip ?? null, userAgent: req.get('user-agent') });
+    if (outcome.kind === 'not_created') return { status: 'not_created' };
+    if (outcome.kind === 'unrecoverable') {
+      throw new AppError(HttpStatus.CONFLICT, 'signup_attempt_unrecoverable', { slug: outcome.slug, username: outcome.username });
+    }
     this.setDeviceCookie(res, secret);
-    return { ...(this.respond(result, res) as object), recovered: true };
+    return { ...(this.respond(outcome.result, res) as object), recovered: true };
   }
 
   @Post('logout')
