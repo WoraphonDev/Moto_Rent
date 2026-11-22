@@ -69,13 +69,33 @@ async function call<T>(method: string, path: string, body?: Json): Promise<{ sta
     }
     throw new ApiError(0, 'network_error');
   }
-  const text = await res.text();
-  const data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  // คำขอถึง server แล้ว (ได้ headers) แต่ body ขาดกลางทาง/อ่านไม่ออก: ไม่เก็บเข้าคิวออฟไลน์ และไม่ส่งซ้ำเอง
+  // คำตอบสำเร็จที่อ่านไม่ได้ = ไม่รู้ผลจริง → response_incomplete (ผู้เรียกที่ส่งซ้ำได้อย่างปลอดภัยค่อยตัดสินใจเอง)
+  let text: string;
+  try {
+    text = await res.text();
+  } catch {
+    throw new ApiError(res.status, 'response_incomplete');
+  }
+  let data: Record<string, unknown> = {};
+  if (text) {
+    try {
+      data = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      if (res.ok) throw new ApiError(res.status, 'response_incomplete');
+      // คำตอบ error ที่ไม่ใช่ JSON (เช่น หน้า 502 จาก proxy) · ใช้รหัส HTTP แทน
+    }
+  }
   if (!res.ok) {
-    const { error, ...rest } = data as { error?: string };
+    const { error, ...rest } = (data && typeof data === 'object' ? data : {}) as { error?: string };
     throw new ApiError(res.status, typeof error === 'string' ? error : `http_${res.status}`, rest);
   }
   return { status: res.status, data: data as T };
+}
+
+/** ส่งไปแล้วแต่ไม่รู้ว่า server ทำสำเร็จหรือไม่ (เน็ตขาด / คำตอบไม่ครบ / server ล้มกลางทาง) */
+export function isUncertainOutcome(e: unknown): boolean {
+  return e instanceof ApiError && (e.code === 'network_error' || e.code === 'response_incomplete' || e.status >= 500);
 }
 
 export const api = {

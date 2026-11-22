@@ -62,6 +62,50 @@ export function validateSignup(f: SignupForm): SignupErrors {
   return e;
 }
 
+/** ข้อมูลที่ส่งจริง (ตัดช่องว่าง · slug ตัวเล็ก · ไม่มีเบอร์ = ไม่ส่ง) */
+export interface SignupBody {
+  shopName: string;
+  slug: string;
+  displayName: string;
+  username: string;
+  phone?: string;
+  password: string;
+}
+
+export function signupBody(f: SignupForm): SignupBody {
+  const phone = normalizePhone(f.phone);
+  return {
+    shopName: f.shopName.trim(),
+    slug: f.slug.trim().toLowerCase(),
+    displayName: f.displayName.trim(),
+    username: f.username.trim(),
+    ...(phone ? { phone } : {}),
+    password: f.password,
+  };
+}
+
+/**
+ * คำขอสมัครหนึ่งครั้ง = รหัสสุ่ม 256 บิต ผูกกับข้อมูลชุดเดียว (ห้ามแก้)
+ * อยู่ในหน่วยความจำของหน้าสมัครเท่านั้น · ไม่เก็บลง storage/URL/log
+ * ส่งซ้ำด้วยรหัสเดิม + ข้อมูลเดิม → server คืนผลของร้านเดิมแทนการสร้างใหม่
+ */
+export interface SignupAttempt {
+  readonly key: string;
+  readonly payloadKey: string;
+  readonly body: Readonly<SignupBody>;
+}
+
+export function newSignupAttempt(body: SignupBody): SignupAttempt {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const key = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return Object.freeze({ key, payloadKey: payloadKeyOf(body), body: Object.freeze({ ...body }) });
+}
+
+/** ข้อมูลชุดเดียวกันไหม (รวมรหัสผ่าน) */
+export function payloadKeyOf(body: SignupBody): string {
+  return JSON.stringify([body.shopName, body.slug, body.displayName, body.username, body.phone ?? null, body.password]);
+}
+
 /** แปลงคำตอบ error จาก API เป็นข้อความที่ช่อง (ถ้าชี้ได้) หรือข้อความรวมด้านบน */
 export function signupErrorFrom(err: unknown): { fields: SignupErrors; banner: string | null } {
   if (!(err instanceof ApiError)) return { fields: {}, banner: messageFor(err) };

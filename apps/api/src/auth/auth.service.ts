@@ -2,7 +2,8 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { devices, memberships, orgs, sessions, withTenant, type Db, type Tx } from '@rental/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { CONFIG, type Config } from '../config.js';
+import { createHmac } from 'node:crypto';
+import { CONFIG, totpKey, type Config } from '../config.js';
 import { audit } from '../common/audit.js';
 import { AppError, pgError } from '../common/http.js';
 import { DB, VALKEY } from '../infra.js';
@@ -34,16 +35,65 @@ export interface LoginInput {
 
 const PENDING_TTL_SECONDS = 600;
 
+/** รหัสคำขอสมัคร = 32 ไบต์สุ่มจากเบราว์เซอร์ (base64url) */
+export const SIGNUP_ATTEMPT_RE = /^[A-Za-z0-9_-]{43}$/;
+
+export interface SignupInput {
+  slug: string;
+  shopName: string;
+  username: string;
+  displayName: string;
+  phone?: string;
+  password: string;
+  attempt?: string;
+}
+
+type SignupAttemptRow = {
+  org_id: string;
+  user_id: string;
+  slug: string;
+  org_name: string;
+  username: string;
+  display_name: string;
+  phone: string | null;
+  password_hash: string | null;
+};
+
 type OwnerDeviceMode = 'request' | 'totp' | 'refuse' | 'self_approve';
+
+/** ข้อมูลที่ส่งซ้ำต้องเป็นชุดเดิมทุกช่อง (ค่าที่ผ่าน zod แล้ว · slug ตัวเล็ก) */
+function sameSignupPayload(row: SignupAttemptRow, p: SignupInput): boolean {
+  return (
+    row.slug === p.slug.toLowerCase() &&
+    row.org_name === p.shopName &&
+    row.username === p.username &&
+    row.display_name === p.displayName &&
+    (row.phone ?? null) === (p.phone ?? null)
+  );
+}
 
 @Injectable()
 export class AuthService {
+  /** กุญแจทำรหัสเครื่องจากรหัสคำขอ · แยกโดเมนจาก TOTP_ENC_KEY (production บังคับตั้ง · ทุกเครื่อง API ใช้ค่าเดียวกัน) */
+  private readonly signupDeviceKey: Buffer;
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(VALKEY) private readonly valkey: Redis,
     @Inject(CONFIG) private readonly config: Config,
     private readonly totp: TotpService,
-  ) {}
+  ) {
+    this.signupDeviceKey = createHmac('sha256', totpKey(config)).update('rental:signup-device-key:v1').digest();
+  }
+
+  /**
+   * รหัสเครื่องสำหรับเบราว์เซอร์ที่ยังไม่มีรหัสเครื่อง ตอนสมัครด้วยรหัสคำขอ · ส่งซ้ำ/พร้อมกันได้เครื่องเดียวกัน (ไม่ซ้อน)
+   * ต้องใช้กุญแจฝั่ง server: ถ้าคำนวณจากรหัสคำขออย่างเดียว คนที่รู้รหัสคำขอ+รหัสผ่านจะได้เครื่องที่อนุมัติแล้วไปตลอด (เลี่ยง 2 ชั้นได้)
+   * ผู้เรียกส่ง cookie นี้เฉพาะเมื่อสร้างร้าน/กู้ผลสำเร็จเท่านั้น
+   */
+  signupDeviceSecret(attempt: string): string {
+    return createHmac('sha256', this.signupDeviceKey).update(attempt).digest('base64url');
+  }
 
   /** ตรวจรหัส → เลือกร้าน → ตรวจเครื่อง → ออก session */
   async login(input: LoginInput, newDeviceSecret: () => string): Promise<LoginResult> {
@@ -165,23 +215,35 @@ export class AuthService {
     return this.startSession(p.userId, p.orgId, role, p.deviceId, ip, true);
   }
 
-  /** สมัครร้านใหม่: ร้าน + สาขาแรก + เจ้าของ + เครื่องนี้ (อนุมัติแล้ว) + session */
-  async signup(
-    input: { slug: string; shopName: string; username: string; displayName: string; phone?: string; password: string },
-    deviceSecret: string,
-    meta: { ip: string | null; userAgent?: string },
-  ) {
+  /**
+   * สมัครร้านใหม่: ร้าน + สาขาแรก + เจ้าของ + เครื่องนี้ (อนุมัติแล้ว) + session
+   * มีรหัสคำขอ (attempt) แล้วเจอข้อมูลซ้ำ → อาจเป็นคำขอเดิมที่สร้างร้านไปแล้วแต่คำตอบหาย: กู้ผลเดิมถ้าพิสูจน์ได้ (recoverSignup)
+   */
+  async signup(input: SignupInput, deviceSecret: string, meta: { ip: string | null; userAgent?: string }): Promise<LoginResult & { recovered?: boolean }> {
     const passwordHash = await hashPassword(input.password);
+    const attemptHash = input.attempt ? tokenHash(input.attempt) : null;
     let ids: { user_id: string; org_id: string };
     try {
       const r = await this.db.execute<{ user_id: string; org_id: string }>(
-        sql`select * from auth.create_org(${input.slug}, ${input.shopName}, ${input.username}, ${input.displayName}, ${input.phone ?? null}, ${passwordHash})`,
+        sql`select * from auth.create_org(${input.slug}, ${input.shopName}, ${input.username}, ${input.displayName}, ${input.phone ?? null}, ${passwordHash}, ${attemptHash})`,
       );
       ids = r.rows[0]!;
     } catch (e) {
       const pe = pgError(e);
       if (pe.code === '23505') {
-        const field = pe.message?.includes('orgs_slug') ? 'slug_taken' : pe.message?.includes('phone') ? 'phone_taken' : 'username_taken';
+        // คำขอเดิมที่ commit ไปแล้ว (หรือคำขอเดียวกันที่ส่งพร้อมกันและเพิ่ง commit) → คืนผลเดิม
+        if (attemptHash) {
+          const recovered = await this.recoverSignup(attemptHash, input.password, input, deviceSecret, meta);
+          if (recovered) return { ...recovered, recovered: true };
+        }
+        const msg = pe.message ?? '';
+        const field = msg.includes('orgs_slug')
+          ? 'slug_taken'
+          : msg.includes('signup_attempt')
+            ? 'signup_attempt_mismatch'
+            : msg.includes('phone')
+              ? 'phone_taken'
+              : 'username_taken';
         throw new AppError(HttpStatus.CONFLICT, field);
       }
       if (pe.code === '23514') throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
@@ -191,6 +253,46 @@ export class AuthService {
     // เครื่องแรกของร้านใหม่ อนุมัติให้เลย (ยังไม่มีใครอนุมัติแทน)
     const device = await withTenant(this.db, ctx, (tx) => this.resolveDevice(tx, ctx, deviceSecret, 'เครื่องเจ้าของ', meta.userAgent, 'self_approve'));
     return this.startSession(ids.user_id, ids.org_id, 'owner', device.id, meta.ip);
+  }
+
+  /** กู้ผลการสมัครที่คำตอบหาย โดยไม่สร้างร้าน (ผู้สมัครแก้ข้อมูลไปแล้ว) · null = ไม่มีร้านจากคำขอนี้ หรือพิสูจน์ไม่ได้ */
+  async resumeSignup(attempt: string, password: string, deviceSecret: string, meta: { ip: string | null; userAgent?: string }) {
+    return this.recoverSignup(tokenHash(attempt), password, null, deviceSecret, meta);
+  }
+
+  /**
+   * คืนผลของการสมัครครั้งก่อน · หลักฐานต้องครบทุกข้อ ไม่งั้นคืน null (ผู้เรียกตอบเหมือนชื่อซ้ำ/ไม่พบ ไม่บอกว่าข้อไหนผิด):
+   * - รหัสคำขอ (256 บิต อยู่แค่ในหน่วยความจำของหน้าสมัคร) ตรงกับร้านที่สร้างไม่เกิน 30 นาที (auth.signup_attempt_lookup)
+   * - ข้อมูลชุดเดิมทุกช่อง (ถ้าส่งมา) และรหัสผ่านตรงกับ hash ของเจ้าของ
+   * - เจ้าของยังไม่เปิด 2 ชั้น: เปิดแล้วแปลว่าเข้าร้านได้แล้ว ทางนี้ต้องไม่กลายเป็นทางเลี่ยงรหัส 6 หลัก
+   * ผ่านแล้ว = ทำส่วนที่คำขอแรกตั้งใจทำ: อนุมัติเครื่องนี้เป็นเครื่องเจ้าของ (บันทึกเป็นรายการเสี่ยง) + ออก session
+   */
+  private async recoverSignup(
+    attemptHash: string,
+    password: string,
+    payload: SignupInput | null,
+    deviceSecret: string,
+    meta: { ip: string | null; userAgent?: string },
+  ): Promise<LoginResult | null> {
+    const r = await this.db.execute<SignupAttemptRow>(sql`select * from auth.signup_attempt_lookup(${attemptHash})`);
+    const row = r.rows[0];
+    // ตรวจรหัสผ่านเสมอ (ไม่พบก็ตรวจกับ null) ให้เวลาตอบใกล้เคียงกัน
+    const passwordOk = await verifyPassword(row?.password_hash ?? null, password);
+    if (!row || !passwordOk) return null;
+    if (payload && !sameSignupPayload(row, payload)) return null;
+    if ((await this.totp.state(row.user_id))?.enabled) return null;
+
+    const ctx = { userId: row.user_id, orgId: row.org_id, role: 'owner' as const, ip: meta.ip };
+    const device = await withTenant(this.db, ctx, async (tx) => {
+      const d = await this.resolveDevice(tx, ctx, deviceSecret, 'เครื่องเจ้าของ', meta.userAgent, 'self_approve');
+      if (d.status === 'approved') {
+        await audit(tx, { ...ctx, deviceId: d.id }, { action: 'auth.signup_recovered', entityType: 'org', entityId: row.org_id, risk: 'risky' });
+      }
+      return d;
+    });
+    // เครื่องนี้ถูกตัดสิทธิ์/รออนุมัติอยู่ในร้านนี้แล้ว → ไม่ใช้ทางกู้ข้ามการตัดสินของเจ้าของ
+    if (device.status !== 'approved') return null;
+    return this.startSession(row.user_id, row.org_id, 'owner', device.id, meta.ip);
   }
 
   async logout(sessionId: string, userId: string, orgId: string) {
@@ -259,7 +361,16 @@ export class AuthService {
         approvalCode: code,
         requestedBy: ctx.userId,
       })
+      // คำขอพร้อมกันจากเครื่องเดียวกัน (เช่น ส่งสมัครซ้ำ) เพิ่งสร้างไปแล้ว → ใช้แถวนั้น ไม่ตอบ 500
+      .onConflictDoNothing({ target: [devices.orgId, devices.secretHash] })
       .returning({ id: devices.id, status: devices.status, approvalCode: devices.approvalCode });
+    if (!created) {
+      const [raced] = await tx
+        .select({ id: devices.id, status: devices.status, approvalCode: devices.approvalCode })
+        .from(devices)
+        .where(and(eq(devices.orgId, ctx.orgId), eq(devices.secretHash, secretHash)));
+      return raced!;
+    }
     const auth = { ...ctx, deviceId: created!.id };
     if (ownerMode === 'self_approve') {
       await tx

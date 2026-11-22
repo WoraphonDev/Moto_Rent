@@ -90,7 +90,12 @@ describe('หน้าสมัครร้าน', () => {
     fill({ phone: '+66 81 234 5678' });
     fireEvent.click(createBtn());
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    expect(post).toHaveBeenCalledWith('/v1/auth/signup', { ...good, phone: '+66812345678' });
+    const [path, sent] = post.mock.calls[0]! as [string, Record<string, unknown>];
+    expect(path).toBe('/v1/auth/signup');
+    const { attempt, ...rest } = sent;
+    expect(rest).toEqual({ ...good, phone: '+66812345678' });
+    // รหัสคำขอ 32 ไบต์ base64url (ส่งซ้ำได้ผลเดิม)
+    expect(attempt).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
   it('ไม่ใส่เบอร์ → ไม่ส่ง phone', async () => {
@@ -126,19 +131,7 @@ describe('หน้าสมัครร้าน', () => {
     expect(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)').getAttribute('aria-invalid')).toBeNull();
   });
 
-  it('เน็ตหลุดตอนกด แล้วกดซ้ำเจอชื่อย่อซ้ำ → บอกว่าร้านน่าจะสร้างแล้ว ให้เข้าระบบ ไม่ใช่ให้เปลี่ยนชื่อ', async () => {
-    post.mockRejectedValueOnce(new ApiError(0, 'network_error')).mockRejectedValueOnce(new ApiError(409, 'slug_taken'));
-    render(<SignupPage />);
-    fill();
-    fireEvent.click(createBtn());
-    expect((await screen.findByRole('alert')).textContent).toMatch(/เชื่อมต่อไม่ได้/);
-    fireEvent.click(createBtn());
-    const alert = await screen.findByText(/น่าจะสร้างสำเร็จแล้วตอนเน็ตหลุด/);
-    expect(alert.textContent).toContain('ton.sairee');
-    expect(screen.getByRole('link', { name: 'ไปหน้าเข้าระบบ' }).getAttribute('href')).toBe('/login');
-    expect(screen.queryByText(/ชื่อย่อนี้มีร้านอื่นใช้แล้ว/)).toBeNull();
-    expect(replace).not.toHaveBeenCalled();
-  });
+  // เส้นทาง "ไม่รู้ผล" ทดสอบผ่าน API wrapper จริงใน signup-recovery.test.tsx (เดิม: ชื่อซ้ำหลังเน็ตหลุด = "น่าจะสร้างแล้ว" ซึ่งเป็นการเดา · Friday review finding 2)
 
   it('รูปแบบผิดก่อนส่ง → ไม่เรียก API และชี้ช่อง', () => {
     render(<SignupPage />);

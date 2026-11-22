@@ -3,9 +3,21 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, isUncertainOutcome } from '@/lib/api';
 import { passwordChecks } from '@/lib/messages';
-import { normalizePhone, signupErrorFrom, slugFromName, validateSignup, type SignupErrors, type SignupField, type SignupForm } from '@/lib/signup';
+import {
+  newSignupAttempt,
+  normalizePhone,
+  payloadKeyOf,
+  signupBody,
+  signupErrorFrom,
+  slugFromName,
+  validateSignup,
+  type SignupAttempt,
+  type SignupErrors,
+  type SignupField,
+  type SignupForm,
+} from '@/lib/signup';
 import { REMEMBERED_USERNAME, resetIdleLock, writeLocal } from '@/lib/storage';
 import styles from './signup.module.css';
 
@@ -21,11 +33,14 @@ export default function SignupPage() {
   const [errors, setErrors] = useState<SignupErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // เคยกดสร้างแล้วเน็ตหลุด: ร้านอาจถูกสร้างไปแล้วแต่คำตอบมาไม่ถึง
-  const lostResponse = useRef(false);
-  const [maybeCreated, setMaybeCreated] = useState<string | null>(null);
+  // คำขอล่าสุด (รหัสสุ่ม + ข้อมูลชุดที่ส่ง) · ส่งข้อมูลชุดเดิมซ้ำใช้รหัสเดิม แก้ข้อมูลแล้วได้รหัสใหม่
+  const attempt = useRef<SignupAttempt | null>(null);
+  // คำขอที่ส่งไปแล้วไม่รู้ผล (เน็ตขาด/คำตอบไม่ครบ/server ล้ม) · ผูกกับคำขอนั้น ไม่ใช่กับฟอร์ม (mock "สมัครร้าน · ไม่รู้ผล")
+  const [uncertain, setUncertain] = useState<SignupAttempt | null>(null);
 
   const phone = normalizePhone(form.phone);
+  const currentKey = payloadKeyOf(signupBody(form));
+  const editedSinceUncertain = !!uncertain && uncertain.payloadKey !== currentKey;
   const checks = useMemo(
     () => passwordChecks(form.password, confirm, [form.username.trim(), phone, form.slug.trim()], 'ไม่มีชื่อผู้ใช้ เบอร์โทร หรือชื่อย่อร้านอยู่ในรหัส'),
     [form.password, confirm, form.username, phone, form.slug],
@@ -66,35 +81,54 @@ export default function SignupPage() {
     }
     if (!passwordReady) return;
     setBusy(true);
-    try {
-      const username = form.username.trim();
-      await api.post('/v1/auth/signup', {
-        shopName: form.shopName.trim(),
-        slug: form.slug.trim().toLowerCase(),
-        displayName: form.displayName.trim(),
-        username,
-        ...(phone ? { phone } : {}),
-        password: form.password,
-      });
+    const body = signupBody(form);
+
+    function enter(username: string) {
       writeLocal(REMEMBERED_USERNAME, username);
       resetIdleLock();
       router.replace('/');
-    } catch (err) {
-      const code = err instanceof ApiError ? err.code : null;
-      if (code === 'network_error') lostResponse.current = true;
-      // กดซ้ำหลังเน็ตหลุดแล้วเจอชื่อซ้ำ = น่าจะเป็นร้านที่เพิ่งสร้างเอง ไม่ใช่ร้านอื่น
-      if (lostResponse.current && (code === 'slug_taken' || code === 'username_taken')) {
-        setErrors({});
-        setBanner(null);
-        setMaybeCreated(form.username.trim());
-        setBusy(false);
-        return;
-      }
+    }
+    function fail(err: unknown) {
       const r = signupErrorFrom(err);
       setErrors(r.fields);
       setBanner(r.banner ?? (Object.keys(r.fields).length ? 'ยังสร้างร้านไม่ได้ · แก้ช่องที่เป็นสีแดงด้านล่าง ข้อมูลช่องอื่นยังอยู่ครบ' : null));
       focusFirst(r.fields);
       setBusy(false);
+    }
+
+    // แก้ข้อมูลหลังคำขอก่อนหน้าไม่รู้ผล: ตรวจคำขอนั้นก่อน (ไม่สร้างอะไร) · เคยสร้างแล้ว → เข้าร้านนั้น ไม่สร้างร้านที่สอง
+    const pending = uncertain;
+    if (pending && pending.payloadKey !== payloadKeyOf(body)) {
+      try {
+        await api.post('/v1/auth/signup/resume', { attempt: pending.key, password: pending.body.password });
+        return enter(pending.body.username);
+      } catch (err) {
+        if (isUncertainOutcome(err)) {
+          setBusy(false);
+          return; // ยังไม่รู้ผลของคำขอเดิม · ไม่สมัครด้วยข้อมูลใหม่จนกว่าจะรู้
+        }
+        if (!(err instanceof ApiError) || err.code !== 'signup_attempt_not_found') return fail(err);
+        // คำขอเดิมไม่ได้สร้างร้าน (หรือพิสูจน์ไม่ได้) → สมัครด้วยข้อมูลใหม่ตามปกติ
+        setUncertain(null);
+      }
+    }
+
+    // ข้อมูลชุดเดิม = รหัสคำขอเดิม (server คืนผลเดิมถ้าเคยสร้างแล้ว) · ข้อมูลใหม่ = รหัสใหม่
+    const current = attempt.current?.payloadKey === payloadKeyOf(body) ? attempt.current : newSignupAttempt(body);
+    attempt.current = current;
+    try {
+      await api.post('/v1/auth/signup', { ...body, attempt: current.key });
+      enter(body.username);
+    } catch (err) {
+      if (isUncertainOutcome(err)) {
+        setUncertain(current);
+        setErrors({});
+        setBusy(false);
+        return;
+      }
+      // server ตอบชัดแล้ว: คำขอนี้ไม่ได้สร้างร้านที่กู้ได้ · แสดง error ตามจริง
+      if (uncertain?.key === current.key) setUncertain(null);
+      fail(err);
     }
   }
 
@@ -130,13 +164,22 @@ export default function SignupPage() {
             </div>
           )}
 
-          {maybeCreated && (
+          {uncertain && (
             <div className="alert alert-warn" role="alert">
               <span>
-                ร้านนี้น่าจะสร้างสำเร็จแล้วตอนเน็ตหลุด · ลองเข้าระบบด้วยชื่อผู้ใช้ <b>{maybeCreated}</b> และรหัสที่เพิ่งตั้งก่อน อย่าเพิ่งสมัครใหม่ด้วยชื่ออื่น จะได้ร้านซ้อนกัน{' '}
-                <Link href="/login" style={{ fontWeight: 600 }}>
-                  ไปหน้าเข้าระบบ
-                </Link>
+                {editedSinceUncertain ? (
+                  <>
+                    <b>แก้ข้อมูลแล้ว · คำขอก่อนหน้ายังไม่รู้ผล</b>
+                    <br />
+                    ตอนกด สร้างร้าน ระบบจะตรวจก่อนว่าคำขอก่อนหน้าสร้างร้านไว้หรือยัง · ถ้าสร้างแล้วจะพาเข้าร้านนั้นแทน ไม่สร้างร้านที่สอง
+                  </>
+                ) : (
+                  <>
+                    <b>ยังไม่รู้ว่าสร้างร้านสำเร็จหรือยัง</b>
+                    <br />
+                    การเชื่อมต่อขาดระหว่างทาง · กด สร้างร้าน อีกครั้งได้เลยโดยไม่ต้องแก้อะไร ระบบจะไม่สร้างร้านซ้ำ ถ้าร้านถูกสร้างไว้แล้วจะพาเข้าร้านนั้น
+                  </>
+                )}
               </span>
             </div>
           )}

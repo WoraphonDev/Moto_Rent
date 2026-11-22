@@ -127,6 +127,20 @@
       "when": 1795297613930,
       "tag": "0017_cancel_line_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795367858202,
+      "tag": "0018_signup_attempt",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795367863798,
+      "tag": "0019_signup_attempt_functions",
+      "breakpoints": true
     }
   ]
 }

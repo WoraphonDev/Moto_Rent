@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { orgs, orgSettings, users, withTenant, type Db } from '@rental/db';
 import { eq } from 'drizzle-orm';
 import type { Request, Response } from 'express';
@@ -7,7 +7,7 @@ import { CONFIG, type Config } from '../config.js';
 import { AppError, parse } from '../common/http.js';
 import { RateLimiter } from '../common/rate-limit.js';
 import { DB } from '../infra.js';
-import { AuthService, type LoginResult } from './auth.service.js';
+import { AuthService, SIGNUP_ATTEMPT_RE, type LoginResult } from './auth.service.js';
 import { Auth, DEVICE_COOKIE, SESSION_COOKIE, type AuthCtx } from './context.js';
 import { newToken } from './crypto.js';
 import { passwordProblems, passwordSchema } from './password-policy.js';
@@ -50,6 +50,14 @@ const signupBody = z.object({
     .regex(/^\+?[0-9]{8,15}$/, 'phone_format')
     .optional(),
   password: passwordSchema(),
+  /** รหัสคำขอสมัคร (32 ไบต์สุ่ม base64url) · ผูกกับข้อมูลชุดนี้ · ส่งซ้ำแล้วได้ผลของร้านเดิม (ดู AuthService.recoverSignup) */
+  attempt: z.string().regex(SIGNUP_ATTEMPT_RE, 'attempt_format').optional(),
+});
+
+/** กู้ผลการสมัครที่คำตอบหาย โดยไม่สร้างร้าน (ผู้สมัครแก้ข้อมูลไปแล้ว แต่คำขอก่อนหน้ายังไม่รู้ผล) */
+const resumeBody = z.object({
+  attempt: z.string().regex(SIGNUP_ATTEMPT_RE, 'attempt_format'),
+  password: z.string().min(1).max(128),
 });
 
 @Controller('v1/auth')
@@ -116,10 +124,25 @@ export class AuthController {
     await this.limiter.hit('signup-ip', req.ip ?? 'unknown', 5, 3600);
     const problems = passwordProblems(input.password, [input.username, input.phone, input.slug]);
     if (problems.length) throw new AppError(400, 'weak_password', { problems });
-    const secret = this.deviceSecret(req) ?? newToken();
+    // ไม่มีรหัสเครื่อง: ใช้รหัสที่ server ทำจากรหัสคำขอ (มีกุญแจ) → ส่งซ้ำ/พร้อมกันจากคำขอเดียวกันได้เครื่องเดียวกัน ไม่ซ้อน
+    const secret = this.deviceSecret(req) ?? (input.attempt ? this.auth.signupDeviceSecret(input.attempt) : newToken());
+    const { recovered, ...result } = await this.auth.signup(input, secret, { ip: req.ip ?? null, userAgent: req.get('user-agent') });
+    // ส่งรหัสเครื่องเฉพาะเมื่อสร้างร้าน/กู้ผลสำเร็จ (ชื่อซ้ำ/พิสูจน์ไม่ได้ = ไม่ได้รหัสเครื่องของร้านนั้น)
     this.setDeviceCookie(res, secret);
-    const result = await this.auth.signup(input, secret, { ip: req.ip ?? null, userAgent: req.get('user-agent') });
-    return this.respond(result, res);
+    return { ...(this.respond(result, res) as object), ...(recovered ? { recovered: true } : {}) };
+  }
+
+  /** คำขอสมัครก่อนหน้ายังไม่รู้ผล และผู้สมัครแก้ข้อมูลไปแล้ว: เข้าร้านที่คำขอนั้นสร้างไว้ถ้ามี · ไม่สร้างอะไรใหม่ */
+  @Post('signup/resume')
+  @HttpCode(200)
+  async resumeSignup(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const input = parse(resumeBody, body);
+    await this.limiter.hit('signup-resume-ip', req.ip ?? 'unknown', 10, 600);
+    const secret = this.deviceSecret(req) ?? this.auth.signupDeviceSecret(input.attempt);
+    const result = await this.auth.resumeSignup(input.attempt, input.password, secret, { ip: req.ip ?? null, userAgent: req.get('user-agent') });
+    if (!result) throw new AppError(HttpStatus.NOT_FOUND, 'signup_attempt_not_found');
+    this.setDeviceCookie(res, secret);
+    return { ...(this.respond(result, res) as object), recovered: true };
   }
 
   @Post('logout')

@@ -15,10 +15,16 @@ export const orgs = pgTable(
     currency: text().notNull().default('THB'),
     locale: text().notNull().default('th'),
     status: text().notNull().default('active'),
+    /**
+     * sha256 ของรหัสคำขอสมัคร (สุ่มในเบราว์เซอร์ อยู่ในหน่วยความจำของหน้าสมัครเท่านั้น)
+     * ใช้กู้ผลการสมัครเมื่อคำตอบหายระหว่างทาง (auth.signup_attempt_lookup · ภายใน 30 นาที) · ร้านที่ไม่ได้สมัครผ่านเว็บเป็น null
+     */
+    signupAttemptHash: text(),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex('orgs_slug_key').on(sql`lower(${t.slug})`),
+    uniqueIndex('orgs_signup_attempt_key').on(t.signupAttemptHash),
     check('orgs_status_check', sql`${t.status} in ('active', 'suspended', 'closed')`),
     check('orgs_slug_format', sql`${t.slug} ~ '^[a-z0-9][a-z0-9-]{1,40}$'`),
   ],
