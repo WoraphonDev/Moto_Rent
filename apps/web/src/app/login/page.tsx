@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, type LoginResponse } from '@/lib/api';
@@ -202,6 +203,11 @@ export default function LoginPage() {
                     {busy ? 'กำลังตรวจสอบ…' : 'เข้าสู่ระบบ'}
                   </button>
                 </form>
+              )}
+              {step.kind === 'form' && (
+                <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>
+                  ยังไม่มีร้าน? <Link href="/signup" style={{ fontWeight: 600 }}>สมัครร้านใหม่</Link>
+                </p>
               )}
             </>
           )}

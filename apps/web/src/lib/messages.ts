@@ -88,12 +88,21 @@ export function dateTimeOf(iso: string): string {
 export const ROLE_LABEL: Record<Role, string> = { owner: 'เจ้าของ', manager: 'ผู้จัดการ', staff: 'พนักงาน' };
 
 /** ตรวจรหัสผ่านฝั่งหน้าเว็บให้เห็นทันที (API ตรวจซ้ำเสมอ) */
-export function passwordChecks(password: string, confirm: string, identity: Array<string | null | undefined>) {
+export function passwordChecks(
+  password: string,
+  confirm: string,
+  identity: Array<string | null | undefined>,
+  identityLabel = 'ไม่มีชื่อผู้ใช้หรือเบอร์โทรอยู่ในรหัส',
+) {
   const p = password.toLowerCase();
-  const containsIdentity = identity.some((i) => i && i.length >= 3 && p.includes(i.toLowerCase().replace(/[^a-z0-9]/g, '')));
+  // กฎเดียวกับ passwordProblems ฝั่ง API · แต่ค่าที่ตัดแล้วว่าง (เช่น ชื่อย่อร้านพิมพ์ไทย) ไม่นับ ไม่งั้น includes('') เป็นจริงเสมอ
+  const containsIdentity = identity.some((i) => {
+    const n = (i ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return !!i && i.length >= 3 && n.length > 0 && p.includes(n);
+  });
   return [
     { label: 'อย่างน้อย 8 ตัว', ok: password.length >= 8 },
-    { label: 'ไม่มีชื่อผู้ใช้หรือเบอร์โทรอยู่ในรหัส', ok: password.length > 0 && !containsIdentity },
+    { label: identityLabel, ok: password.length > 0 && !containsIdentity },
     { label: 'ใส่ 2 ช่องตรงกัน', ok: password.length > 0 && password === confirm },
   ];
 }

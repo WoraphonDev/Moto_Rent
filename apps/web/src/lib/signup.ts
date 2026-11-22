@@ -1,0 +1,95 @@
+import { ApiError } from './api';
+import { messageFor } from './messages';
+
+/** ข้อมูลฟอร์มสมัครร้าน · ตรงกับ POST /v1/auth/signup */
+export interface SignupForm {
+  shopName: string;
+  slug: string;
+  displayName: string;
+  username: string;
+  phone: string;
+  password: string;
+}
+
+export type SignupField = keyof SignupForm;
+export type SignupErrors = Partial<Record<SignupField, string>>;
+
+// รูปแบบเดียวกับ signupBody ใน apps/api/src/auth/auth.controller.ts (API ตรวจซ้ำเสมอ)
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,40}$/;
+const USERNAME_RE = /^(?=.*[a-zA-Z])[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/;
+const PHONE_RE = /^\+?[0-9]{8,15}$/;
+
+const MSG = {
+  shopName: 'ใส่ชื่อร้าน 2–80 ตัวอักษร',
+  slug: 'ใช้ a-z ตัวเลข และ - ยาว 2–41 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข',
+  slugTaken: 'ชื่อย่อนี้มีร้านอื่นใช้แล้ว ลองเติมชื่อหาดหรือย่าน เช่น sairee-bike-north',
+  displayName: 'ใส่ชื่อที่แสดง',
+  username: 'ใช้ a-z ตัวเลข . _ - ยาว 3–32 ตัว และต้องมีตัวอักษรอย่างน้อย 1 ตัว',
+  usernameTaken: 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ถ้าเป็นของคุณ ให้เข้าระบบแทน',
+  phone: 'ใส่เบอร์เป็นตัวเลข 8–15 หลัก ขึ้นต้นด้วย + ได้ เช่น +66812345678',
+  phoneTaken: 'เบอร์นี้ใช้กับบัญชีอื่นแล้ว ใช้เบอร์อื่นหรือเว้นว่างไว้',
+  passwordIdentity: 'มีชื่อผู้ใช้ เบอร์โทร หรือชื่อย่อร้านอยู่ในรหัส เปลี่ยนเป็นคำอื่น',
+  passwordCommon: 'รหัสเดาง่ายเกินไป เช่น 1234… หรือ pass… ตั้งใหม่ให้เดายากขึ้น',
+} as const;
+
+/** เบอร์ที่คนพิมพ์มักมีช่องว่าง/ขีด · ตัดออกก่อนส่ง */
+export function normalizePhone(v: string): string {
+  return v.replace(/[\s()-]/g, '');
+}
+
+/** เดาชื่อย่อร้านจากชื่อร้านภาษาอังกฤษ · ชื่อไทยคืนค่าว่าง (ให้เจ้าของพิมพ์เอง) */
+export function slugFromName(name: string): string {
+  const s = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 41)
+    .replace(/-+$/, '');
+  return SLUG_RE.test(s) ? s : '';
+}
+
+/** ตรวจก่อนส่ง (ไม่รวมรหัสผ่าน ซึ่งใช้ passwordChecks) */
+export function validateSignup(f: SignupForm): SignupErrors {
+  const e: SignupErrors = {};
+  const shopName = f.shopName.trim();
+  if (shopName.length < 2 || shopName.length > 80) e.shopName = MSG.shopName;
+  if (!SLUG_RE.test(f.slug.trim().toLowerCase())) e.slug = MSG.slug;
+  const displayName = f.displayName.trim();
+  if (displayName.length < 1 || displayName.length > 60) e.displayName = MSG.displayName;
+  if (!USERNAME_RE.test(f.username.trim())) e.username = MSG.username;
+  const phone = normalizePhone(f.phone);
+  if (phone && !PHONE_RE.test(phone)) e.phone = MSG.phone;
+  return e;
+}
+
+/** แปลงคำตอบ error จาก API เป็นข้อความที่ช่อง (ถ้าชี้ได้) หรือข้อความรวมด้านบน */
+export function signupErrorFrom(err: unknown): { fields: SignupErrors; banner: string | null } {
+  if (!(err instanceof ApiError)) return { fields: {}, banner: messageFor(err) };
+  switch (err.code) {
+    case 'slug_taken':
+      return { fields: { slug: MSG.slugTaken }, banner: null };
+    case 'username_taken':
+      return { fields: { username: MSG.usernameTaken }, banner: null };
+    case 'phone_taken':
+      return { fields: { phone: MSG.phoneTaken }, banner: null };
+    case 'weak_password': {
+      const problems = Array.isArray(err.data.problems) ? (err.data.problems as string[]) : [];
+      return { fields: { password: problems.includes('password_contains_identity') ? MSG.passwordIdentity : MSG.passwordCommon }, banner: null };
+    }
+    case 'invalid_input': {
+      const fields: SignupErrors = {};
+      const list = Array.isArray(err.data.fields) ? (err.data.fields as Array<{ path?: string }>) : [];
+      for (const { path } of list) {
+        if (path === 'shopName') fields.shopName = MSG.shopName;
+        else if (path === 'slug') fields.slug = MSG.slug;
+        else if (path === 'displayName') fields.displayName = MSG.displayName;
+        else if (path === 'username') fields.username = MSG.username;
+        else if (path === 'phone') fields.phone = MSG.phone;
+        else if (path === 'password') fields.password = 'รหัสผ่านต้องยาว 8–128 ตัว';
+      }
+      return Object.keys(fields).length ? { fields, banner: null } : { fields: {}, banner: messageFor(err) };
+    }
+    default:
+      return { fields: {}, banner: messageFor(err) };
+  }
+}

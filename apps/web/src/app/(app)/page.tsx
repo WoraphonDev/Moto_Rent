@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useMe } from '@/components/shell';
 import { AssetPopup } from '@/components/asset-popup';
+import { ShopSetupCard } from '@/components/shop-setup';
 import { CountUp, Skeleton } from '@/components/motion';
 import { Empty, Notice, useLoad } from '@/components/ui';
 import { api, type Asset, type AssetState, type RentalSummary, type Today } from '@/lib/api';
@@ -96,6 +97,8 @@ export default function HomePage() {
       </div>
 
       <Notice notice={today.error ? { kind: 'danger', text: today.error } : null} />
+
+      {me.role === 'owner' && <ShopSetupCard orgId={me.org.id} userId={me.user.id} assetsCount={fleet.data ? fleet.data.length : null} />}
 
       <NowCard today={t} now={now} />
 
