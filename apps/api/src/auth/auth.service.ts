@@ -281,11 +281,15 @@ export class AuthService {
   }
 
   /**
-   * คืนผลของการสมัครครั้งก่อน · หลักฐานต้องครบทุกข้อ ไม่งั้นคืน null (ผู้เรียกตอบเหมือนชื่อซ้ำ/ไม่พบ ไม่บอกว่าข้อไหนผิด):
-   * - รหัสคำขอ (256 บิต อยู่แค่ในหน่วยความจำของหน้าสมัคร) ตรงกับร้านที่สร้างไม่เกิน 30 นาที (auth.signup_attempt_lookup)
+   * คืนผลของการสมัครครั้งก่อน · หลักฐานต้องครบทุกข้อ ไม่งั้นคืน null (ผู้เรียกตอบ "สร้างแล้วแต่กู้ไม่ได้" ไม่บอกว่าข้อไหนผิด):
+   * - รหัสคำขอ (256 บิต อยู่แค่ในหน่วยความจำของหน้าสมัคร) ตรงกับร้านที่สร้างไม่เกิน 30 นาที
    * - ข้อมูลชุดเดิมทุกช่อง (ถ้าส่งมา) และรหัสผ่านตรงกับ hash ของเจ้าของ
-   * - เจ้าของยังไม่เปิด 2 ชั้น: เปิดแล้วแปลว่าเข้าร้านได้แล้ว ทางนี้ต้องไม่กลายเป็นทางเลี่ยงรหัส 6 หลัก
+   * - เจ้าของยังไม่เปิด 2 ชั้น · บัญชี/สมาชิก/ร้านยังใช้งานอยู่
    * ผ่านแล้ว = ทำส่วนที่คำขอแรกตั้งใจทำ: อนุมัติเครื่องนี้เป็นเครื่องเจ้าของ (บันทึกเป็นรายการเสี่ยง) + ออก session
+   *
+   * ตรวจรหัสผ่าน (argon2 ช้า) นอกธุรกรรม แล้วยืนยันทุกเงื่อนไขอีกครั้งใน auth.signup_recovery_claim ซึ่งล็อกแถวผู้ใช้
+   * (จุดตัดสินลำดับเดียวกับการเปิด 2 ชั้น · ดู migration 0022) และ hash รหัสผ่านต้องยังเป็นตัวที่ตรวจผ่าน
+   * claim + เครื่อง + session + audit อยู่ในธุรกรรมเดียว: ไม่มีช่องให้การเปิด 2 ชั้นแทรกระหว่างตรวจกับออกสิทธิ์
    */
   private async recoverSignup(
     attemptHash: string,
@@ -300,19 +304,20 @@ export class AuthService {
     const passwordOk = await verifyPassword(row?.password_hash ?? null, password);
     if (!row || !passwordOk) return null;
     if (payload && !sameSignupPayload(row, payload)) return null;
-    if ((await this.totp.state(row.user_id))?.enabled) return null;
 
     const ctx = { userId: row.user_id, orgId: row.org_id, role: 'owner' as const, ip: meta.ip };
-    const device = await withTenant(this.db, ctx, async (tx) => {
+    return withTenant(this.db, ctx, async (tx) => {
+      const claim = await tx.execute<{ org_id: string; user_id: string }>(
+        sql`select * from auth.signup_recovery_claim(${attemptHash}, ${row.password_hash})`,
+      );
+      const c = claim.rows[0];
+      if (!c || c.org_id !== row.org_id || c.user_id !== row.user_id) return null;
       const d = await this.resolveDevice(tx, ctx, deviceSecret, 'เครื่องเจ้าของ', meta.userAgent, 'self_approve');
-      if (d.status === 'approved') {
-        await audit(tx, { ...ctx, deviceId: d.id }, { action: 'auth.signup_recovered', entityType: 'org', entityId: row.org_id, risk: 'risky' });
-      }
-      return d;
+      // เครื่องนี้ถูกตัดสิทธิ์/รออนุมัติอยู่ในร้านนี้แล้ว → ไม่ใช้ทางกู้ข้ามการตัดสินของเจ้าของ
+      if (d.status !== 'approved') return null;
+      await audit(tx, { ...ctx, deviceId: d.id }, { action: 'auth.signup_recovered', entityType: 'org', entityId: row.org_id, risk: 'risky' });
+      return this.insertSession(tx, row.user_id, row.org_id, 'owner', d.id, meta.ip);
     });
-    // เครื่องนี้ถูกตัดสิทธิ์/รออนุมัติอยู่ในร้านนี้แล้ว → ไม่ใช้ทางกู้ข้ามการตัดสินของเจ้าของ
-    if (device.status !== 'approved') return null;
-    return this.startSession(row.user_id, row.org_id, 'owner', device.id, meta.ip);
   }
 
   async logout(sessionId: string, userId: string, orgId: string) {
@@ -363,10 +368,13 @@ export class AuthService {
     ownerMode: OwnerDeviceMode = 'request',
   ) {
     const secretHash = tokenHash(secret);
-    const [existing] = await tx
+    const lookup = tx
       .select({ id: devices.id, status: devices.status, approvalCode: devices.approvalCode })
       .from(devices)
       .where(and(eq(devices.orgId, ctx.orgId), eq(devices.secretHash, secretHash)));
+    // เจ้าของอนุมัติเครื่องตัวเอง (สมัคร/กู้การสมัคร): FOR SHARE ให้การตัดสิทธิ์เครื่องพร้อมกันรอธุรกรรมนี้จบ
+    // ไม่ใช้กับทางอื่น (RLS ของ FOR SHARE ใช้ policy UPDATE ซึ่งพนักงานไม่มี → แถวจะถูกกรองทิ้ง)
+    const [existing] = ownerMode === 'self_approve' ? await lookup.for('share') : await lookup;
     if (existing) return existing;
     if (ownerMode === 'refuse') throw new AppError(HttpStatus.FORBIDDEN, 'totp_setup_required');
 
@@ -405,15 +413,18 @@ export class AuthService {
   }
 
   private async startSession(userId: string, orgId: string, role: Role, deviceId: string, ip: string | null, totpVerified = false): Promise<LoginResult> {
+    return withTenant(this.db, { userId, orgId }, (tx) => this.insertSession(tx, userId, orgId, role, deviceId, ip, totpVerified));
+  }
+
+  /** ออก session ในธุรกรรมของผู้เรียก (การกู้การสมัครต้องอยู่ธุรกรรมเดียวกับการตรวจสิทธิ์) */
+  private async insertSession(tx: Tx, userId: string, orgId: string, role: Role, deviceId: string, ip: string | null, totpVerified = false): Promise<LoginResult> {
     const token = newToken();
     const expiresAt = new Date(Date.now() + this.config.SESSION_TTL_HOURS * 3_600_000);
-    await withTenant(this.db, { userId, orgId }, async (tx) => {
-      const [s] = await tx
-        .insert(sessions)
-        .values({ tokenHash: tokenHash(token), userId, orgId, deviceId, ip, expiresAt, totpVerifiedAt: totpVerified ? new Date() : null })
-        .returning({ id: sessions.id });
-      await audit(tx, { userId, orgId, deviceId, ip }, { action: 'auth.login', entityType: 'session', entityId: s!.id });
-    });
+    const [s] = await tx
+      .insert(sessions)
+      .values({ tokenHash: tokenHash(token), userId, orgId, deviceId, ip, expiresAt, totpVerifiedAt: totpVerified ? new Date() : null })
+      .returning({ id: sessions.id });
+    await audit(tx, { userId, orgId, deviceId, ip }, { action: 'auth.login', entityType: 'session', entityId: s!.id });
     return { status: 'ok', sessionToken: token, expiresAt, orgId, userId, role };
   }
 }

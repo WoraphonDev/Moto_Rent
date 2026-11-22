@@ -111,6 +111,66 @@ describe('resolve รอธุรกรรมที่ยังไม่ commit'
   });
 });
 
+describe('auth.signup_recovery_claim (ตรวจภายใต้ lock แถวผู้ใช้ · migration 0022)', () => {
+  const claim = async (h: string, pw = 'h') => (await db.execute<{ org_id: string; user_id: string }>(sql`select * from auth.signup_recovery_claim(${h}, ${pw})`)).rows;
+  async function shopWith(tag: string) {
+    const h = newHash();
+    const o = (await createOrg(tag, h)).rows[0]!;
+    return { h, ...o };
+  }
+
+  it('ครบทุกเงื่อนไข → คืนร้าน/เจ้าของ', async () => {
+    const x = await shopWith('ca');
+    expect(await claim(x.h)).toEqual([{ org_id: x.org_id, user_id: x.user_id }]);
+  });
+
+  it('hash รหัสผ่านไม่ใช่ตัวที่ตรวจผ่าน → ไม่คืน', async () => {
+    const x = await shopWith('cb');
+    expect(await claim(x.h, 'other-hash')).toHaveLength(0);
+  });
+
+  it('เปิด 2 ชั้นแล้ว / บัญชีถูกปิด / สมาชิกถูกปิด / ร้านถูกระงับ / เกิน 30 นาที / ปักว่าไม่สร้าง → ไม่คืน', async () => {
+    const t = await shopWith('cc');
+    await ownerDb.$client.query(`insert into user_totp (user_id, secret_enc, enabled_at) values ($1, 'x', now())`, [t.user_id]);
+    expect(await claim(t.h)).toHaveLength(0);
+
+    const d = await shopWith('cd');
+    await ownerDb.$client.query('update users set disabled_at = now() where id = $1', [d.user_id]);
+    expect(await claim(d.h)).toHaveLength(0);
+
+    const m = await shopWith('ce');
+    await ownerDb.$client.query(`update memberships set status = 'closed', closed_at = now() where user_id = $1`, [m.user_id]);
+    expect(await claim(m.h)).toHaveLength(0);
+
+    const o = await shopWith('cf');
+    await ownerDb.$client.query(`update orgs set status = 'suspended' where id = $1`, [o.org_id]);
+    expect(await claim(o.h)).toHaveLength(0);
+
+    const e = await shopWith('cg');
+    await ownerDb.$client.query(`update signup_attempts set created_at = now() - interval '31 minutes' where attempt_hash = $1`, [e.h]);
+    expect(await claim(e.h)).toHaveLength(0);
+
+    const n = newHash();
+    await resolve(n);
+    expect(await claim(n)).toHaveLength(0);
+  });
+
+  it('claim ถือ lock แถวผู้ใช้จนธุรกรรมจบ → เปิด 2 ชั้น (totp_check enable) ต้องรอ', async () => {
+    const x = await shopWith('ch');
+    await ownerDb.$client.query(`insert into user_totp (user_id, secret_enc) values ($1, 'x')`, [x.user_id]);
+    const tx = await db.$client.connect();
+    await tx.query('BEGIN');
+    expect((await tx.query('select * from auth.signup_recovery_claim($1, $2)', [x.h, 'h'])).rows).toHaveLength(1);
+    let settled = false;
+    const enable = db.execute(sql`select auth.totp_check(${x.user_id}, true, 1, true, null, 5, 15) as r`).finally(() => (settled = true));
+    await waitBlocked('%totp_check%');
+    expect(settled).toBe(false);
+    await tx.query('COMMIT');
+    tx.release();
+    expect((await enable).rows[0]).toEqual({ r: 'ok' });
+  });
+});
+
 describe('สิทธิ์', () => {
   it('แอปอ่าน/เขียนตาราง signup_attempts ตรงไม่ได้', async () => {
     await rejects(db.execute(sql`select * from signup_attempts`), /permission denied/);

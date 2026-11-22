@@ -155,6 +155,13 @@
       "when": 1795370846811,
       "tag": "0021_signup_attempt_resolve",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795371275422,
+      "tag": "0022_signup_recovery_claim",
+      "breakpoints": true
     }
   ]
 }
