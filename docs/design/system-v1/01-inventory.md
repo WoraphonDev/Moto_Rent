@@ -1,6 +1,7 @@
 # 01 · Screen + interaction inventory (ทั้งระบบ)
 
 ที่มา: อ่านโค้ดที่ `ebd7296` (worktree `Motocycle-shop-readiness`, branch `feat/moto-shop-readiness`) เมื่อ 2026-11-23 · ยังไม่รันอะไร · ทุกข้อเป็นผลอ่านโค้ด ไม่ใช่ผลทดสอบ
+หลังจากนั้น session อื่น commit ถึง `7c63707`: กฎเวลาแจ้งตรงช่อง (A3, `0bbaf0c`) · ป้ายค่าบริการตัดบรรทัด (`6c7cc5f`) · ตรวจรับ A1–A15 ผ่าน Chrome ครบ (ผลใน `docs/p02-shop-readiness.md`) — ผลตรวจรับนั้นเป็นหลักฐานของ K/C ด้านล่างเฉพาะขอบเขต A1–A15
 ตัวย่อ path: `W` = `apps/web/src/app`, `C` = `apps/web/src/components`, `A` = `apps/api/src`, `M` = `packages/db/migrations`
 
 ## ป้ายสถานะ
