@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent } from './helpers.js';
+import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent, releaseRental } from './helpers.js';
 
 let app: INestApplication;
 let owner: Agent;
@@ -122,6 +122,7 @@ describe('ต่อวัน · รับคืน · ยกเลิก', () =>
   });
 
   it('รับคืน C-01 + ค่าน้ำมัน → รถว่าง ตีนกบกลับเข้าสต็อก', async () => {
+    await releaseRental(staff, ids.r1);
     const r = await staff.post(`/v1/rentals/${ids.r1}/return`).set(json).send({ odometer: 12_480, fuel: 6_000 });
     expect(r.status).toBe(200);
     expect(r.body.status).toBe('returned');
@@ -136,10 +137,12 @@ describe('ต่อวัน · รับคืน · ยกเลิก', () =>
     expect((await staff.post(`/v1/rentals/${ids.r1}/return`).set(json).send({})).status).toBe(409);
   });
 
-  it('พนักงานยกเลิกสัญญาไม่ได้ · เจ้าของยกเลิกได้และยอดในบิลถูกหักคืน', async () => {
+  it('ปล่อยเกิน 15 นาที พนักงานยกเลิกไม่ได้ · เจ้าของยกเลิกได้และยอดในบิลถูกหักคืน', async () => {
     ids.r3 = randomUUID();
     const c = await staff.post('/v1/customers').set(json).send({ fullName: 'Noa Cohen', hotelRoom: '118' });
     await staff.post('/v1/rentals').set(json).send({ id: ids.r3, customerId: c.body.id, days: 1, items: [{ variantId: ids.finsL, quantity: 1 }] });
+    // ปล่อยไปแล้ว 20 นาที = พนักงานยกเลิกไม่ได้ (ADR 0002)
+    await releaseRental(staff, ids.r3, new Date(Date.now() - 20 * 60_000).toISOString());
     expect((await staff.post(`/v1/rentals/${ids.r3}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' })).status).toBe(403);
     const r = await owner.post(`/v1/rentals/${ids.r3}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' });
     expect(r.status).toBe(200);
@@ -193,6 +196,7 @@ describe('บิลและรับเงิน', () => {
   });
 
   it('สัญญาใหม่ของ Emma หลังจ่ายแล้ว เปิดบิลใบใหม่', async () => {
+    await releaseRental(staff, ids.r2);
     await staff.post(`/v1/rentals/${ids.r2}/return`).set(json).send({});
     const open = await staff.get('/v1/bills');
     const emmaOpen = open.body.filter((b: { customerId: string }) => b.customerId === ids.emma);

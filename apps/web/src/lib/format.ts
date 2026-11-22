@@ -55,6 +55,7 @@ export const LINE_LABEL: Record<LineKind, string> = {
   damage: 'ค่าเสียหาย',
   gear: 'อุปกรณ์',
   discount: 'ส่วนลด',
+  cancel: 'ยกเลิกสัญญา',
   other: 'อื่นๆ',
 };
 

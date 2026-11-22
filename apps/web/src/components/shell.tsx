@@ -37,18 +37,20 @@ const icon = (d: string) => (
 
 export const NAV: NavItem[] = [
   { href: '/', label: 'หน้าหลัก', icon: icon('M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z'), mobile: true },
+  { href: '/owner', label: 'ตาเจ้าของร้าน', icon: icon('M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'), roles: ['owner', 'manager'] },
   { href: '/checkout', label: 'ปล่อยเช่า', icon: icon('M12 5v14M5 12h14'), mobile: true },
   { href: '/rentals', label: 'สัญญา / รับคืน', icon: icon('M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3') },
   { href: '/fleet', label: 'รถและของ', icon: icon('M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8'), mobile: true },
   { href: '/bills', label: 'บิล', icon: icon('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'), mobile: true },
   { href: '/customers', label: 'ลูกค้า', icon: icon('M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6') },
-  { href: '/bookings', label: 'การจอง', icon: icon('M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M8 3v4M16 3v4') },
-  { href: '/day-close', label: 'ปิดยอดสิ้นวัน', icon: icon('M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01') },
+  { href: '/shift', label: 'ปิดยอดเงินสด', icon: icon('M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01') },
+  { href: '/fleet-count', label: 'นับรถเช้า/เย็น', icon: icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z') },
   { href: '/maintenance', label: 'ซ่อมบำรุง', icon: icon('M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z') },
   { href: '/reports', label: 'รายงาน', icon: icon('M4 20V10M10 20V4M16 20v-7M21 20H3'), roles: ['owner', 'manager'] },
   { href: '/audit', label: 'ประวัติการใช้งาน', icon: icon('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'), roles: ['owner', 'manager'] },
   { href: '/settings/shop', label: 'กฎและข้อมูลร้าน', icon: icon('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z'), roles: ['owner'], section: 'admin' },
   { href: '/settings/assets', label: 'ประเภทของให้เช่า', icon: icon('M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1'), roles: ['owner', 'manager'], section: 'admin' },
+  { href: '/settings/billing', label: 'ค่าบริการระบบ', icon: icon('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3'), roles: ['owner', 'manager'], section: 'admin' },
   {
     href: '/settings/staff',
     label: 'พนักงานและเครื่อง',
@@ -56,8 +58,6 @@ export const NAV: NavItem[] = [
     roles: ['owner', 'manager'],
     section: 'admin',
   },
-  { href: '/settings/messages', label: 'ข้อความ WhatsApp', icon: icon('M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z'), roles: ['owner', 'manager'], section: 'admin' },
-  { href: '/settings/poster', label: 'โปสเตอร์ QR หน้าจอง', icon: icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2'), roles: ['owner', 'manager'], section: 'admin' },
 ];
 
 export const MENU_ICON = icon('M4 7h16M4 12h16M4 17h16');

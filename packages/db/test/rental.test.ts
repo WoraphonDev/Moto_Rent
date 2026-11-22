@@ -144,8 +144,9 @@ describe('สิทธิ์ของพนักงาน', () => {
     await as(a, 'owner', (tx) => tx.execute(sql`update customers set do_not_rent = false, do_not_rent_reason = null where id = ${a.customerId}`));
   });
 
-  it('ยกเลิกสัญญาไม่ได้ เจ้าของทำได้', async () => {
+  it('ยกเลิกสัญญาที่ปล่อยรถเกิน 15 นาทีไม่ได้ เจ้าของทำได้ (ADR 0002)', async () => {
     const id = await rent(a);
+    await as(a, 'staff', (tx) => tx.execute(sql`update rentals set released_at = now() - interval '20 minutes', released_by = ${a.staff} where id = ${id}`));
     await rejects(as(a, 'staff', (tx) => tx.execute(sql`update rentals set status = 'cancelled' where id = ${id}`)), /owner_only/);
     await as(a, 'owner', async (tx) => {
       await tx.execute(sql`update rentals set status = 'cancelled' where id = ${id}`);

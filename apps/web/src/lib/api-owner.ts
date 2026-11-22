@@ -1,0 +1,82 @@
+/** ตาเจ้าของร้าน (ADR 0002): กะเงินสด · นับรถ · หน้าจอเจ้าของ · ค่าบริการระบบ · เงินเป็นสตางค์ */
+
+export interface LedgerLine {
+  at: string;
+  kind: 'float' | 'payment' | 'deposit_in' | 'deposit_out';
+  label: string;
+  amount: number;
+  rentalId: string | null;
+  billId: string | null;
+}
+
+export interface Shift {
+  id: string;
+  userId: string;
+  userName: string;
+  openedAt: string;
+  openingFloat: number;
+  closedAt: string | null;
+  expectedCash: number;
+  countedCash: number | null;
+  difference: number | null;
+  countedDetail: Record<string, number> | null;
+  note: string | null;
+  floatLeft: number | null;
+  reopenedAt: string | null;
+  reopenReason: string | null;
+  lines: LedgerLine[];
+}
+
+export interface CurrentShift {
+  shift: Shift | null;
+  suggestedFloat: number | null;
+}
+
+export type FleetResult = 'seen' | 'out' | 'maintenance' | 'missing' | 'seen_but_rented';
+
+export interface FleetCount {
+  id: string;
+  kind: 'morning' | 'evening';
+  date: string;
+  startedAt: string;
+  completedAt: string | null;
+  missingCount: number | null;
+  by: string;
+  counts: Record<'total' | FleetResult, number>;
+  assets: Array<{ id: string; code: string; status: string; scannedAt: string | null; rentalId: string | null; customer: string | null; result: FleetResult }>;
+}
+
+export interface FleetToday {
+  date: string;
+  morning: { id: string; completedAt: string | null; missingCount: number | null } | null;
+  evening: { id: string; completedAt: string | null; missingCount: number | null } | null;
+  morningOverdue: boolean;
+}
+
+export interface OwnerNow {
+  date: string;
+  out: Array<{ id: string; customer: string; codes: string; dueAt: string; releasedAt: string; overdue: boolean; depositMethod: string; drawerSlot: string | null }>;
+  overdueCount: number;
+  passports: Array<{ rentalId: string; drawerSlot: string; passportName: string; passportLast4: string; customer: string; codes: string | null; dueAt: string }>;
+  cashDepositsHeld: { total: number; count: number };
+  openShifts: Array<{ id: string; userName: string; openedAt: string; expectedCash: number; lines: number }>;
+  expectedCashNow: number;
+  mismatches: Array<{ id: string; userName: string; closedAt: string; expectedCash: number; countedCash: number; difference: number; note: string | null }>;
+  cancellationsToday: Array<{ rentalId: string; at: string; reason: string | null; by: string | null; usage: string | null }>;
+  unreleased: Array<{ rentalId: string; customer: string; createdAt: string; by: string }>;
+  fleet: { morning: { done: boolean; missing: string[] } | null; evening: { done: boolean; missing: string[] } | null; morningOverdue: boolean };
+  releasedToday: number;
+}
+
+export interface Usage {
+  month: string;
+  feePerRelease: number;
+  releases: number;
+  freeCancellations: number;
+  billableReleases: number;
+  amount: number;
+  extensions: number;
+  perDay: Array<{ date: string; releases: number }>;
+  events: Array<{ at: string; kind: 'release' | 'reversal'; amount: number; code: string; staff: string; rentalId: string }>;
+  history: Array<{ month: string; releases: number; amount: number }>;
+}

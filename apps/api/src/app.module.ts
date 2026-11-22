@@ -18,6 +18,7 @@ import { StorageModule } from './common/storage.js';
 import { Phase1ExtrasModule } from './p1/p1.module.js';
 import { Phase2Module } from './p2/p2.module.js';
 import { Phase3Module } from './p3/p3.module.js';
+import { OwnerModule } from './owner/owner.module.js';
 
 /**
  * กัน CSRF: คำขอที่เปลี่ยนข้อมูลต้องเป็น JSON
@@ -44,7 +45,7 @@ function jsonOnly(req: Request, res: Response, next: NextFunction) {
 }
 
 @Module({
-  imports: [InfraModule, StorageModule, Phase1ExtrasModule, Phase2Module, Phase3Module],
+  imports: [InfraModule, StorageModule, Phase1ExtrasModule, Phase2Module, Phase3Module, OwnerModule],
   controllers: [HealthController, AuthController, TotpController, MembersController, AssetsController, CustomersController, RentalsController, BillsController, TodayController],
   providers: [AuthService, TotpService, RateLimiter, SessionGuard],
 })

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent } from './helpers.js';
+import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent, releaseRental } from './helpers.js';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7), Buffer.from([0xff, 0xd9])]);
@@ -273,6 +273,7 @@ describe('ป๊อปอัปรายละเอียดรถ', () => {
     }
     // รูปตอนปล่อยไม่นับ
     await staff.post('/v1/media').set(xrw).field('kind', 'vehicle_photo').field('slot', 'left').field('stage', 'checkout').field('rentalId', ids.rental!).attach('file', JPEG, 'l.jpg');
+    await releaseRental(staff, ids.rental);
     const ret = await staff.post(`/v1/rentals/${ids.rental}/return`).set(json).send({ odometer: 1250, damage: { amount: 50_000, note: 'กระจกแตก' } });
     expect(ret.status).toBe(200);
     const r = await staff.get(`/v1/assets/${ids.c01}/detail`);

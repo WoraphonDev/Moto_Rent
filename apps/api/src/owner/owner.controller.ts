@@ -1,0 +1,158 @@
+import { Controller, Get, Inject, Query, UseGuards } from '@nestjs/common';
+import { FREE_CANCEL_MINUTES, USAGE_FEE_PER_RELEASE } from '@rental/core';
+import { cashShifts, withTenant, type Db } from '@rental/db';
+import { isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { parse } from '../common/http.js';
+import { DB } from '../infra.js';
+import { Auth, Roles, type AuthCtx } from '../auth/context.js';
+import { SessionGuard } from '../auth/session.guard.js';
+import { shiftLedger } from './cash.js';
+import { tzOf } from './shifts.controller.js';
+
+const monthQ = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+/**
+ * หน้าจอเจ้าของร้าน (ADR 0002 ขั้น 6–7 · canvas "ตาเจ้าของร้าน" และ "ค่าบริการระบบ")
+ * เจ้าของ/ผู้จัดการเท่านั้น
+ */
+@Controller('v1/owner')
+@UseGuards(SessionGuard)
+@Roles('owner', 'manager')
+export class OwnerController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  /** การ์ด "ตอนนี้": รถออก · พาสปอร์ตในลิ้นชัก · เงินที่ควรมี · ยอดไม่ตรง · ยกเลิก · นับรถ · สัญญาที่ยังไม่กดปล่อย */
+  @Get('now')
+  async now(@Auth() a: AuthCtx) {
+    return withTenant(this.db, a, async (tx) => {
+      const tz = await tzOf(tx, a.orgId);
+      const day = sql`(now() at time zone ${tz})::date`;
+      const dayStart = sql`(${day}::timestamp at time zone ${tz})`;
+      const q = async <T>(query: ReturnType<typeof sql>) => (await tx.execute<T & Record<string, unknown>>(query)).rows;
+
+      const out = await q<{ id: string; customer: string; codes: string; due_at: Date; released_at: Date; overdue: boolean; deposit_method: string; drawer_slot: string | null }>(sql`
+        select r.id, c.full_name as customer, string_agg(a.code, ', ' order by a.code) as codes, r.due_at, r.released_at,
+               r.due_at < now() as overdue, r.deposit_method, r.drawer_slot
+        from rentals r join customers c on c.id = r.customer_id
+        join rental_items ri on ri.rental_id = r.id and ri.released_at is null
+        join assets a on a.id = ri.asset_id
+        where r.status = 'active' and r.released_at is not null
+        group by r.id, c.full_name order by r.due_at`);
+
+      const passports = await q<{ id: string; drawer_slot: string; passport_name: string; passport_no: string; customer: string; codes: string | null; due_at: Date }>(sql`
+        select r.id, r.drawer_slot, r.passport_name, right(r.passport_no, 4) as passport_no, c.full_name as customer, r.due_at,
+               (select string_agg(a.code, ', ') from rental_items ri join assets a on a.id = ri.asset_id where ri.rental_id = r.id) as codes
+        from rentals r join customers c on c.id = r.customer_id
+        where r.deposit_method = 'passport' and r.deposit_returned_at is null
+        order by r.drawer_slot`);
+
+      const cashDeposits = await q<{ total: string; n: string }>(sql`
+        select coalesce(sum(deposit), 0) as total, count(*) as n from rentals where deposit_method = 'cash' and deposit_returned_at is null`);
+
+      const open = await tx.select().from(cashShifts).where(isNull(cashShifts.closedAt));
+      const openShifts = [];
+      for (const s of open) {
+        const { expected, lines } = await shiftLedger(tx, s);
+        const [u] = await q<{ name: string }>(sql`select display_name as name from users where id = ${s.userId}`);
+        openShifts.push({ id: s.id, userName: u?.name ?? '', openedAt: s.openedAt, expectedCash: expected, lines: lines.length });
+      }
+
+      const mismatches = await q<{ id: string; user_name: string; closed_at: Date; expected_cash: string; counted_cash: string; note: string | null }>(sql`
+        select s.id, u.display_name as user_name, s.closed_at, s.expected_cash, s.counted_cash, s.note
+        from cash_shifts s join users u on u.id = s.user_id
+        where s.closed_at >= ${dayStart} - interval '6 days' and s.counted_cash <> s.expected_cash
+        order by s.closed_at desc`);
+
+      const cancellations = await q<{ entity_id: string; created_at: Date; reason: string | null; actor: string | null; usage: string | null }>(sql`
+        select l.entity_id, l.created_at, l.reason, u.display_name as actor, l.after->>'usage' as usage
+        from audit_log l left join users u on u.id = l.actor_user_id
+        where l.action = 'rental.cancelled' and l.created_at >= ${dayStart}
+        order by l.created_at desc`);
+
+      // เปิดสัญญาแล้วเกิน 15 นาทียังไม่กดปล่อย: รถอาจออกไปโดยไม่ถ่ายรูป/ไม่นับ
+      const unreleased = await q<{ id: string; customer: string; created_at: Date; by: string }>(sql`
+        select r.id, c.full_name as customer, r.created_at, u.display_name as by
+        from rentals r join customers c on c.id = r.customer_id join users u on u.id = r.created_by
+        where r.status = 'active' and r.released_at is null and r.created_at < now() - make_interval(mins => ${FREE_CANCEL_MINUTES})
+        order by r.created_at`);
+
+      const counts = await q<{ kind: string; completed_at: Date | null; missing_count: number | null; result: { missing?: Array<{ code: string }> } | null }>(sql`
+        select kind, completed_at, missing_count, result from fleet_counts where business_date = ${day}`);
+      const [clock] = await q<{ hour: number; date: string }>(sql`select extract(hour from now() at time zone ${tz})::int as hour, ${day}::text as date`);
+      const morning = counts.find((c) => c.kind === 'morning');
+
+      const [released] = await q<{ n: string }>(sql`select count(*) as n from usage_events where kind = 'release' and occurred_at >= ${dayStart}`);
+
+      return {
+        date: clock!.date,
+        out: out.map((r) => ({ id: r.id, customer: r.customer, codes: r.codes, dueAt: r.due_at, releasedAt: r.released_at, overdue: r.overdue, depositMethod: r.deposit_method, drawerSlot: r.drawer_slot })),
+        overdueCount: out.filter((r) => r.overdue).length,
+        passports: passports.map((p) => ({ rentalId: p.id, drawerSlot: p.drawer_slot, passportName: p.passport_name, passportLast4: p.passport_no, customer: p.customer, codes: p.codes, dueAt: p.due_at })),
+        cashDepositsHeld: { total: Number(cashDeposits[0]?.total ?? 0), count: Number(cashDeposits[0]?.n ?? 0) },
+        openShifts,
+        expectedCashNow: openShifts.reduce((s, x) => s + x.expectedCash, 0),
+        mismatches: mismatches.map((m) => ({ id: m.id, userName: m.user_name, closedAt: m.closed_at, expectedCash: Number(m.expected_cash), countedCash: Number(m.counted_cash), difference: Number(m.counted_cash) - Number(m.expected_cash), note: m.note })),
+        cancellationsToday: cancellations.map((c) => ({ rentalId: c.entity_id, at: c.created_at, reason: c.reason, by: c.actor, usage: c.usage })),
+        unreleased: unreleased.map((u) => ({ rentalId: u.id, customer: u.customer, createdAt: u.created_at, by: u.by })),
+        fleet: {
+          morning: morning ? { done: !!morning.completed_at, missing: morning.result?.missing?.map((m) => m.code) ?? [] } : null,
+          evening: (() => {
+            const e = counts.find((c) => c.kind === 'evening');
+            return e ? { done: !!e.completed_at, missing: e.result?.missing?.map((m) => m.code) ?? [] } : null;
+          })(),
+          morningOverdue: !morning?.completed_at && clock!.hour >= 9,
+        },
+        releasedToday: Number(released?.n ?? 0),
+      };
+    });
+  }
+
+  /** ค่าบริการระบบของเดือน (6 บาท/คันที่ปล่อยออก) + บิลย้อนหลัง */
+  @Get('usage')
+  async usage(@Auth() a: AuthCtx, @Query('month') month?: string) {
+    if (month !== undefined) parse(monthQ, month);
+    return withTenant(this.db, a, async (tx) => {
+      const tz = await tzOf(tx, a.orgId);
+      const m = month ? sql`${`${month}-01`}::date` : sql`date_trunc('month', now() at time zone ${tz})::date`;
+      const from = sql`(${m}::timestamp at time zone ${tz})`;
+      const to = sql`((${m} + interval '1 month')::timestamp at time zone ${tz})`;
+      const q = async <T>(query: ReturnType<typeof sql>) => (await tx.execute<T & Record<string, unknown>>(query)).rows;
+
+      const [totals] = await q<{ month: string; releases: string; reversals: string; amount: string }>(sql`
+        select to_char(${m}, 'YYYY-MM') as month,
+               count(*) filter (where kind = 'release') as releases,
+               count(*) filter (where kind = 'reversal') as reversals,
+               coalesce(sum(amount), 0) as amount
+        from usage_events where occurred_at >= ${from} and occurred_at < ${to}`);
+      const perDay = await q<{ date: string; n: string }>(sql`
+        select (occurred_at at time zone ${tz})::date::text as date, count(*) filter (where kind = 'release') - count(*) filter (where kind = 'reversal') as n
+        from usage_events where occurred_at >= ${from} and occurred_at < ${to} group by 1 order by 1`);
+      const events = await q<{ occurred_at: Date; kind: string; amount: string; code: string; staff: string; rental_id: string }>(sql`
+        select e.occurred_at, e.kind, e.amount, a.code, u.display_name as staff, e.rental_id
+        from usage_events e join assets a on a.id = e.asset_id join users u on u.id = e.created_by
+        where e.occurred_at >= ${from} and e.occurred_at < ${to}
+        order by e.occurred_at desc limit 300`);
+      const [ext] = await q<{ n: string }>(sql`
+        select count(*) as n from audit_log where action = 'rental.extended' and created_at >= ${from} and created_at < ${to}`);
+      const history = await q<{ month: string; releases: string; amount: string }>(sql`
+        select to_char((occurred_at at time zone ${tz}), 'YYYY-MM') as month, count(*) filter (where kind = 'release') - count(*) filter (where kind = 'reversal') as releases, sum(amount) as amount
+        from usage_events where occurred_at < ${from} and occurred_at >= ${from} - interval '12 months'
+        group by 1 order by 1 desc`);
+
+      return {
+        month: totals!.month,
+        feePerRelease: USAGE_FEE_PER_RELEASE,
+        releases: Number(totals!.releases),
+        freeCancellations: Number(totals!.reversals),
+        billableReleases: Number(totals!.releases) - Number(totals!.reversals),
+        amount: Number(totals!.amount),
+        extensions: Number(ext?.n ?? 0),
+        perDay: perDay.map((d) => ({ date: d.date, releases: Number(d.n) })),
+        events: events.map((e) => ({ at: e.occurred_at, kind: e.kind, amount: Number(e.amount), code: e.code, staff: e.staff, rentalId: e.rental_id })),
+        // บิลจริงออกโดยแพลตฟอร์มวันที่ 1 ของเดือนถัดไป (สถานะจ่ายเงินอยู่ฝั่งแพลตฟอร์ม · ยังไม่ทำ)
+        history: history.map((h) => ({ month: h.month, releases: Number(h.releases), amount: Number(h.amount) })),
+      };
+    });
+  }
+}

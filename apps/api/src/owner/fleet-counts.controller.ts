@@ -1,0 +1,157 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { fleetResult } from '@rental/core';
+import { assets, fleetCounts, fleetCountScans, users, withTenant, type Db, type Tx } from '@rental/db';
+import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { audit } from '../common/audit.js';
+import { dbCall } from '../common/db-errors.js';
+import { AppError, parse } from '../common/http.js';
+import { DB } from '../infra.js';
+import { Auth, type AuthCtx } from '../auth/context.js';
+import { SessionGuard } from '../auth/session.guard.js';
+import { emit } from '../rental/billing.js';
+import { tzOf } from './shifts.controller.js';
+
+const startBody = z.object({ kind: z.enum(['morning', 'evening']) });
+const scanBody = z.union([z.object({ qrToken: z.string().trim().min(8).max(64) }), z.object({ assetId: z.string().uuid() })]);
+/** เลย 9:00 ยังไม่นับเช้า = เตือน */
+const MORNING_DEADLINE_HOUR = 9;
+
+/**
+ * นับรถเช้า/เย็น (ADR 0002 ขั้น 5 · canvas "นับรถ")
+ * สแกน QR ทุกคันในลาน → จบรอบ → รถที่ไม่เจอและไม่มีสัญญา (ไม่ได้ตั้งซ่อม) = หาย แจ้งเจ้าของ
+ */
+@Controller('v1/fleet-counts')
+@UseGuards(SessionGuard)
+export class FleetCountsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  /** สถานะการนับของวันนี้ + เตือนถ้าเลย 9:00 ยังไม่นับเช้า */
+  @Get('today')
+  async today(@Auth() a: AuthCtx) {
+    return withTenant(this.db, a, async (tx) => {
+      const tz = await tzOf(tx, a.orgId);
+      const [t] = (
+        await tx.execute<{ date: string; hour: number }>(sql`select (now() at time zone ${tz})::date::text as date, extract(hour from now() at time zone ${tz})::int as hour`)
+      ).rows;
+      const rows = await tx.select().from(fleetCounts).where(eq(fleetCounts.businessDate, t!.date));
+      const of = (k: string) => rows.find((r) => r.kind === k) ?? null;
+      const morning = of('morning');
+      return {
+        date: t!.date,
+        morning: morning && this.summary(morning),
+        evening: of('evening') && this.summary(of('evening')!),
+        morningOverdue: !morning?.completedAt && t!.hour >= MORNING_DEADLINE_HOUR,
+      };
+    });
+  }
+
+  /** เริ่มนับ (หรือกลับไปนับต่อรอบเดิมของวันนี้) */
+  @Post()
+  @HttpCode(200)
+  async start(@Auth() a: AuthCtx, @Body() body: unknown) {
+    const { kind } = parse(startBody, body);
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        const tz = await tzOf(tx, a.orgId);
+        const [{ date }] = (await tx.execute<{ date: string }>(sql`select (now() at time zone ${tz})::date::text as date`)).rows as [{ date: string }];
+        await tx.insert(fleetCounts).values({ orgId: a.orgId, businessDate: date, kind, startedBy: a.userId }).onConflictDoNothing();
+        const [c] = await tx.select().from(fleetCounts).where(and(eq(fleetCounts.businessDate, date), eq(fleetCounts.kind, kind), sql`${fleetCounts.branchId} is null`));
+        return this.progress(tx, c!);
+      }),
+    );
+  }
+
+  @Get(':id')
+  async detail(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string) {
+    return withTenant(this.db, a, async (tx) => this.progress(tx, await this.load(tx, id)));
+  }
+
+  /** สแกน QR บนรถ (หรือแตะเลือกคัน) · สแกนซ้ำไม่นับซ้ำ */
+  @Post(':id/scan')
+  @HttpCode(200)
+  async scan(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(scanBody, body);
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        const c = await this.load(tx, id);
+        if (c.completedAt) throw new AppError(HttpStatus.CONFLICT, 'count_closed');
+        const [asset] = await tx
+          .select({ id: assets.id, code: assets.code })
+          .from(assets)
+          .where('qrToken' in input ? eq(assets.qrToken, input.qrToken) : eq(assets.id, input.assetId));
+        // QR ของร้านอื่นมองไม่เห็นใต้ RLS = ไม่ใช่รถของร้านนี้
+        if (!asset) throw new AppError(HttpStatus.NOT_FOUND, 'asset_not_found');
+        await tx.insert(fleetCountScans).values({ orgId: a.orgId, countId: id, assetId: asset.id, scannedBy: a.userId }).onConflictDoNothing();
+        return { scanned: asset, ...(await this.progress(tx, c)) };
+      }),
+    );
+  }
+
+  /** จบรอบ: สรุปผล · รถหาย = รายการเสี่ยง + แจ้งเจ้าของ */
+  @Post(':id/complete')
+  @HttpCode(200)
+  async complete(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string) {
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        const c = await this.load(tx, id, true);
+        if (c.completedAt) return this.progress(tx, c);
+        const p = await this.progress(tx, c);
+        const missing = p.assets.filter((x) => x.result === 'missing').map((x) => ({ assetId: x.id, code: x.code }));
+        const seenButRented = p.assets.filter((x) => x.result === 'seen_but_rented').map((x) => ({ assetId: x.id, code: x.code, rentalId: x.rentalId }));
+        const result = { counts: p.counts, missing, seenButRented };
+        const [row] = await tx
+          .update(fleetCounts)
+          .set({ completedAt: sql`now()`, completedBy: a.userId, missingCount: missing.length, result })
+          .where(eq(fleetCounts.id, id))
+          .returning();
+        await audit(tx, a, {
+          action: 'fleet.counted',
+          entityType: 'fleet_count',
+          entityId: id,
+          after: { kind: c.kind, date: c.businessDate, ...p.counts, missing: missing.map((m) => m.code) },
+          risk: missing.length ? 'risky' : 'normal',
+        });
+        if (missing.length) await emit(tx, a, 'owner.alert', { type: 'fleet_missing', countId: id, codes: missing.map((m) => m.code) });
+        return this.progress(tx, row!);
+      }),
+    );
+  }
+
+  private async load(tx: Tx, id: string, lock = false) {
+    const q = tx.select().from(fleetCounts).where(eq(fleetCounts.id, id));
+    const [c] = lock ? await q.for('update') : await q;
+    if (!c) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+    return c;
+  }
+
+  private summary(c: typeof fleetCounts.$inferSelect) {
+    return { id: c.id, kind: c.kind, startedAt: c.startedAt, completedAt: c.completedAt, missingCount: c.missingCount };
+  }
+
+  /** รถทุกคัน (ยกเว้นปลดระวาง) พร้อมผลนับ ณ ตอนนี้ */
+  private async progress(tx: Tx, c: typeof fleetCounts.$inferSelect) {
+    const rows = await tx.execute<{ id: string; code: string; status: string; scanned_at: Date | null; rental_id: string | null; customer: string | null }>(sql`
+      select a.id, a.code, a.status, s.scanned_at, ri.rental_id, cu.full_name as customer
+      from assets a
+      left join fleet_count_scans s on s.count_id = ${c.id} and s.asset_id = a.id
+      left join rental_items ri on ri.asset_id = a.id and ri.released_at is null
+      left join rentals r on r.id = ri.rental_id
+      left join customers cu on cu.id = r.customer_id
+      where a.status <> 'retired'
+      order by a.code`);
+    const list = rows.rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      status: r.status,
+      scannedAt: r.scanned_at,
+      rentalId: r.rental_id,
+      customer: r.customer,
+      result: fleetResult(!!r.scanned_at, !!r.rental_id, r.status),
+    }));
+    const counts = { total: list.length, seen: 0, out: 0, maintenance: 0, missing: 0, seen_but_rented: 0 };
+    for (const x of list) counts[x.result]++;
+    const [by] = await tx.select({ name: users.displayName }).from(users).where(eq(users.id, c.completedBy ?? c.startedBy));
+    return { ...this.summary(c), date: c.businessDate, by: by?.name ?? '', counts, assets: list };
+  }
+}

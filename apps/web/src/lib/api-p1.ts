@@ -8,6 +8,8 @@ export interface Media {
   stage: 'checkout' | 'return' | null;
   rentalId: string | null;
   customerId: string | null;
+  /** รถคันไหนในสัญญา (รูปตอนปล่อยของสัญญาหลายคัน) */
+  assetId?: string | null;
   contentType: string;
   sizeBytes: number;
   createdAt: string;

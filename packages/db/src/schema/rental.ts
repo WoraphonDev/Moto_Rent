@@ -153,11 +153,36 @@ export const rentals = pgTable(
     signedAt: timestamp({ withTimezone: true }),
     signerName: text(),
     bookingId: uuid(),
+    /**
+     * มัดจำ (ADR 0002): passport = ร้านยึดพาสปอร์ต (เลข ชื่อ ช่องลิ้นชัก) · cash = เงินสด (ยอดอยู่ใน deposit) · none
+     * คืนมัดจำ/พาสปอร์ตแล้ว = deposit_returned_at · ใครคืน = deposit_returned_by
+     */
+    depositMethod: text().notNull().default('none'),
+    passportNo: text(),
+    passportName: text(),
+    drawerSlot: text(),
+    depositReturnedAt: timestamp({ withTimezone: true }),
+    depositReturnedBy: uuid().references(() => users.id),
+    /** กดปล่อยรถออกจริง (รูปครบทุกมุมแล้ว) · นับค่าบริการระบบที่จุดนี้ · null = ยังไม่ออกจากร้าน */
+    releasedAt: timestamp({ withTimezone: true }),
+    releasedBy: uuid().references(() => users.id),
     createdAt: createdAt(),
   },
   (t) => [
     index('rentals_org_status_idx').on(t.orgId, t.status, t.dueAt),
     index('rentals_customer_idx').on(t.customerId),
+    // ช่องลิ้นชัก 1 ช่องเก็บพาสปอร์ตที่ยังไม่คืนได้ 1 เล่ม
+    uniqueIndex('rentals_drawer_slot_held')
+      .on(t.orgId, sql`upper(${t.drawerSlot})`)
+      .where(sql`${t.depositMethod} = 'passport' and ${t.depositReturnedAt} is null`),
+    check('rentals_deposit_method_check', sql`${t.depositMethod} in ('passport', 'cash', 'none')`),
+    check(
+      'rentals_deposit_detail_check',
+      sql`(${t.depositMethod} <> 'passport' or (${t.passportNo} is not null and ${t.passportName} is not null and ${t.drawerSlot} is not null))
+        and (${t.depositMethod} <> 'cash' or coalesce(${t.deposit}, 0) > 0)`,
+    ),
+    check('rentals_deposit_returned_check', sql`(${t.depositReturnedAt} is null) = (${t.depositReturnedBy} is null)`),
+    check('rentals_released_check', sql`(${t.releasedAt} is null) = (${t.releasedBy} is null)`),
     check('rentals_status_check', sql`${t.status} in ('active', 'returned', 'cancelled')`),
     check('rentals_channel_check', sql`${t.channel} in ('walk_in', 'hotel', 'booking_page', 'marketplace')`),
     check('rentals_payment_check', sql`${t.paymentMode} in ('at_checkout', 'pay_now')`),
@@ -245,9 +270,10 @@ export const billLines = pgTable(
   },
   (t) => [
     index('bill_lines_bill_idx').on(t.billId),
-    check('bill_lines_kind_check', sql`${t.kind} in ('rental', 'extension', 'late_fee', 'fuel', 'damage', 'gear', 'discount', 'other')`),
-    check('bill_lines_discount_check', sql`(${t.kind} = 'discount') = (${t.amount} < 0)`),
-    check('bill_lines_reason_check', sql`${t.kind} not in ('discount', 'other') or ${t.reason} is not null`),
+    // cancel = หักยอดของสัญญาที่ยกเลิก (ไม่ใช่ส่วนลด ไม่นับเพดานส่วนลด · ฐานข้อมูลรับเฉพาะสัญญาที่ยกเลิกแล้ว)
+    check('bill_lines_kind_check', sql`${t.kind} in ('rental', 'extension', 'late_fee', 'fuel', 'damage', 'gear', 'discount', 'cancel', 'other')`),
+    check('bill_lines_discount_check', sql`(${t.kind} in ('discount', 'cancel')) = (${t.amount} < 0)`),
+    check('bill_lines_reason_check', sql`${t.kind} not in ('discount', 'cancel', 'other') or ${t.reason} is not null`),
   ],
 );
 

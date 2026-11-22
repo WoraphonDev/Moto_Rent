@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { assets, assetTypes, assetVariants, customers, rentals } from './rental.ts';
 import { branches, orgs, users } from './tenancy.ts';
 
@@ -201,4 +201,124 @@ export const bookingItems = pgTable(
     active: boolean().notNull().default(false),
   },
   (t) => [index('booking_items_booking_idx').on(t.bookingId), check('booking_items_quantity_check', sql`${t.quantity} > 0`)],
+);
+
+// ---------------------------------------------------------------- ตาเจ้าของร้าน (ADR 0002)
+
+/**
+ * กะเงินสดของพนักงาน 1 คน: เปิดกะ (เงินทอนตั้งต้น) → รับ/จ่ายเงินสด → ปิดกะ (นับเงิน)
+ * เงินที่ควรมีคิดที่เซิร์ฟเวอร์จากเงินสดที่คนนี้รับ/จ่ายในช่วงกะ · ปิดแล้วพนักงานแก้ไม่ได้ เจ้าของเปิดใหม่ได้
+ * พนักงาน 1 คนมีกะเปิดได้ครั้งละ 1 กะ
+ */
+export const cashShifts = pgTable(
+  'cash_shifts',
+  {
+    id: id(),
+    orgId: orgId(),
+    branchId: uuid().references(() => branches.id),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id),
+    openedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    openingFloat: money().notNull(),
+    closedAt: timestamp({ withTimezone: true }),
+    expectedCash: money(),
+    countedCash: money(),
+    /** นับตามแบงก์ { "1000": 2, "500": 3, ..., "coins": 1000 } (ยอดเป็นสตางค์สำหรับเหรียญ) */
+    countedDetail: jsonb(),
+    note: text(),
+    /** เงินทอนที่ทิ้งไว้ให้กะถัดไป */
+    floatLeft: money(),
+    reopenedAt: timestamp({ withTimezone: true }),
+    reopenedBy: uuid().references(() => users.id),
+    reopenReason: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('cash_shifts_one_open_per_user').on(t.orgId, t.userId).where(sql`${t.closedAt} is null`),
+    index('cash_shifts_org_time_idx').on(t.orgId, t.openedAt),
+    check('cash_shifts_money_check', sql`${t.openingFloat} >= 0 and coalesce(${t.countedCash}, 0) >= 0 and coalesce(${t.floatLeft}, 0) >= 0`),
+    check(
+      'cash_shifts_closed_check',
+      sql`(${t.closedAt} is null and ${t.countedCash} is null and ${t.expectedCash} is null)
+        or (${t.closedAt} is not null and ${t.countedCash} is not null and ${t.expectedCash} is not null and ${t.floatLeft} is not null)`,
+    ),
+    check('cash_shifts_reason_check', sql`${t.closedAt} is null or ${t.countedCash} = ${t.expectedCash} or ${t.note} is not null`),
+  ],
+);
+
+/** นับรถเช้า/เย็น · 1 รอบต่อสาขาต่อวันต่อช่วง · ผลสรุปเก็บใน result ตอนกดจบ */
+export const fleetCounts = pgTable(
+  'fleet_counts',
+  {
+    id: id(),
+    orgId: orgId(),
+    branchId: uuid().references(() => branches.id),
+    businessDate: date({ mode: 'string' }).notNull(),
+    kind: text().notNull(),
+    startedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    startedAt: createdAt(),
+    completedAt: timestamp({ withTimezone: true }),
+    completedBy: uuid().references(() => users.id),
+    missingCount: integer(),
+    /** { missing: [{assetId, code}], seenButRented: [...], counts: {...} } */
+    result: jsonb(),
+  },
+  (t) => [
+    uniqueIndex('fleet_counts_slot_key').on(t.orgId, sql`coalesce(${t.branchId}, '00000000-0000-0000-0000-000000000000'::uuid)`, t.businessDate, t.kind),
+    check('fleet_counts_kind_check', sql`${t.kind} in ('morning', 'evening')`),
+    check('fleet_counts_done_check', sql`(${t.completedAt} is null) = (${t.completedBy} is null) and (${t.completedAt} is null) = (${t.result} is null)`),
+  ],
+);
+
+export const fleetCountScans = pgTable(
+  'fleet_count_scans',
+  {
+    id: id(),
+    orgId: orgId(),
+    countId: uuid()
+      .notNull()
+      .references(() => fleetCounts.id, { onDelete: 'cascade' }),
+    assetId: uuid()
+      .notNull()
+      .references(() => assets.id),
+    scannedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    scannedAt: createdAt(),
+  },
+  (t) => [uniqueIndex('fleet_count_scans_key').on(t.countId, t.assetId)],
+);
+
+/**
+ * ตัวนับค่าบริการระบบ (6 บาท/คันที่ปล่อยออก) · เพิ่มได้อย่างเดียว ร้านแก้/ลบไม่ได้
+ * release = +ค่าบริการ ตอนกดปล่อย · reversal = −ค่าบริการ เมื่อยกเลิกภายใน 15 นาที
+ * ฝั่งแพลตฟอร์มรวมเป็นบิลต่อร้านต่อเดือน
+ */
+export const usageEvents = pgTable(
+  'usage_events',
+  {
+    id: id(),
+    orgId: orgId(),
+    rentalId: uuid()
+      .notNull()
+      .references(() => rentals.id),
+    assetId: uuid()
+      .notNull()
+      .references(() => assets.id),
+    kind: text().notNull(),
+    amount: money().notNull(),
+    occurredAt: timestamp({ withTimezone: true }).notNull(),
+    createdBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('usage_events_once').on(t.rentalId, t.assetId, t.kind),
+    index('usage_events_org_time_idx').on(t.orgId, t.occurredAt),
+    check('usage_events_kind_check', sql`(${t.kind} = 'release' and ${t.amount} > 0) or (${t.kind} = 'reversal' and ${t.amount} < 0)`),
+  ],
 );

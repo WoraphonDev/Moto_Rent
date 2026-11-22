@@ -164,3 +164,14 @@
 .cancelBox[open] > summary {
   margin-bottom: 8px;
 }
+.depositBack {
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius-control);
+  background: var(--warn-soft);
+}
+.depositBack[data-on] {
+  border-color: var(--ok-line);
+  background: var(--ok-soft);
+}

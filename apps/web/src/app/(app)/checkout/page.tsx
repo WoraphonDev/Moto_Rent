@@ -10,10 +10,11 @@ import { QrScanner } from '@/components/qr-scanner';
 import { useMe } from '@/components/shell';
 import { Empty, Notice, PageHeader, Stepper, useLoad } from '@/components/ui';
 import { useScanResolver } from '@/components/use-scan';
-import { api, type Asset, type AssetType, type Customer, type CustomerSummary, type Rental } from '@/lib/api';
-import { baht, dateText, newId, STATE_LABEL, timeText } from '@/lib/format';
+import { api, ApiError, type Asset, type AssetType, type Customer, type CustomerSummary, type Rental } from '@/lib/api';
+import { baht, dateText, newId, parseBaht, STATE_LABEL, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import type { StaffBooking } from '@/lib/api-p3';
+import { saveDraft } from '@/lib/release-draft';
 import styles from './checkout.module.css';
 
 interface Picked {
@@ -28,7 +29,10 @@ function localDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** ปล่อยเช่า (mock 1.03 / 1.W2 / H.03) · รูปรถ เอกสาร และลายเซ็นมาในเฟสถัดไป */
+/**
+ * ปล่อยเช่า 1/2 (canvas "ปล่อยรถ"): ลูกค้า → รถ/ของ → วันและการจ่าย → มัดจำ
+ * ยืนยันแล้วไปหน้า 2/2 ถ่ายรูปรอบคันต่อเนื่อง แล้วกดปล่อย (ADR 0002)
+ */
 export default function CheckoutPage() {
   const router = useRouter();
   const { me } = useMe();
@@ -40,6 +44,11 @@ export default function CheckoutPage() {
   const [qty, setQty] = useState<Record<string, number>>({});
   const [days, setDays] = useState(1);
   const [paymentMode, setPaymentMode] = useState<'at_checkout' | 'pay_now'>('at_checkout');
+  const [depositMethod, setDepositMethod] = useState<'passport' | 'cash' | 'none'>('passport');
+  const [passportNo, setPassportNo] = useState('');
+  const [passportName, setPassportName] = useState('');
+  const [drawerSlot, setDrawerSlot] = useState('');
+  const [cashDeposit, setCashDeposit] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'danger' | 'warn' | 'ok'; text: string } | null>(null);
   /** ปล่อยเช่าจากคำขอจอง (เฟส 3) */
@@ -112,7 +121,16 @@ export default function CheckoutPage() {
 
   const due = new Date(Date.now() + days * 86_400_000);
   const pastCheckout = !!customer?.checkoutDate && localDate(due) > customer.checkoutDate;
-  const ready = !!customer && !customer.doNotRent && lines.length > 0 && !busy;
+  const cashMinor = cashDeposit.trim() ? parseBaht(cashDeposit) : null;
+  const depositOk =
+    depositMethod === 'none' ||
+    (depositMethod === 'passport' && passportNo.trim().length >= 3 && passportName.trim().length > 0 && drawerSlot.trim().length > 0) ||
+    (depositMethod === 'cash' && !!cashMinor && cashMinor > 0);
+  const ready = !!customer && !customer.doNotRent && lines.length > 0 && depositOk && !busy;
+  // ชื่อในพาสปอร์ตตั้งต้นจากชื่อลูกค้า (แก้ได้)
+  useEffect(() => {
+    if (customer) setPassportName((n) => n || customer.fullName.toUpperCase());
+  }, [customer]);
 
   function toggle(id: string) {
     setSelected((s) => {
@@ -128,6 +146,10 @@ export default function CheckoutPage() {
     if (!ready || !customer) return;
     setBusy(true);
     setNotice(null);
+    const unitIds = [...selected].filter((id) => available.some((a) => a.id === id));
+    const units = unitIds.map((id) => ({ assetId: id, code: available.find((a) => a.id === id)?.code ?? '' }));
+    const depositText =
+      depositMethod === 'passport' ? `พาสปอร์ต ช่อง ${drawerSlot.trim().toUpperCase()}` : depositMethod === 'cash' ? `มัดจำเงินสด ${baht(cashMinor ?? 0)}` : 'ไม่มีมัดจำ';
     try {
       const items = [
         ...[...selected].filter((id) => available.some((a) => a.id === id)).map((assetId) => ({ assetId })),
@@ -143,11 +165,27 @@ export default function CheckoutPage() {
         items,
         // เวลาที่กดจริง · ถ้าเน็ตหลุดแล้วส่งทีหลัง สัญญายังเริ่มตามเวลานี้
         startAt: new Date().toISOString(),
+        depositMethod,
+        ...(depositMethod === 'passport' ? { passport: { no: passportNo.trim(), name: passportName.trim(), drawerSlot: drawerSlot.trim().toUpperCase() } } : {}),
+        ...(depositMethod === 'cash' ? { deposit: cashMinor } : {}),
         ...(booking ? { bookingId: booking.id, channel: 'booking_page' } : {}),
       });
-      const billId = data.billId;
-      router.push(paymentMode === 'pay_now' && billId ? `/bills/${billId}` : `/rentals/${data.id}`);
+      const next = paymentMode === 'pay_now' && data.billId ? `/bills/${data.billId}` : null;
+      if (units.length === 0) {
+        // อุปกรณ์อย่างเดียว ไม่ต้องถ่ายรูปรถ · กดปล่อยให้เลย
+        await api.post(`/v1/rentals/${data.id}/release`, { releasedAt: new Date().toISOString() });
+        router.push(next ?? `/rentals/${data.id}`);
+        return;
+      }
+      saveDraft(data.id, { units, customerName: customer.fullName, deposit: depositText, next });
+      router.push(`/rentals/${data.id}/release`);
     } catch (err) {
+      // เน็ตหลุด: สัญญาเก็บรอส่งในเครื่องแล้ว · ถ่ายรูปต่อได้ (รูปและคำสั่งปล่อยต่อคิวตามหลังสัญญา)
+      if (err instanceof ApiError && err.code === 'queued_offline') {
+        saveDraft(draftId.current, { units, customerName: customer.fullName, deposit: depositText, next: null });
+        router.push(`/rentals/${draftId.current}/release`);
+        return;
+      }
       setNotice({ kind: 'danger', text: messageFor(err) });
       void assets.reload();
       void types.reload();
@@ -174,7 +212,7 @@ export default function CheckoutPage() {
   return (
     <form onSubmit={submit} className={styles.page}>
       <PageHeader
-        kicker="ลูกค้า → รถ/ของ → วันและการจ่าย"
+        kicker="1/2 · ลูกค้า → รถ/ของ → วันและการจ่าย → มัดจำ"
         title="ปล่อยเช่า"
         actions={
           <button type="button" className="btn" onClick={() => setScanning(true)}>
@@ -334,6 +372,63 @@ export default function CheckoutPage() {
               </div>
             </div>
           </section>
+
+          <section className="card" aria-labelledby="sec-deposit">
+            <div className="card-head">
+              <span className={styles.stepHead}>
+                <span className={styles.stepNo} data-done={depositOk || undefined}>
+                  {depositOk ? '✓' : '4'}
+                </span>
+                <h2 id="sec-deposit">มัดจำ</h2>
+              </span>
+            </div>
+            <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className={styles.payModes} role="radiogroup" aria-label="มัดจำ">
+                {(
+                  [
+                    ['passport', 'ยึดพาสปอร์ต', 'ใส่ลิ้นชัก จดเลขช่อง'],
+                    ['cash', 'เงินสด', 'เข้าลิ้นชัก คืนตอนรับรถ'],
+                    ['none', 'ไม่มีมัดจำ', 'ลูกค้าโรงแรม / ลูกค้าประจำ'],
+                  ] as const
+                ).map(([value, label, hint]) => (
+                  <label key={value} className={styles.payOption} data-on={depositMethod === value}>
+                    <input type="radio" name="depositMethod" value={value} checked={depositMethod === value} onChange={() => setDepositMethod(value)} />
+                    <span>
+                      <b>{label}</b>
+                      <span className="muted" style={{ display: 'block', fontSize: 12 }}>
+                        {hint}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {depositMethod === 'passport' && (
+                <div className={styles.depositGrid}>
+                  <label className="field">
+                    เลขพาสปอร์ต
+                    <input className="input" value={passportNo} onChange={(e) => setPassportNo(e.target.value.toUpperCase())} maxLength={30} autoCapitalize="characters" placeholder="เช่น P1234567" />
+                  </label>
+                  <label className="field">
+                    ชื่อในพาสปอร์ต
+                    <input className="input" value={passportName} onChange={(e) => setPassportName(e.target.value)} maxLength={120} />
+                  </label>
+                  <label className="field">
+                    ช่องลิ้นชัก
+                    <input className="input" value={drawerSlot} onChange={(e) => setDrawerSlot(e.target.value.toUpperCase())} maxLength={12} placeholder="เช่น A-07" />
+                  </label>
+                  <span className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>
+                    ช่องที่มีพาสปอร์ตเล่มอื่นอยู่จะใช้ซ้ำไม่ได้ · ตอนคืนรถต้องยืนยันคืนพาสปอร์ตก่อนรับคืน
+                  </span>
+                </div>
+              )}
+              {depositMethod === 'cash' && (
+                <label className="field" style={{ maxWidth: 240 }}>
+                  ยอดมัดจำ (บาท)
+                  <input className="input" inputMode="decimal" value={cashDeposit} onChange={(e) => setCashDeposit(e.target.value)} placeholder="เช่น 2000" />
+                </label>
+              )}
+            </div>
+          </section>
         </div>
 
         <aside className="split-side" aria-label="สรุป">
@@ -373,14 +468,17 @@ export default function CheckoutPage() {
                   <CountUp value={total} format={baht} duration={500} />
                 </b>
               </div>
-              <span className={paymentMode === 'pay_now' ? 'badge badge-info' : 'badge badge-warn'} style={{ alignSelf: 'flex-start' }}>
-                {paymentMode === 'pay_now' ? 'จ่ายเลย' : 'จ่ายตอนเช็คเอาท์'}
+              <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <span className={paymentMode === 'pay_now' ? 'badge badge-info' : 'badge badge-warn'}>{paymentMode === 'pay_now' ? 'จ่ายเลย' : 'จ่ายตอนเช็คเอาท์'}</span>
+                <span className={depositOk ? 'badge badge-ok' : 'badge badge-warn'}>
+                  {depositMethod === 'passport' ? `พาสปอร์ต${drawerSlot ? ` · ${drawerSlot}` : ''}` : depositMethod === 'cash' ? `มัดจำ ${cashMinor ? baht(cashMinor) : '-'}` : 'ไม่มีมัดจำ'}
+                </span>
               </span>
               <button className={`btn btn-primary btn-block ${styles.desktopSubmit}`} disabled={!ready}>
-                {busy ? 'กำลังบันทึก…' : 'ยืนยันปล่อยเช่า'}
+                {busy ? 'กำลังบันทึก…' : 'ต่อไป: ถ่ายรูปรถ'}
               </button>
               <span className="muted" style={{ fontSize: 12 }}>
-                ของที่เลือกมีรูปเล็กให้ตรวจถูกคันก่อนยืนยัน
+                ขั้นถัดไปถ่ายรูปรอบคัน 5 มุม แล้วกดปล่อยรถ
               </span>
             </div>
           </section>
@@ -396,7 +494,7 @@ export default function CheckoutPage() {
           <b className={styles.mobileTotal}>{baht(total)}</b>
         </div>
         <button className="btn btn-primary" style={{ minHeight: 48 }} disabled={!ready}>
-          {busy ? 'กำลังบันทึก…' : 'ยืนยันปล่อยเช่า'}
+          {busy ? 'กำลังบันทึก…' : 'ต่อไป: ถ่ายรูป'}
         </button>
       </div>
 

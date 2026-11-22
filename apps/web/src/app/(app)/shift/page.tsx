@@ -1,0 +1,297 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { useMe } from '@/components/shell';
+import { PageSkeleton } from '@/components/motion';
+import { ConfirmButton, Empty, Notice, PageHeader, useLoad } from '@/components/ui';
+import { api } from '@/lib/api';
+import type { CurrentShift, Shift } from '@/lib/api-owner';
+import { baht, dateTimeText, parseBaht, timeText } from '@/lib/format';
+import { messageFor } from '@/lib/messages';
+import styles from './shift.module.css';
+
+type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
+
+const DENOMS = [1000, 500, 100, 50, 20] as const;
+
+/**
+ * ปิดยอดเงินสดต่อกะ (ADR 0002 ขั้น 4 · canvas "ปิดยอด")
+ * เปิดกะ (เงินทอนตั้งต้น) → ระบบรวมเงินสดเข้า–ออกของคุณ → นับตามแบงก์ → ยอดไม่ตรงต้องเขียนเหตุผล → ส่งแล้วแก้ไม่ได้
+ */
+export default function ShiftPage() {
+  const { me } = useMe();
+  const cur = useLoad(() => api.get<CurrentShift>('/v1/shifts/current').then((r) => r.data));
+  const admin = me.role === 'owner' || me.role === 'manager';
+  const today = useLoad(() => (admin ? api.get<Shift[]>('/v1/shifts').then((r) => r.data) : Promise.resolve([] as Shift[])), [admin]);
+  const [notice, setNotice] = useState<NoticeT>(null);
+  const [closed, setClosed] = useState<Shift | null>(null);
+
+  if (cur.error) return <Notice notice={{ kind: 'danger', text: cur.error }} />;
+  if (!cur.data) return <PageSkeleton />;
+  const shift = cur.data.shift;
+
+  return (
+    <div className={styles.page}>
+      <PageHeader kicker="หน้าร้าน" title={shift ? `ปิดยอด · ${shift.userName}` : 'ปิดยอดเงินสด'} />
+      <Notice notice={notice} />
+
+      {closed && <ClosedResult shift={closed} />}
+
+      {!shift && !closed && (
+        <OpenShift
+          suggested={cur.data.suggestedFloat ?? 0}
+          onOpened={() => {
+            setNotice({ kind: 'ok', text: 'เปิดกะแล้ว' });
+            void cur.reload();
+          }}
+          onError={(t) => setNotice({ kind: 'danger', text: t })}
+        />
+      )}
+
+      {shift && (
+        <div className={styles.grid}>
+          <Ledger shift={shift} />
+          <CloseForm
+            shift={shift}
+            onClosed={(s) => {
+              setClosed(s);
+              setNotice({ kind: s.difference ? 'warn' : 'ok', text: s.difference ? `ส่งปิดยอดแล้ว · ${s.difference < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(s.difference))} · เจ้าของเห็นแล้ว` : 'ส่งปิดยอดแล้ว · ยอดตรง' });
+              void cur.reload();
+              void today.reload();
+            }}
+            onError={(t) => setNotice({ kind: 'danger', text: t })}
+          />
+        </div>
+      )}
+
+      {admin && <TodayShifts shifts={today.data ?? []} meId={me.user.id} isOwner={me.role === 'owner'} onChanged={() => { void today.reload(); void cur.reload(); }} onError={(t) => setNotice({ kind: 'danger', text: t })} />}
+    </div>
+  );
+}
+
+function OpenShift({ suggested, onOpened, onError }: { suggested: number; onOpened: () => void; onError: (t: string) => void }) {
+  const [float, setFloat] = useState(String(suggested / 100));
+  const [busy, setBusy] = useState(false);
+  async function open() {
+    const minor = parseBaht(float || '0');
+    if (minor === null) return onError('ใส่ยอดเงินทอนเป็นบาท');
+    setBusy(true);
+    try {
+      await api.post('/v1/shifts', { openingFloat: minor });
+      onOpened();
+    } catch (e) {
+      onError(messageFor(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>เปิดกะ</h2>
+      </div>
+      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <p className="muted" style={{ fontSize: 13 }}>นับเงินทอนในลิ้นชักก่อนเริ่มงาน · เงินสดที่คุณรับ/คืนหลังจากนี้เข้ากะของคุณ</p>
+        <label className="field" style={{ maxWidth: 260 }}>
+          เงินทอนตั้งต้น (บาท)
+          <input className="input" inputMode="decimal" value={float} onChange={(e) => setFloat(e.target.value)} />
+        </label>
+        <button type="button" className="btn btn-primary" style={{ minHeight: 48, alignSelf: 'flex-start' }} disabled={busy} onClick={() => void open()}>
+          {busy ? 'กำลังบันทึก…' : 'เปิดกะ'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Ledger({ shift }: { shift: Shift }) {
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>เงินสดเข้า–ออก กะนี้</h2>
+        <span className="muted" style={{ fontSize: 12 }}>
+          เปิด {timeText(shift.openedAt)} · {shift.lines.length} รายการ
+        </span>
+      </div>
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>เวลา</th>
+              <th>รายการ</th>
+              <th className={styles.r}>บาท</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shift.lines.map((l, i) => (
+              <tr key={i}>
+                <td>{timeText(l.at)}</td>
+                <td>
+                  {l.rentalId ? <Link href={`/rentals/${l.rentalId}`}>{l.label}</Link> : l.billId ? <Link href={`/bills/${l.billId}`}>{l.label}</Link> : l.label}
+                </td>
+                <td className={`${styles.r} ${l.amount < 0 ? styles.neg : ''}`}>{l.amount > 0 && l.kind !== 'float' ? '+' : ''}{baht(l.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td />
+              <td>เงินสดที่ควรมี</td>
+              <td className={styles.r}>{baht(shift.expectedCash)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="muted" style={{ fontSize: 12, padding: '0 16px 12px' }}>
+        PromptPay / โอน / บัตร ไม่นับในลิ้นชัก
+      </p>
+    </section>
+  );
+}
+
+function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: Shift) => void; onError: (t: string) => void }) {
+  const [counts, setCounts] = useState<Record<string, string>>({});
+  const [coins, setCoins] = useState('');
+  const [note, setNote] = useState('');
+  const [floatLeft, setFloatLeft] = useState(String(shift.openingFloat / 100));
+  const [busy, setBusy] = useState(false);
+
+  const n = (k: string) => Math.max(0, Math.floor(Number(counts[k] || 0)) || 0);
+  const coinsMinor = coins.trim() ? (parseBaht(coins) ?? 0) : 0;
+  const counted = DENOMS.reduce((s, d) => s + d * 100 * n(String(d)), 0) + coinsMinor;
+  const diff = counted - shift.expectedCash;
+  const needReason = diff !== 0;
+
+  async function submit() {
+    const fl = parseBaht(floatLeft || '0');
+    if (fl === null) return onError('ใส่เงินทอนที่เหลือเป็นบาท');
+    if (needReason && note.trim().length < 2) return onError('ยอดไม่ตรง ต้องเขียนเหตุผล');
+    setBusy(true);
+    try {
+      const detail: Record<string, number> = {};
+      for (const d of DENOMS) if (n(String(d))) detail[String(d)] = n(String(d));
+      if (coinsMinor) detail.coins = coinsMinor;
+      const { data } = await api.post<Shift>(`/v1/shifts/${shift.id}/close`, { countedCash: counted, countedDetail: detail, floatLeft: fl, ...(note.trim() ? { note: note.trim() } : {}) });
+      onClosed(data);
+    } catch (e) {
+      onError(messageFor(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>นับเงินในลิ้นชัก</h2>
+        <span className="muted" style={{ fontSize: 12 }}>นับตามแบงก์</span>
+      </div>
+      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {DENOMS.map((d) => (
+          <div key={d} className={styles.den}>
+            <b>{d.toLocaleString('en-US')}</b>
+            <input className="input" inputMode="numeric" aria-label={`แบงก์ ${d} จำนวนใบ`} value={counts[String(d)] ?? ''} placeholder="0" onChange={(e) => setCounts((c) => ({ ...c, [String(d)]: e.target.value.replace(/\D/g, '') }))} />
+            <span className={styles.r}>{baht(d * 100 * n(String(d)))}</span>
+          </div>
+        ))}
+        <div className={styles.den}>
+          <b>เหรียญ</b>
+          <input className="input" inputMode="decimal" aria-label="เหรียญรวม บาท" value={coins} placeholder="0" onChange={(e) => setCoins(e.target.value)} />
+          <span className={styles.r}>{baht(coinsMinor)}</span>
+        </div>
+        <div className={styles.sum}>
+          <span>นับได้</span>
+          <span>{baht(counted)}</span>
+        </div>
+        <div className={styles.diff} data-tone={diff === 0 ? 'ok' : 'bad'} role="status">
+          <b>{diff === 0 ? 'ตรง' : `${diff < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(diff))}`}</b>
+          <span style={{ fontSize: 12 }}>ควรมี {baht(shift.expectedCash)}</span>
+        </div>
+        {needReason && (
+          <label className="field">
+            เหตุผล (ต้องกรอกเมื่อยอดไม่ตรง)
+            <textarea className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="เช่น ทอนลูกค้าเกิน คัน C-09" />
+          </label>
+        )}
+        <label className="field">
+          เงินทอนที่เหลือไว้ให้กะถัดไป (บาท)
+          <input className="input" inputMode="decimal" value={floatLeft} onChange={(e) => setFloatLeft(e.target.value)} />
+        </label>
+        <button type="button" className="btn btn-primary btn-block" style={{ minHeight: 52 }} disabled={busy || (needReason && note.trim().length < 2)} onClick={() => void submit()}>
+          {busy ? 'กำลังส่ง…' : 'ส่งปิดยอด'}
+        </button>
+        <p className="muted" style={{ fontSize: 12 }}>เจ้าของเห็นทันที · ส่งแล้วแก้ไม่ได้ ต้องให้เจ้าของเปิดใหม่</p>
+      </div>
+    </section>
+  );
+}
+
+function ClosedResult({ shift }: { shift: Shift }) {
+  return (
+    <section className="now">
+      <span className="now-label">ปิดกะแล้ว · {shift.closedAt ? dateTimeText(shift.closedAt) : ''}</span>
+      <h2 style={{ fontSize: 20 }}>
+        นับได้ {baht(shift.countedCash ?? 0)} · ควรมี {baht(shift.expectedCash)}
+      </h2>
+      <span className="now-sub">{shift.difference ? `${shift.difference < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(shift.difference))} · ${shift.note ?? ''}` : 'ยอดตรง'}</span>
+    </section>
+  );
+}
+
+function TodayShifts({ shifts, meId, isOwner, onChanged, onError }: { shifts: Shift[]; meId: string; isOwner: boolean; onChanged: () => void; onError: (t: string) => void }) {
+  const [reason, setReason] = useState<Record<string, string>>({});
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>กะวันนี้ทั้งร้าน</h2>
+        <span className="muted" style={{ fontSize: 12 }}>{shifts.length} กะ</span>
+      </div>
+      {shifts.length === 0 ? (
+        <div className="card-body">
+          <Empty>ยังไม่มีใครเปิดกะวันนี้</Empty>
+        </div>
+      ) : (
+        <ul className={styles.shiftList}>
+          {shifts.map((s) => (
+            <li key={s.id}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <b>{s.userName}{s.userId === meId ? ' (คุณ)' : ''}</b>
+                <span className="muted" style={{ display: 'block', fontSize: 12 }}>
+                  เปิด {timeText(s.openedAt)}
+                  {s.closedAt ? ` · ปิด ${timeText(s.closedAt)}` : ' · ยังเปิดอยู่'} · ควรมี {baht(s.expectedCash)}
+                  {s.countedCash !== null ? ` · นับได้ ${baht(s.countedCash)}` : ''}
+                </span>
+                {s.note && <span className="muted" style={{ display: 'block', fontSize: 12 }}>เหตุผล: {s.note}</span>}
+              </div>
+              {s.closedAt ? (
+                s.difference ? <span className="badge badge-danger">{s.difference < 0 ? 'ขาด' : 'เกิน'} {baht(Math.abs(s.difference))}</span> : <span className="badge badge-ok">ตรง</span>
+              ) : (
+                <span className="badge badge-info">เปิดอยู่</span>
+              )}
+              {isOwner && s.closedAt && (
+                <span className={styles.reopen}>
+                  <input className="input" placeholder="เหตุผลเปิดใหม่" value={reason[s.id] ?? ''} onChange={(e) => setReason((r) => ({ ...r, [s.id]: e.target.value }))} />
+                  <ConfirmButton
+                    label="เปิดใหม่"
+                    className="btn btn-sm"
+                    onConfirm={async () => {
+                      const why = (reason[s.id] ?? '').trim();
+                      if (why.length < 2) return onError('ใส่เหตุผลก่อนเปิดกะใหม่');
+                      try {
+                        await api.post(`/v1/shifts/${s.id}/reopen`, { reason: why });
+                        onChanged();
+                      } catch (e) {
+                        onError(messageFor(e));
+                      }
+                    }}
+                  />
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

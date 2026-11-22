@@ -27,8 +27,16 @@ function send(method: string, path: string, body?: unknown): Promise<Response> {
 }
 
 /** ใช้ส่งรายการที่ค้างในโหมดออฟไลน์ (lib/offline) · คืนสถานะ + code โดยไม่โยน error */
-export async function sendQueued(path: string, body: unknown): Promise<{ status: number; code: string | null }> {
-  const res = await send('POST', path, body);
+export async function sendQueued(path: string, body: unknown, upload?: { fields: Record<string, string>; blob: Blob; filename: string }): Promise<{ status: number; code: string | null }> {
+  let res: Response;
+  if (upload) {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(upload.fields)) form.append(k, v);
+    form.append('file', upload.blob, upload.filename);
+    res = await fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'x-requested-with': 'fetch' }, body: form });
+  } else {
+    res = await send('POST', path, body);
+  }
   if (res.ok) return { status: res.status, code: null };
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   return { status: res.status, code: data.error ?? null };
@@ -174,7 +182,7 @@ export interface RentalItem {
   releasedAt: string | null;
 }
 
-export type LineKind = 'rental' | 'extension' | 'late_fee' | 'fuel' | 'damage' | 'gear' | 'discount' | 'other';
+export type LineKind = 'rental' | 'extension' | 'late_fee' | 'fuel' | 'damage' | 'gear' | 'discount' | 'cancel' | 'other';
 
 export interface RentalSummary {
   id: string;
@@ -201,6 +209,15 @@ export interface Rental {
   returnedAt: string | null;
   returnedBy?: string | null;
   notes: string | null;
+  /** มัดจำ (ADR 0002) */
+  deposit: number | null;
+  depositMethod: 'passport' | 'cash' | 'none';
+  passportNo: string | null;
+  passportName: string | null;
+  drawerSlot: string | null;
+  depositReturnedAt: string | null;
+  /** กดปล่อยรถออกจริง (รูปครบแล้ว) · null = รถยังไม่ออก */
+  releasedAt: string | null;
   overdue: boolean;
   customer: { id: string; fullName: string; hotelRoom: string | null; phone: string | null; checkoutDate: string | null };
   items: RentalItem[];

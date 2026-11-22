@@ -1,15 +1,16 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { dueAt as computeDue, lateFee, rentalDaysCharge } from '@rental/core';
-import { assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, rentalItems, rentals, withTenant, type Db, type Tx } from '@rental/db';
+import { cancelCharge, dueAt as computeDue, lateFee, missingSlots, rentalDaysCharge, USAGE_FEE_PER_RELEASE } from '@rental/core';
+import { assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, rentalItems, rentals, usageEvents, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
 import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
-import { Auth, Roles, type AuthCtx } from '../auth/context.js';
+import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { addLine, baht, clientTime, emit, lockAssets, lockBill, openBillFor, settingsOf, settleIfZero } from './billing.js';
+import { ensureShift } from '../owner/cash.js';
 
 const money = z.number().int().min(0).max(100_000_000);
 
@@ -22,6 +23,15 @@ const checkoutBody = z.object({
   channel: z.enum(['walk_in', 'hotel', 'booking_page', 'marketplace']).default('walk_in'),
   paymentMode: z.enum(['at_checkout', 'pay_now']).default('at_checkout'),
   deposit: money.nullable().optional(),
+  /** มัดจำ (ADR 0002): ยึดพาสปอร์ต / เงินสด / ไม่มี */
+  depositMethod: z.enum(['passport', 'cash', 'none']).default('none'),
+  passport: z
+    .object({
+      no: z.string().trim().min(3).max(30),
+      name: z.string().trim().min(1).max(120),
+      drawerSlot: z.string().trim().min(1).max(12),
+    })
+    .optional(),
   notes: z.string().trim().max(500).optional(),
   /** มาจากคำขอจอง (เฟส 3) · รถที่คำขอนี้กันไว้ปล่อยได้ และคำขอเปลี่ยนเป็น "รับรถแล้ว" */
   bookingId: z.string().uuid().optional(),
@@ -36,6 +46,7 @@ const checkoutBody = z.object({
     .max(20),
 });
 const extendBody = z.object({ days: z.number().int().min(1).max(60) });
+const releaseBody = z.object({ releasedAt: z.string().datetime({ offset: true }).optional() });
 const returnBody = z.object({
   returnedAt: z.string().datetime({ offset: true }).optional(),
   odometer: z.number().int().min(0).optional(),
@@ -43,6 +54,8 @@ const returnBody = z.object({
   lateFeeOverride: z.object({ amount: money, reason: z.string().trim().min(2).max(300) }).optional(),
   fuel: money.optional(),
   damage: z.object({ amount: money, note: z.string().trim().min(2).max(300) }).optional(),
+  /** ยืนยันว่าคืนพาสปอร์ต/มัดจำให้ลูกค้าคนนี้แล้ว (บังคับเมื่อสัญญามีมัดจำ) */
+  depositReturned: z.boolean().optional(),
 });
 const cancelBody = z.object({ reason: z.string().trim().min(2).max(300) });
 
@@ -67,6 +80,8 @@ export class RentalsController {
         if (settings.maxRentalDays !== null && input.days > settings.maxRentalDays) {
           throw new AppError(HttpStatus.BAD_REQUEST, 'too_many_days', { maxDays: settings.maxRentalDays });
         }
+        if (input.depositMethod === 'passport' && !input.passport) throw new AppError(HttpStatus.BAD_REQUEST, 'passport_required');
+        if (input.depositMethod === 'cash' && !input.deposit) throw new AppError(HttpStatus.BAD_REQUEST, 'deposit_amount_required');
         const [customer] = await tx.select().from(customers).where(eq(customers.id, input.customerId));
         if (!customer) throw new AppError(HttpStatus.NOT_FOUND, 'customer_not_found');
         if (customer.doNotRent) throw new AppError(HttpStatus.CONFLICT, 'customer_blocked', { reason: customer.doNotRentReason });
@@ -109,7 +124,11 @@ export class RentalsController {
           customerId: customer.id,
           channel: input.channel,
           paymentMode: input.paymentMode,
-          deposit: input.deposit ?? null,
+          deposit: input.depositMethod === 'passport' ? null : (input.deposit ?? null),
+          depositMethod: input.depositMethod,
+          passportNo: input.depositMethod === 'passport' ? input.passport!.no : null,
+          passportName: input.depositMethod === 'passport' ? input.passport!.name : null,
+          drawerSlot: input.depositMethod === 'passport' ? input.passport!.drawerSlot.toUpperCase() : null,
           notes: input.notes,
           startAt,
           dueAt: due,
@@ -127,6 +146,8 @@ export class RentalsController {
             pricePerDay: l.pricePerDay,
           })),
         );
+        // มัดจำเงินสดเข้าลิ้นชัก = เข้ากะของคนที่รับ
+        if (input.depositMethod === 'cash') await ensureShift(tx, a);
         const billId = await openBillFor(tx, a, customer.id);
         for (const l of lines) {
           await addLine(tx, a, { billId, rentalId: input.id, kind: l.isGear ? 'gear' : 'rental', description: `${l.label} · ${input.days} วัน`, amount: l.amount });
@@ -135,7 +156,14 @@ export class RentalsController {
           action: 'rental.created',
           entityType: 'rental',
           entityId: input.id,
-          after: { customer: customer.fullName, days: input.days, startAt, items: lines.map((l) => l.label), total: lines.reduce((s, l) => s + l.amount, 0) },
+          after: {
+            customer: customer.fullName,
+            days: input.days,
+            startAt,
+            items: lines.map((l) => l.label),
+            total: lines.reduce((s, l) => s + l.amount, 0),
+            deposit: { method: input.depositMethod, amount: input.deposit ?? null, drawerSlot: input.passport?.drawerSlot ?? null },
+          },
           // เวลาเริ่มเช่าต่างจากเวลาเซิร์ฟเวอร์มาก = ลงย้อนหลัง/ล่วงหน้า · เจ้าของควรเห็น
           risk: timeSkew ? 'risky' : 'normal',
         });
@@ -195,6 +223,52 @@ export class RentalsController {
     });
   }
 
+  /**
+   * กดปล่อยรถออกจริง (ADR 0002) · รถทุกคันในสัญญาต้องมีรูปครบ 5 มุม (หน้า ขวา ซ้าย หลัง ไมล์)
+   * นับค่าบริการระบบ 6 บาท/คันที่จุดนี้ ในธุรกรรมเดียวกัน · ส่งซ้ำได้ ไม่นับซ้ำ
+   */
+  @Post(':id/release')
+  @HttpCode(200)
+  async release(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(releaseBody, body ?? {});
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        const r = await this.activeRental(tx, id, true);
+        if (r.releasedAt) return this.detailIn(tx, id);
+        const { at: releasedAt, risky: timeSkew } = clientTime(input.releasedAt, a);
+        const units = (await this.itemsFor(tx, [id])).get(id)?.filter((it) => it.assetId && !it.releasedAt) ?? [];
+        const photos = await tx
+          .select({ slot: media.slot, assetId: media.assetId })
+          .from(media)
+          .where(and(eq(media.rentalId, id), eq(media.kind, 'vehicle_photo'), eq(media.stage, 'checkout'), isNull(media.deletedAt)));
+        // รูปที่ไม่ระบุคัน นับให้คันเดียวในสัญญาได้เท่านั้น
+        const missing = units
+          .map((u) => ({
+            code: u.code,
+            assetId: u.assetId,
+            slots: missingSlots(photos.filter((p) => p.assetId === u.assetId || (p.assetId === null && units.length === 1)).map((p) => p.slot ?? '')),
+          }))
+          .filter((m) => m.slots.length);
+        if (missing.length) throw new AppError(HttpStatus.CONFLICT, 'photos_missing', { missing });
+        await tx.update(rentals).set({ releasedAt, releasedBy: a.userId }).where(eq(rentals.id, id));
+        if (units.length) {
+          await tx.insert(usageEvents).values(
+            units.map((u) => ({ orgId: a.orgId, rentalId: id, assetId: u.assetId!, kind: 'release', amount: USAGE_FEE_PER_RELEASE, occurredAt: releasedAt, createdBy: a.userId })),
+          );
+        }
+        await audit(tx, a, {
+          action: 'rental.released',
+          entityType: 'rental',
+          entityId: id,
+          after: { releasedAt, units: units.map((u) => u.code), photos: photos.length },
+          risk: timeSkew ? 'risky' : 'normal',
+        });
+        await emit(tx, a, 'rental.released', { rentalId: id, assetIds: units.map((u) => u.assetId), releasedAt: releasedAt.toISOString() });
+        return this.detailIn(tx, id);
+      }),
+    );
+  }
+
   @Post(':id/extend')
   @HttpCode(200)
   async extend(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
@@ -247,13 +321,24 @@ export class RentalsController {
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         const r = await this.activeRental(tx, id, true);
+        // ยังไม่กดปล่อย = รถยังไม่ออก ให้ยกเลิกแทน (กันข้ามการปล่อยเพื่อเลี่ยงรูป/ค่าบริการ)
+        if (!r.releasedAt) throw new AppError(HttpStatus.CONFLICT, 'not_released');
+        const holdsDeposit = r.depositMethod !== 'none' && !r.depositReturnedAt;
+        if (holdsDeposit && !input.depositReturned) {
+          throw new AppError(HttpStatus.BAD_REQUEST, 'deposit_return_required', { method: r.depositMethod, drawerSlot: r.drawerSlot });
+        }
         // เวลาที่กดรับคืนจริง (ส่งจากเครื่อง) · ออฟไลน์ส่งทีหลังแล้วไม่โดนค่าคืนช้าเพิ่ม
         const { at: returnedAt, risky: timeSkew } = clientTime(input.returnedAt, a);
         if (returnedAt < r.startAt) throw new AppError(HttpStatus.BAD_REQUEST, 'returned_before_start');
         const suggested = await this.suggestLateFee(tx, a, r, returnedAt);
         const charged = input.lateFeeOverride ? input.lateFeeOverride.amount : suggested;
 
-        await tx.update(rentals).set({ status: 'returned', returnedAt, returnedBy: a.userId }).where(eq(rentals.id, id));
+        await tx
+          .update(rentals)
+          .set({ status: 'returned', returnedAt, returnedBy: a.userId, ...(holdsDeposit ? { depositReturnedAt: sql`now()`, depositReturnedBy: a.userId } : {}) })
+          .where(eq(rentals.id, id));
+        // คืนมัดจำเงินสดออกจากลิ้นชัก = ออกจากกะของคนที่คืน
+        if (holdsDeposit && r.depositMethod === 'cash') await ensureShift(tx, a);
         const items = await tx.update(rentalItems).set({ releasedAt: returnedAt }).where(and(eq(rentalItems.rentalId, id), isNull(rentalItems.releasedAt))).returning();
         const unitIds = items.map((i) => i.assetId).filter((x): x is string => !!x);
         if (input.odometer !== undefined && unitIds.length === 1) {
@@ -280,7 +365,14 @@ export class RentalsController {
           action: 'rental.returned',
           entityType: 'rental',
           entityId: id,
-          after: { returnedAt, lateFee: charged, suggestedLateFee: suggested, fuel: input.fuel ?? 0, damage: input.damage?.amount ?? 0 },
+          after: {
+            returnedAt,
+            lateFee: charged,
+            suggestedLateFee: suggested,
+            fuel: input.fuel ?? 0,
+            damage: input.damage?.amount ?? 0,
+            depositReturned: holdsDeposit ? { method: r.depositMethod, amount: r.deposit, drawerSlot: r.drawerSlot } : null,
+          },
           reason: input.lateFeeOverride?.reason ?? null,
           // ลดค่าคืนช้าต่ำกว่าที่ระบบคิด = รายการเสี่ยง (เจ้าของเห็นในประวัติ)
           // หรือเวลาคืนต่างจากเวลาเซิร์ฟเวอร์มาก (ลงย้อนหลังเลี่ยงค่าคืนช้าได้)
@@ -292,15 +384,39 @@ export class RentalsController {
     );
   }
 
+  /**
+   * ยกเลิกสัญญา (ADR 0002)
+   * - ยังไม่กดปล่อย: ใครก็ยกเลิกได้ ไม่คิดค่าบริการ
+   * - ภายใน 15 นาทีหลังกดปล่อย: ใครก็ยกเลิกได้ ค่าบริการคืน · บันทึกเป็นรายการเสี่ยงและแจ้งเจ้าของทุกครั้ง
+   * - เลย 15 นาที: เจ้าของเท่านั้น ค่าบริการยังอยู่
+   * มัดจำที่ยังไม่คืน ถือว่าคืนตอนยกเลิก
+   */
   @Post(':id/cancel')
   @HttpCode(200)
-  @Roles('owner')
   async cancel(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     const { reason } = parse(cancelBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         const r = await this.activeRental(tx, id, true);
-        await tx.update(rentals).set({ status: 'cancelled' }).where(eq(rentals.id, id));
+        const [{ now }] = (await tx.execute<{ now: Date }>(sql`select now() as now`)).rows as [{ now: Date }];
+        const charge = cancelCharge(r.releasedAt, new Date(now));
+        if (charge === 'charged' && a.role !== 'owner') throw new AppError(HttpStatus.FORBIDDEN, 'owner_only');
+        const holdsDeposit = r.depositMethod !== 'none' && !r.depositReturnedAt;
+        await tx
+          .update(rentals)
+          .set({ status: 'cancelled', ...(holdsDeposit ? { depositReturnedAt: sql`now()`, depositReturnedBy: a.userId } : {}) })
+          .where(eq(rentals.id, id));
+        if (holdsDeposit && r.depositMethod === 'cash') await ensureShift(tx, a);
+        if (charge === 'within_grace') {
+          // คืนค่าบริการของรถทุกคันที่นับตอนกดปล่อย · พนักงานอ่านตารางค่าบริการไม่ได้ (RLS) จึงคิดจากรถในสัญญา
+          // ฐานข้อมูลตรวจเองว่ามีรายการปล่อยของคันนั้นจริง และยังไม่เลย 15 นาที
+          const units = ((await this.itemsFor(tx, [id])).get(id) ?? []).filter((it) => it.assetId && !it.releasedAt);
+          if (units.length) {
+            await tx
+              .insert(usageEvents)
+              .values(units.map((u) => ({ orgId: a.orgId, rentalId: id, assetId: u.assetId!, kind: 'reversal', amount: -USAGE_FEE_PER_RELEASE, occurredAt: new Date(now), createdBy: a.userId })));
+          }
+        }
         await tx.update(rentalItems).set({ releasedAt: new Date() }).where(and(eq(rentalItems.rentalId, id), isNull(rentalItems.releasedAt)));
         // คืนยอดของสัญญานี้ในบิลที่ยังเปิด (บิลที่จ่ายแล้วต้องคืนเงินแยก · เฟสถัดไป)
         const [sum] = await tx
@@ -311,12 +427,22 @@ export class RentalsController {
           .groupBy(billLines.billId);
         if (sum && sum.total > 0) {
           const bill = await lockBill(tx, sum.billId);
-          await addLine(tx, a, { billId: sum.billId, rentalId: id, kind: 'discount', description: 'ยกเลิกสัญญา', amount: -sum.total, reason });
+          await addLine(tx, a, { billId: sum.billId, rentalId: id, kind: 'cancel', description: 'ยกเลิกสัญญา', amount: -sum.total, reason });
           // ยอดเหลือ 0 = ปิดบิล · ติดลบ (จ่ายไปแล้ว) = บิลเปิดค้างไว้ แสดง "ต้องคืนเงิน"
           if (bill) await settleIfZero(tx, a, sum.billId, bill.customerId);
         }
-        await audit(tx, a, { action: 'rental.cancelled', entityType: 'rental', entityId: id, reason, risk: 'risky', before: { status: r.status } });
-        await emit(tx, a, 'rental.cancelled', { rentalId: id });
+        await audit(tx, a, {
+          action: 'rental.cancelled',
+          entityType: 'rental',
+          entityId: id,
+          reason,
+          risk: 'risky',
+          before: { status: r.status, releasedAt: r.releasedAt },
+          after: { usage: charge, depositReturned: holdsDeposit ? { method: r.depositMethod, amount: r.deposit, drawerSlot: r.drawerSlot } : null },
+        });
+        await emit(tx, a, 'rental.cancelled', { rentalId: id, usage: charge });
+        // ยกเลิกหลังรถออกแล้ว = เจ้าของต้องรู้ทุกครั้ง (งานส่งแจ้งเตือนอ่านจาก outbox)
+        if (charge !== 'not_released') await emit(tx, a, 'owner.alert', { type: 'cancel_after_release', rentalId: id, reason, by: a.userId });
         return this.detailIn(tx, id);
       }),
     );

@@ -73,3 +73,37 @@ export async function addStaff(app: INestApplication, owner: Agent, username: st
   if (ok.body.status !== 'ok') throw new Error(`staff login failed: ${JSON.stringify(ok.body)}`);
   return staff;
 }
+
+const PHOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7), Buffer.from([0xff, 0xd9])]);
+export const RELEASE_SLOTS = ['front', 'right', 'left', 'back', 'odometer'] as const;
+
+/** ถ่ายรูปครบ 5 มุมของรถทุกคันในสัญญา (ตอนปล่อย) */
+export async function uploadReleasePhotos(agent: Agent, rentalId: string | undefined, slots: readonly string[] = RELEASE_SLOTS) {
+  if (!rentalId) throw new Error('rentalId missing');
+  const d = await agent.get(`/v1/rentals/${rentalId}`);
+  if (d.status !== 200) throw new Error(`rental not found: ${d.status}`);
+  const units = (d.body.items as Array<{ assetId: string | null }>).filter((i) => i.assetId);
+  for (const u of units) {
+    for (const slot of slots) {
+      const r = await agent
+        .post('/v1/media')
+        .set(nobody)
+        .field('kind', 'vehicle_photo')
+        .field('stage', 'checkout')
+        .field('slot', slot)
+        .field('rentalId', rentalId)
+        .field('assetId', u.assetId!)
+        .attach('file', PHOTO, `${slot}.jpg`);
+      if (r.status !== 201) throw new Error(`photo upload failed: ${r.status} ${JSON.stringify(r.body)}`);
+    }
+  }
+}
+
+/** ถ่ายรูปครบแล้วกดปล่อยรถ (ADR 0002: รับคืนได้เฉพาะสัญญาที่ปล่อยแล้ว) */
+export async function releaseRental(agent: Agent, rentalId: string | undefined, releasedAt?: string) {
+  if (!rentalId) throw new Error('rentalId missing');
+  await uploadReleasePhotos(agent, rentalId);
+  const r = await agent.post(`/v1/rentals/${rentalId}/release`).set(json).send(releasedAt ? { releasedAt } : {});
+  if (r.status !== 200) throw new Error(`release failed: ${r.status} ${JSON.stringify(r.body)}`);
+  return r;
+}

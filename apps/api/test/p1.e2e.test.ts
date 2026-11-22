@@ -4,7 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { createDb, withTenant } from '@rental/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent } from './helpers.js';
+import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent, releaseRental } from './helpers.js';
 
 // PNG 1×1 ที่ถูกต้อง + JPEG ขนาดเล็ก (magic bytes ถูกต้อง)
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -156,13 +156,14 @@ describe('รับเงินซ้ำจากโหมดออฟไลน�
 });
 
 describe('รับคืนแล้วเลื่อนกำหนดลบเอกสาร', () => {
-  it('กำหนดลบ = วันคืน + จำนวนวันที่ร้านตั้ง', async () => {
+  it('กำหนดลบรูปพาสปอร์ต = วันคืน + 30 วัน แม้ร้านตั้งไว้ 90 วัน (ADR 0002)', async () => {
+    await releaseRental(staff, ids.rentalId);
     const r = await staff.post(`/v1/rentals/${ids.rentalId}/return`).set(json).send({});
     expect(r.status).toBe(200);
     const list = await staff.get(`/v1/media?customerId=${ids.customerId}`);
     const doc = list.body.find((m: { id: string }) => m.id === ids.doc);
     const fromReturn = (new Date(doc.deleteAfter).getTime() - new Date(r.body.returnedAt).getTime()) / 86_400_000;
-    expect(fromReturn).toBeCloseTo(90, 3);
+    expect(fromReturn).toBeCloseTo(30, 3);
   });
 });
 

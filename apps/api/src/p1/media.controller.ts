@@ -210,7 +210,8 @@ export class MediaController {
 /** รูปหน้าปกที่ถูกแทนที่/เอาออก → ตั้งกำหนดลบทันที · งานลบไฟล์ (purge) ลบไฟล์จริงและบันทึกประวัติ */
 export async function retireCover(tx: Tx, mediaId: string | null | undefined) {
   if (!mediaId) return;
-  await tx.update(media).set({ deleteAfter: new Date() }).where(and(eq(media.id, mediaId), eq(media.kind, 'cover'), isNull(media.deletedAt)));
+  // ใช้เวลาของฐานข้อมูล (งานลบเทียบกับ now() ของฐานข้อมูล · นาฬิกาเครื่อง API อาจเร็วกว่าเล็กน้อย)
+  await tx.update(media).set({ deleteAfter: sql`now()` }).where(and(eq(media.id, mediaId), eq(media.kind, 'cover'), isNull(media.deletedAt)));
 }
 
 /**

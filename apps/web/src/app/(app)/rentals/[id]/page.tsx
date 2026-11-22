@@ -9,7 +9,7 @@ import { PageSkeleton, Tabs } from '@/components/motion';
 import { ConfirmButton, Notice, PageHeader, Stepper, useLoad } from '@/components/ui';
 import { api, type Rental, type ReturnPreview } from '@/lib/api';
 import { baht, dateTimeText, LINE_LABEL, overdueText, parseBaht, dateText } from '@/lib/format';
-import type { Media, RentalWithSign } from '@/lib/api-p1';
+import { mediaUrl, type Media, type RentalWithSign } from '@/lib/api-p1';
 import { messageFor } from '@/lib/messages';
 import styles from './rental.module.css';
 
@@ -35,6 +35,12 @@ export default function RentalPage() {
   useEffect(() => {
     if (r && window.location.hash === '#return') document.getElementById('return')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [r]);
+  // มาจากหน้าปล่อยรถ
+  useEffect(() => {
+    const f = new URLSearchParams(window.location.search).get('released');
+    if (f === '1') setNotice({ kind: 'ok', text: 'ปล่อยรถแล้ว · รูปครบทุกมุม' });
+    if (f === 'offline') setNotice({ kind: 'warn', text: 'เน็ตหลุด · บันทึกการปล่อยรถไว้ในเครื่องแล้ว จะส่งเองเมื่อเน็ตกลับมา' });
+  }, []);
 
   if (rental.error) return <Notice notice={{ kind: 'danger', text: rental.error }} />;
   if (!r) return <PageSkeleton />;
@@ -45,6 +51,9 @@ export default function RentalPage() {
   const checkoutCount = latestBySlot(photos.photos, 'checkout').size;
   const returnCount = latestBySlot(photos.photos, 'return').size;
   const setRental = (next: Rental) => rental.setData({ ...(next as RentalWithSign) });
+  const released = !!r.releasedAt;
+  // ยกเลิกได้ทุกคน: ก่อนกดปล่อย หรือภายใน 15 นาทีหลังกดปล่อย (ADR 0002) · หลังจากนั้นเจ้าของเท่านั้น
+  const freeCancel = !released || Date.now() - new Date(r.releasedAt!).getTime() <= 15 * 60_000;
 
   return (
     <div className={styles.page}>
@@ -81,19 +90,23 @@ export default function RentalPage() {
         </section>
       )}
 
-      {active && hasUnit && (checkoutCount < PHOTO_SLOTS.length || !r.signedAt) && (
+      {active && !released && (
+        <section className="now" aria-label="ยังไม่ได้ปล่อยรถ">
+          <span className="now-label">ยังไม่ได้ปล่อยรถ</span>
+          <h2 style={{ fontSize: 20 }}>ถ่ายรูปรอบคันให้ครบ แล้วกดปล่อย</h2>
+          <span className="now-sub">ถ้าลูกค้าไม่เอาแล้ว ให้ยกเลิกสัญญา (ไม่คิดค่าบริการ)</span>
+          <Link className={styles.nowBtn} href={`/rentals/${r.id}/release`}>
+            ไปถ่ายรูป / ปล่อยรถ
+          </Link>
+        </section>
+      )}
+
+      {active && released && hasUnit && !r.signedAt && (
         <section className="alert alert-warn" aria-label="ขั้นต่อไป" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
           <span style={{ flex: 1 }}>
-            <b>ขั้นต่อไป:</b> {checkoutCount < PHOTO_SLOTS.length ? `ถ่ายรูปรถตอนปล่อย (ได้ ${checkoutCount}/${PHOTO_SLOTS.length})` : 'รูปรถครบแล้ว'}
-            {' · '}
-            {r.signedAt ? 'ลูกค้าเซ็นแล้ว' : 'ให้ลูกค้าเซ็นสัญญา'}
+            <b>ขั้นต่อไป:</b> ให้ลูกค้าเซ็นสัญญา
           </span>
           <span className={styles.nextActions}>
-            {checkoutCount < PHOTO_SLOTS.length && (
-              <button type="button" className="btn btn-sm" onClick={() => setTab('photos')}>
-                ถ่ายรูป
-              </button>
-            )}
             {!r.signedAt && (
               <Link className="btn btn-sm btn-primary" href={`/sign/${r.id}`}>
                 ให้ลูกค้าเซ็น
@@ -142,6 +155,17 @@ export default function RentalPage() {
                   <dd>{dateText(r.customer.checkoutDate)}</dd>
                 </>
               )}
+              <dt>ปล่อยรถ</dt>
+              <dd>{r.releasedAt ? dateTimeText(r.releasedAt) : <span className="badge badge-warn">ยังไม่ปล่อย</span>}</dd>
+              <dt>มัดจำ</dt>
+              <dd>
+                {r.depositMethod === 'passport'
+                  ? `พาสปอร์ต ${r.passportName ?? ''} · ช่อง ${r.drawerSlot ?? '-'}`
+                  : r.depositMethod === 'cash'
+                    ? `เงินสด ${baht(r.deposit ?? 0)}`
+                    : 'ไม่มี'}{' '}
+                {r.depositMethod !== 'none' && (r.depositReturnedAt ? <span className="badge badge-ok">คืนแล้ว {dateTimeText(r.depositReturnedAt)}</span> : <span className="badge badge-info">ร้านถืออยู่</span>)}
+              </dd>
               <dt>ของ</dt>
               <dd>
                 <span className={styles.itemList}>
@@ -159,10 +183,16 @@ export default function RentalPage() {
               <div className="motion-swap" id="photos">
               <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {photos.error && <div className="alert alert-danger">{photos.error}</div>}
-                {active && checkoutCount < PHOTO_SLOTS.length && (
-                  <div className="alert alert-warn">ถ่ายให้ครบ 6 รูปก่อนลูกค้าออกจากร้าน · เป็นหลักฐานสภาพรถ ลดการเถียงตอนคืน</div>
+                {active && !released && (
+                  <div className="alert alert-warn" style={{ flexWrap: 'wrap', gap: 8 }}>
+                    ถ่ายรอบคันด้วยกล้องต่อเนื่องในหน้าปล่อยรถ
+                    <Link className="btn btn-sm btn-primary" href={`/rentals/${r.id}/release`}>
+                      ไปถ่ายรูป
+                    </Link>
+                  </div>
                 )}
-                <PhotoSlots rentalId={r.id} stage="checkout" photos={photos.photos} onUploaded={() => void photos.reload()} readOnly={!active} />
+                <PhotoSlots rentalId={r.id} stage="checkout" photos={photos.photos} onUploaded={() => void photos.reload()} readOnly />
+                <ExtraPhotos photos={photos.photos} />
                 <SignStatus rental={r} />
               </div>
                 {!active && returnCount > 0 && (
@@ -205,6 +235,7 @@ export default function RentalPage() {
 
         {active && (
           <aside className="split-side" id="return">
+            {released && (
             <ReturnCard
               rental={r}
               photos={photos.photos}
@@ -216,6 +247,7 @@ export default function RentalPage() {
               }}
               onError={(t) => setNotice({ kind: 'danger', text: t })}
             />
+            )}
             <ExtendCard
               rental={r}
               maxDays={me.settings.maxRentalDays}
@@ -225,10 +257,20 @@ export default function RentalPage() {
               }}
               onError={(t) => setNotice({ kind: 'danger', text: t })}
             />
-            {me.role === 'owner' && (
-              <details className={styles.cancelBox}>
-                <summary>ยกเลิกสัญญา (เจ้าของ)</summary>
-                <CancelCard id={r.id} onDone={(next) => { setRental(next); setNotice({ kind: 'ok', text: 'ยกเลิกสัญญาแล้ว' }); }} onError={(t) => setNotice({ kind: 'danger', text: t })} />
+            {(freeCancel || me.role === 'owner') && (
+              <details className={styles.cancelBox} open={!released || undefined}>
+                <summary>{!released ? 'ยกเลิกสัญญา (รถยังไม่ออก)' : freeCancel ? 'ยกเลิกสัญญา (ภายใน 15 นาทีหลังปล่อย)' : 'ยกเลิกสัญญา (เจ้าของ)'}</summary>
+                <CancelCard
+                  id={r.id}
+                  released={released}
+                  freeCancel={freeCancel}
+                  deposit={r.depositMethod !== 'none' && !r.depositReturnedAt ? depositText(r) : null}
+                  onDone={(next) => {
+                    setRental(next);
+                    setNotice({ kind: 'ok', text: 'ยกเลิกสัญญาแล้ว' });
+                  }}
+                  onError={(t) => setNotice({ kind: 'danger', text: t })}
+                />
               </details>
             )}
           </aside>
@@ -327,6 +369,8 @@ function ReturnCard({
   const [lateReason, setLateReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const holdsDeposit = rental.depositMethod !== 'none' && !rental.depositReturnedAt;
+  const [depositBack, setDepositBack] = useState(false);
 
   const p = preview.data;
   const fuelMinor = fuel.trim() ? parseBaht(fuel) : 0;
@@ -340,6 +384,7 @@ function ReturnCard({
     if (fuelMinor === null || damageMinor === null || (override && lateMinor === null)) return setError('จำนวนเงินไม่ถูกรูปแบบ (ใส่เป็นบาท เช่น 125)');
     if ((damageMinor ?? 0) > 0 && damageNote.trim().length < 2) return setError('ใส่รายละเอียดความเสียหาย');
     if (override && lateReason.trim().length < 2) return setError('แก้ค่าคืนช้าต้องใส่เหตุผล');
+    if (holdsDeposit && !depositBack) return setError(rental.depositMethod === 'passport' ? 'ยืนยันว่าคืนพาสปอร์ตให้ถูกคนแล้ว' : 'ยืนยันว่าคืนเงินมัดจำแล้ว');
     // เวลาที่กดรับคืนจริง · ถ้าเน็ตหลุดแล้วส่งทีหลัง ลูกค้าไม่โดนค่าคืนช้าเพิ่ม
     const body: Record<string, unknown> = { returnedAt: new Date().toISOString() };
     if (odometer.trim()) {
@@ -350,6 +395,7 @@ function ReturnCard({
     if (fuelMinor) body.fuel = fuelMinor;
     if (damageMinor) body.damage = { amount: damageMinor, note: damageNote.trim() };
     if (override) body.lateFeeOverride = { amount: lateMinor, reason: lateReason.trim() };
+    if (holdsDeposit) body.depositReturned = true;
     setBusy(true);
     try {
       const { data } = await api.post<Rental>(`/v1/rentals/${rental.id}/return`, body);
@@ -426,12 +472,34 @@ function ReturnCard({
           <span className="muted">ยอดเพิ่มตอนรับคืน</span>
           <b>{baht(extra)}</b>
         </div>
+        {holdsDeposit && (
+          <label className={`check ${styles.depositBack}`} data-on={depositBack || undefined}>
+            <input type="checkbox" checked={depositBack} onChange={(e) => setDepositBack(e.target.checked)} />
+            <span>
+              {rental.depositMethod === 'passport' ? (
+                <>
+                  <b>คืนพาสปอร์ตช่อง {rental.drawerSlot}</b> ให้ {rental.passportName} แล้ว
+                  <span className="muted" style={{ display: 'block', fontSize: 12 }}>
+                    เทียบหน้ากับรูปในพาสปอร์ตก่อนยื่น · บันทึกว่าใครเป็นคนคืน
+                  </span>
+                </>
+              ) : (
+                <>
+                  <b>คืนเงินมัดจำ {baht(rental.deposit ?? 0)}</b> ให้ลูกค้าแล้ว
+                  <span className="muted" style={{ display: 'block', fontSize: 12 }}>
+                    เงินออกจากลิ้นชักของกะคุณ · ค่าเสียหาย/ค่าน้ำมันเก็บแยกในบิล
+                  </span>
+                </>
+              )}
+            </span>
+          </label>
+        )}
         {error && (
           <div className="alert alert-danger" role="alert">
             {error}
           </div>
         )}
-        <button className="btn btn-primary btn-block" disabled={busy || !p}>
+        <button className="btn btn-primary btn-block" disabled={busy || !p || (holdsDeposit && !depositBack)}>
           {busy ? 'กำลังบันทึก…' : 'ยืนยันรับคืน'}
         </button>
       </div>
@@ -439,16 +507,35 @@ function ReturnCard({
   );
 }
 
-function CancelCard({ id, onDone, onError }: { id: string; onDone: (r: Rental) => void; onError: (t: string) => void }) {
+function CancelCard({
+  id,
+  released,
+  freeCancel,
+  deposit,
+  onDone,
+  onError,
+}: {
+  id: string;
+  released: boolean;
+  freeCancel: boolean;
+  deposit: string | null;
+  onDone: (r: Rental) => void;
+  onError: (t: string) => void;
+}) {
   const [reason, setReason] = useState('');
   return (
     <section className="card">
       <div className="card-head">
         <h2>ยกเลิกสัญญา</h2>
-        <span className="badge badge-owner">เจ้าของเท่านั้น</span>
+        {!freeCancel && <span className="badge badge-owner">เจ้าของเท่านั้น</span>}
       </div>
       <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <p className="muted" style={{ fontSize: 13 }}>ของกลับเข้าร้าน และยอดของสัญญานี้ในบิลที่ยังเปิดถูกหักคืน · บันทึกเป็นรายการเสี่ยง</p>
+        <p className="muted" style={{ fontSize: 13 }}>
+          ของกลับเข้าร้าน และยอดของสัญญานี้ในบิลที่ยังเปิดถูกหักคืน · บันทึกเป็นรายการเสี่ยง
+          {released ? ' · เจ้าของได้รับแจ้งทุกครั้ง' : ''}
+          {freeCancel ? ' · ไม่คิดค่าบริการระบบ' : ' · ค่าบริการระบบของคันนี้ยังคิด'}
+        </p>
+        {deposit && <div className="alert alert-warn">คืน{deposit}ให้ลูกค้าก่อนกดยกเลิก</div>}
         <label className="field">
           เหตุผล
           <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
@@ -469,6 +556,28 @@ function CancelCard({ id, onDone, onError }: { id: string; onDone: (r: Rental) =
         />
       </div>
     </section>
+  );
+}
+
+function depositText(r: Rental): string {
+  return r.depositMethod === 'passport' ? `พาสปอร์ตช่อง ${r.drawerSlot ?? '-'}` : `เงินมัดจำ ${baht(r.deposit ?? 0)}`;
+}
+
+/** รูปเพิ่มตอนปล่อย (รอย/รายละเอียด จากการกดค้าง) */
+function ExtraPhotos({ photos }: { photos: Media[] }) {
+  const extras = photos.filter((p) => p.stage === 'checkout' && p.slot === 'damage');
+  if (!extras.length) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <b style={{ fontSize: 13 }}>รูปเพิ่มตอนปล่อย ({extras.length})</b>
+      <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
+        {extras.map((m) => (
+          <a key={m.id} href={mediaUrl(m.id)} target="_blank" rel="noreferrer">
+            <img src={mediaUrl(m.id)} alt="รูปเพิ่มตอนปล่อย" loading="lazy" style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 6, display: 'block' }} />
+          </a>
+        ))}
+      </div>
+    </div>
   );
 }
 

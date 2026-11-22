@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStaff, json, signupShop, startApp, suffix, type Agent } from './helpers.js';
+import { addStaff, json, signupShop, startApp, suffix, type Agent, releaseRental } from './helpers.js';
 
 let app: INestApplication;
 let owner: Agent;
@@ -146,8 +146,10 @@ describe('รายงาน', () => {
     const r3 = randomUUID();
     const start = new Date(Date.now() - 10 * 3_600_000).toISOString();
     expect((await staff.post('/v1/rentals').set(json).send({ id: r3, customerId: ids.cust, days: 1, startAt: start, items: [{ assetId: ids['C-03'] }] })).status).toBe(201);
+    await releaseRental(staff, r3);
     expect((await staff.post(`/v1/rentals/${r3}/return`).set(json).send({ fuel: 6_000 })).status).toBe(200);
     expect((await staff.post(`/v1/bills/${ids.bill}/lines`).set(json).send({ kind: 'discount', description: 'ส่วนลด', amount: 5_000, reason: 'ลูกค้าประจำ' })).status).toBe(201);
+    await releaseRental(staff, ids.finsRental);
     await staff.post(`/v1/rentals/${ids.finsRental}/return`).set(json).send({});
     const bill = await staff.get(`/v1/bills/${ids.bill}`);
     expect(bill.body.balance).toBe(20_000 + 25_000 + 6_000 - 5_000);

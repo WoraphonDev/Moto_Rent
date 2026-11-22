@@ -6,6 +6,7 @@ import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
 import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
+import { ensureShift } from '../owner/cash.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { addLine, billBalanceSql, billTotals, lockBill, settingsOf, settleIfZero } from './billing.js';
@@ -123,6 +124,8 @@ export class BillsController {
         const paying = input.payments.reduce((s, p) => s + p.amount, 0);
         if (paying > balance) throw new AppError(HttpStatus.BAD_REQUEST, 'overpayment', { balance });
         await tx.insert(payments).values(input.payments.map((p) => ({ orgId: a.orgId, billId: id, method: p.method, amount: p.amount, receivedBy: a.userId, clientId: p.clientId ?? null })));
+        // เงินสดเข้าลิ้นชัก = เข้ากะของคนที่รับ (ไม่มีกะเปิดอยู่ก็เปิดให้)
+        if (input.payments.some((p) => p.method === 'cash')) await ensureShift(tx, a);
         const remaining = balance - paying;
         const receiptNo = remaining === 0 ? await settleIfZero(tx, a, id, bill.customerId) : null;
         await audit(tx, a, { action: 'bill.payment', entityType: 'bill', entityId: id, after: { payments: input.payments, remaining, receiptNo } });

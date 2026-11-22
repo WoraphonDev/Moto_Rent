@@ -6,7 +6,7 @@ import { createDb, withTenant } from '@rental/db';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStaff, json, signupShop, startApp, suffix, type Agent } from './helpers.js';
+import { addStaff, json, signupShop, startApp, suffix, type Agent, releaseRental } from './helpers.js';
 
 let app: INestApplication;
 let owner: Agent;
@@ -145,6 +145,7 @@ describe('เวลาจากเครื่อง (ปล่อยเช่�
     expect(rows[0]?.risk).toBe('risky');
     const now = await rent(staff, [{ variantId: ids.gearM, quantity: 1 }], { startAt: new Date().toISOString() });
     expect((await auditRows(sql`entity_id = ${now.body.id} and action = 'rental.created'`))[0]?.risk).toBe('normal');
+    await releaseRental(staff, r.body.id);
     const bad = await staff.post(`/v1/rentals/${r.body.id}/return`).set(json).send({ returnedAt: mins(30) });
     expect(bad.body.error).toBe('time_out_of_range');
     const ok = await staff.post(`/v1/rentals/${r.body.id}/return`).set(json).send({ returnedAt: new Date().toISOString() });

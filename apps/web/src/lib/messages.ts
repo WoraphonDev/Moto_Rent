@@ -2,6 +2,7 @@ import { ApiError, type Role } from './api';
 import { MESSAGES_P1 } from './messages-p1';
 import { MESSAGES_P2 } from './messages-p2';
 import { MESSAGES_P3 } from './messages-p3';
+import { MESSAGES_OWNER } from './messages-owner';
 
 const MESSAGES: Record<string, string> = {
   invalid_credentials: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
@@ -55,6 +56,7 @@ const MESSAGES: Record<string, string> = {
   ...MESSAGES_P1,
   ...MESSAGES_P2,
   ...MESSAGES_P3,
+  ...MESSAGES_OWNER,
 };
 
 export function messageFor(e: unknown): string {
