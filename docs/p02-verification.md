@@ -40,13 +40,13 @@ The current manager authority and TOTP requirement are retained; no new manager 
 
 ## Remaining acceptance
 
-> **Update 2026-11-23 (Claude Code, source `6c7cc5f`).** The browser acceptance for A1–A15 has now been run in Chrome at 390 and 1440, on a fresh isolated fixture.
+> **Update 2026-11-23 (Claude Code, source `0bbaf0c`).** The browser acceptance for A1–A15 has now been run in Chrome at 390 and 1440, on a fresh isolated fixture.
 >
 > - The current status is in the A1–A15 matrix in [p02-shop-readiness.md](p02-shop-readiness.md), section "สรุปปัจจุบัน".
 > - Evidence: `/Users/mickitang/Documents/Project-Me/Motocycle-review-evidence/20261123-claude-p02-acceptance/`.
 > - **Result:**
->   - **PASS:** A1, A2, A4–A15, the timezone day boundary for "today" and for shift close, the role menus, and invite-link reuse/expiry.
->   - **FAIL:** A3. The "half-day < grace" error is shown at the bottom of the card, not at the field. A mock is waiting for Zo's approval.
+>   - **PASS:** A1–A15, the timezone day boundary for "today" and for shift close, the role menus, and invite-link reuse/expiry.
+>   - **A3:** first run FAIL (the error was not at the field). Zo approved mock `NRulesFieldError`; fixed in commit `0bbaf0c`; now PASS.
 >   - **Defect fixed:** the billing page overflowed on a 390px screen. Fixed in commit `6c7cc5f`.
 >   - **NOT_RUN:** real camera, printer, mobile network and phone.
 >   - **BLOCKED:** owner recovery and terms/PDPA.
