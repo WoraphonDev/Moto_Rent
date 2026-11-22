@@ -115,6 +115,31 @@ describe('หน้าสมัครร้าน', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it('แก้ช่องแล้ว แถบแดงด้านบนหายไป', async () => {
+    post.mockRejectedValue(new ApiError(409, 'slug_taken'));
+    render(<SignupPage />);
+    fill();
+    fireEvent.click(createBtn());
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: 'sairee-bike-north' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)').getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('เน็ตหลุดตอนกด แล้วกดซ้ำเจอชื่อย่อซ้ำ → บอกว่าร้านน่าจะสร้างแล้ว ให้เข้าระบบ ไม่ใช่ให้เปลี่ยนชื่อ', async () => {
+    post.mockRejectedValueOnce(new ApiError(0, 'network_error')).mockRejectedValueOnce(new ApiError(409, 'slug_taken'));
+    render(<SignupPage />);
+    fill();
+    fireEvent.click(createBtn());
+    expect((await screen.findByRole('alert')).textContent).toMatch(/เชื่อมต่อไม่ได้/);
+    fireEvent.click(createBtn());
+    const alert = await screen.findByText(/น่าจะสร้างสำเร็จแล้วตอนเน็ตหลุด/);
+    expect(alert.textContent).toContain('ton.sairee');
+    expect(screen.getByRole('link', { name: 'ไปหน้าเข้าระบบ' }).getAttribute('href')).toBe('/login');
+    expect(screen.queryByText(/ชื่อย่อนี้มีร้านอื่นใช้แล้ว/)).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('รูปแบบผิดก่อนส่ง → ไม่เรียก API และชี้ช่อง', () => {
     render(<SignupPage />);
     fill({ slug: 'ร้านเรา' });

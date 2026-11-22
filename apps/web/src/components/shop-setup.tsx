@@ -1,50 +1,54 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { api, type AssetType, type Member, type PendingInvitation } from '@/lib/api';
-import { setupHiddenKey, setupSteps, type SetupFacts } from '@/lib/shop-setup';
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import { setupDoneKey, setupHiddenKey, setupSteps, type SetupFacts } from '@/lib/shop-setup';
 import { readLocal, writeLocal } from '@/lib/storage';
 import styles from './shop-setup.module.css';
 
-interface Props {
-  orgId: string;
-  userId: string;
-  /** จำนวนรถจากหน้าหลัก (null = ยังโหลดไม่เสร็จ) */
-  assetsCount: number | null;
-}
-
-/** การ์ด "เตรียมร้านให้พร้อมปล่อยรถ" บนหน้าหลัก · เห็นเฉพาะเจ้าของ · ครบทุกขั้นแล้วไม่แสดง */
-export function ShopSetupCard({ orgId, userId, assetsCount }: Props) {
-  const [facts, setFacts] = useState<Omit<SetupFacts, 'assetsCount'> | null>(null);
+/**
+ * การ์ด "เตรียมร้านให้พร้อมปล่อยรถ" บนหน้าหลัก · เห็นเฉพาะเจ้าของ
+ * ไม่แสดงเมื่อครบทุกขั้น หรือร้านเคยปล่อยรถแล้ว (ร้านที่ใช้งานอยู่ไม่ต้องเห็นอีก · จำไว้ในเครื่องจะได้ไม่ถามซ้ำ)
+ */
+export function ShopSetupCard({ orgId }: { orgId: string }) {
+  const [facts, setFacts] = useState<SetupFacts | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [done, setDone] = useState(true);
 
   useEffect(() => {
+    setDone(readLocal(setupDoneKey(orgId)) === '1');
     setHidden(readLocal(setupHiddenKey(orgId)) === '1');
   }, [orgId]);
 
-  useEffect(() => {
-    let alive = true;
-    Promise.all([
-      api.get<AssetType[]>('/v1/asset-types'),
-      api.get<{ enabled: boolean }>('/v1/auth/2fa'),
-      api.get<{ members: Member[]; pendingInvitations: PendingInvitation[] }>('/v1/members'),
-    ])
-      .then(([types, totp, members]) => {
-        if (!alive) return;
-        const others = members.data.members.filter((m) => m.userId !== userId && m.status === 'active').length;
-        const invites = members.data.pendingInvitations.filter((i) => i.kind === 'invite').length;
-        setFacts({ typesCount: types.data.length, totpEnabled: totp.data.enabled, staffCount: others + invites });
-      })
+  const load = useCallback(async () => {
+    try {
+      const { data } = await api.get<SetupFacts & { released: boolean }>('/v1/owner/setup');
+      if (data.released) {
+        writeLocal(setupDoneKey(orgId), '1');
+        setDone(true);
+        return;
+      }
+      setFacts(data);
+    } catch {
       // โหลดไม่ได้ก็ไม่แสดงการ์ด (ไม่บังหน้าหลัก)
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [userId]);
+    }
+  }, [orgId]);
 
-  if (!facts || assetsCount === null) return null;
-  const steps = setupSteps({ ...facts, assetsCount });
+  // โหลดเมื่อเปิดหน้า และเมื่อกลับมาที่แท็บนี้ (เช่น ไปตั้งราคาในอีกแท็บแล้วกลับมา)
+  useEffect(() => {
+    if (readLocal(setupDoneKey(orgId)) === '1') return;
+    setDone(false);
+    void load();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [orgId, load]);
+
+  if (done || !facts) return null;
+  const steps = setupSteps(facts);
   const doneCount = steps.filter((s) => s.done).length;
   if (doneCount === steps.length) return null;
   const left = steps.length - doneCount;

@@ -19,6 +19,9 @@ const REFRESH_MS = 60_000;
 export default function OwnerPage() {
   const { me } = useMe();
   const now = useLoad(() => api.get<OwnerNow>('/v1/owner/now').then((r) => r.data));
+  // เตือนเจ้าของที่ยังไม่เปิด 2 ชั้น (canvas "ตาเจ้าของร้าน · เตือนยังไม่เปิด 2 ชั้น") · ผู้จัดการไม่เห็น
+  const isOwner = me.role === 'owner';
+  const totp = useLoad(() => (isOwner ? api.get<{ enabled: boolean }>('/v1/auth/2fa').then((r) => r.data) : Promise.resolve(null)), [isOwner]);
   useEffect(() => {
     const t = setInterval(() => void now.reload(), REFRESH_MS);
     return () => clearInterval(t);
@@ -29,6 +32,9 @@ export default function OwnerPage() {
   if (!now.data) return <PageSkeleton />;
   const n = now.data;
   const alerts = [
+    ...(isOwner && totp.data && !totp.data.enabled
+      ? [{ tone: 'warn', text: 'ยังไม่เปิดยืนยันตัวตน 2 ชั้น · ถ้ารหัสผ่านเจ้าของหลุด คนอื่นเพิ่มเครื่องของตัวเองได้ · เปิดที่ พนักงานและเครื่อง', href: '/settings/staff' }]
+      : []),
     ...(n.fleet.morningOverdue ? [{ tone: 'warn', text: 'เลย 9:00 ยังไม่นับรถเช้า', href: '/fleet-count' }] : []),
     ...[n.fleet.morning, n.fleet.evening]
       .filter((f) => f && f.missing.length)

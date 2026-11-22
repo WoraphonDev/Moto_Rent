@@ -98,7 +98,7 @@ export default function HomePage() {
 
       <Notice notice={today.error ? { kind: 'danger', text: today.error } : null} />
 
-      {me.role === 'owner' && <ShopSetupCard orgId={me.org.id} userId={me.user.id} assetsCount={fleet.data ? fleet.data.length : null} />}
+      {me.role === 'owner' && <ShopSetupCard orgId={me.org.id} />}
 
       <NowCard today={t} now={now} />
 

@@ -108,6 +108,34 @@ export class OwnerController {
     });
   }
 
+  /**
+   * การ์ด "เตรียมร้านให้พร้อมปล่อยรถ" บนหน้าหลัก (เจ้าของเท่านั้น)
+   * released = เคยกดปล่อยรถออกจริงแล้ว → ร้านใช้งานแล้ว หน้าเว็บเลิกแสดงการ์ดถาวร
+   */
+  @Get('setup')
+  @Roles('owner')
+  async setup(@Auth() a: AuthCtx) {
+    return withTenant(this.db, a, async (tx) => {
+      const [r] = (
+        await tx.execute<{ released: boolean; types: string; assets: string; staff: string; invites: string }>(sql`
+          select exists (select 1 from rentals where released_at is not null) as released,
+                 (select count(*) from asset_types where archived_at is null) as types,
+                 (select count(*) from assets where status <> 'retired') as assets,
+                 (select count(*) from memberships where user_id <> ${a.userId} and status = 'active') as staff,
+                 (select count(*) from invitations
+                   where kind = 'invite' and accepted_at is null and revoked_at is null and expires_at > now()) as invites`)
+      ).rows;
+      const [totp] = (await tx.execute<{ enabled: boolean }>(sql`select enabled from auth.totp_state(${a.userId})`)).rows;
+      return {
+        released: !!r!.released,
+        typesCount: Number(r!.types),
+        assetsCount: Number(r!.assets),
+        totpEnabled: !!totp?.enabled,
+        staffCount: Number(r!.staff) + Number(r!.invites),
+      };
+    });
+  }
+
   /** ค่าบริการระบบของเดือน (6 บาท/คันที่ปล่อยออก) + บิลย้อนหลัง */
   @Get('usage')
   async usage(@Auth() a: AuthCtx, @Query('month') month?: string) {

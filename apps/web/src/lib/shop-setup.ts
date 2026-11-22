@@ -5,7 +5,7 @@ export interface SetupFacts {
   typesCount: number;
   assetsCount: number;
   totpEnabled: boolean;
-  /** พนักงานคนอื่นที่ใช้งานอยู่ + ลิงก์เชิญที่ยังไม่หมดอายุ */
+  /** พนักงานคนอื่นที่ใช้งานอยู่ + ลิงก์เชิญที่ยังไม่หมดอายุ (นับที่ GET /v1/owner/setup) */
   staffCount: number;
 }
 
@@ -71,3 +71,5 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
 
 /** ที่เก็บว่าเจ้าของกดซ่อนการ์ดในเครื่องนี้ (แยกตามร้าน) */
 export const setupHiddenKey = (orgId: string) => `rental.setupHidden.${orgId}`;
+/** ร้านเคยปล่อยรถแล้ว → เครื่องนี้ไม่ต้องถามสถานะเตรียมร้านอีก */
+export const setupDoneKey = (orgId: string) => `rental.setupDone.${orgId}`;

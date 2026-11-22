@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { api } from '@/lib/api';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError } from '@/lib/api';
 import { passwordChecks } from '@/lib/messages';
 import { normalizePhone, signupErrorFrom, slugFromName, validateSignup, type SignupErrors, type SignupField, type SignupForm } from '@/lib/signup';
 import { REMEMBERED_USERNAME, resetIdleLock, writeLocal } from '@/lib/storage';
@@ -21,6 +21,9 @@ export default function SignupPage() {
   const [errors, setErrors] = useState<SignupErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // เคยกดสร้างแล้วเน็ตหลุด: ร้านอาจถูกสร้างไปแล้วแต่คำตอบมาไม่ถึง
+  const lostResponse = useRef(false);
+  const [maybeCreated, setMaybeCreated] = useState<string | null>(null);
 
   const phone = normalizePhone(form.phone);
   const checks = useMemo(
@@ -30,6 +33,7 @@ export default function SignupPage() {
   const passwordReady = checks.every((c) => c.ok);
 
   function set<K extends SignupField>(key: K, value: string) {
+    setBanner(null);
     setForm((f) => {
       const next = { ...f, [key]: value };
       // เติมชื่อย่อร้านให้จากชื่อร้านภาษาอังกฤษ จนกว่าเจ้าของจะแก้ช่องนี้เอง
@@ -76,6 +80,16 @@ export default function SignupPage() {
       resetIdleLock();
       router.replace('/');
     } catch (err) {
+      const code = err instanceof ApiError ? err.code : null;
+      if (code === 'network_error') lostResponse.current = true;
+      // กดซ้ำหลังเน็ตหลุดแล้วเจอชื่อซ้ำ = น่าจะเป็นร้านที่เพิ่งสร้างเอง ไม่ใช่ร้านอื่น
+      if (lostResponse.current && (code === 'slug_taken' || code === 'username_taken')) {
+        setErrors({});
+        setBanner(null);
+        setMaybeCreated(form.username.trim());
+        setBusy(false);
+        return;
+      }
       const r = signupErrorFrom(err);
       setErrors(r.fields);
       setBanner(r.banner ?? (Object.keys(r.fields).length ? 'ยังสร้างร้านไม่ได้ · แก้ช่องที่เป็นสีแดงด้านล่าง ข้อมูลช่องอื่นยังอยู่ครบ' : null));
@@ -113,6 +127,17 @@ export default function SignupPage() {
           {banner && (
             <div className="alert alert-danger" role="alert">
               {banner}
+            </div>
+          )}
+
+          {maybeCreated && (
+            <div className="alert alert-warn" role="alert">
+              <span>
+                ร้านนี้น่าจะสร้างสำเร็จแล้วตอนเน็ตหลุด · ลองเข้าระบบด้วยชื่อผู้ใช้ <b>{maybeCreated}</b> และรหัสที่เพิ่งตั้งก่อน อย่าเพิ่งสมัครใหม่ด้วยชื่ออื่น จะได้ร้านซ้อนกัน{' '}
+                <Link href="/login" style={{ fontWeight: 600 }}>
+                  ไปหน้าเข้าระบบ
+                </Link>
+              </span>
             </div>
           )}
 
@@ -171,7 +196,7 @@ export default function SignupPage() {
                 </Field>
                 <div className="field">
                   <label htmlFor="signup-confirm">ใส่รหัสผ่านอีกครั้ง</label>
-                  <input id="signup-confirm" className="input" type="password" autoComplete="new-password" maxLength={128} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+                  <input id="signup-confirm" className="input" type="password" autoComplete="new-password" maxLength={128} value={confirm} onChange={(e) => { setBanner(null); setConfirm(e.target.value); }} />
                 </div>
               </div>
               <ul id="signup-checks" className={styles.checks} aria-label="เงื่อนไขรหัสผ่าน">
