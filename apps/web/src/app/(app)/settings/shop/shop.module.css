@@ -96,3 +96,10 @@
     min-height: var(--tap);
   }
 }
+
+/* ข้อความผิดใต้ช่อง · แบบเดียวกับหน้าสมัครร้าน (mock NRulesFieldError) */
+.fieldErr {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--danger-text);
+}

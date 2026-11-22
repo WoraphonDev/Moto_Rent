@@ -203,6 +203,8 @@ function RulesForm({ s, run }: { s: OrgSettings; run: Run }) {
   const [half, setHalf] = useState(String(s.lateHalfDayUntilMinutes));
   const [maxDays, setMaxDays] = useState(s.maxRentalDays?.toString() ?? '');
   const [error, setError] = useState<string | null>(null);
+  // ครึ่งวันสั้นกว่าผ่อนผัน → แจ้งใต้ช่อง "คิดครึ่งวันถึง" (mock NRulesFieldError · ตรวจรับ P02 A3)
+  const [halfError, setHalfError] = useState<string | null>(null);
   const g = Number(grace) || 0;
   const h = Number(half) || 0;
   const perDay = 25_000; // ตัวอย่างด้วยราคา ฿250/วัน
@@ -215,21 +217,50 @@ function RulesForm({ s, run }: { s: OrgSettings; run: Run }) {
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
+        setHalfError(null);
         const md = intOrNull(maxDays);
         if (md === 'bad' || (md !== null && md < 1)) return setError('จำนวนวันเช่าสูงสุดไม่ถูกต้อง');
         if (!Number.isInteger(g) || !Number.isInteger(h) || g < 0 || h < 0) return setError('นาทีต้องเป็นจำนวนเต็ม');
-        if (h < g) return setError('ช่วง “คิดครึ่งวัน” ต้องยาวกว่าช่วงผ่อนผัน');
+        if (h < g) {
+          setHalfError(`ต้องมากกว่าช่องผ่อนผัน (${g} นาที)`);
+          document.getElementById('rules-half')?.focus();
+          return;
+        }
         void run(() => api.patch('/v1/settings', { lateGraceMinutes: g, lateHalfDayUntilMinutes: h, maxRentalDays: md }), 'บันทึกกฎเวลาแล้ว');
       }}
     >
       <div className={styles.twoCol}>
         <label className="field">
           ผ่อนผัน (นาที)
-          <input className="input" inputMode="numeric" value={grace} onChange={(e) => setGrace(e.target.value.replace(/\D/g, ''))} />
+          <input
+            className="input"
+            inputMode="numeric"
+            value={grace}
+            onChange={(e) => {
+              setGrace(e.target.value.replace(/\D/g, ''));
+              setHalfError(null);
+            }}
+          />
         </label>
         <label className="field">
           คิดครึ่งวันถึง (นาที)
-          <input className="input" inputMode="numeric" value={half} onChange={(e) => setHalf(e.target.value.replace(/\D/g, ''))} />
+          <input
+            id="rules-half"
+            className="input"
+            inputMode="numeric"
+            value={half}
+            aria-invalid={halfError ? true : undefined}
+            aria-describedby={halfError ? 'rules-half-err' : undefined}
+            onChange={(e) => {
+              setHalf(e.target.value.replace(/\D/g, ''));
+              setHalfError(null);
+            }}
+          />
+          {halfError && (
+            <span id="rules-half-err" className={styles.fieldErr}>
+              {halfError}
+            </span>
+          )}
         </label>
       </div>
       <label className="field">
