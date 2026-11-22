@@ -216,3 +216,51 @@ describe('ลืมสถานะเมื่อ server ตัดสินแ�
     expect(dump).not.toContain(PW);
   });
 });
+
+describe('คำตอบถามผลที่สำเร็จแต่รูปแบบไม่ถูก (Friday round 3 · P2)', () => {
+  const bad: Array<[string, Reply]> = [
+    ['200 {}', json(200, {})],
+    ['200 body ว่าง', raw(200, '')],
+    ['200 status ไม่รู้จัก', json(200, { status: 'maybe' })],
+    ['200 status ผิดรูป (object)', json(200, { status: { value: 'not_created' } })],
+    ['200 status ตัวพิมพ์ไม่ตรง', json(200, { status: 'NOT_CREATED' })],
+    ['200 JSON เป็นสตริง', raw(200, '"not_created"')],
+    ['200 null', raw(200, 'null')],
+  ];
+  it.each(bad)('%s → ไม่สมัครคำขอใหม่ ไม่ลืมคำขอเดิม ไม่อ้างว่าไม่ได้สร้าง · ถามผลครั้งถัดไปยังกู้คำขอเดิมได้', async (_label, reply) => {
+    replies = [bodyFails(201), reply, RECOVERED];
+    render(<SignupPage />);
+    fill();
+    create();
+    await screen.findByText(UNKNOWN);
+    // แก้ทุกช่องที่ห้ามซ้ำ
+    fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: 'koh-tao-other' } });
+    fireEvent.change(screen.getByLabelText('ชื่อผู้ใช้ (ใช้เข้าระบบ)'), { target: { value: 'other.owner' } });
+    fireEvent.change(screen.getByLabelText(/เบอร์โทร/), { target: { value: '+66899999999' } });
+    create();
+    expect(await screen.findByText(/ได้รับคำตอบไม่ครบ/)).toBeTruthy();
+    expect(screen.getByText(EDITED)).toBeTruthy(); // ยังจำคำขอเดิม
+    expect(screen.queryByText(/ไม่ได้สร้าง/)).toBeNull();
+    expect(paths()).toEqual(['/v1/auth/signup', '/v1/auth/signup/resolve']);
+    expect(replace).not.toHaveBeenCalled();
+
+    create();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(paths()).toEqual(['/v1/auth/signup', '/v1/auth/signup/resolve', '/v1/auth/signup/resolve']);
+    expect(calls[1]!.body.attempt).toBe(calls[0]!.body.attempt);
+    expect(calls[2]!.body.attempt).toBe(calls[0]!.body.attempt);
+  });
+
+  it('not_created ที่ถูกต้อง → สมัครข้อมูลใหม่ด้วยรหัสใหม่ (positive case)', async () => {
+    replies = [bodyFails(201), NOT_CREATED, OK];
+    render(<SignupPage />);
+    fill();
+    create();
+    await screen.findByText(UNKNOWN);
+    fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: 'koh-tao-other' } });
+    create();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(paths()).toEqual(['/v1/auth/signup', '/v1/auth/signup/resolve', '/v1/auth/signup']);
+    expect(calls[2]!.body.attempt).not.toBe(calls[0]!.body.attempt);
+  });
+});

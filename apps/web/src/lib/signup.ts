@@ -107,6 +107,16 @@ export function payloadKeyOf(body: SignupBody): string {
 }
 
 /**
+ * ผลถามผลคำขอ (POST /v1/auth/signup/resolve · 200) ตรวจตอนรันจริง (generic ของ TypeScript ไม่ได้ตรวจอะไร)
+ * ยอมรับแค่ { status: 'ok' } และ { status: 'not_created' } · อย่างอื่น (body ว่าง, {}, status แปลก/ผิดรูป) = null → ยังไม่รู้ผล
+ */
+export function resolveStatusOf(data: unknown): 'ok' | 'not_created' | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const status = (data as { status?: unknown }).status;
+  return status === 'ok' || status === 'not_created' ? status : null;
+}
+
+/**
  * คำตอบนี้ตัดสินคำขอสมัครแล้วหรือยัง (ลืมสถานะ "ไม่รู้ผล" ได้ไหม)
  * ตัดสินแล้ว = server ตรวจข้อมูลแล้วปฏิเสธ: 400 (ข้อมูลผิด/รหัสอ่อน) หรือ 409 ชื่อซ้ำ (create_org ทำงานแล้วล้ม)
  * ไม่นับ: เน็ตขาด, คำตอบไม่ครบ, 5xx, 429 (ถูกพักก่อนถึงขั้นสร้าง) และ 4xx อื่นที่ไม่รู้ความหมาย

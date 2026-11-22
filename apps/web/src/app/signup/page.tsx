@@ -10,6 +10,7 @@ import {
   normalizePhone,
   payloadKeyOf,
   resolvesSignupAttempt,
+  resolveStatusOf,
   signupBody,
   signupErrorFrom,
   slugFromName,
@@ -104,7 +105,9 @@ export default function SignupPage() {
       setUncertain(attempt);
       setRateLimited(limited);
       setErrors({});
-      setBanner(limited ? messageFor(err) : null);
+      // ลองบ่อยเกินไป / คำตอบไม่ครบ → บอกเหตุ · เน็ตขาด → แถบไม่รู้ผลอย่างเดียวพอ
+      const explain = err instanceof ApiError && (err.code === 'rate_limited' || err.code === 'response_incomplete');
+      setBanner(explain ? messageFor(err) : null);
       setBusy(false);
     }
 
@@ -112,8 +115,11 @@ export default function SignupPage() {
     const pending = uncertain;
     if (pending) {
       try {
-        const { data } = await api.post<{ status: string }>('/v1/auth/signup/resolve', { attempt: pending.key, password: pending.body.password });
-        if (data.status === 'ok') return enter(pending.body.username);
+        const { status, data } = await api.post<unknown>('/v1/auth/signup/resolve', { attempt: pending.key, password: pending.body.password });
+        const outcome = resolveStatusOf(data);
+        if (outcome === 'ok') return enter(pending.body.username);
+        // สร้างคำขอใหม่ได้เฉพาะเมื่อ server ยืนยัน not_created ชัดเจน · body ว่าง/{}/status แปลก = ยังไม่รู้ผล จำคำขอเดิมไว้
+        if (outcome !== 'not_created') return stillUnknown(pending, new ApiError(status, 'response_incomplete'));
         // not_created: ยืนยันแล้วว่าไม่ได้สร้าง และคำขอเดิมจะสร้างทีหลังไม่ได้อีก → สมัครตามข้อมูลบนหน้าจอด้วยรหัสใหม่
         setUncertain(null);
         setRateLimited(false);
