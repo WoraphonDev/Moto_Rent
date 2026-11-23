@@ -56,20 +56,25 @@ describe('A3 · กฎเวลา: ครึ่งวันสั้นกว�
     expect(patch).not.toHaveBeenCalled();
   });
 
-  it('แก้ช่องใดช่องหนึ่ง → ข้อความใต้ช่องหาย · ค่าถูกแล้วบันทึกตามเดิม', async () => {
+  it.each([
+    { field: 'half' as const, value: '240', saved: { lateGraceMinutes: 90, lateHalfDayUntilMinutes: 240, maxRentalDays: 15 } },
+    { field: 'grace' as const, value: '30', saved: { lateGraceMinutes: 30, lateHalfDayUntilMinutes: 60, maxRentalDays: 15 } },
+  ])('แก้ช่อง $field → ข้อความใต้ช่องหาย (ข้อความ + aria-invalid + aria-describedby) · ค่าถูกแล้วบันทึกตามเดิม', async ({ field, value, saved }) => {
     render(<ShopSettingsPage />);
-    const { grace, half, form } = await rulesForm();
+    const inputs = await rulesForm();
+    const { grace, half, form } = inputs;
     fireEvent.change(grace, { target: { value: '90' } });
     fireEvent.change(half, { target: { value: '60' } });
     fireEvent.submit(form);
     expect(half.getAttribute('aria-invalid')).toBe('true');
 
-    fireEvent.change(half, { target: { value: '240' } });
+    fireEvent.change(inputs[field], { target: { value } });
     expect(half.getAttribute('aria-invalid')).toBeNull();
+    expect(half.getAttribute('aria-describedby')).toBeNull();
     expect(screen.queryByText(/ต้องไม่น้อยกว่าช่องผ่อนผัน/)).toBeNull();
 
     fireEvent.submit(form);
-    await vi.waitFor(() => expect(patch).toHaveBeenCalledWith('/v1/settings', { lateGraceMinutes: 90, lateHalfDayUntilMinutes: 240, maxRentalDays: 15 }));
+    await vi.waitFor(() => expect(patch).toHaveBeenCalledWith('/v1/settings', saved));
   });
 
   it('ครึ่งวันเท่ากับผ่อนผันยังบันทึกได้ (กฎเดิมไม่เปลี่ยน)', async () => {
