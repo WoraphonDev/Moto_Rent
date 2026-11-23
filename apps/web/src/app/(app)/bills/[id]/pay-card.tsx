@@ -321,6 +321,18 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
       if (outboxUnknown.current) await sync();
       if (outboxUnknown.current) return onError(OUTBOX_UNREADABLE_BLOCKED);
       if (phaseRef.current !== 'entry') return;
+      // อ่านกล่องรอส่งอีกครั้งก่อนส่ง · มีรายการของบิลนี้ (event อาจยังมาไม่ถึง) = ไม่สร้างรายการใหม่ (Codex รอบ 7)
+      let pending: QueuedRequest[];
+      try {
+        pending = (await listQueuedStrict()).filter((i) => i.path === path);
+      } catch {
+        return onError(OUTBOX_UNREADABLE_BLOCKED);
+      }
+      if (pending.length) {
+        await sync();
+        return;
+      }
+      if (phaseRef.current !== 'entry') return;
       let existing: Unresolved | null;
       try {
         existing = getUnresolved('payment', bill.id);
@@ -406,16 +418,23 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
   /** รายการรอส่งที่ถูกปฏิเสธ: พนักงานรับทราบแล้ว → เอาออกจากกล่องรอส่ง แล้วโหลดบิลใหม่ */
   async function dismiss() {
     if (!failed) return;
+    // จำรายการที่กำลังเอาออกไว้ก่อนรอ · ระหว่างรอ หน้าอาจเปลี่ยนไปถือรายการอื่น (Codex รอบ 7)
+    const a = attemptRef.current;
+    const item = failed;
     userActed();
     setBusy(true);
     try {
-      await removeQueued(failed.id);
-      forget();
+      await removeQueued(item.id);
+      forget(a);
       setFailed(null);
       const { data } = await api.get<Bill>(`/v1/bills/${bill.id}`).catch(() => ({ data: bill }));
       onDone(data, 'dismissed');
+      // หน้าเปลี่ยนไปถือรายการอื่นระหว่างรอแล้ว (เช่น Y เข้ากล่องรอส่ง) → ไม่ทับสถานะนั้น
+      if (attemptRef.current && attemptRef.current !== a) return;
       // ยังมีรายการอื่นค้างในเครื่อง (คนละรหัสกับที่เพิ่งเอาออก) → แสดงรายการนั้นต่อ ไม่เปิดฟอร์ม
       showLeftOrEntry();
+      // กล่องรอส่งอาจมีรายการของบิลนี้ที่ยังไม่ได้แสดง → ตรวจอีกครั้ง
+      void sync();
     } finally {
       setBusy(false);
     }
