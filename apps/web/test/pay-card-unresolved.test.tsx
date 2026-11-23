@@ -49,8 +49,9 @@ beforeEach(() => {
   save.mockImplementation((r: Unresolved) => {
     mem = r;
   });
-  clear.mockImplementation(() => {
-    mem = null;
+  // เหมือนของจริง: ระบุรหัสมา = ล้างเฉพาะเมื่อรายการในเครื่องเป็นรายการเดียวกัน
+  clear.mockImplementation((_k: string, _t: string, _o: unknown, onlyIds?: string[]) => {
+    if (!onlyIds || !mem || (mem.ids.length === onlyIds.length && mem.ids.every((x) => onlyIds.includes(x)))) mem = null;
   });
   remove.mockResolvedValue(undefined);
 });
@@ -347,5 +348,48 @@ describe('Codex รอบ 4', () => {
     await waitFor(() => expect(clear).toHaveBeenCalled());
     const sent = (post.mock.calls[0]![1] as { payments: Array<{ clientId: string }> }).payments.map((p) => p.clientId);
     expect(clear.mock.calls.at(-1)![3]).toEqual(sent);
+  });
+});
+
+describe('Codex รอบ 5 (P1)', () => {
+  it('รอส่ง X ถูกปฏิเสธ แต่ในเครื่องมีรายการ Y (รหัสต่างกัน) → แสดง X · รับทราบแล้วไม่ลบ Y · กลับไปแสดง Y ที่ยังไม่รู้ผล', async () => {
+    const u = userEvent.setup();
+    const xid = '55555555-5555-4555-8555-555555555555';
+    setStored(rec); // Y = cid (เงินสด ฿300)
+    const failedX = { id: 'qx', path: payPath, body: { payments: [{ method: 'cash', amount: 50_000, clientId: xid }] }, label: 'รับเงิน', createdAt: 0, attempts: 1, failed: { status: 409, code: 'request_voided' } };
+    queued.mockResolvedValue([failedX]);
+    get.mockResolvedValue({ data: bill });
+    render(<PayCard bill={bill} onDone={vi.fn()} onError={vi.fn()} />);
+    expect(await screen.findByText('ระบบไม่รับเงินรายการที่รอส่ง')).toBeTruthy();
+    expect(screen.getByText(/เงินสด ฿500/)).toBeTruthy();
+    queued.mockResolvedValue([]);
+    await u.click(screen.getByRole('button', { name: 'รับทราบ · เอารายการนี้ออก' }));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('qx'));
+    expect(mem?.ids).toEqual([cid]);
+    expect(await screen.findByText('ยังไม่รู้ผลการรับเงินรายการหนึ่ง')).toBeTruthy();
+    expect(screen.getByText(/เงินสด ฿300/)).toBeTruthy();
+    expect(payBtn()).toBeNull();
+  });
+});
+
+describe('Codex รอบ 5 (P1) · รอส่ง', () => {
+  it('รอส่ง X (รหัสไม่ตรงกับ Y ในเครื่อง) ส่งถึงแล้ว → ยืนยัน X แล้วกลับไปแสดง Y ที่ยังไม่รู้ผล · Y ยังอยู่', async () => {
+    const xid = '66666666-6666-4666-8666-666666666666';
+    setStored(rec); // Y
+    queued.mockResolvedValue([{ id: 'qx', path: payPath, body: { payments: [{ method: 'cash', amount: 50_000, clientId: xid }] }, label: 'รับเงิน', createdAt: 0, attempts: 0 }]);
+    const onDone = vi.fn();
+    render(<PayCard bill={bill} onDone={onDone} onError={vi.fn()} />);
+    expect(await screen.findByText('รอส่ง · ยังไม่ยืนยันกับระบบ')).toBeTruthy();
+    expect(mem?.ids).toEqual([cid]);
+    queued.mockResolvedValue([]);
+    const fresh = { ...bill, balance: 20_000, payments: [{ id: 'p', method: 'cash', amount: 50_000, clientId: xid }] };
+    get.mockResolvedValue({ data: fresh });
+    await act(async () => {
+      window.dispatchEvent(new Event(OUTBOX_EVENT));
+    });
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(fresh, 'synced'));
+    expect(await screen.findByText('ยังไม่รู้ผลการรับเงินรายการหนึ่ง')).toBeTruthy();
+    expect(mem?.ids).toEqual([cid]);
+    expect(payBtn()).toBeNull();
   });
 });
