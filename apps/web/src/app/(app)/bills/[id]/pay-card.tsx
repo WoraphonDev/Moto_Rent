@@ -35,6 +35,13 @@ type Phase = 'entry' | 'unsure' | 'remembered' | 'notyet' | 'voidask' | 'queued'
  */
 export type PayDone = 'paid' | 'already' | 'synced' | 'dismissed' | 'refresh';
 
+/** รายการเดียวกัน = รหัสชุดเดียวกัน (object อาจถูกสร้างใหม่จากกล่อง/บันทึก · Codex รอบ 8) */
+const sameAttempt = (x: Attempt | null, y: Attempt | null) => {
+  if (!x || !y) return x === y;
+  const a = x.payments.map((p) => p.clientId.toLowerCase()).sort().join(',');
+  const b = y.payments.map((p) => p.clientId.toLowerCase()).sort().join(',');
+  return a === b;
+};
 const detailOf = (a: Attempt) => a.payments.map((p) => `${METHOD_LABEL[p.method]} ${baht(p.amount)}`).join(' + ');
 const hasAll = (b: Bill, a: Attempt) => {
   const ids = new Set((b.payments ?? []).map((p) => p.clientId).filter(Boolean));
@@ -107,7 +114,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     (a: Attempt | null = attemptRef.current) => {
       const ids = (a?.payments ?? []).map((p) => p.clientId);
       clearUnresolved('payment', bill.id, ownerRef.current ?? undefined, ids);
-      if (attemptRef.current === a) setAttempt(null);
+      if (sameAttempt(attemptRef.current, a)) setAttempt(null);
     },
     [bill.id, setAttempt],
   );
@@ -430,7 +437,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
       const { data } = await api.get<Bill>(`/v1/bills/${bill.id}`).catch(() => ({ data: bill }));
       onDone(data, 'dismissed');
       // หน้าเปลี่ยนไปถือรายการอื่นระหว่างรอแล้ว (เช่น Y เข้ากล่องรอส่ง) → ไม่ทับสถานะนั้น
-      if (attemptRef.current && attemptRef.current !== a) return;
+      if (attemptRef.current && !sameAttempt(attemptRef.current, a)) return;
       // ยังมีรายการอื่นค้างในเครื่อง (คนละรหัสกับที่เพิ่งเอาออก) → แสดงรายการนั้นต่อ ไม่เปิดฟอร์ม
       showLeftOrEntry();
       // กล่องรอส่งอาจมีรายการของบิลนี้ที่ยังไม่ได้แสดง → ตรวจอีกครั้ง

@@ -459,3 +459,25 @@ describe('Codex รอบ 7 (P1)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 });
+
+describe('Codex รอบ 8 (P2)', () => {
+  it('กดรับทราบ X ขณะอ่านกล่องได้ X ตัวเดิมกลับมา (คนละ object รหัสเดียวกัน) → ไม่ค้างการ์ดแดง', async () => {
+    const u = userEvent.setup();
+    const failedX = { id: 'qx', path: payPath, body: { payments: rec.payments }, label: 'รับเงิน', createdAt: 0, attempts: 1, failed: { status: 409, code: 'request_voided' } };
+    queued.mockResolvedValue([failedX]);
+    let removed: (v: unknown) => void = () => undefined;
+    remove.mockReturnValueOnce(new Promise((r) => (removed = r)));
+    render(<PayCard bill={bill} onDone={vi.fn()} onError={vi.fn()} />);
+    await u.click(await screen.findByRole('button', { name: 'รับทราบ · เอารายการนี้ออก' }));
+    // อ่านกล่องซ้ำระหว่างลบ → ได้ X ตัวเดิม (สร้าง object ใหม่)
+    await act(async () => {
+      window.dispatchEvent(new Event(OUTBOX_EVENT));
+    });
+    queued.mockResolvedValue([]);
+    await act(async () => {
+      removed(undefined);
+    });
+    await waitFor(() => expect(screen.queryByText('ระบบไม่รับเงินรายการที่รอส่ง')).toBeNull());
+    expect(await screen.findByRole('button', { name: /^รับ ฿/ })).toBeTruthy();
+  });
+});
