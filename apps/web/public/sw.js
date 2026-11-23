@@ -3,6 +3,7 @@
  * - ไฟล์ของแอป (/_next/static, ฟอนต์, ไอคอน): เก็บไว้ในเครื่อง ใช้ของในเครื่องก่อน (ชื่อไฟล์มี hash เปลี่ยนเมื่อมีเวอร์ชันใหม่)
  * - หน้าเว็บ: ขอจากเน็ตก่อน · เน็ตหลุดใช้หน้าที่เคยเปิด จึงเปิดแอปได้แม้ออฟไลน์
  * - /b/*, /book/*/done: ไม่เก็บ (มีข้อมูลลูกค้า)
+ * - /ops/*: ไม่เก็บ (หน้าทีมแพลตฟอร์ม · ลิงก์เชิญมี token ใน URL · ใช้ออนไลน์เท่านั้น)
  * - /api/*: ไม่เก็บเด็ดขาด (ข้อมูลลูกค้า/เงินต้องสดและไม่ค้างในเครื่อง) · งานที่ต้องส่งตอนออฟไลน์อยู่ใน lib/offline.ts
  */
 // เปลี่ยนเวอร์ชัน = ล้างหน้าที่เคยเก็บไว้ทั้งหมด (v2: เลิกเก็บหน้าบิล/หน้าจองเสร็จที่มีข้อมูลลูกค้า)
@@ -32,6 +33,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
   // หน้าบิลของลูกค้า (/b/…) หน้าเซ็นสัญญา (/sign/…) และหน้าจองเสร็จ (/book/…/done) มีข้อมูลส่วนตัว · ไม่เก็บในเครื่อง
+  if (url.pathname === '/ops' || url.pathname.startsWith('/ops/')) return;
   if (url.pathname.startsWith('/b/') || url.pathname.startsWith('/sign/') || /^\/book\/[^/]+\/done\/?$/.test(url.pathname)) return;
 
   if (isStatic(url)) {

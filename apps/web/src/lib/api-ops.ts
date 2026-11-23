@@ -1,0 +1,201 @@
+/** ฝั่งทีมแพลตฟอร์ม (B4 · /v1/ops/*) · cookie แยกจากร้าน · ข้อมูลระดับร้านเท่านั้น */
+import { ApiError } from './api';
+import { messageFor } from './messages';
+
+export type OperatorRole = 'admin' | 'support' | 'billing' | 'payments';
+export type OpsStage = 'totp' | 'enroll' | 'full';
+
+export const OPS_ROLE_LABEL: Record<OperatorRole, string> = {
+  admin: 'ผู้ดูแลแพลตฟอร์ม',
+  support: 'ซัพพอร์ต',
+  billing: 'ออกบิล',
+  payments: 'ตรวจรับชำระ',
+};
+export const OPS_ROLES: OperatorRole[] = ['admin', 'support', 'billing', 'payments'];
+
+export interface OpsMe {
+  stage: OpsStage;
+  expiresAt: string;
+  operator: { id: string; username: string; displayName: string; roles: OperatorRole[] };
+}
+
+export type ShopStatus = 'active' | 'suspended' | 'closed';
+export const SHOP_STATUS_LABEL: Record<ShopStatus, string> = { active: 'ใช้งาน', suspended: 'ระงับ', closed: 'ปิด' };
+
+export type ReadinessKey = 'types' | 'fleet' | 'totp' | 'staff';
+export const READINESS_LABEL: Record<ReadinessKey, string> = {
+  types: 'ประเภท+ราคา',
+  fleet: 'รถ',
+  totp: '2 ชั้นเจ้าของ',
+  staff: 'พนักงาน',
+};
+export interface Readiness {
+  done: number;
+  total: number;
+  missing: ReadinessKey[];
+}
+
+export interface OpsOverview {
+  shops: { active: number; suspended: number; closed: number; total: number };
+  notReady: { count: number; sample: Array<{ orgId: string; name: string; readiness: number }> };
+  releasesMonth: { count: number; amount: number };
+  at: string;
+}
+
+export interface OpsShopRow {
+  orgId: string;
+  name: string;
+  slug: string;
+  status: ShopStatus;
+  createdAt: string;
+  readiness: Readiness;
+  /** null = บทบาทนี้ไม่เห็นข้อมูลเจ้าของ (ออกบิล/ตรวจรับชำระ) */
+  owner: { username: string | null; displayName: string | null; totp: boolean } | null;
+  releasesMonth: number;
+  lastActiveAt: string | null;
+}
+
+export interface OpsShopDetail {
+  orgId: string;
+  name: string;
+  slug: string;
+  status: ShopStatus;
+  timezone: string;
+  createdAt: string;
+  readiness: Readiness;
+  counts: { types: number; assets: number; members: number; staff: number; devicesApproved: number };
+  firstReleaseAt: string | null;
+  releasesMonth: number;
+  lastActiveAt: string | null;
+  owner: {
+    username: string | null;
+    displayName: string | null;
+    phone: string | null;
+    email: string | null;
+    totp: boolean;
+    backupCodesLeft: number;
+  } | null;
+}
+
+export interface OpsUsageMonth {
+  month: string;
+  releases: number;
+  reversals: number;
+  extensions: number;
+  amount: number;
+}
+
+export interface OpsNote {
+  id: string;
+  body: string;
+  at: string;
+  by: string;
+}
+
+export interface OpsAuditRow {
+  id: number;
+  at: string;
+  operator: { username: string; displayName: string | null } | null;
+  orgId: string | null;
+  shop: string | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  detail: Record<string, unknown> | null;
+}
+
+export interface OpsTeamRow {
+  id: string;
+  username: string;
+  displayName: string;
+  roles: OperatorRole[];
+  totp: boolean;
+  lastLoginAt: string | null;
+  disabled: boolean;
+  createdAt: string;
+}
+export interface OpsInvitation {
+  id: string;
+  username: string;
+  displayName: string;
+  roles: OperatorRole[];
+  expiresAt: string;
+}
+
+/** คำของ action ในประวัติการกระทำ · ที่ไม่มีในรายการแสดงรหัสเดิม */
+export const OPS_ACTION_LABEL: Record<string, string> = {
+  'auth.login': 'เข้าระบบ',
+  'auth.logout': 'ออกจากระบบ',
+  'auth.login_failed': 'เข้าระบบไม่สำเร็จ',
+  'auth.totp_enabled': 'เปิดยืนยันตัวตน 2 ชั้น',
+  'overview.view': 'เปิดดูภาพรวม',
+  'shops.list': 'เปิดดูรายชื่อร้าน',
+  'shop.view': 'เปิดดูรายละเอียดร้าน',
+  'shop.usage_view': 'เปิดดูการใช้งานของร้าน',
+  'shop.notes_view': 'เปิดดูโน้ตภายใน',
+  'shop.note_added': 'บันทึกโน้ตภายใน',
+  'shop.audit_view': 'เปิดดูประวัติทีมงานของร้าน',
+  'team.view': 'เปิดดูทีมงาน',
+  'team.invite': 'เชิญทีมงาน',
+  'team.invite_revoked': 'ยกเลิกลิงก์เชิญ',
+  'team.invite_accepted': 'รับคำเชิญ ตั้งรหัสผ่าน',
+  'team.roles_changed': 'แก้บทบาท',
+  'team.disable': 'ปิดบัญชีทีมงาน',
+  'audit.view': 'เปิดดูประวัติการกระทำ',
+  'audit.export': 'ดาวน์โหลดประวัติ (CSV)',
+};
+
+const OPS_MESSAGES: Record<string, string> = {
+  invalid_credentials: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง · ผิด 5 ครั้งล็อก 15 นาที',
+  account_disabled: 'บัญชีนี้ถูกปิดแล้ว · ติดต่อผู้ดูแลแพลตฟอร์ม',
+  totp_invalid: 'รหัสไม่ถูกต้อง หรือใช้ไปแล้ว · รอรหัสใหม่ในแอปแล้วลองอีกครั้ง',
+  ops_totp_required: 'ต้องยืนยันตัวตน 2 ชั้นก่อนใช้งาน',
+  ops_disabled: 'ระบบฝั่งทีมแพลตฟอร์มยังไม่เปิดบนเซิร์ฟเวอร์นี้',
+  unauthenticated: 'หมดเวลาใช้งาน กรุณาเข้าระบบอีกครั้ง',
+  forbidden: 'บทบาทของคุณไม่มีสิทธิ์ทำรายการนี้',
+  invitation_invalid: 'ลิงก์เชิญหมดอายุหรือถูกใช้ไปแล้ว · ขอลิงก์ใหม่จากผู้ดูแลแพลตฟอร์ม',
+  username_taken: 'ชื่อผู้ใช้นี้มีทีมงานใช้แล้ว หรือมีลิงก์เชิญที่ยังไม่หมดอายุ',
+  last_admin: 'ต้องมีผู้ดูแลแพลตฟอร์มที่ใช้งานอยู่อย่างน้อย 1 คน',
+  cannot_disable_self: 'ปิดบัญชีของตัวเองไม่ได้',
+  already_disabled: 'บัญชีนี้ถูกปิดไปแล้ว',
+  shop_not_found: 'ไม่พบร้านนี้',
+  totp_already_enabled: 'บัญชีนี้ตั้ง 2 ชั้นแล้ว · เข้าระบบใหม่',
+  totp_setup_not_started: 'เริ่มตั้ง 2 ชั้นใหม่อีกครั้ง',
+  username_format: 'ชื่อผู้ใช้ 3–32 ตัว ใช้ a-z 0-9 . _ - ขึ้นต้นด้วยตัวอักษรหรือตัวเลข',
+};
+
+export function opsMessage(e: unknown): string {
+  if (e instanceof ApiError && OPS_MESSAGES[e.code]) return OPS_MESSAGES[e.code]!;
+  return messageFor(e);
+}
+
+export const hasOpsRole = (me: Pick<OpsMe, 'operator'> | null | undefined, ...roles: OperatorRole[]) =>
+  !!me && roles.some((r) => me.operator.roles.includes(r));
+
+export function baht(satang: number): string {
+  return (satang / 100).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+export function thaiDate(iso: string | null): string {
+  if (!iso) return '–';
+  return new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+export function thaiDateTime(iso: string | null): string {
+  if (!iso) return '–';
+  return new Date(iso).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+export function thaiMonth(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y!, m! - 1, 1).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
+}
+/** "เมื่อสักครู่" / "12 นาทีก่อน" / "เมื่อวาน" / "3 วันก่อน" */
+export function ago(iso: string | null, now = Date.now()): string {
+  if (!iso) return 'ยังไม่เคย';
+  const min = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (min < 2) return 'เมื่อสักครู่';
+  if (min < 60) return `${min} นาทีก่อน`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} ชม.ก่อน`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? 'เมื่อวาน' : `${d} วันก่อน`;
+}
