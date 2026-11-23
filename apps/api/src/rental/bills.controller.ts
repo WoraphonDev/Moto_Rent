@@ -164,7 +164,7 @@ export class BillsController {
       .where(eq(billLines.billId, id))
       .orderBy(asc(billLines.createdAt));
     const paid = await tx
-      .select({ id: payments.id, method: payments.method, amount: payments.amount, createdAt: payments.createdAt, by: users.displayName })
+      .select({ id: payments.id, method: payments.method, amount: payments.amount, clientId: payments.clientId, createdAt: payments.createdAt, by: users.displayName })
       .from(payments)
       .innerJoin(users, eq(users.id, payments.receivedBy))
       .where(eq(payments.billId, id))

@@ -274,7 +274,8 @@ export interface Bill {
   voidReason: string | null;
   customer: { id: string; fullName: string; hotelRoom: string | null; phone: string | null; checkoutDate: string | null };
   lines: Array<{ id: string; rentalId: string | null; kind: LineKind; description: string; amount: number; reason: string | null; createdAt: string; by: string }>;
-  payments: Array<{ id: string; method: PaymentMethod; amount: number; createdAt: string; by: string }>;
+  /** clientId = รหัสรายการจากเครื่องที่กด (ใช้ตรวจว่าการรับเงินที่ไม่แน่ใจผลถึงระบบแล้วหรือยัง) */
+  payments: Array<{ id: string; method: PaymentMethod; amount: number; clientId?: string | null; createdAt: string; by: string }>;
   total: number;
   paid: number;
   balance: number;

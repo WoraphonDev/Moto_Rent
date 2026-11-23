@@ -147,9 +147,20 @@ export default function BillPage() {
           {open && b.balance > 0 && (
             <PayCard
               bill={b}
-              onDone={(next) => {
+              onDone={(next, how) => {
                 bill.setData(next);
-                setNotice({ kind: 'ok', text: next.status === 'paid' ? `ปิดบิลแล้ว · ใบเสร็จ ${next.receiptNo}` : `รับเงินแล้ว · คงค้าง ${baht(next.balance)}` });
+                const result = next.status === 'paid' ? `ใบเสร็จ ${next.receiptNo}` : `คงค้าง ${baht(next.balance)}`;
+                setNotice({
+                  kind: 'ok',
+                  text:
+                    how === 'already'
+                      ? `รับเงินแล้ว (ตั้งแต่ครั้งแรก) · ระบบมีรายการนี้แล้ว ไม่ได้บันทึกซ้ำ · ${result}`
+                      : how === 'synced'
+                        ? `รายการรับเงินที่รอส่งถึงระบบแล้ว · ${result}`
+                        : next.status === 'paid'
+                          ? `ปิดบิลแล้ว · ใบเสร็จ ${next.receiptNo}`
+                          : `รับเงินแล้ว · คงค้าง ${baht(next.balance)}`,
+                });
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onError={(t) => setNotice({ kind: 'danger', text: t })}

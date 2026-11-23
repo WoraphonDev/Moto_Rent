@@ -135,8 +135,9 @@ export class FleetCountsController {
       select a.id, a.code, a.status, s.scanned_at, ri.rental_id, cu.full_name as customer
       from assets a
       left join fleet_count_scans s on s.count_id = ${c.id} and s.asset_id = a.id
-      left join rental_items ri on ri.asset_id = a.id and ri.released_at is null
-      left join rentals r on r.id = ri.rental_id
+      -- "ออก" = อยู่ในสัญญาที่ยังไม่คืน และกดปล่อยรถออกไปแล้ว · สัญญาที่ยังไม่ปล่อย รถยังอยู่ลาน (FIX-DAY-12a)
+      left join (rental_items ri join rentals r on r.id = ri.rental_id and r.released_at is not null)
+        on ri.asset_id = a.id and ri.released_at is null
       left join customers cu on cu.id = r.customer_id
       where a.status <> 'retired'
       order by a.code`);

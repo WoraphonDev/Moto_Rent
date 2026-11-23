@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { cancelCharge, dueAt as computeDue, lateFee, missingSlots, rentalDaysCharge, USAGE_FEE_PER_RELEASE } from '@rental/core';
-import { assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, rentalItems, rentals, usageEvents, withTenant, type Db, type Tx } from '@rental/db';
+import { assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, rentalExtensions, rentalItems, rentals, usageEvents, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -45,7 +46,11 @@ const checkoutBody = z.object({
     .min(1)
     .max(20),
 });
-const extendBody = z.object({ days: z.number().int().min(1).max(60) });
+const extendBody = z.object({
+  days: z.number().int().min(1).max(60),
+  /** id จากเครื่อง (สร้างครั้งเดียวต่อการกด) · คำตอบหายแล้วส่งซ้ำ = ได้ผลเดิม ไม่ต่อซ้ำ */
+  requestId: z.string().uuid().optional(),
+});
 const releaseBody = z.object({ releasedAt: z.string().datetime({ offset: true }).optional() });
 const returnBody = z.object({
   returnedAt: z.string().datetime({ offset: true }).optional(),
@@ -272,10 +277,20 @@ export class RentalsController {
   @Post(':id/extend')
   @HttpCode(200)
   async extend(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const { days } = parse(extendBody, body);
+    const { days, requestId } = parse(extendBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
-        const r = await this.activeRental(tx, id, true);
+        // ล็อกสัญญาก่อนตรวจรหัสคำขอ: สองคำขอรหัสเดียวกันมาพร้อมกัน คำขอหลังจะเห็นแถวของคำขอแรก
+        const [locked] = await tx.select({ id: rentals.id }).from(rentals).where(eq(rentals.id, id)).for('update');
+        if (!locked) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        if (requestId) {
+          const [seen] = await tx.select({ rentalId: rentalExtensions.rentalId }).from(rentalExtensions).where(eq(rentalExtensions.requestId, requestId));
+          if (seen) {
+            if (seen.rentalId !== id) throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
+            return this.detailIn(tx, id);
+          }
+        }
+        const r = await this.activeRental(tx, id);
         const settings = await settingsOf(tx, a.orgId);
         const newDue = computeDue(r.dueAt, days);
         const totalDays = Math.round((newDue.getTime() - r.startAt.getTime()) / 86_400_000);
@@ -297,6 +312,7 @@ export class RentalsController {
           if (h) throw new AppError(HttpStatus.CONFLICT, 'asset_reserved', { code: h.code, bookingCode: h.booking_code });
         }
         await tx.update(rentals).set({ dueAt: newDue }).where(eq(rentals.id, id));
+        await tx.insert(rentalExtensions).values({ orgId: a.orgId, rentalId: id, requestId: requestId ?? randomUUID(), days, dueBefore: r.dueAt, dueAfter: newDue, createdBy: a.userId });
         const billId = await openBillFor(tx, a, r.customerId);
         for (const it of items) {
           await addLine(tx, a, {

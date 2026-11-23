@@ -191,6 +191,35 @@ export const rentals = pgTable(
 );
 
 /**
+ * การต่อเวลาแต่ละครั้ง · request_id มาจากเครื่อง (สร้างครั้งเดียวต่อการกด)
+ * ส่งซ้ำเพราะคำตอบหาย = เจอแถวเดิม → ตอบผลเดิม ไม่ต่อซ้ำ (FIX-DAY-05a) · เพิ่มได้อย่างเดียว แก้/ลบไม่ได้
+ */
+export const rentalExtensions = pgTable(
+  'rental_extensions',
+  {
+    id: id(),
+    orgId: orgId(),
+    rentalId: uuid()
+      .notNull()
+      .references(() => rentals.id),
+    requestId: uuid().notNull(),
+    days: integer().notNull(),
+    dueBefore: timestamp({ withTimezone: true }).notNull(),
+    dueAfter: timestamp({ withTimezone: true }).notNull(),
+    createdBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('rental_extensions_request_key').on(t.orgId, t.requestId),
+    index('rental_extensions_rental_idx').on(t.rentalId),
+    check('rental_extensions_days_check', sql`${t.days} > 0`),
+    check('rental_extensions_due_check', sql`${t.dueAfter} > ${t.dueBefore}`),
+  ],
+);
+
+/**
  * ของในสัญญา · ของรายชิ้นอ้าง asset_id · ของนับจำนวนอ้าง variant_id + quantity
  * released_at = เวลาที่ของกลับเข้าร้าน (คืน/ยกเลิก)
  * unique index บังคับว่าของรายชิ้นอยู่ในสัญญาที่ยังไม่คืนได้แค่ใบเดียว · กันปล่อยรถคันเดียวซ้อนกันแม้มีหลายเซิร์ฟเวอร์
