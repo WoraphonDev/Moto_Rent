@@ -2,11 +2,11 @@
 
 ## สรุปปัจจุบัน (ฉบับเดียวที่ใช้อ้างอิง · 2026-11-23 หลังตรวจรับ A1–A15 ในเบราว์เซอร์)
 
-**สถานะ:** P02 **ยังไม่ปิด** และยังไม่พร้อมใช้จริง (production) · branch `feat/moto-shop-readiness` HEAD `0bbaf0c` (+ commit เอกสารนี้) · commit ในเครื่องเท่านั้น: ยังไม่ push / ไม่ merge / ไม่ deploy
+**สถานะ:** P02 **ยังไม่ปิด** และยังไม่พร้อมใช้จริง (production) · branch `feat/moto-shop-readiness` HEAD `c7d4e56` (+ commit เอกสารนี้) · commit ในเครื่องเท่านั้น: ยังไม่ push / ไม่ merge / ไม่ deploy
 
 **Friday ตรวจชุดการกู้การสมัคร: CLEAN** บน `ebd7296d89f6a9fd46efff07969423080d629851` (หลักฐาน `/Users/mickitang/Documents/Project-Me/Motocycle-review-evidence/20261123-015309-friday-final-recheck/review-result.md`) — CLEAN เฉพาะ finding ที่ตรวจ (signup uncertain outcome · lifecycle · 429 · TOCTOU · migration 0020 · resolve ผิดรูป) **ไม่ใช่** P02 ครบหรือพร้อมใช้จริง · ไม่เปิด finding เดิมซ้ำถ้าไม่มีหลักฐานใหม่ · ผลของ Friday ใช้กับ `ebd7296` เท่านั้น: web 98/98 · core 32/32 · DB/RLS 80/80 · API fresh 207 ผ่าน + 5 ข้าม (เฉพาะชุดอัปเกรด) · อัปเกรด 5/5 · typecheck + build ผ่าน · Chrome 24/24 และ 10/10
 
-**ตรวจรับ A1–A15 (Claude Code · Chrome จริงผ่าน Playwright · 390 และ 1440 · fixture Postgres/Valkey ใหม่แยกเฉพาะงาน · ข้อมูลสังเคราะห์ · source `0bbaf0c`)** หลักฐาน `/Users/mickitang/Documents/Project-Me/Motocycle-review-evidence/20261123-claude-p02-acceptance/` (README + `025229-a3-acceptance`)
+**ตรวจรับ A1–A15 (Claude Code · Chrome จริงผ่าน Playwright · 390 และ 1440 · fixture Postgres/Valkey ใหม่แยกเฉพาะงาน · ข้อมูลสังเคราะห์ · source `0bbaf0c` · ข้อความ A3 แก้ใน `c7d4e56` แล้วรันซ้ำ)** หลักฐาน `/Users/mickitang/Documents/Project-Me/Motocycle-review-evidence/20261123-claude-p02-acceptance/` (README + `025229-a3-acceptance` + `105322-wording-acceptance`)
 
 ช่อง "ทาง" = ตรวจผ่านอะไร · **UI** = กดผ่านหน้าเว็บ · **API** = เรียก API ตรง (ไม่นับเป็นผ่าน UI)
 
@@ -14,7 +14,7 @@
 |---|---|---|---|
 | A1 | PASS | UI + API/DB | สมัครผ่าน `/signup` → session เจ้าของ, เครื่องอนุมัติแล้ว 1 เครื่อง, settings + สาขาแรก, TZ `Asia/Bangkok`, หน้าจองปิด |
 | A2 | PASS | API (+ UI ข้อความชื่อซ้ำ) | 409 `slug_taken` (หน้าเว็บขึ้นตรงช่องชื่อย่อ) · 400 `weak_password` · ครั้งที่ 6 ใน 1 ชม. → 429 `rate_limited` |
-| A3 | PASS (หลังแก้) | UI | บันทึกชื่อ/TZ/เบอร์/กฎได้ อ่านกลับหลังโหลดใหม่ตรง มี audit · ครึ่งวัน < ผ่อนผัน → ช่อง "คิดครึ่งวันถึง" ขอบแดง (`aria-invalid`) + ข้อความ "ต้องมากกว่าช่องผ่อนผัน (90 นาที)" ใต้ช่อง + โฟกัสช่องนั้น ไม่มีกล่องแดงท้ายการ์ด · รอบแรกไม่ผ่าน (ขึ้นท้ายการ์ด) → Zo อนุมัติ mock `NRulesFieldError` → แก้ใน `0bbaf0c` · กฎเดิมไม่เปลี่ยน (เท่ากันยังบันทึกได้) |
+| A3 | PASS (หลังแก้) | UI | บันทึกชื่อ/TZ/เบอร์/กฎได้ อ่านกลับหลังโหลดใหม่ตรง มี audit · ครึ่งวัน < ผ่อนผัน → ช่อง "คิดครึ่งวันถึง" ขอบแดง (`aria-invalid`) + ข้อความ "ต้องไม่น้อยกว่าช่องผ่อนผัน (90 นาที)" ใต้ช่อง + โฟกัสช่องนั้น ไม่มีกล่องแดงท้ายการ์ด · รอบแรกไม่ผ่าน (ขึ้นท้ายการ์ด) → Zo อนุมัติ mock `NRulesFieldError` → แก้ใน `0bbaf0c` · Zo ขอเปลี่ยนคำจาก "ต้องมากกว่า" เป็น "ต้องไม่น้อยกว่า" ให้ตรงกฎ → `c7d4e56` · กฎเดิมไม่เปลี่ยน (เท่ากันยังบันทึกได้) |
 | A4 | PASS | UI | สร้างประเภท ฿250 → 25000 สตางค์, prefix `C-` · เพิ่ม 2 คัน (C-01, C-02) · หน้าสติกเกอร์แสดง QR · token แต่ละอันเปิดเจอคันนั้น · **NOT_RUN:** พิมพ์ลงกระดาษจริง, สแกนด้วยกล้องจริง |
 | A5 | PASS | UI + API | กด "ออก QR ใหม่" → token เก่า 404, token ใหม่เจอคันเดิม |
 | A6 | PASS | UI | เชิญก่อนเปิด 2 ชั้น → ข้อความไทย `totp_setup_required` · เปิด 2 ชั้นผ่าน UI (รหัสสำรองแสดงครั้งเดียว) · เชิญ staff S + manager M |
@@ -41,9 +41,10 @@
 
 **Defect ที่พบและแก้ในรอบนี้:**
 - A3: error ครึ่งวัน < ผ่อนผัน ไม่ขึ้นตรงช่อง → commit `0bbaf0c` ตาม mock `NRulesFieldError` ที่ Zo อนุมัติ · RED `red-a3-web.log` (เทสต์ใหม่ไม่ผ่าน 2/3) → GREEN 3/3 · regression = `apps/web/test/shop-rules-field-error.test.tsx` + A3 ในเบราว์เซอร์ตรวจตำแหน่ง/aria/โฟกัส
+- A3 คำ: "ต้องมากกว่า" ขัดกับกฎที่ยอมให้เท่ากัน → Zo ขอเป็น "ต้องไม่น้อยกว่า" · commit `c7d4e56` · RED `red-a3-wording.log` (1/3) → GREEN · mock `NRulesFieldError` อัปเดตแล้ว
 - `/settings/billing` บนจอ 390 เลื่อนข้างได้ 26px เพราะป้าย "ไม่มีค่ารายเดือน…" ไม่ตัดบรรทัด ไม่ตรง mock ที่อนุมัติ (`AllNewMBilling`) → commit `6c7cc5f` (CSS อย่างเดียว · 1440 ยังอยู่บรรทัดเดียวตาม `AllNewWBilling`) · RED `021416-red-overflow` → GREEN `021640-green-overflow` · regression = การตรวจล้นแนวนอนใน `p02-acceptance.mjs`
 
-**ผลตรวจล่าสุดบน `0bbaf0c` (working tree มีแค่ `docs/design/` ที่ไม่ใช่ของรอบนี้ ไม่ได้ commit):** typecheck + build API/Web ผ่าน · web 101/101 · core 32/32 · DB/RLS 80/80 · API 207 ผ่าน + 5 ข้าม (ชุดอัปเกรด · migration ไม่เปลี่ยนรอบนี้ จึงไม่ได้รัน fixture อัปเกรดซ้ำ) · Chrome signup 24/24 + กู้การสมัคร 10/10 · Chrome ตรวจรับ P02 20/20 (1440) + 20/20 (390) + A2 1/1
+**ผลตรวจล่าสุดบน `c7d4e56` (working tree มีแค่เอกสารนี้):** typecheck + build API/Web ผ่าน · web 101/101 · core 32/32 · Chrome ตรวจรับ P02 20/20 (1440) + 20/20 (390) + A2 1/1 (`105302-wording-gates`, `105322-wording-acceptance`) · ชุดที่ไม่ได้รันซ้ำเพราะรอบนี้แก้แค่ข้อความหน้าเว็บ ยังเป็นผลบน `0bbaf0c`: DB/RLS 80/80 · API 207 ผ่าน + 5 ข้าม · Chrome signup 24/24 + กู้การสมัคร 10/10
 
 **NOT_RUN:** กล้องจริง · เครื่องพิมพ์/กระดาษจริง · เครือข่ายมือถือจริง · มือถือจริง/Safari iOS (ใช้ Chrome จำลองขนาดจอ) · ปิดแท็บ/รีเฟรชระหว่างการสมัครที่ไม่รู้ผล (ตั้งใจให้รหัสคำขออยู่ในหน่วยความจำ · รอ Zo ตัดสิน)
 **BLOCKED (รอนโยบาย):** BIZ 2 ทางกู้บัญชีเจ้าของ · ข้อกำหนดการใช้งาน/PDPA ตอนสมัคร
