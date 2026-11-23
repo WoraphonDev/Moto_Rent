@@ -6,7 +6,7 @@ import { visualKind } from '@/components/asset-visual';
 import { CoverUpload } from '@/components/cover-upload';
 import { useMe } from '@/components/shell';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
-import { api, type AssetType, type AssetVariant } from '@/lib/api';
+import { api, ApiError, type AssetType, type AssetVariant } from '@/lib/api';
 import type { StockAdjustment } from '@/lib/api-p2';
 import { baht, dateTimeText, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
@@ -22,6 +22,8 @@ export default function AssetTypesPage() {
   const { me } = useMe();
   const canEdit = me.role === 'owner' || me.role === 'manager';
   const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data));
+  // ประเภทที่เก็บเข้ากรุ (FIX-SET-03b) · ไว้นำกลับมาใช้
+  const archived = useLoad(() => (canEdit ? api.get<Array<AssetType & { archivedAt: string | null }>>('/v1/asset-types?archived=1').then((r) => r.data) : Promise.resolve([])), [canEdit]);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<NoticeT>(null);
@@ -35,7 +37,7 @@ export default function AssetTypesPage() {
     try {
       await action();
       setNotice({ kind: 'ok', text: ok });
-      await types.reload();
+      await Promise.all([types.reload(), archived.reload()]);
     } catch (e) {
       setNotice({ kind: 'danger', text: messageFor(e) });
     }
@@ -116,6 +118,20 @@ export default function AssetTypesPage() {
               ))}
             </ul>
           )}
+          {(archived.data ?? []).length > 0 && (
+            <div className="card-body" style={{ borderTop: '1px solid var(--line-subtle)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <b style={{ fontSize: 13 }}>เก็บเข้ากรุ ({archived.data!.length})</b>
+              <span className="muted" style={{ fontSize: 12 }}>ไม่แสดงตอนปล่อยเช่า · ประวัติเดิมอยู่ครบ</span>
+              {archived.data!.map((t) => (
+                <span key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>{t.name}</span>
+                  <button type="button" className="btn btn-sm" aria-label={`นำกลับมาใช้ ${t.name}`} onClick={() => void run(() => api.patch(`/v1/asset-types/${t.id}`, { archived: false }), `นำ “${t.name}” กลับมาใช้แล้ว`)}>
+                    นำกลับมาใช้
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </section>
 
         {sel && (
@@ -142,6 +158,8 @@ export default function AssetTypesPage() {
   );
 }
 
+const PREFIX_RE = /^[A-Z0-9]{1,4}-?$/;
+
 function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) {
   const [name, setName] = useState('');
   const [tracking, setTracking] = useState<'unit' | 'quantity'>('unit');
@@ -150,8 +168,16 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // รหัสนำหน้า: กฎเดียวกับ server ^[A-Z0-9]{1,4}-?$ (FIX-SET-03a)
+  const [prefixErr, setPrefixErr] = useState<string | null>(null);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (tracking === 'unit' && !PREFIX_RE.test(prefix.trim())) {
+      setPrefixErr('ใช้ A–Z หรือตัวเลข 1–4 ตัว ตามด้วย - ได้ · ตัวอย่าง C-');
+      document.getElementById('new-type-prefix')?.focus();
+      return;
+    }
     const minor = parseBaht(price);
     if (minor === null) return setError('ราคาต้องเป็นตัวเลข เช่น 250');
     setBusy(true);
@@ -201,7 +227,29 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
         {tracking === 'unit' && (
           <label className="field">
             รหัสนำหน้า
-            <input className="input" required maxLength={5} placeholder="เช่น C-" value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase())} />
+            <input
+              id="new-type-prefix"
+              className="input"
+              required
+              maxLength={5}
+              placeholder="เช่น C-"
+              value={prefix}
+              aria-invalid={prefixErr ? true : undefined}
+              aria-describedby={prefixErr ? 'new-type-prefix-err' : 'new-type-prefix-hint'}
+              onChange={(e) => {
+                setPrefix(e.target.value.toUpperCase());
+                setPrefixErr(null);
+              }}
+            />
+            {prefixErr ? (
+              <span id="new-type-prefix-err" className="field-error">
+                {prefixErr}
+              </span>
+            ) : (
+              <span id="new-type-prefix-hint" className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+                A–Z หรือตัวเลข 1–4 ตัว ตามด้วย - ได้
+              </span>
+            )}
           </label>
         )}
         <label className="field">
@@ -293,12 +341,6 @@ function EditType({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
             <input className="input" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
           </label>
         </div>
-        <dl className={styles.soon}>
-          <dt>ราคารายสัปดาห์</dt>
-          <dd><span className="badge badge-neutral">เร็วๆ นี้</span></dd>
-          <dt>ราคาตามฤดูกาล</dt>
-          <dd><span className="badge badge-neutral">เร็วๆ นี้</span></dd>
-        </dl>
         {error && (
           <div className="alert alert-danger" role="alert">
             {error}
@@ -306,29 +348,72 @@ function EditType({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
         )}
         <button className="btn btn-primary btn-block">บันทึก</button>
 
-        <div className={styles.switchRow}>
-          <span>
-            <b>แสดงบน Marketplace</b>
-            <span className="muted">Marketplace ยังไม่เปิดตัว · ตั้งไว้ก่อนได้ เมื่อเปิดตัวจะแสดงตามนี้</span>
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={type.listedOnMarketplace}
-            aria-label={`แสดง ${type.name} บน Marketplace`}
-            className={styles.switch}
-            onClick={() =>
-              void run(
-                () => api.patch(`/v1/asset-types/${type.id}`, { listedOnMarketplace: !type.listedOnMarketplace }),
-                type.listedOnMarketplace ? 'ไม่แสดงบน Marketplace แล้ว' : 'ตั้งให้แสดงบน Marketplace แล้ว',
-              )
-            }
-          >
-            <span className="sr-only">{type.listedOnMarketplace ? 'เปิด' : 'ปิด'}</span>
-          </button>
-        </div>
+        {/* Marketplace ยังไม่เปิดให้บริการ (FIX-SET-03d): สวิตช์แสดงเฉพาะประเภทที่เคยตั้งให้แสดงไว้ เพื่อปิดได้ */}
+        {type.listedOnMarketplace && (
+          <div className={styles.switchRow}>
+            <span>
+              <b>แสดงบน Marketplace</b>
+              <span className="muted">Marketplace ยังไม่เปิดให้บริการ · ปิดไว้ได้</span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked
+              aria-label={`แสดง ${type.name} บน Marketplace`}
+              className={styles.switch}
+              onClick={() => void run(() => api.patch(`/v1/asset-types/${type.id}`, { listedOnMarketplace: false }), 'ไม่แสดงบน Marketplace แล้ว')}
+            >
+              <span className="sr-only">เปิด</span>
+            </button>
+          </div>
+        )}
+        <ArchiveType type={type} run={run} />
       </div>
     </form>
+  );
+}
+
+/** เก็บประเภทเข้ากรุ (FIX-SET-03b) · ประเภทที่ยังมีรถใช้งาน server ไม่ยอม (ต้องปลดระวางก่อน) */
+function ArchiveType({ type, run }: { type: AssetType; run: (a: () => Promise<unknown>, ok: string) => Promise<void> }) {
+  const [ask, setAsk] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function archive() {
+    setError(null);
+    try {
+      await api.patch(`/v1/asset-types/${type.id}`, { archived: true });
+      setAsk(false);
+      await run(async () => undefined, `เก็บ “${type.name}” เข้ากรุแล้ว · ไม่แสดงตอนปล่อยเช่า`);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'type_has_units') {
+        setError(`ยังมีรถที่ใช้งาน ${String(e.data.units ?? '')} คันในประเภทนี้ · ปลดระวางทุกคันที่หน้า “รถและของ” ก่อน`);
+      } else setError(messageFor(e));
+    }
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid var(--line-subtle)', paddingTop: 10 }}>
+      {!ask ? (
+        <button type="button" className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setAsk(true)}>
+          เก็บเข้ากรุ
+        </button>
+      ) : (
+        <div className="alert alert-warn" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+          <span>เก็บ “{type.name}” เข้ากรุ: ไม่แสดงตอนปล่อยเช่า · ประวัติเดิมอยู่ครบ · นำกลับมาใช้ได้</span>
+          <span style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-sm" onClick={() => setAsk(false)}>
+              ยกเลิก
+            </button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => void archive()}>
+              ยืนยันเก็บเข้ากรุ
+            </button>
+          </span>
+        </div>
+      )}
+      {error && (
+        <span role="alert" className="field-error">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -338,10 +423,17 @@ function Variants({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
   const [adjusting, setAdjusting] = useState<string | null>(null);
   const adjustingVariant = type.variants.find((v) => v.id === adjusting) ?? null;
 
+  // กรอกไซส์ผิดแจ้งตรงช่อง (FIX-SET-03c · เดิมกดแล้วเงียบ)
+  const [fe, setFe] = useState<{ label?: string; qty?: string }>({});
   function add(e: FormEvent) {
     e.preventDefault();
     const n = Number(qty);
-    if (!label.trim() || !Number.isInteger(n) || n < 0) return;
+    const next = {
+      label: !label.trim() || label.trim().length > 20 ? 'ใส่ชื่อไซส์ (ไม่เกิน 20 ตัว)' : undefined,
+      qty: qty.trim() === '' || !Number.isInteger(n) || n < 0 ? 'ใส่จำนวนเป็นเลขเต็ม 0 ขึ้นไป' : undefined,
+    };
+    setFe(next);
+    if (next.label || next.qty) return;
     void run(async () => {
       await api.post(`/v1/asset-types/${type.id}/variants`, { label: label.trim(), quantity: n });
       setLabel('');
@@ -360,7 +452,7 @@ function Variants({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
       ) : (
         <ul className={styles.list}>
           {type.variants.map((v) => (
-            <VariantRow key={v.id} v={v} active={adjusting === v.id} onAdjust={() => setAdjusting(adjusting === v.id ? null : v.id)} />
+            <VariantRow key={v.id} v={v} active={adjusting === v.id} onAdjust={() => setAdjusting(adjusting === v.id ? null : v.id)} run={run} />
           ))}
         </ul>
       )}
@@ -368,27 +460,103 @@ function Variants({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
       <form className={`card-body ${styles.addVariant}`} onSubmit={add}>
         <label className="field">
           ไซส์
-          <input className="input" maxLength={20} placeholder="S / M / L / —" value={label} onChange={(e) => setLabel(e.target.value)} />
+          <input
+            className="input"
+            maxLength={20}
+            placeholder="S / M / L / —"
+            value={label}
+            aria-invalid={fe.label ? true : undefined}
+            aria-describedby={fe.label ? `vlabel-${type.id}-err` : undefined}
+            onChange={(e) => {
+              setLabel(e.target.value);
+              setFe((f) => ({ ...f, label: undefined }));
+            }}
+          />
+          {fe.label && (
+            <span id={`vlabel-${type.id}-err`} className="field-error">
+              {fe.label}
+            </span>
+          )}
         </label>
         <label className="field">
           จำนวน
-          <input className="input" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
+          <input
+            className="input"
+            inputMode="numeric"
+            value={qty}
+            aria-invalid={fe.qty ? true : undefined}
+            aria-describedby={fe.qty ? `vqty-${type.id}-err` : undefined}
+            onChange={(e) => {
+              setQty(e.target.value);
+              setFe((f) => ({ ...f, qty: undefined }));
+            }}
+          />
+          {fe.qty && (
+            <span id={`vqty-${type.id}-err`} className="field-error">
+              {fe.qty}
+            </span>
+          )}
         </label>
-        <button className="btn" disabled={!label.trim() || qty.trim() === ''}>
-          + เพิ่มไซส์
-        </button>
+        <button className="btn">+ เพิ่มไซส์</button>
       </form>
     </section>
   );
 }
 
-function VariantRow({ v, active, onAdjust }: { v: AssetVariant; active: boolean; onAdjust: () => void }) {
+function VariantRow({ v, active, onAdjust, run }: { v: AssetVariant; active: boolean; onAdjust: () => void; run: (a: () => Promise<unknown>, ok: string) => Promise<void> }) {
+  // แก้ชื่อไซส์ (API มีอยู่แล้ว · FIX-SET-03b) · จำนวนเปลี่ยนผ่านปรับสต็อกเท่านั้น
+  const [editing, setEditing] = useState(false);
+  const [label, setLabel] = useState(v.label);
+  const [err, setErr] = useState<string | null>(null);
+  if (editing) {
+    return (
+      <li className={styles.variant}>
+        <form
+          style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start', width: '100%' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!label.trim() || label.trim().length > 20) return setErr('ใส่ชื่อไซส์ (ไม่เกิน 20 ตัว)');
+            void run(() => api.patch(`/v1/asset-variants/${v.id}`, { label: label.trim() }), `เปลี่ยนชื่อไซส์เป็น ${label.trim()} แล้ว`).then(() => setEditing(false));
+          }}
+        >
+          <label className="sr-only" htmlFor={`vrename-${v.id}`}>
+            ชื่อไซส์ใหม่ของ {v.label}
+          </label>
+          <input
+            id={`vrename-${v.id}`}
+            className="input"
+            style={{ flex: 1, minWidth: 120 }}
+            maxLength={20}
+            value={label}
+            aria-invalid={err ? true : undefined}
+            aria-describedby={err ? `vrename-${v.id}-err` : undefined}
+            onChange={(e) => {
+              setLabel(e.target.value);
+              setErr(null);
+            }}
+          />
+          <button className="btn btn-sm btn-primary">บันทึก</button>
+          <button type="button" className="btn btn-sm" onClick={() => setEditing(false)}>
+            ยกเลิก
+          </button>
+          {err && (
+            <span id={`vrename-${v.id}-err`} className="field-error" style={{ flexBasis: '100%' }}>
+              {err}
+            </span>
+          )}
+        </form>
+      </li>
+    );
+  }
   return (
     <li className={styles.variant}>
       <b className={styles.vLabel}>{v.label}</b>
       <span className="muted" style={{ fontSize: 12 }}>
         ทั้งหมด {v.quantity} · ออกไป {v.out} · ว่าง {v.available}
       </span>
+      <button type="button" className="btn btn-sm" aria-label={`แก้ชื่อไซส์ ${v.label}`} onClick={() => setEditing(true)}>
+        แก้ชื่อ
+      </button>
       <button type="button" className="btn btn-sm" aria-pressed={active} onClick={onAdjust}>
         ปรับสต็อก
       </button>

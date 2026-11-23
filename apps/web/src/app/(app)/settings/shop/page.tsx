@@ -33,15 +33,18 @@ export default function ShopSettingsPage() {
   const data = useLoad(() => api.get<SettingsResponse>('/v1/settings').then((r) => r.data));
   const [notice, setNotice] = useState<NoticeT>(null);
 
-  async function run(action: () => Promise<unknown>, ok: string) {
+  /** คืน true เมื่อบันทึกสำเร็จ · ok = null ไม่ขึ้นข้อความ (ผู้เรียกแจ้งเอง) */
+  async function run(action: () => Promise<unknown>, ok: string | null): Promise<boolean> {
     setNotice(null);
     try {
       await action();
-      setNotice({ kind: 'ok', text: ok });
+      if (ok) setNotice({ kind: 'ok', text: ok });
       await data.reload();
       await reloadMe();
+      return true;
     } catch (e) {
       setNotice({ kind: 'danger', text: messageFor(e) });
+      return false;
     }
   }
 
@@ -69,28 +72,44 @@ export default function ShopSettingsPage() {
       {d && (
         <div className="grid-2">
           <OrgCard org={d.org} settings={d.settings} run={run} />
-          <BookingCard enabled={d.settings.publicBookingEnabled} slug={d.org.slug} run={run} />
           <RulesForm key={`rules-${d.settings.lateGraceMinutes}-${d.settings.lateHalfDayUntilMinutes}-${d.settings.maxRentalDays}`} s={d.settings} run={run} />
           <MoneyForm key={`money-${d.settings.staffDiscountCap}-${d.settings.depositNonGuest}`} s={d.settings} run={run} />
           <SecurityForm key={`sec-${d.settings.docRetentionDays}-${d.settings.idleLockMinutes}`} s={d.settings} run={run} />
           <StaffLimits staff={d.staff} cap={d.settings.staffDiscountCap} run={run} />
+          <NotYetFeatures enabled={d.settings.publicBookingEnabled} slug={d.org.slug} run={run} />
         </div>
       )}
     </div>
   );
 }
 
-type Run = (f: () => Promise<unknown>, ok: string) => Promise<void>;
+type Run = (f: () => Promise<unknown>, ok: string | null) => Promise<boolean>;
 
-function Section({ title, hint, children, onSubmit, submitLabel = 'บันทึก' }: { title: string; hint?: string; children: ReactNode; onSubmit: (e: FormEvent) => void; submitLabel?: string }) {
+/** บันทึกพร้อมสถานะ "กำลังบันทึก…" (FIX-SET-02b) */
+function useSave(run: Run) {
+  const [busy, setBusy] = useState(false);
+  const save = async (f: () => Promise<unknown>, ok: string | null) => {
+    setBusy(true);
+    try {
+      return await run(f, ok);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, setBusy, save };
+}
+
+function Section({ title, hint, children, onSubmit, busy, submitLabel = 'บันทึก' }: { title: string; hint?: string; children: ReactNode; onSubmit: (e: FormEvent) => void; busy?: boolean; submitLabel?: string }) {
   return (
-    <form className={`card ${styles.section}`} onSubmit={onSubmit}>
+    <form className={`card ${styles.section}`} onSubmit={onSubmit} noValidate>
       <div>
         <h2>{title}</h2>
         {hint && <p className="muted" style={{ fontSize: 13 }}>{hint}</p>}
       </div>
       {children}
-      <button className="btn btn-primary card-foot">{submitLabel}</button>
+      <button className="btn btn-primary card-foot" disabled={busy}>
+        {busy ? 'กำลังบันทึก…' : submitLabel}
+      </button>
     </form>
   );
 }
@@ -105,19 +124,43 @@ function OrgCard({ org, settings, run }: { org: SettingsResponse['org']; setting
   const [wa, setWa] = useState(settings.contactWhatsapp ?? '');
   const [tel, setTel] = useState(settings.contactPhone ?? '');
   const [err, setErr] = useState<string | null>(null);
+  // บันทึกสองส่วน (ข้อมูลร้าน + เบอร์) · ส่วนที่สองล้ม = บอกว่าอะไรบันทึกแล้ว (FIX-SET-02b)
+  const [partial, setPartial] = useState<string | null>(null);
+  // เปลี่ยนเขตเวลาต้องยืนยันก่อน (FIX-SET-02e)
+  const [confirmTz, setConfirmTz] = useState(false);
+  const { busy, setBusy } = useSave(run);
+
+  async function save() {
+    setConfirmTz(false);
+    setPartial(null);
+    const contactChanged = cleanPhone(wa) !== (settings.contactWhatsapp ?? null) || cleanPhone(tel) !== (settings.contactPhone ?? null);
+    setBusy(true);
+    try {
+      const orgOk = await run(() => api.patch('/v1/orgs/current', { name: name.trim(), timezone: tz }), contactChanged ? null : 'บันทึกข้อมูลร้านแล้ว');
+      if (!orgOk || !contactChanged) return;
+      try {
+        await api.patch('/v1/settings', { contactWhatsapp: cleanPhone(wa), contactPhone: cleanPhone(tel) });
+        await run(async () => undefined, 'บันทึกข้อมูลร้านแล้ว');
+      } catch (e) {
+        setPartial(`ชื่อร้านและเขตเวลาบันทึกแล้ว · เบอร์ติดต่อยังไม่ได้บันทึก (${messageFor(e)}) · ลองบันทึกอีกครั้ง`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Section
       title="ข้อมูลร้าน"
       hint={`ที่อยู่หน้าจอง: ${org.slug} · สกุลเงิน ${org.currency}`}
+      busy={busy}
       onSubmit={(e) => {
         e.preventDefault();
+        if (name.trim().length < 2) return setErr('ใส่ชื่อร้าน 2–80 ตัวอักษร');
         if (!phoneOk(wa) || !phoneOk(tel)) return setErr('เบอร์ใส่ตัวเลข 8–15 หลัก ขึ้นต้นด้วย + ได้ เช่น +66812345678');
         setErr(null);
-        const contactChanged = cleanPhone(wa) !== (settings.contactWhatsapp ?? null) || cleanPhone(tel) !== (settings.contactPhone ?? null);
-        void run(async () => {
-          await api.patch('/v1/orgs/current', { name: name.trim(), timezone: tz });
-          if (contactChanged) await api.patch('/v1/settings', { contactWhatsapp: cleanPhone(wa), contactPhone: cleanPhone(tel) });
-        }, 'บันทึกข้อมูลร้านแล้ว');
+        if (tz !== org.timezone) return setConfirmTz(true);
+        void save();
       }}
     >
       <label className="field">
@@ -126,14 +169,36 @@ function OrgCard({ org, settings, run }: { org: SettingsResponse['org']; setting
       </label>
       <label className="field">
         เขตเวลา <span className="muted" style={{ fontWeight: 400 }}>(ใช้นับ “วันนี้” ในรายงานและการปิดยอด)</span>
-        <select className="input" value={tz} onChange={(e) => setTz(e.target.value)}>
-          {[...new Set([tz, ...TIMEZONES])].map((z) => (
+        <select
+          className="input"
+          value={tz}
+          onChange={(e) => {
+            setTz(e.target.value);
+            setConfirmTz(false);
+          }}
+        >
+          {[...new Set([tz, org.timezone, ...TIMEZONES])].map((z) => (
             <option key={z} value={z}>
               {z}
             </option>
           ))}
         </select>
       </label>
+      {confirmTz && (
+        <div className="alert alert-warn" role="alertdialog" aria-label="ยืนยันเปลี่ยนเขตเวลา" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
+          <span>
+            เปลี่ยนเขตเวลาจาก {org.timezone} เป็น {tz} · เปลี่ยนเขตเวลาจะย้ายขอบ “วันนี้” การปิดกะ การนับรถ และเดือนของค่าบริการจะคิดตามเขตเวลาใหม่ทันที · ร้านส่วนใหญ่บนเกาะไม่ต้องเปลี่ยน
+          </span>
+          <span style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-sm" onClick={() => setConfirmTz(false)}>
+              ยกเลิก
+            </button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => void save()}>
+              ยืนยันเปลี่ยน
+            </button>
+          </span>
+        </div>
+      )}
       <div className={styles.twoCol}>
         <label className="field">
           WhatsApp ร้าน
@@ -147,6 +212,12 @@ function OrgCard({ org, settings, run }: { org: SettingsResponse['org']; setting
       <p className="muted" style={{ fontSize: 12 }}>
         แสดงบนหน้าที่ลูกค้าหรือคนเจอรถสแกน QR ติดรถ · ไม่ใส่ = ไม่แสดง
       </p>
+      {partial && (
+        <div className="alert alert-warn" role="alert" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+          <b>บันทึกได้บางส่วน</b>
+          <span>{partial}</span>
+        </div>
+      )}
       {err && (
         <div className="alert alert-danger" role="alert">
           {err}
@@ -156,39 +227,51 @@ function OrgCard({ org, settings, run }: { org: SettingsResponse['org']; setting
   );
 }
 
-/** เปิด/ปิดหน้าจองออนไลน์ · ร้านใหม่ปิดไว้ก่อน (กันคำขอจองปลอมก่อนร้านพร้อม) · บันทึกทันทีเมื่อกดสวิตช์ */
-function BookingCard({ enabled, slug, run }: { enabled: boolean; slug: string; run: Run }) {
+/**
+ * ฟีเจอร์ที่ยังไม่เปิด (FIX-SET-02d · 03d · ADR 0002 เลื่อนหน้าจองสาธารณะ/Marketplace)
+ * ไม่ลบโค้ดหรือ API · ร้านที่เปิดหน้าจองอยู่แล้วยังเห็นสวิตช์และปิดได้ · ร้านที่ปิดอยู่ไม่มีสวิตช์เปิด
+ */
+function NotYetFeatures({ enabled, slug, run }: { enabled: boolean; slug: string; run: Run }) {
   const [busy, setBusy] = useState(false);
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
   const url = `${origin}/book/${slug}`;
-  async function toggle(next: boolean) {
+  async function turnOff() {
     setBusy(true);
-    await run(() => api.patch('/v1/settings', { publicBookingEnabled: next }), next ? 'เปิดหน้าจองออนไลน์แล้ว' : 'ปิดหน้าจองออนไลน์แล้ว');
+    await run(() => api.patch('/v1/settings', { publicBookingEnabled: false }), 'ปิดหน้าจองออนไลน์แล้ว');
     setBusy(false);
   }
   return (
-    <section className={`card ${styles.section}`}>
-      <div>
-        <h2>หน้าจองออนไลน์</h2>
-        <p className="muted" style={{ fontSize: 13 }}>ลูกค้าส่งคำขอจองเองผ่านลิงก์หรือ QR · ร้านยืนยันก่อนทุกครั้ง</p>
+    <details className={`card ${styles.section} ${styles.wide}`} open={enabled || undefined}>
+      <summary>
+        <b>ฟีเจอร์ที่ยังไม่เปิด (2)</b>
+      </summary>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
+        {enabled ? (
+          <label className={styles.switchRow}>
+            <input type="checkbox" role="switch" className={styles.switch} checked disabled={busy} onChange={() => void turnOff()} />
+            <span>
+              <b>หน้าจองออนไลน์สำหรับลูกค้า</b>
+              <span className="muted" style={{ display: 'block', fontSize: 13 }}>
+                เปิดอยู่ · ฟีเจอร์นี้เลื่อนไปก่อน (ADR 0002) · ปิดได้ แต่เปิดใหม่ไม่ได้จนกว่าจะเปิดให้บริการ
+              </span>
+              {origin && (
+                <a href={url} target="_blank" rel="noreferrer" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>
+                  {url}
+                </a>
+              )}
+            </span>
+          </label>
+        ) : (
+          <p style={{ fontSize: 14 }}>
+            <b>หน้าจองออนไลน์สำหรับลูกค้า</b> <span className="muted">เลื่อนไปก่อน (ADR 0002) · ร้านใหม่ปิดไว้</span>
+          </p>
+        )}
+        <p style={{ fontSize: 14 }}>
+          <b>ลงขาย Marketplace</b> <span className="muted">ยังไม่เปิดให้บริการ</span>
+        </p>
       </div>
-      <label className={styles.switchRow}>
-        <input type="checkbox" role="switch" className={styles.switch} checked={enabled} disabled={busy} onChange={(e) => void toggle(e.target.checked)} />
-        <span>
-          <b>เปิดหน้าจองออนไลน์</b>
-          <span className="muted" style={{ display: 'block', fontSize: 13 }}>{enabled ? 'เปิดอยู่ · ลูกค้าเห็นหน้าจองได้' : 'ปิดอยู่ · ลิงก์และ QR จะขึ้นว่าร้านไม่รับจองออนไลน์'}</span>
-        </span>
-      </label>
-      {enabled && origin && (
-        <div className={styles.example}>
-          ลิงก์หน้าจอง:{' '}
-          <a href={url} target="_blank" rel="noreferrer" style={{ overflowWrap: 'anywhere' }}>
-            {url}
-          </a>
-        </div>
-      )}
-    </section>
+    </details>
   );
 }
 
@@ -205,15 +288,21 @@ function RulesForm({ s, run }: { s: OrgSettings; run: Run }) {
   const [error, setError] = useState<string | null>(null);
   // ครึ่งวันสั้นกว่าผ่อนผัน → แจ้งใต้ช่อง "คิดครึ่งวันถึง" (mock NRulesFieldError · ตรวจรับ P02 A3)
   const [halfError, setHalfError] = useState<string | null>(null);
+  const { busy, save } = useSave(run);
   const g = Number(grace) || 0;
   const h = Number(half) || 0;
-  const perDay = 25_000; // ตัวอย่างด้วยราคา ฿250/วัน
+  // ตัวอย่างใช้ราคาประเภทแรกของร้าน · ยังไม่มีประเภท = ตัวอย่างราคา ฿250 (FIX-SET-02c)
+  const types = useLoad(() => api.get<Array<{ name: string; pricePerDay: number }>>('/v1/asset-types').then((r) => r.data));
+  const first = Array.isArray(types.data) ? types.data[0] : undefined;
+  const perDay = first?.pricePerDay ?? 25_000;
+  const exampleTitle = first ? `ตัวอย่าง (${first.name} ${baht(perDay)}/วัน)` : `ตัวอย่างราคา ${baht(perDay)}/วัน`;
   const examples = [30, 100, 240, 300, 1500];
 
   return (
     <Section
       title="กฎเวลาและค่าคืนช้า"
       hint="ระบบเสนอค่าคืนช้าตามกฎนี้ตอนรับคืน · พนักงานแก้ได้แต่ต้องใส่เหตุผล"
+      busy={busy}
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
@@ -226,7 +315,7 @@ function RulesForm({ s, run }: { s: OrgSettings; run: Run }) {
           document.getElementById('rules-half')?.focus();
           return;
         }
-        void run(() => api.patch('/v1/settings', { lateGraceMinutes: g, lateHalfDayUntilMinutes: h, maxRentalDays: md }), 'บันทึกกฎเวลาแล้ว');
+        void save(() => api.patch('/v1/settings', { lateGraceMinutes: g, lateHalfDayUntilMinutes: h, maxRentalDays: md }), 'บันทึกกฎเวลาแล้ว');
       }}
     >
       <div className={styles.twoCol}>
@@ -268,7 +357,7 @@ function RulesForm({ s, run }: { s: OrgSettings; run: Run }) {
         <input className="input" inputMode="numeric" value={maxDays} onChange={(e) => setMaxDays(e.target.value.replace(/\D/g, ''))} />
       </label>
       <div className={styles.example} aria-live="polite">
-        <b>ตัวอย่าง (รถ ฿250/วัน)</b>
+        <b>{exampleTitle}</b>
         <ul>
           {examples.map((m) => (
             <li key={m}>
@@ -286,10 +375,12 @@ function MoneyForm({ s, run }: { s: OrgSettings; run: Run }) {
   const [deposit, setDeposit] = useState(s.depositNonGuest === null ? '' : String(s.depositNonGuest / 100));
   const [cap, setCap] = useState(String(s.staffDiscountCap / 100));
   const [error, setError] = useState<string | null>(null);
+  const { busy, save } = useSave(run);
   return (
     <Section
       title="มัดจำและส่วนลด"
       hint="ส่วนลดเกินเพดาน พนักงานทำเองไม่ได้ ต้องให้เจ้าของทำ"
+      busy={busy}
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
@@ -297,7 +388,7 @@ function MoneyForm({ s, run }: { s: OrgSettings; run: Run }) {
         const c = parseBaht(cap);
         if (deposit.trim() !== '' && dep === null) return setError('มัดจำไม่ถูกต้อง');
         if (c === null) return setError('เพดานส่วนลดไม่ถูกต้อง');
-        void run(() => api.patch('/v1/settings', { depositNonGuest: dep, staffDiscountCap: c }), 'บันทึกมัดจำและส่วนลดแล้ว');
+        void save(() => api.patch('/v1/settings', { depositNonGuest: dep, staffDiscountCap: c }), 'บันทึกมัดจำและส่วนลดแล้ว');
       }}
     >
       <label className="field">
@@ -316,25 +407,73 @@ function MoneyForm({ s, run }: { s: OrgSettings; run: Run }) {
 function SecurityForm({ s, run }: { s: OrgSettings; run: Run }) {
   const [retention, setRetention] = useState(String(s.docRetentionDays));
   const [idle, setIdle] = useState(String(s.idleLockMinutes));
+  // กรอกผิดแจ้งตรงช่อง (FIX-SET-02a · แบบเดียวกับ NRulesFieldError) · ช่วงเดียวกับ server
+  const [fe, setFe] = useState<{ retention?: string; idle?: string }>({});
+  const { busy, save } = useSave(run);
   return (
     <Section
       title="เอกสารและความปลอดภัย"
       hint="รูปพาสปอร์ต/ใบขับขี่ลบเองเมื่อครบกำหนด (PDPA) · ลบแล้วกู้คืนไม่ได้"
+      busy={busy}
       onSubmit={(e) => {
         e.preventDefault();
         const r = Number(retention);
         const i = Number(idle);
-        if (!Number.isInteger(r) || r < 1 || !Number.isInteger(i) || i < 1) return;
-        void run(() => api.patch('/v1/settings', { docRetentionDays: r, idleLockMinutes: i }), 'บันทึกการตั้งค่าความปลอดภัยแล้ว');
+        const next = {
+          retention: retention.trim() === '' || !Number.isInteger(r) || r < 1 || r > 3650 ? 'ใส่ 1–3650 วัน' : undefined,
+          idle: idle.trim() === '' || !Number.isInteger(i) || i < 1 || i > 240 ? 'ใส่ 1–240 นาที' : undefined,
+        };
+        setFe(next);
+        if (next.retention || next.idle) {
+          document.getElementById(next.retention ? 'sec-retention' : 'sec-idle')?.focus();
+          return;
+        }
+        void save(() => api.patch('/v1/settings', { docRetentionDays: r, idleLockMinutes: i }), 'บันทึกการตั้งค่าความปลอดภัยแล้ว');
       }}
     >
       <label className="field">
         ลบรูปเอกสารหลังคืนรถ (วัน)
-        <input className="input" inputMode="numeric" value={retention} onChange={(e) => setRetention(e.target.value.replace(/\D/g, ''))} />
+        <input
+          id="sec-retention"
+          className="input"
+          inputMode="numeric"
+          value={retention}
+          aria-invalid={fe.retention ? true : undefined}
+          aria-describedby={fe.retention ? 'sec-retention-err' : 'sec-retention-hint'}
+          onChange={(e) => {
+            setRetention(e.target.value.replace(/\D/g, ''));
+            setFe((f) => ({ ...f, retention: undefined }));
+          }}
+        />
+        {fe.retention ? (
+          <span id="sec-retention-err" className={styles.fieldErr}>
+            {fe.retention}
+          </span>
+        ) : (
+          <span id="sec-retention-hint" className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+            ใส่ 1–3650 วัน · รูปพาสปอร์ตลบภายใน 30 วันหลังคืนรถเสมอ แม้ตั้งนานกว่านี้
+          </span>
+        )}
       </label>
       <label className="field">
         ล็อกหน้าจอเมื่อไม่ได้แตะ (นาที)
-        <input className="input" inputMode="numeric" value={idle} onChange={(e) => setIdle(e.target.value.replace(/\D/g, ''))} />
+        <input
+          id="sec-idle"
+          className="input"
+          inputMode="numeric"
+          value={idle}
+          aria-invalid={fe.idle ? true : undefined}
+          aria-describedby={fe.idle ? 'sec-idle-err' : undefined}
+          onChange={(e) => {
+            setIdle(e.target.value.replace(/\D/g, ''));
+            setFe((f) => ({ ...f, idle: undefined }));
+          }}
+        />
+        {fe.idle && (
+          <span id="sec-idle-err" className={styles.fieldErr}>
+            {fe.idle}
+          </span>
+        )}
       </label>
     </Section>
   );

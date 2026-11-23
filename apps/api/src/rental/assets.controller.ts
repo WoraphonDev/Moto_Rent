@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { lateFee } from '@rental/core';
 import { assets, assetTypes, assetVariants, bookingItems, bookings, customers, media, rentalItems, rentals, users, withTenant, type Db, type Tx } from '@rental/db';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
@@ -72,10 +72,16 @@ function boardState(status: string, rentalDue: Date | null | undefined, now = Da
 export class AssetsController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
+  /** ?archived=1 = ประเภทที่เก็บเข้ากรุ (เจ้าของ/ผู้จัดการ · ไว้นำกลับมาใช้) · บทบาทอื่นได้รายการปกติ */
   @Get('asset-types')
-  async types(@Auth() a: AuthCtx) {
+  async types(@Auth() a: AuthCtx, @Query('archived') archivedQ?: string) {
+    const archived = archivedQ === '1' && (a.role === 'owner' || a.role === 'manager');
     return withTenant(this.db, a, async (tx) => {
-      const types = await tx.select().from(assetTypes).where(isNull(assetTypes.archivedAt)).orderBy(asc(assetTypes.sortOrder), asc(assetTypes.createdAt));
+      const types = await tx
+        .select()
+        .from(assetTypes)
+        .where(archived ? isNotNull(assetTypes.archivedAt) : isNull(assetTypes.archivedAt))
+        .orderBy(asc(assetTypes.sortOrder), asc(assetTypes.createdAt));
       const variants = await tx.select().from(assetVariants).orderBy(asc(assetVariants.createdAt));
       // จำนวนที่ออกไปแล้วต่อไซส์ (ของนับจำนวน)
       const out = await tx
@@ -127,6 +133,11 @@ export class AssetsController {
         const [before] = await tx.select().from(assetTypes).where(eq(assetTypes.id, id));
         if (!before) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         const { archived, coverMediaId, ...rest } = input;
+        // เก็บเข้ากรุ = ไม่แสดงตอนปล่อยเช่า · รถรายคันที่ยังใช้งานจะยังขึ้นในรายการรถ จึงต้องปลดระวางก่อน (FIX-SET-03b)
+        if (archived && !before.archivedAt) {
+          const [{ n }] = (await tx.select({ n: sql<number>`count(*)::int` }).from(assets).where(and(eq(assets.assetTypeId, id), sql`${assets.status} <> 'retired'`))) as [{ n: number }];
+          if (n > 0) throw new AppError(HttpStatus.CONFLICT, 'type_has_units', { units: n });
+        }
         const [row] = await tx
           .update(assetTypes)
           .set({ ...rest, ...(coverMediaId === null ? { coverMediaId: null } : {}), ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }) })
