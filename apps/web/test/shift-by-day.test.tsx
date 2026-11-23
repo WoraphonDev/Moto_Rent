@@ -1,6 +1,7 @@
 // B3 · FIX-DAY-11a/b ปิดยอดเงินสด: เจ้าของเลือกวันย้อนหลัง · กดแถวเปิดรายการเงินสดของกะ (รวม = ควรมี) · เปิดกะใหม่ต้องมีเหตุผล
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../src/lib/api';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -51,5 +52,20 @@ describe('FIX-DAY-11a/b', () => {
     fireEvent.change(within(dlg).getByLabelText(/เหตุผล \(บังคับ\)/), { target: { value: 'ลูกค้าห้อง 305 คืนเงินทอน 100 บาทแล้ว ให้นับใหม่' } });
     fireEvent.click(buttons[buttons.length - 1]!);
     await waitFor(() => expect(post).toHaveBeenCalledWith('/v1/shifts/s21/reopen', { reason: 'ลูกค้าห้อง 305 คืนเงินทอน 100 บาทแล้ว ให้นับใหม่' }));
+  });
+
+  it('server ไม่ยอมเปิดกะใหม่ (มีกะเปิดอยู่) → ข้อความบอกทางแก้ · ไม่ใช่ error ที่ช่องเหตุผล', async () => {
+    post.mockRejectedValueOnce(new ApiError(409, 'shift_already_open'));
+    render(<ShiftPage />);
+    fireEvent.change(await screen.findByLabelText('วันที่'), { target: { value: '2026-11-21' } });
+    fireEvent.click(await screen.findByRole('button', { name: /นิด/ }));
+    const dlg = await screen.findByRole('dialog');
+    fireEvent.click(await within(dlg).findByRole('button', { name: 'เปิดกะใหม่' }));
+    const reason = within(dlg).getByLabelText(/เหตุผล \(บังคับ\)/);
+    fireEvent.change(reason, { target: { value: 'นับใหม่' } });
+    const buttons = within(dlg).getAllByRole('button', { name: 'เปิดกะใหม่' });
+    fireEvent.click(buttons[buttons.length - 1]!);
+    expect(await within(dlg).findByText(/นิดยังมีกะที่เปิดอยู่ · ให้นิดปิดกะนั้นก่อน/)).toBeTruthy();
+    expect(reason.getAttribute('aria-invalid')).toBeNull();
   });
 });

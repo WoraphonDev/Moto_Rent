@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useLoad } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { Shift } from '@/lib/api-owner';
 import { baht, dateTimeText, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
@@ -86,6 +86,8 @@ function Reopen({ id, name, onDone }: { id: string; name: string; onDone: () => 
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // error ของ server (ไม่ใช่ช่องเหตุผลผิด) แยกจาก error ของช่อง
+  const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!open) {
     return (
@@ -98,12 +100,15 @@ function Reopen({ id, name, onDone }: { id: string; name: string; onDone: () => 
     if (reason.trim().length < 2) return setError('ใส่เหตุผล (บังคับ)');
     setBusy(true);
     setError(null);
+    setServerError(null);
     try {
       await api.post(`/v1/shifts/${id}/reopen`, { reason: reason.trim() });
       setOpen(false);
       onDone();
     } catch (e) {
-      setError(messageFor(e));
+      setServerError(
+        e instanceof ApiError && e.code === 'shift_already_open' ? `${name}ยังมีกะที่เปิดอยู่ · ให้${name}ปิดกะนั้นก่อน แล้วค่อยเปิดกะนี้ใหม่` : messageFor(e),
+      );
     } finally {
       setBusy(false);
     }
@@ -133,6 +138,11 @@ function Reopen({ id, name, onDone }: { id: string; name: string; onDone: () => 
           </span>
         )}
       </label>
+      {serverError && (
+        <span role="alert" style={{ fontSize: 13, fontWeight: 600 }}>
+          เปิดกะใหม่ไม่ได้ · {serverError}
+        </span>
+      )}
       <span style={{ display: 'flex', gap: 8 }}>
         <button type="button" className="btn btn-sm" onClick={() => setOpen(false)}>
           ยกเลิก

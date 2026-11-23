@@ -371,7 +371,11 @@ export default function AuditPage() {
         )}
       </section>
       <Modal open={!!shiftId} onClose={() => setShiftId(null)} title="รายละเอียดกะ" width={680} labelledBy="audit-shift-title">
-        {shiftId && <ShiftDetail id={shiftId} canReopen={me.role === 'owner'} />}
+        {shiftId && (
+          <div className="dialog-body">
+            <ShiftDetail id={shiftId} canReopen={me.role === 'owner'} />
+          </div>
+        )}
       </Modal>
     </div>
   );

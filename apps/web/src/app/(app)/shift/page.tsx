@@ -325,7 +325,7 @@ function ShiftsByDay({
     <section className="card">
       <div className="card-head" style={{ flexWrap: 'wrap', gap: 8 }}>
         <h2>กะวันที่ {label}</h2>
-        <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 13 }}>
+        <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 13, whiteSpace: 'nowrap', marginLeft: 'auto' }}>
           วันที่
           <input className="input" type="date" value={date} onChange={(e) => onDate(e.target.value)} style={{ maxWidth: 170 }} />
         </label>
@@ -373,7 +373,11 @@ function ShiftsByDay({
         </ul>
       )}
       <Modal open={!!openId} onClose={() => setOpenId(null)} title="รายละเอียดกะ" width={680} labelledBy="shift-detail-title">
-        {openId && <ShiftDetail id={openId} canReopen={isOwner} onChanged={onChanged} />}
+        {openId && (
+          <div className="dialog-body">
+            <ShiftDetail id={openId} canReopen={isOwner} onChanged={onChanged} />
+          </div>
+        )}
       </Modal>
     </section>
   );

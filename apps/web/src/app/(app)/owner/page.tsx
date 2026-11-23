@@ -222,7 +222,11 @@ export default function OwnerPage() {
       </div>
 
       <Modal open={!!ev} onClose={() => setEv(null)} title={ev ? `ที่มาของตัวเลข · ${evTitle(ev)}` : ''} width={680} labelledBy="evidence-title">
-        {ev && <EvidenceBody ev={ev} n={n} canReopen={isOwner} open={setEv} onChanged={() => void now.reload()} />}
+        {ev && (
+          <div className="dialog-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <EvidenceBody ev={ev} n={n} canReopen={isOwner} open={setEv} onChanged={() => void now.reload()} />
+          </div>
+        )}
       </Modal>
     </div>
   );

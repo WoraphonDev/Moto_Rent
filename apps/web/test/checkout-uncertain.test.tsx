@@ -14,6 +14,8 @@ vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (
 
 const { default: CheckoutPage } = await import('../src/app/(app)/checkout/page');
 const NEXT = 'ต่อไป: ถ่ายรูปรถ';
+// เครื่องที่รับโหลด (dev server รันอยู่) การกรอกทั้งหน้าใช้เวลาเกิน 1 วิ · ขยายเวลารอ
+vi.setConfig({ testTimeout: 20_000 });
 
 beforeEach(() => {
   get.mockReset();
@@ -31,8 +33,8 @@ afterEach(cleanup);
 
 async function fill() {
   render(<CheckoutPage />);
-  fireEvent.click(await screen.findByRole('button', { name: /Emma Schmidt/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /^เลือก C-03/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Emma Schmidt/ }, { timeout: 5000 }));
+  fireEvent.click(await screen.findByRole('button', { name: /^เลือก C-03/ }, { timeout: 5000 }));
   fireEvent.click(screen.getByRole('radio', { name: /ไม่มีมัดจำ/ }));
 }
 
@@ -41,7 +43,7 @@ describe('FIX-DAY-02a', () => {
     await fill();
     post.mockRejectedValueOnce(new ApiError(201, 'response_incomplete'));
     fireEvent.click(screen.getAllByRole('button', { name: NEXT })[0]!);
-    expect(await screen.findByText('ไม่แน่ใจว่าบันทึกสัญญาแล้วหรือยัง')).toBeTruthy();
+    expect(await screen.findByText('ไม่แน่ใจว่าบันทึกสัญญาแล้วหรือยัง', {}, { timeout: 5000 })).toBeTruthy();
     expect(document.querySelector('.alert-danger')).toBeNull();
     const id = (post.mock.calls[0]![1] as { id: string }).id;
     get.mockImplementationOnce(async (url: string) => {
@@ -49,20 +51,20 @@ describe('FIX-DAY-02a', () => {
       return { data: { id, billId: 'b1' } };
     });
     fireEvent.click(screen.getByRole('button', { name: 'ตรวจผล' }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith(`/rentals/${id}/release`));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/rentals/${id}/release`), { timeout: 5000 });
   });
 
   it('ตรวจแล้ว 404 → บอกว่ายังไม่ถึง · กดต่อไปอีกครั้งใช้เลขสัญญาเดิม', async () => {
     await fill();
     post.mockRejectedValueOnce(new ApiError(502, 'http_502'));
     fireEvent.click(screen.getAllByRole('button', { name: NEXT })[0]!);
-    await screen.findByText('ไม่แน่ใจว่าบันทึกสัญญาแล้วหรือยัง');
+    await screen.findByText('ไม่แน่ใจว่าบันทึกสัญญาแล้วหรือยัง', {}, { timeout: 5000 });
     get.mockRejectedValueOnce(new ApiError(404, 'not_found'));
     fireEvent.click(screen.getByRole('button', { name: 'ตรวจผล' }));
-    expect(await screen.findByText(/ยังไม่ถึงระบบ/)).toBeTruthy();
+    expect(await screen.findByText(/ยังไม่ถึงระบบ/, {}, { timeout: 5000 })).toBeTruthy();
     post.mockResolvedValueOnce({ data: { id: 'x', billId: 'b1' } });
     fireEvent.click(screen.getAllByRole('button', { name: NEXT })[0]!);
-    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2), { timeout: 5000 });
     expect((post.mock.calls[1]![1] as { id: string }).id).toBe((post.mock.calls[0]![1] as { id: string }).id);
   });
 });
