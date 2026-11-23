@@ -175,3 +175,15 @@
   border-color: var(--ok-line);
   background: var(--ok-soft);
 }
+
+/* คำขอต่อเวลาที่ยังไม่รู้ผล (B1 หลัง Codex review · V1B1ExtendFix) */
+.pending {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line);
+}

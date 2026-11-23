@@ -49,6 +49,8 @@ const MESSAGES: Record<string, string> = {
   returned_before_start: 'เวลาคืนก่อนเวลาเริ่มเช่า',
   bill_closed: 'บิลนี้ปิดแล้ว แก้ไขไม่ได้',
   overpayment: 'รับเงินเกินยอดค้าง',
+  request_voided: 'รายการนี้ถูกยกเลิกไปแล้ว (ปิดรหัส) · ระบบไม่บันทึก',
+  request_id_reused: 'รหัสคำขอนี้ถูกใช้กับรายการอื่นแล้ว · เริ่มใหม่',
   discount_over_limit: 'ส่วนลดเกินเพดานของคุณ ต้องให้เจ้าของร้านทำ',
   owner_only: 'เฉพาะเจ้าของร้าน',
   forbidden_field: 'บัญชีนี้แก้ช่องนี้ไม่ได้',

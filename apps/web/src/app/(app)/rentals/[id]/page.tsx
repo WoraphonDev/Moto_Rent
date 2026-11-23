@@ -281,6 +281,8 @@ export default function RentalPage() {
             <ExtendCard
               rental={r}
               maxDays={me.settings.maxRentalDays}
+              byName={me.user.displayName}
+              onRental={setRental}
               onDone={(next, days) => {
                 setRental(next);
                 setNotice({ kind: 'ok', text: `ต่ออีก ${days} วันแล้ว · คืน ${dateTimeText(next.dueAt)}` });

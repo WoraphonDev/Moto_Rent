@@ -9,6 +9,7 @@
 
 const DB_NAME = 'rental-outbox';
 const STORE = 'requests';
+const UNRESOLVED = 'unresolved';
 export const OUTBOX_EVENT = 'outbox-change';
 
 export interface QueuedRequest {
@@ -66,19 +67,24 @@ export function withPaymentClientIds(path: string, body: unknown): unknown {
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
+    // v2 เพิ่มที่เก็บ "ยังไม่รู้ผล" (B1 หลัง Codex review) · ของเดิมในกล่องรอส่งอยู่ครบ
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = () => {
+      const names = req.result.objectStoreNames;
+      if (!names.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' });
+      if (!names.contains(UNRESOLVED)) req.result.createObjectStore(UNRESOLVED, { keyPath: 'key' });
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
 
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>, store: string = STORE): Promise<T> {
   const db = await open();
   try {
     return await new Promise<T>((resolve, reject) => {
-      const t = db.transaction(STORE, mode);
-      const r = fn(t.objectStore(STORE));
+      const t = db.transaction(store, mode);
+      const r = fn(t.objectStore(store));
       t.oncomplete = () => resolve(r.result);
       t.onerror = () => reject(t.error);
       t.onabort = () => reject(t.error);
@@ -187,5 +193,57 @@ export async function flush(send: Sender, returnedBy?: ReturnedByLookup): Promis
     }
   } finally {
     flushing = false;
+  }
+}
+
+/**
+ * คำขอที่ส่งไปแล้วแต่ยังไม่รู้ผล (B1 หลัง Codex review · mock V1B1PayFix / V1B1ExtendFix)
+ * จำไว้ในเครื่องแม้ออกจากหน้า รีเฟรช ปิดแอป · ระหว่างนี้ฟอร์มของบิล/สัญญานั้นปิด
+ * จบได้ 2 ทาง: ระบบยืนยันรหัส (applied) หรือปิดรหัส (voided) · ผูกกับคนที่กด + ร้าน เหมือนกล่องรอส่ง
+ */
+export interface Unresolved {
+  kind: 'payment' | 'extension';
+  /** บิล (payment) หรือสัญญา (extension) */
+  targetId: string;
+  /** clientId ของการรับเงิน หรือ requestId ของการต่อเวลา */
+  ids: string[];
+  /** รับเงิน: รายการ · ต่อเวลา: จำนวนวัน + วันคืนก่อนกด */
+  payments?: Array<{ method: string; amount: number; clientId: string }>;
+  days?: number;
+  dueBefore?: string;
+  /** อยู่ในกล่องรอส่ง (เน็ตหลุดตอนกด) · ส่งถึงแล้วยังต้องให้บิลยืนยัน */
+  queued?: boolean;
+  createdAt: number;
+  byName?: string | null;
+  userId?: string | null;
+  orgId?: string | null;
+}
+
+const unresolvedKey = (kind: Unresolved['kind'], targetId: string) => `${kind}:${targetId}`;
+
+export async function saveUnresolved(rec: Omit<Unresolved, 'userId' | 'orgId'>): Promise<void> {
+  if (!owner) return;
+  try {
+    await tx('readwrite', (s) => s.put({ ...rec, key: unresolvedKey(rec.kind, rec.targetId), userId: owner!.userId, orgId: owner!.orgId }), UNRESOLVED);
+  } catch {
+    /* ไม่มี IndexedDB: จำได้แค่ในหน้านี้ */
+  }
+}
+
+export async function getUnresolved(kind: Unresolved['kind'], targetId: string): Promise<Unresolved | null> {
+  try {
+    const rec = await tx<Unresolved | undefined>('readonly', (s) => s.get(unresolvedKey(kind, targetId)) as IDBRequest<Unresolved | undefined>, UNRESOLVED);
+    if (!rec || !owner || rec.userId !== owner.userId || rec.orgId !== owner.orgId) return null;
+    return rec;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearUnresolved(kind: Unresolved['kind'], targetId: string): Promise<void> {
+  try {
+    await tx('readwrite', (s) => s.delete(unresolvedKey(kind, targetId)), UNRESOLVED);
+  } catch {
+    /* ไม่มี IndexedDB */
   }
 }

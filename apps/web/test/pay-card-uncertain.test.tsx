@@ -13,7 +13,7 @@ vi.mock('@/lib/offline', async (orig) => ({ ...(await orig<object>()), listQueue
 
 const { PayCard } = await import('../src/app/(app)/bills/[id]/pay-card');
 
-const bill = { id: '11111111-1111-4111-8111-111111111111', balance: 70_000, payments: [] } as unknown as Bill;
+const bill = { id: '11111111-1111-4111-8111-111111111111', status: 'open', balance: 70_000, payments: [] } as unknown as Bill;
 const sentIds = (call: number) => (post.mock.calls[call]![1] as { payments: Array<{ clientId: string }> }).payments.map((p) => p.clientId);
 
 beforeEach(() => {
@@ -31,7 +31,7 @@ describe('FIX-DAY-08a/b', () => {
     const onError = vi.fn();
     post.mockRejectedValueOnce(new ApiError(200, 'response_incomplete'));
     render(<PayCard bill={bill} onDone={onDone} onError={onError} />);
-    await u.click(screen.getByRole('button', { name: /^รับ/ }));
+    await u.click(await screen.findByRole('button', { name: /^รับ/ }));
     expect(await screen.findByText('ไม่แน่ใจว่ารับเงินสำเร็จหรือยัง')).toBeTruthy();
     expect(onDone).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
@@ -44,7 +44,7 @@ describe('FIX-DAY-08a/b', () => {
     const onDone = vi.fn();
     post.mockRejectedValueOnce(new ApiError(502, 'http_502'));
     render(<PayCard bill={bill} onDone={onDone} onError={vi.fn()} />);
-    await u.click(screen.getByRole('button', { name: /^รับ/ }));
+    await u.click(await screen.findByRole('button', { name: /^รับ/ }));
     await screen.findByText('ไม่แน่ใจว่ารับเงินสำเร็จหรือยัง');
     const id = sentIds(0)[0]!;
     const fresh = { ...bill, status: 'paid', balance: 0, payments: [{ id: 'p1', method: 'cash', amount: 70_000, clientId: id }] };
@@ -60,11 +60,11 @@ describe('FIX-DAY-08a/b', () => {
     const onDone = vi.fn();
     post.mockRejectedValueOnce(new ApiError(200, 'response_incomplete'));
     render(<PayCard bill={bill} onDone={onDone} onError={vi.fn()} />);
-    await u.click(screen.getByRole('button', { name: /^รับ/ }));
+    await u.click(await screen.findByRole('button', { name: /^รับ/ }));
     await screen.findByText('ไม่แน่ใจว่ารับเงินสำเร็จหรือยัง');
     get.mockResolvedValueOnce({ data: bill });
     await u.click(screen.getByRole('button', { name: 'ตรวจยอดล่าสุด' }));
-    expect(await screen.findByText('ระบบยังไม่ได้รับเงินรายการนี้')).toBeTruthy();
+    expect(await screen.findByText('ระบบยังไม่มีรายการนี้')).toBeTruthy();
     post.mockResolvedValueOnce({ data: { ...bill, balance: 0, status: 'paid' } });
     await u.click(screen.getByRole('button', { name: 'ส่งอีกครั้ง (รายการเดิม)' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -76,10 +76,10 @@ describe('FIX-DAY-08a/b', () => {
     const onError = vi.fn();
     post.mockRejectedValueOnce(new ApiError(400, 'overpayment', { balance: 0 }));
     render(<PayCard bill={bill} onDone={vi.fn()} onError={onError} />);
-    await u.click(screen.getByRole('button', { name: /^รับ/ }));
+    await u.click(await screen.findByRole('button', { name: /^รับ/ }));
     await waitFor(() => expect(onError).toHaveBeenCalled());
     post.mockResolvedValueOnce({ data: bill });
-    await u.click(screen.getByRole('button', { name: /^รับ/ }));
+    await u.click(await screen.findByRole('button', { name: /^รับ/ }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(sentIds(1)[0]).not.toBe(sentIds(0)[0]);
   });
@@ -89,7 +89,7 @@ describe('FIX-DAY-08a/b', () => {
     const onError = vi.fn();
     post.mockRejectedValueOnce(new ApiError(0, 'queued_offline'));
     render(<PayCard bill={bill} onDone={vi.fn()} onError={onError} />);
-    await u.click(screen.getByRole('button', { name: /^รับ/ }));
+    await u.click(await screen.findByRole('button', { name: /^รับ/ }));
     const box = await screen.findByText('รอส่ง · ยังไม่ยืนยันกับระบบ');
     expect(box.closest('.alert-warn')).toBeTruthy();
     expect(onError).not.toHaveBeenCalled();

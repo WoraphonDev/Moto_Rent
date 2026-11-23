@@ -32,34 +32,48 @@ afterEach(() => {
 });
 
 describe('FIX-DAY-05a', () => {
-  it('ส่ง requestId · คำตอบไม่ครบ → "ไม่แน่ใจ" + ตรวจผล · กดต่อใหม่ใช้ requestId เดิม', async () => {
+  it('ส่ง requestId · คำตอบไม่ครบ → "ไม่แน่ใจ" + ตรวจผล (ซ่อนปุ่มต่อ) · ยังไม่ถึง → ส่งอีกครั้งใช้ requestId เดิม', async () => {
     const u = userEvent.setup();
     const onDone = vi.fn();
     const onError = vi.fn();
     post.mockRejectedValueOnce(new ApiError(200, 'response_incomplete'));
     render(<ExtendCard rental={rental} maxDays={null} onDone={onDone} onError={onError} />);
-    await u.click(extendBtn());
+    await u.click(await screen.findByRole('button', { name: /ยืนยันต่อ/ }));
     expect(await screen.findByText('ไม่แน่ใจว่าต่อเวลาสำเร็จหรือยัง')).toBeTruthy();
     expect(onError).not.toHaveBeenCalled();
     expect(reqId(0)).toMatch(/^[0-9a-f-]{36}$/);
+    // หลัง Codex review ข้อ 3: ตรวจผลก่อนส่งซ้ำ (อีกเครื่องอาจต่อไปแล้ว)
+    expect(screen.queryByRole('button', { name: /ยืนยันต่อ/ })).toBeNull();
+    get.mockResolvedValueOnce({ data: { status: 'unknown', extension: null, recent: [], rental } });
+    await u.click(screen.getByRole('button', { name: 'ตรวจผล' }));
     post.mockResolvedValueOnce({ data: { ...rental, dueAt: '2026-11-26T02:15:00.000Z' } });
-    await u.click(extendBtn());
+    await u.click(await screen.findByRole('button', { name: /ส่งอีกครั้ง \(คำขอเดิม/ }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(reqId(1)).toBe(reqId(0));
   });
 
-  it('ตรวจผล: วันคืนเลื่อนแล้ว = ต่อแล้ว (ไม่ส่งซ้ำ) · ยังเท่าเดิม = ยังไม่ต่อ', async () => {
+  it('ตรวจผลด้วยรหัสคำขอ: applied = ต่อแล้ว (ไม่ส่งซ้ำ) · unknown + วันคืนเท่าเดิม = ยังไม่ต่อ', async () => {
     const u = userEvent.setup();
     const onDone = vi.fn();
     post.mockRejectedValueOnce(new ApiError(503, 'http_503'));
     render(<ExtendCard rental={rental} maxDays={null} onDone={onDone} onError={vi.fn()} />);
-    await u.click(extendBtn());
+    await u.click(await screen.findByRole('button', { name: /ยืนยันต่อ/ }));
     await screen.findByText('ไม่แน่ใจว่าต่อเวลาสำเร็จหรือยัง');
-    get.mockResolvedValueOnce({ data: rental });
+    get.mockResolvedValueOnce({ data: { status: 'unknown', extension: null, recent: [], rental } });
     await u.click(screen.getByRole('button', { name: 'ตรวจผล' }));
-    expect(await screen.findByText(/ยังไม่ต่อ/)).toBeTruthy();
+    expect(await screen.findByText(/ระบบยังไม่มีคำขอนี้/)).toBeTruthy();
+    expect(get).toHaveBeenCalledWith(`/v1/rentals/${rental.id}/extensions/${reqId(0)}`);
+  });
+
+  it('ตรวจผลด้วยรหัสคำขอ: ระบบยืนยันรหัสนี้ → ต่อแล้ว ไม่ส่งซ้ำ', async () => {
+    const u = userEvent.setup();
+    const onDone = vi.fn();
+    post.mockRejectedValueOnce(new ApiError(503, 'http_503'));
+    render(<ExtendCard rental={rental} maxDays={null} onDone={onDone} onError={vi.fn()} />);
+    await u.click(await screen.findByRole('button', { name: /ยืนยันต่อ/ }));
+    await screen.findByText('ไม่แน่ใจว่าต่อเวลาสำเร็จหรือยัง');
     const extended = { ...rental, dueAt: '2026-11-26T02:15:00.000Z' };
-    get.mockResolvedValueOnce({ data: extended });
+    get.mockResolvedValueOnce({ data: { status: 'applied', extension: { days: 1 }, recent: [], rental: extended } });
     await u.click(screen.getByRole('button', { name: 'ตรวจผล' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(extended, 1));
     expect(post).toHaveBeenCalledTimes(1);
@@ -70,7 +84,7 @@ describe('FIX-DAY-05a', () => {
     const onError = vi.fn();
     post.mockRejectedValueOnce(new ApiError(409, 'asset_reserved', { code: 'C-03', bookingCode: 'BK1' }));
     render(<ExtendCard rental={rental} maxDays={null} onDone={vi.fn()} onError={onError} />);
-    await u.click(extendBtn());
+    await u.click(await screen.findByRole('button', { name: /ยืนยันต่อ/ }));
     await waitFor(() => expect(onError).toHaveBeenCalled());
     post.mockResolvedValueOnce({ data: rental });
     await u.click(extendBtn());
@@ -78,9 +92,10 @@ describe('FIX-DAY-05a', () => {
     expect(reqId(1)).not.toBe(reqId(0));
   });
 
-  it('ไม่มีเน็ต → ปุ่มปิด + บอกว่าต่อเวลาต้องต่ออินเทอร์เน็ต', () => {
+  it('ไม่มีเน็ต → ปุ่มปิด + บอกว่าต่อเวลาต้องต่ออินเทอร์เน็ต', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     render(<ExtendCard rental={rental} maxDays={null} onDone={vi.fn()} onError={vi.fn()} />);
+    await screen.findByRole('button', { name: /ยืนยันต่อ/ });
     expect(extendBtn().disabled).toBe(true);
     expect(screen.getByText(/ต่อเวลาและยกเลิกต้องต่ออินเทอร์เน็ต/)).toBeTruthy();
   });
