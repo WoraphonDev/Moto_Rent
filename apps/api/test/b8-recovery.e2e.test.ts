@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@rental/core';
 // B8 · อีเมลเจ้าของ + กู้บัญชีด้วยอีเมล (AUTH-06/07/08 · SET อีเมล · Q1-B อนุมัติ 2026-11-23)
 import type { INestApplication } from '@nestjs/common';
 import { createDb, type Db } from '@rental/db';
@@ -57,7 +58,7 @@ afterAll(async () => {
 
 describe('AUTH-08 อีเมลตอนสมัคร + ยืนยัน', () => {
   it('สมัครไม่มีอีเมล/อีเมลผิดรูปแบบไม่ได้ · อีเมลซ้ำไม่ได้', async () => {
-    const base = { shopName: `E ${s}`, slug: `e-${s}`, username: `e.${s}`, displayName: 'x', password: 'Owner-island-2026' };
+    const base = { shopName: `E ${s}`, slug: `e-${s}`, username: `e.${s}`, displayName: 'x', password: 'Owner-island-2026', termsVersion: LEGAL_VERSION };
     expect((await request(app.getHttpServer()).post('/v1/auth/signup').set(json).send(base)).status).toBe(400);
     expect((await request(app.getHttpServer()).post('/v1/auth/signup').set(json).send({ ...base, email: 'not-an-email' })).status).toBe(400);
     const dup = await request(app.getHttpServer()).post('/v1/auth/signup').set(json).send({ ...base, email: email.toUpperCase() });

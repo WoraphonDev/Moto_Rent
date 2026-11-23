@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@rental/core';
 import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Redis } from 'ioredis';
@@ -32,7 +33,7 @@ export async function signupShop(app: INestApplication, s: string): Promise<Agen
   const r = await owner.post('/v1/auth/signup').set(json).send({
     shopName: `Shop ${s}`,
     slug: `shop-${s}`,
-    username: `own.${s}`, email: `own.${s}@example.test`,
+    username: `own.${s}`, email: `own.${s}@example.test`, termsVersion: LEGAL_VERSION,
     displayName: 'เจ้าของ',
     password: 'Owner-island-2026',
   });

@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@rental/core';
 // ทดสอบ flow เข้าระบบทั้งเส้นกับฐานข้อมูลและ Valkey จริง (`pnpm db:setup` ก่อน)
 import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
@@ -58,7 +59,7 @@ describe('สมัครร้าน → เชิญพนักงาน → 
     const r = await ownerPc.post('/v1/auth/signup').set(json).send({
       shopName: 'Koh Tao Rental',
       slug: `kt-${s}`,
-      username: `owner.${s}`, email: `owner.${s}@example.test`,
+      username: `owner.${s}`, email: `owner.${s}@example.test`, termsVersion: LEGAL_VERSION,
       displayName: 'เจ้าของ',
       password: ownerPassword,
     });
@@ -81,7 +82,7 @@ describe('สมัครร้าน → เชิญพนักงาน → 
 
   it('ชื่อร้านใน URL ซ้ำไม่ได้', async () => {
     const r = await device().post('/v1/auth/signup').set(json).send({
-      shopName: 'Copy', slug: `kt-${s}`, username: `other.${s}`, email: `other.${s}@example.test`, displayName: 'x', password: 'Another-pass-99',
+      shopName: 'Copy', slug: `kt-${s}`, username: `other.${s}`, email: `other.${s}@example.test`, termsVersion: LEGAL_VERSION, displayName: 'x', password: 'Another-pass-99',
     });
     expect(r.status).toBe(409);
     expect(r.body.error).toBe('slug_taken');
@@ -89,7 +90,7 @@ describe('สมัครร้าน → เชิญพนักงาน → 
 
   it('รหัสผ่านที่มีชื่อผู้ใช้อยู่ข้างในถูกปฏิเสธ', async () => {
     const r = await device().post('/v1/auth/signup').set(json).send({
-      shopName: 'Weak', slug: `weak-${s}`, username: `weak${s}`, email: `weak${s}@example.test`, displayName: 'x', password: `weak${s}123`,
+      shopName: 'Weak', slug: `weak-${s}`, username: `weak${s}`, email: `weak${s}@example.test`, termsVersion: LEGAL_VERSION, displayName: 'x', password: `weak${s}123`,
     });
     expect(r.status).toBe(400);
     expect(r.body.error).toBe('weak_password');
@@ -200,7 +201,7 @@ describe('กันการเดารหัส', () => {
   it('ผิดครบ 5 ครั้ง: เครื่องใหม่เข้าไม่ได้ (ตอบเหมือนรหัสผิด ไม่บอกว่าถูกล็อก) แต่เครื่องที่เคยอนุมัติยังเข้าได้', async () => {
     const pc = device();
     await pc.post('/v1/auth/signup').set(json).send({
-      shopName: 'Lock test', slug: `lock-${s}`, username: `lock.${s}`, email: `lock.${s}@example.test`, displayName: 'x', password: 'Correct-horse-42',
+      shopName: 'Lock test', slug: `lock-${s}`, username: `lock.${s}`, email: `lock.${s}@example.test`, termsVersion: LEGAL_VERSION, displayName: 'x', password: 'Correct-horse-42',
     });
     for (let i = 0; i < 5; i++) {
       const r = await device().post('/v1/auth/login').set(json).send({ identifier: `lock.${s}`, password: `bad-${i}-xxxx` });
@@ -218,7 +219,7 @@ describe('กันการเดารหัส', () => {
 
   it('ชื่อผู้ใช้ต้องมีตัวอักษร (กันชนกับเบอร์โทรของคนอื่น)', async () => {
     const r = await device().post('/v1/auth/signup').set(json).send({
-      shopName: 'Digits', slug: `dig-${s}`, username: '0812345678', email: `0812345678@example.test`, displayName: 'x', password: 'Another-pass-99',
+      shopName: 'Digits', slug: `dig-${s}`, username: '0812345678', email: `0812345678@example.test`, termsVersion: LEGAL_VERSION, displayName: 'x', password: 'Another-pass-99',
     });
     expect(r.status).toBe(400);
   });

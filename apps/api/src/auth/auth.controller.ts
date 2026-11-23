@@ -52,6 +52,8 @@ const signupBody = z.object({
   /** B8 · Q1-B อีเมลเจ้าของ (บังคับ) · ใช้กู้บัญชีเองเมื่อลืมรหัสผ่าน · ส่งลิงก์ยืนยันหลังสมัคร */
   email: z.string().trim().toLowerCase().max(254).email('email_format'),
   password: passwordSchema(),
+  /** B9 · Q8 เลขฉบับข้อกำหนด/ความเป็นส่วนตัวที่ผู้สมัครติ๊กยอมรับ (ต้องตรงฉบับปัจจุบัน) */
+  termsVersion: z.string().trim().min(1).max(40),
   /** รหัสคำขอสมัคร (32 ไบต์สุ่ม base64url) · ผูกกับข้อมูลชุดนี้ · ส่งซ้ำแล้วได้ผลของร้านเดิม (ดู AuthService.recoverSignup) */
   attempt: z.string().regex(SIGNUP_ATTEMPT_RE, 'attempt_format').optional(),
 });

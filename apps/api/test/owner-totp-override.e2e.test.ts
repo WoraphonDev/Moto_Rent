@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@rental/core';
 // OWNER_TOTP_REQUIRED=false (ใช้ชั่วคราวบนเครื่องทดลองของ Motocycle เท่านั้น)
 // ล็อกผลของการปิดบังคับไว้ให้ชัด: เจ้าของที่ยังไม่เปิด 2 ชั้นเข้าจากเครื่องใหม่ได้ด้วยรหัสผ่าน (บันทึกเป็นรายการเสี่ยง)
 // แต่ไม่ทำให้อย่างอื่นหลวมลง: งานสำคัญยังต้องเปิด 2 ชั้น · เปิด 2 ชั้นแล้วเครื่องใหม่ต้องใส่รหัสเหมือนเดิม
@@ -25,7 +26,7 @@ afterAll(async () => {
 async function newOwner(tag: string) {
   const s = `${tag}${suffix()}`;
   const pc = device();
-  const r = await pc.post('/v1/auth/signup').set(json).send({ shopName: `Ovr ${s}`, slug: `ovr-${s}`, username: `ovr.${s}`, email: `ovr.${s}@example.test`, displayName: 'O', password: PASSWORD });
+  const r = await pc.post('/v1/auth/signup').set(json).send({ shopName: `Ovr ${s}`, slug: `ovr-${s}`, username: `ovr.${s}`, email: `ovr.${s}@example.test`, termsVersion: LEGAL_VERSION, displayName: 'O', password: PASSWORD });
   expect(r.status).toBe(201);
   return { pc, username: `ovr.${s}` };
 }

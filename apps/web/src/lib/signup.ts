@@ -1,4 +1,5 @@
 import { ApiError } from './api';
+import { LEGAL_VERSION } from './legal';
 import { messageFor } from './messages';
 
 /** ข้อมูลฟอร์มสมัครร้าน · ตรงกับ POST /v1/auth/signup */
@@ -89,6 +90,8 @@ export interface SignupBody {
   email: string;
   phone?: string;
   password: string;
+  /** B9 · Q8 ฉบับข้อกำหนด/ความเป็นส่วนตัวที่ติ๊กยอมรับ */
+  termsVersion: string;
 }
 
 export function signupBody(f: SignupForm): SignupBody {
@@ -101,6 +104,7 @@ export function signupBody(f: SignupForm): SignupBody {
     email: f.email.trim().toLowerCase(),
     ...(phone ? { phone } : {}),
     password: f.password,
+    termsVersion: LEGAL_VERSION,
   };
 }
 

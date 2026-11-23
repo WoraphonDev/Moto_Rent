@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@rental/core';
 // ทางกู้การสมัครต้องไม่กลายเป็นทางเลี่ยงยืนยันตัวตน 2 ชั้น:
 // เจ้าของที่เปิด 2 ชั้นแล้ว (= เข้าร้านได้แล้ว) กู้ด้วยรหัสคำขอเดิมไม่ได้ ต้องเข้าระบบ + รหัส 6 หลักตามปกติ
 import { randomBytes } from 'node:crypto';
@@ -20,7 +21,7 @@ afterAll(async () => {
 describe('กู้การสมัครหลังเจ้าของเปิด 2 ชั้นแล้ว', () => {
   it('ส่งคำขอเดิมซ้ำ / resolve จากเบราว์เซอร์ใหม่ → สร้างแล้วแต่กู้ไม่ได้ ไม่ได้ session · เข้าระบบใหม่ต้องใส่รหัส 6 หลัก', async () => {
     const k = randomBytes(32).toString('base64url');
-    const payload = { shopName: `Totp ${s}`, slug: `totp-${s}`, username: `totp.${s}`, email: `totp.${s}@example.test`, displayName: 'เจ้าของ', password: 'Coconut-Beach-77', attempt: k };
+    const payload = { shopName: `Totp ${s}`, slug: `totp-${s}`, username: `totp.${s}`, email: `totp.${s}@example.test`, termsVersion: LEGAL_VERSION, displayName: 'เจ้าของ', password: 'Coconut-Beach-77', attempt: k };
     const owner = request.agent(app.getHttpServer());
     expect((await owner.post('/v1/auth/signup').set(json).send(payload)).status).toBe(201);
     await enableTotp(owner);

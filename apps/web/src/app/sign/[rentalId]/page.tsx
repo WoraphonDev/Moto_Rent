@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerE
 import { api, ApiError, type Me } from '@/lib/api';
 import { mediaUrl, uploadForm, type Media, type RentalWithSign } from '@/lib/api-p1';
 import { baht } from '@/lib/format';
+import { PrivacyNote } from './privacy-note';
 import styles from './sign.module.css';
 
 const SLOT_LABEL: Record<string, string> = { front: 'Front', back: 'Back', left: 'Left side', right: 'Right side', odometer: 'Odometer', fuel: 'Fuel gauge' };
@@ -233,6 +234,7 @@ export default function SignPage() {
                 {error}
               </div>
             )}
+            <PrivacyNote />
             <button className={styles.primary} disabled={!ready}>
               {busy ? 'Saving…' : 'Sign & confirm'}
             </button>
@@ -368,3 +370,4 @@ function StaffExit({ onCancel, onOk }: { onCancel: () => void; onOk: () => void 
     </div>
   );
 }
+

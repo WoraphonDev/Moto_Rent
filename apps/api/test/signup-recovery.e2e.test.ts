@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@rental/core';
 // สมัครร้านสำเร็จแต่คำตอบหาย (Set-Cookie ไปไม่ถึงเบราว์เซอร์) · OWNER_TOTP_REQUIRED=true (ค่าเริ่มต้น)
 // เจ้าของเดิมกู้ผลได้ด้วยรหัสคำขอเดิม (attempt) + ข้อมูลชุดเดิม + รหัสผ่าน · ห้ามผ่อน TOTP/การอนุมัติเครื่อง
 import { randomBytes } from 'node:crypto';
@@ -13,7 +14,7 @@ const browser = (): Agent => request.agent(app.getHttpServer());
 const body = (tag: string, k?: string) => ({
   shopName: `Lost ${tag} ${s}`,
   slug: `lost-${tag}-${s}`,
-  username: `lost${tag}.${s}`, email: `lost${tag}.${s}@example.test`,
+  username: `lost${tag}.${s}`, email: `lost${tag}.${s}@example.test`, termsVersion: LEGAL_VERSION,
   displayName: 'เจ้าของ',
   password: 'Coconut-Beach-77',
   ...(k ? { attempt: k } : {}),

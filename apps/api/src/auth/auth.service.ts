@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { LEGAL_VERSION } from '@rental/core';
 import { devices, memberships, orgs, sessions, withTenant, type Db, type Tx } from '@rental/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
@@ -46,6 +47,7 @@ export interface SignupInput {
   displayName: string;
   phone?: string;
   email: string;
+  termsVersion: string;
   password: string;
   attempt?: string;
 }
@@ -249,12 +251,14 @@ export class AuthService {
    * มีรหัสคำขอ (attempt) แล้วเจอข้อมูลซ้ำ → อาจเป็นคำขอเดิมที่สร้างร้านไปแล้วแต่คำตอบหาย: กู้ผลเดิมถ้าพิสูจน์ได้ (recoverSignup)
    */
   async signup(input: SignupInput, deviceSecret: string, meta: { ip: string | null; userAgent?: string }): Promise<LoginResult & { recovered?: boolean }> {
+    // ยินยอมต้องเป็นฉบับปัจจุบัน (หน้าที่เปิดค้างไว้ก่อนเปลี่ยนฉบับ → ให้โหลดใหม่ อ่านฉบับใหม่)
+    if (input.termsVersion !== LEGAL_VERSION) throw new AppError(HttpStatus.BAD_REQUEST, 'terms_outdated');
     const passwordHash = await hashPassword(input.password);
     const attemptHash = input.attempt ? tokenHash(input.attempt) : null;
     let ids: { user_id: string; org_id: string };
     try {
       const r = await this.db.execute<{ user_id: string; org_id: string }>(
-        sql`select * from auth.create_org(${input.slug}, ${input.shopName}, ${input.username}, ${input.displayName}, ${input.phone ?? null}, ${passwordHash}, ${attemptHash}, ${input.email})`,
+        sql`select * from auth.create_org(${input.slug}, ${input.shopName}, ${input.username}, ${input.displayName}, ${input.phone ?? null}, ${passwordHash}, ${attemptHash}, ${input.email}, ${input.termsVersion})`,
       );
       ids = r.rows[0]!;
     } catch (e) {

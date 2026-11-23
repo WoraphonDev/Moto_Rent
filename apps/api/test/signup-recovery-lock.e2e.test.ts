@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@rental/core';
 // การกู้การสมัคร vs เปิด 2 ชั้น/เปลี่ยนรหัสผ่าน/ปิดบัญชี พร้อมกัน (Friday re-review 2026-11-23 · P1 TOCTOU)
 // จุดตัดสินลำดับ = lock แถว users ของเจ้าของ (migration 0022) · ตัวกั้นแบบ lock ตาราง/แถว + รอ pg_stat_activity (ไม่ใช้ sleep)
 import { randomBytes } from 'node:crypto';
@@ -18,7 +19,7 @@ const otherBrowser = () => ({ a: agent(), cookie: `rd=${randomBytes(24).toString
 async function newShop(tag: string) {
   const k = randomBytes(32).toString('base64url');
   const o = agent();
-  const r = await o.post('/v1/auth/signup').set(json).send({ shopName: `Lock ${tag} ${s}`, slug: `lock-${tag}-${s}`, username: `lock${tag}.${s}`, email: `lock${tag}.${s}@example.test`, displayName: 'เจ้าของ', password: PW, attempt: k });
+  const r = await o.post('/v1/auth/signup').set(json).send({ shopName: `Lock ${tag} ${s}`, slug: `lock-${tag}-${s}`, username: `lock${tag}.${s}`, email: `lock${tag}.${s}@example.test`, termsVersion: LEGAL_VERSION, displayName: 'เจ้าของ', password: PW, attempt: k });
   expect(r.status).toBe(201);
   return { k, o, orgId: r.body.orgId as string, userId: r.body.userId as string, username: `lock${tag}.${s}` };
 }

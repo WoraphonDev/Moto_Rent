@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@rental/core';
 // E · คนอื่น/เบราว์เซอร์อื่นยึดร้านที่เพิ่งสมัครไม่ได้ ด้วย slug, ชื่อผู้ใช้ หรือรหัสคำขอเพียงอย่างเดียว
 // แยกไฟล์เพราะเพดานสมัคร 5 ครั้ง/ชม./IP (startApp ล้างตัวนับให้ทุกไฟล์)
 import { randomBytes } from 'node:crypto';
@@ -10,7 +11,7 @@ let app: INestApplication;
 const s = suffix();
 const k = randomBytes(32).toString('base64url');
 const browser = (): Agent => request.agent(app.getHttpServer());
-const payload = { shopName: `Claim ${s}`, slug: `claim-${s}`, username: `claim.${s}`, email: `claim.${s}@example.test`, displayName: 'เจ้าของ', password: 'Coconut-Beach-77' };
+const payload = { shopName: `Claim ${s}`, slug: `claim-${s}`, username: `claim.${s}`, email: `claim.${s}@example.test`, termsVersion: LEGAL_VERSION, displayName: 'เจ้าของ', password: 'Coconut-Beach-77' };
 
 async function noSession(b: Agent) {
   expect((await b.get('/v1/auth/me')).status).toBe(401);

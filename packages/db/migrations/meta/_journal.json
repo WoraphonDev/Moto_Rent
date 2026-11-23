@@ -316,6 +316,20 @@
       "when": 1795429878073,
       "tag": "0044_support_cases_security",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1795431246591,
+      "tag": "0045_consents",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1795431247260,
+      "tag": "0046_consents_security",
+      "breakpoints": true
     }
   ]
 }

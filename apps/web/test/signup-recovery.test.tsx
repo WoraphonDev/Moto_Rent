@@ -46,6 +46,9 @@ function fill(slug = 'sairee-bike') {
   fireEvent.change(screen.getByLabelText('อีเมลเจ้าของ'), { target: { value: 'ton@example.com' } });
   fireEvent.change(screen.getByLabelText('รหัสผ่าน'), { target: { value: PW } });
   fireEvent.change(screen.getByLabelText('ใส่รหัสผ่านอีกครั้ง'), { target: { value: PW } });
+  // B9 · ติ๊กยอมรับข้อกำหนด (ติ๊กแล้วไม่กดซ้ำ)
+  const agree = screen.getByRole('checkbox', { name: /ฉันอ่านและยอมรับ/ }) as HTMLInputElement;
+  if (!agree.checked) fireEvent.click(agree);
 }
 const create = () => fireEvent.click(screen.getByRole('button', { name: 'สร้างร้าน' }));
 const UNKNOWN = /ยังไม่รู้ว่าสร้างร้านสำเร็จหรือยัง/;

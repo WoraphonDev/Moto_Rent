@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplica
 import { withTenant, type Db } from '@rental/db';
 import type { AuthCtx } from '../auth/context.js';
 import { sql } from 'drizzle-orm';
-import { PASSPORT_RETENTION_DAYS } from '@rental/core';
+import { PASSPORT_RETENTION_DAYS, RETENTION } from '@rental/core';
 import type { Redis } from 'ioredis';
 import { STORAGE, type Storage } from '../common/storage.js';
 import { DB, VALKEY } from '../infra.js';
@@ -46,9 +46,17 @@ export class PurgeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (n) this.log.log(`purged ${n} expired documents`);
       const m = await this.maskPassports();
       if (m) this.log.log(`masked passport text on ${m} rentals`);
+      const a = await this.purgeSignupAttempts();
+      if (a) this.log.log(`purged ${a} signup attempts older than ${RETENTION.signupAttemptDays} days`);
     } catch (e) {
       this.log.warn(`purge failed: ${(e as Error).message}`);
     }
+  }
+
+  /** Q12 · คำขอสมัครเก่าเกิน 90 วัน ลบทิ้ง (เก็บไว้แค่กันการสร้างร้านซ้ำ) · คืนจำนวนที่ลบ */
+  async purgeSignupAttempts(): Promise<number> {
+    const r = await this.db.execute<{ n: number }>(sql`select app.purge_signup_attempts(${RETENTION.signupAttemptDays}) as n`);
+    return Number(r.rows[0]?.n ?? 0);
   }
 
   /** ลบรายการที่เลยกำหนดแล้วของทุกร้าน (งานเบื้องหลัง) · คืนจำนวนที่ลบ */

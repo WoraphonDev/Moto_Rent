@@ -58,6 +58,9 @@ function fill(over: Partial<typeof good> = {}) {
   if (v.phone) fireEvent.change(screen.getByLabelText(/เบอร์โทร/), { target: { value: v.phone } });
   fireEvent.change(screen.getByLabelText('รหัสผ่าน'), { target: { value: v.password } });
   fireEvent.change(screen.getByLabelText('ใส่รหัสผ่านอีกครั้ง'), { target: { value: v.password } });
+  // B9 · ติ๊กยอมรับข้อกำหนด (ติ๊กแล้วไม่กดซ้ำ)
+  const agree = screen.getByRole('checkbox', { name: /ฉันอ่านและยอมรับ/ }) as HTMLInputElement;
+  if (!agree.checked) fireEvent.click(agree);
 }
 const createBtn = () => screen.getByRole('button', { name: 'สร้างร้าน' }) as HTMLButtonElement;
 
@@ -94,7 +97,7 @@ describe('หน้าสมัครร้าน', () => {
     const [path, sent] = post.mock.calls[0]! as [string, Record<string, unknown>];
     expect(path).toBe('/v1/auth/signup');
     const { attempt, ...rest } = sent;
-    expect(rest).toEqual({ ...good, phone: '+66812345678' });
+    expect(rest).toEqual({ ...good, phone: '+66812345678', termsVersion: 'draft-1' });
     // รหัสคำขอ 32 ไบต์ base64url (ส่งซ้ำได้ผลเดิม)
     expect(attempt).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });

@@ -20,6 +20,7 @@ import {
   type SignupField,
   type SignupForm,
 } from '@/lib/signup';
+import { legalVersionLabel } from '@/lib/legal';
 import { REMEMBERED_USERNAME, resetIdleLock, writeLocal } from '@/lib/storage';
 import styles from './signup.module.css';
 
@@ -35,6 +36,9 @@ export default function SignupPage() {
   const [errors, setErrors] = useState<SignupErrors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // B9 · AUTH-08c ยินยอมข้อกำหนด/ความเป็นส่วนตัว (ไม่อยู่ใน SignupForm · ไม่เปลี่ยนรหัสคำขอ)
+  const [agreed, setAgreed] = useState(false);
+  const [agreeError, setAgreeError] = useState(false);
   // คำขอที่ส่งไปแล้วยังไม่รู้ผล (เน็ตขาด/คำตอบไม่ครบ/server ล้ม/429) · ผูกกับคำขอนั้น ไม่ใช่กับฟอร์ม
   // ลืมได้เมื่อ server ตัดสินคำขอนั้นแล้วเท่านั้น (mock "สมัครร้าน · ไม่รู้ผล" และ "สร้างไว้แล้วแต่กู้ไม่ได้ / ลองบ่อยเกินไป")
   const [uncertain, setUncertain] = useState<SignupAttempt | null>(null);
@@ -84,6 +88,11 @@ export default function SignupPage() {
       return;
     }
     if (!passwordReady) return;
+    if (!agreed) {
+      setAgreeError(true);
+      document.getElementById('signup-agree')?.focus();
+      return;
+    }
     setBusy(true);
     const body = signupBody(form);
 
@@ -216,6 +225,8 @@ export default function SignupPage() {
                     การเชื่อมต่อขาดระหว่างทาง · กด สร้างร้าน อีกครั้งได้เลยโดยไม่ต้องแก้อะไร ระบบจะไม่สร้างร้านซ้ำ ถ้าร้านถูกสร้างไว้แล้วจะพาเข้าร้านนั้น
                   </>
                 )}
+                <br />
+                <b>อย่าปิดหน้านี้จนกว่าจะรู้ผล</b> · ระบบจำคำขอนี้ไว้ในหน้านี้เท่านั้น ถ้าปิดแล้วให้เข้าระบบด้วยชื่อผู้ใช้ที่เพิ่งตั้งเพื่อตรวจ
               </span>
             </div>
           )}
@@ -294,9 +305,47 @@ export default function SignupPage() {
               </ul>
             </section>
 
+            <div className="field">
+              <label htmlFor="signup-agree" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontWeight: 400 }}>
+                <input
+                  id="signup-agree"
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => {
+                    setAgreed(e.target.checked);
+                    if (e.target.checked) setAgreeError(false);
+                  }}
+                  aria-invalid={agreeError ? true : undefined}
+                  aria-describedby={agreeError ? 'signup-agree-err' : undefined}
+                  style={{ marginTop: 3 }}
+                />
+                <span>
+                  ฉันอ่านและยอมรับ{' '}
+                  <Link href="/terms" target="_blank">
+                    ข้อกำหนดการใช้งาน
+                  </Link>{' '}
+                  และ{' '}
+                  <Link href="/privacy" target="_blank">
+                    นโยบายความเป็นส่วนตัว
+                  </Link>{' '}
+                  <span className="muted">({legalVersionLabel()})</span>
+                </span>
+              </label>
+              {agreeError && (
+                <span id="signup-agree-err" className="field-error">
+                  ติ๊กยอมรับก่อนสร้างร้าน
+                </span>
+              )}
+            </div>
+
             <button className="btn btn-primary btn-block" disabled={busy || !passwordReady || !!unrecoverable}>
               {busy ? 'กำลังสร้างร้าน…' : 'สร้างร้าน'}
             </button>
+            {busy && (
+              <p role="status" className="muted" style={{ fontSize: 13, textAlign: 'center', margin: 0 }}>
+                อย่าปิดหน้านี้จนกว่าจะรู้ผล
+              </p>
+            )}
             {unrecoverable && (
               <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
                 ปุ่มสร้างร้านกดไม่ได้ในหน้านี้ เพื่อไม่ให้เกิดร้านที่สองโดยไม่ตั้งใจ

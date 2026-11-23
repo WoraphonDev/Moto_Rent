@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@rental/core';
 // รหัสผ่านที่มีชื่อผู้ใช้แบบมีจุด (เดิมหลุด: ชื่อถูกตัดจุดก่อนเทียบ แต่รหัสไม่ถูกตัด)
 // แยกไฟล์เพราะ auth.e2e สมัครร้านครบ 5 ครั้ง/ชม. แล้ว (startApp ล้างตัวนับให้ทุกไฟล์)
 import type { INestApplication } from '@nestjs/common';
@@ -18,7 +19,7 @@ afterAll(async () => {
 describe('รหัสผ่านมีชื่อผู้ใช้แบบมีจุด', () => {
   it('สมัครร้าน: ton.sairee + ton.sairee99 → weak_password', async () => {
     const r = await request(app.getHttpServer()).post('/v1/auth/signup').set(json).send({
-      shopName: 'Weak dot', slug: `weakdot-${s}`, username: `dot.${s}`, email: `dot.${s}@example.test`, displayName: 'x', password: `dot.${s}99`,
+      shopName: 'Weak dot', slug: `weakdot-${s}`, username: `dot.${s}`, email: `dot.${s}@example.test`, termsVersion: LEGAL_VERSION, displayName: 'x', password: `dot.${s}99`,
     });
     expect(r.status).toBe(400);
     expect(r.body).toMatchObject({ error: 'weak_password', problems: ['password_contains_identity'] });
