@@ -54,13 +54,14 @@ describe('AUTH-05 /login/help', () => {
     fireEvent.click(screen.getByRole('button', { name: /แต่ยังมีรหัสสำรอง/ }));
     expect(screen.getByText('ใช้รหัสสำรองแทนรหัส 6 หลัก')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'ไม่มีรหัสสำรองแล้ว' }));
-    expect(screen.getByText(/ยังไม่เปิดใช้/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ขอลิงก์กู้บัญชีทางอีเมล' }).getAttribute('href')).toBe('/recover');
   });
 
-  it('เจ้าของเสียทั้งหมด → บอกว่ายังไม่เปิด (รอการตัดสินใจ) · ไม่มีฟอร์ม/ไม่ยิง API', () => {
+  it('เจ้าของเสียทั้งหมด → กู้ด้วยอีเมล (Q1-B) · หน้านี้ไม่มีฟอร์ม/ไม่ยิง API', () => {
     render(<HelpPage />);
     fireEvent.click(screen.getByRole('button', { name: /เสียทั้งมือถือและรหัสสำรอง/ }));
-    expect(screen.getByText(/ยังไม่เปิดใช้/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ขอลิงก์กู้บัญชีทางอีเมล' }).getAttribute('href')).toBe('/recover');
+    expect(screen.getByText(/มือถือยืนยันตัวตนหายด้วย ต้องรอ 72 ชม./)).toBeTruthy();
     expect(document.querySelector('form')).toBeNull();
     expect(post).not.toHaveBeenCalled();
   });

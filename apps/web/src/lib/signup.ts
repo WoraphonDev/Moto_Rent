@@ -7,6 +7,8 @@ export interface SignupForm {
   slug: string;
   displayName: string;
   username: string;
+  /** B8 · Q1-B อีเมลเจ้าของ (บังคับ) · ใช้กู้บัญชีเอง */
+  email: string;
   phone: string;
   password: string;
 }
@@ -18,6 +20,7 @@ export type SignupErrors = Partial<Record<SignupField, string>>;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,40}$/;
 const USERNAME_RE = /^(?=.*[a-zA-Z])[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/;
 const PHONE_RE = /^\+?[0-9]{8,15}$/;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 const MSG = {
   shopName: 'ใส่ชื่อร้าน 2–80 ตัวอักษร',
@@ -28,6 +31,8 @@ const MSG = {
   usernameTaken: 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ถ้าเป็นของคุณ ให้เข้าระบบแทน',
   phone: 'ใส่เบอร์เป็นตัวเลข 8–15 หลัก ขึ้นต้นด้วย + ได้ เช่น +66812345678',
   phoneTaken: 'เบอร์นี้ใช้กับบัญชีอื่นแล้ว ใช้เบอร์อื่นหรือเว้นว่างไว้',
+  email: 'ใส่อีเมลให้ถูกรูปแบบ เช่น ton@example.com',
+  emailTaken: 'อีเมลนี้ใช้กับบัญชีอื่นแล้ว ถ้าเป็นของคุณ ให้เข้าระบบแทน',
   passwordIdentity: 'มีชื่อผู้ใช้ เบอร์โทร หรือชื่อย่อร้านอยู่ในรหัส เปลี่ยนเป็นคำอื่น',
   passwordCommon: 'รหัสเดาง่ายเกินไป เช่น 1234… หรือ pass… ตั้งใหม่ให้เดายากขึ้น',
 } as const;
@@ -68,6 +73,8 @@ export function validateSignup(f: SignupForm): SignupErrors {
   const displayName = f.displayName.trim();
   if (displayName.length < 1 || displayName.length > 60) e.displayName = MSG.displayName;
   if (!USERNAME_RE.test(f.username.trim())) e.username = MSG.username;
+  const email = f.email.trim();
+  if (!EMAIL_RE.test(email) || email.length > 254) e.email = MSG.email;
   const phone = normalizePhone(f.phone);
   if (phone && !PHONE_RE.test(phone)) e.phone = MSG.phone;
   return e;
@@ -79,6 +86,7 @@ export interface SignupBody {
   slug: string;
   displayName: string;
   username: string;
+  email: string;
   phone?: string;
   password: string;
 }
@@ -90,6 +98,7 @@ export function signupBody(f: SignupForm): SignupBody {
     slug: f.slug.trim().toLowerCase(),
     displayName: f.displayName.trim(),
     username: f.username.trim(),
+    email: f.email.trim().toLowerCase(),
     ...(phone ? { phone } : {}),
     password: f.password,
   };
@@ -114,7 +123,7 @@ export function newSignupAttempt(body: SignupBody): SignupAttempt {
 
 /** ข้อมูลชุดเดียวกันไหม (รวมรหัสผ่าน) */
 export function payloadKeyOf(body: SignupBody): string {
-  return JSON.stringify([body.shopName, body.slug, body.displayName, body.username, body.phone ?? null, body.password]);
+  return JSON.stringify([body.shopName, body.slug, body.displayName, body.username, body.email, body.phone ?? null, body.password]);
 }
 
 /**
@@ -135,7 +144,7 @@ export function resolveStatusOf(data: unknown): 'ok' | 'not_created' | null {
 export function resolvesSignupAttempt(err: unknown): boolean {
   if (!(err instanceof ApiError)) return false;
   if (err.status === 400) return true;
-  return err.status === 409 && ['slug_taken', 'username_taken', 'phone_taken'].includes(err.code);
+  return err.status === 409 && ['slug_taken', 'username_taken', 'phone_taken', 'email_taken'].includes(err.code);
 }
 
 /** แปลงคำตอบ error จาก API เป็นข้อความที่ช่อง (ถ้าชี้ได้) หรือข้อความรวมด้านบน */
@@ -148,6 +157,10 @@ export function signupErrorFrom(err: unknown): { fields: SignupErrors; banner: s
       return { fields: { username: MSG.usernameTaken }, banner: null };
     case 'phone_taken':
       return { fields: { phone: MSG.phoneTaken }, banner: null };
+    case 'email_taken':
+      return { fields: { email: MSG.emailTaken }, banner: null };
+    case 'email_format':
+      return { fields: { email: MSG.email }, banner: null };
     case 'weak_password': {
       const problems = Array.isArray(err.data.problems) ? (err.data.problems as string[]) : [];
       return { fields: { password: problems.includes('password_contains_identity') ? MSG.passwordIdentity : MSG.passwordCommon }, banner: null };

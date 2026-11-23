@@ -15,7 +15,7 @@ afterEach(() => {
   replace.mockReset();
 });
 
-const good = { shopName: 'Sairee Bike Rental', slug: 'sairee-bike', displayName: 'พี่ต้น', username: 'ton.sairee', phone: '', password: 'Coconut-Beach-77' };
+const good = { shopName: 'Sairee Bike Rental', slug: 'sairee-bike', displayName: 'พี่ต้น', username: 'ton.sairee', email: 'ton@example.com', phone: '', password: 'Coconut-Beach-77' };
 
 describe('slugFromName', () => {
   it('ชื่ออังกฤษ → ตัวเล็ก ขีดคั่น', () => expect(slugFromName('Sairee Bike Rental!')).toBe('sairee-bike-rental'));
@@ -54,6 +54,7 @@ function fill(over: Partial<typeof good> = {}) {
   fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: v.slug } });
   fireEvent.change(screen.getByLabelText('ชื่อที่แสดง'), { target: { value: v.displayName } });
   fireEvent.change(screen.getByLabelText('ชื่อผู้ใช้ (ใช้เข้าระบบ)'), { target: { value: v.username } });
+  fireEvent.change(screen.getByLabelText('อีเมลเจ้าของ'), { target: { value: v.email } });
   if (v.phone) fireEvent.change(screen.getByLabelText(/เบอร์โทร/), { target: { value: v.phone } });
   fireEvent.change(screen.getByLabelText('รหัสผ่าน'), { target: { value: v.password } });
   fireEvent.change(screen.getByLabelText('ใส่รหัสผ่านอีกครั้ง'), { target: { value: v.password } });

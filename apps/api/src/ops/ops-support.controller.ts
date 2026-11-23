@@ -107,6 +107,8 @@ export class OpsSupportController {
     if (c.status === 'closed') throw new AppError(HttpStatus.CONFLICT, 'case_closed');
     if (input.resolution && c.topic !== 'billing_dispute') throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
     if (input.resolution && !input.body?.trim()) throw new AppError(HttpStatus.BAD_REQUEST, 'reason_required');
+    // ตัดสินข้อโต้แย้ง = งานฝั่งบิล (ผู้ดูแล/ออกบิล) · ตรวจรับชำระ/ซัพพอร์ตตอบได้แต่ตัดสินไม่ได้
+    if (input.resolution && !hasRole(o, 'admin', 'billing')) throw new AppError(HttpStatus.FORBIDDEN, 'forbidden');
     if (!input.body?.trim() && !input.status && !input.assignSelf) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
     await db.transaction(async (tx) => {
       await tx.execute(sql`select platform.support_update(${id}, ${o.operatorId}, ${input.body?.trim() || null}, ${input.status ?? null}, ${!!input.assignSelf}, ${input.resolution ?? null})`);

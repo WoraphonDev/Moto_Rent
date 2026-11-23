@@ -68,6 +68,11 @@ export default function OpsOverviewPage() {
             <span className={styles.kpiValue}>{data.invoices.overdue}</span>
             <span className={styles.kpiDef}>นิยาม: บิลรอชำระที่เลย 15 วันหลังออกบิล (Q7)</span>
           </Link>
+          <Link href="/ops/support" className={`card ${styles.kpi}`}>
+            <span className={styles.kpiLabel}>เรื่องช่วยเหลือที่ยังไม่ปิด</span>
+            <span className={styles.kpiValue}>{data.invoices.openCases}</span>
+            <span className={styles.kpiDef}>นิยาม: เรื่องจากร้าน (รวมโต้แย้งยอดบิล) ที่ยังไม่ปิด</span>
+          </Link>
         </div>
       )}
       <p className={styles.note}>ทีมงานเห็นเฉพาะข้อมูลระดับร้าน ไม่เห็นลูกค้า สัญญา บิลค่าเช่า หรือพาสปอร์ต · ทุกการเปิดดูถูกบันทึกในประวัติการกระทำ</p>

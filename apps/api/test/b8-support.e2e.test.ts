@@ -20,6 +20,7 @@ let other: Agent;
 let staff: Agent;
 let sup: Agent;
 let bill: Agent;
+let pay: Agent;
 const s = suffix();
 let invId = '';
 let otherInv = '';
@@ -49,6 +50,7 @@ beforeAll(async () => {
   staff = await addStaff(app, owner, `sp.${s}`);
   sup = await ops(`sp8.${s}`, ['support']);
   bill = await ops(`bl8.${s}`, ['billing']);
+  pay = await ops(`py8.${s}`, ['payments', 'support']);
   const d = new Date();
   const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 6, 1));
   const P = `${m.getUTCFullYear()}-${String(m.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -120,6 +122,8 @@ describe('PLT-05 ทีมงาน', () => {
   it('ตัดสินข้อโต้แย้งต้องมีเหตุผล · ตัดสินแล้วไม่นับเป็นยอดโต้แย้ง', async () => {
     const dispute = ((await bill.get('/v1/ops/support')).body.rows as Array<{ id: string; topic: string; invoiceId: string }>).find((r) => r.topic === 'billing_dispute' && r.invoiceId === invId)!;
     expect((await bill.post(`/v1/ops/support/${dispute.id}`).set(json).send({ resolution: 'accepted' })).status).toBe(400);
+    // ตัดสิน = งานฝั่งบิล · ตรวจรับชำระ/ซัพพอร์ตตอบได้ แต่ตัดสินไม่ได้
+    expect((await pay.post(`/v1/ops/support/${dispute.id}`).set(json).send({ resolution: 'rejected', body: 'ไม่ใช่หน้าที่' })).status).toBe(403);
     const ok = await bill.post(`/v1/ops/support/${dispute.id}`).set(json).send({ resolution: 'accepted', body: 'ตรวจแล้ว จะปรับลด 6 บาทในบิลถัดไป' });
     expect(ok.body.resolution).toBe('accepted');
     const ar = await bill.get('/v1/ops/receivables');

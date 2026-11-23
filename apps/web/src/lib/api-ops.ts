@@ -39,7 +39,7 @@ export interface OpsOverview {
   shops: { active: number; suspended: number; closed: number; total: number };
   notReady: { count: number; sample: Array<{ orgId: string; name: string; readiness: number }> };
   releasesMonth: { count: number; amount: number };
-  invoices: { awaitingCheck: number; overdue: number };
+  invoices: { awaitingCheck: number; overdue: number; openCases: number };
   at: string;
 }
 
@@ -156,6 +156,12 @@ export const OPS_ACTION_LABEL: Record<string, string> = {
   'payment.confirmed': 'ยืนยันเงินเข้า',
   'payment.report_rejected': 'ปฏิเสธการแจ้งโอน',
   'payment.reversed': 'ยกเลิกการยืนยันเงิน',
+  'support.list': 'เปิดดูเรื่องช่วยเหลือ',
+  'support.view': 'เปิดดูเรื่องช่วยเหลือ',
+  'support.replied': 'ตอบเรื่องช่วยเหลือ',
+  'support.updated': 'เปลี่ยนสถานะเรื่องช่วยเหลือ',
+  'support.dispute_accepted': 'ยอมรับข้อโต้แย้งยอดบิล',
+  'support.dispute_rejected': 'ไม่ยอมรับข้อโต้แย้งยอดบิล',
   'invoice.reminder_sent': 'ส่งเตือนการชำระ',
   'notifications.view': 'เปิดดูสถานะแจ้งเตือน',
   'notifications.retry': 'ลองส่งแจ้งเตือนใหม่',
@@ -168,6 +174,8 @@ const OPS_MESSAGES: Record<string, string> = {
   ops_totp_required: 'ต้องยืนยันตัวตน 2 ชั้นก่อนใช้งาน',
   ops_disabled: 'ระบบฝั่งทีมแพลตฟอร์มยังไม่เปิดบนเซิร์ฟเวอร์นี้',
   unauthenticated: 'หมดเวลาใช้งาน กรุณาเข้าระบบอีกครั้ง',
+  case_closed: 'เรื่องนี้ปิดแล้ว',
+  reason_required: 'ใส่เหตุผลที่ร้านจะเห็นก่อนตัดสิน',
   forbidden: 'บทบาทของคุณไม่มีสิทธิ์ทำรายการนี้',
   invitation_invalid: 'ลิงก์เชิญหมดอายุหรือถูกใช้ไปแล้ว · ขอลิงก์ใหม่จากผู้ดูแลแพลตฟอร์ม',
   username_taken: 'ชื่อผู้ใช้นี้มีทีมงานใช้แล้ว หรือมีลิงก์เชิญที่ยังไม่หมดอายุ',

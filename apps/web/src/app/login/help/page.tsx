@@ -9,7 +9,7 @@ type Path = 'choose' | 'staff' | 'backup' | 'owner_lost';
 /**
  * เข้าไม่ได้ · เลือกว่าเป็นใคร (AUTH-05 · แบบ V1AUTH05Help บน canvas หน้า p13)
  * ไม่ต้องใส่ชื่อผู้ใช้ · ไม่เรียก API · ไม่มีปุ่มใดตั้งรหัสใหม่ให้เจ้าของเอง
- * ทางที่ 3 (เจ้าของเสียทั้งรหัสผ่าน/มือถือ/รหัสสำรอง → AUTH-06) รอการตัดสินใจขั้นตอนตรวจตัวตน (Q1) · ยังไม่เปิด
+ * ทางที่ 3 (เจ้าของลืมรหัสผ่าน / เสียทั้งมือถือและรหัสสำรอง) → กู้ด้วยอีเมล (AUTH-06 · Q1-B อนุมัติ 2026-11-23)
  */
 export default function LoginHelpPage() {
   const [path, setPath] = useState<Path>('choose');
@@ -30,7 +30,7 @@ export default function LoginHelpPage() {
               <h1 className={styles.title}>เข้าไม่ได้ เพราะอะไร</h1>
               <Choice title="ฉันเป็นพนักงาน หรือผู้จัดการ" sub="ลืมรหัสผ่าน หรือเปลี่ยนเครื่อง" onClick={() => setPath('staff')} />
               <Choice title="ฉันเป็นเจ้าของ · เปลี่ยนมือถือ แต่ยังมีรหัสสำรอง" sub="รหัสสำรอง 8 ชุดที่พิมพ์เก็บไว้ตอนเปิด 2 ชั้น" onClick={() => setPath('backup')} />
-              <Choice title="ฉันเป็นเจ้าของ · ลืมรหัสผ่าน หรือเสียทั้งมือถือและรหัสสำรอง" sub="ต้องให้ทีมผู้ให้บริการตรวจตัวตน" onClick={() => setPath('owner_lost')} />
+              <Choice title="ฉันเป็นเจ้าของ · ลืมรหัสผ่าน หรือเสียทั้งมือถือและรหัสสำรอง" sub="กู้เองทางอีเมลที่ยืนยันไว้" onClick={() => setPath('owner_lost')} />
             </>
           )}
 
@@ -78,12 +78,12 @@ export default function LoginHelpPage() {
             <>
               {back}
               <h1 className={styles.title}>กู้บัญชีเจ้าของร้าน</h1>
-              <div className="alert alert-warn" role="status" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-                <b>ยังไม่เปิดใช้</b>
-                <span>ขั้นตอนตรวจตัวตนเจ้าของร้านกำลังรอการตัดสินใจ · ตอนนี้ระบบยังกู้บัญชีเจ้าของที่ลืมรหัสผ่าน หรือเสียทั้งมือถือและรหัสสำรองไม่ได้</span>
-              </div>
+              <p style={{ margin: 0 }}>ระบบส่งลิงก์ไปที่อีเมลเจ้าของที่ยืนยันไว้ · ลืมแค่รหัสผ่าน ตั้งใหม่ได้ทันที · มือถือยืนยันตัวตนหายด้วย ต้องรอ 72 ชม.</p>
+              <Link className="btn btn-primary btn-block" href="/recover">
+                ขอลิงก์กู้บัญชีทางอีเมล
+              </Link>
               <p className="muted" style={{ fontSize: 13 }}>
-                ถ้ายังมีรหัสผ่านและรหัสสำรอง ให้ใช้ทาง “เปลี่ยนมือถือ แต่ยังมีรหัสสำรอง”
+                ไม่ได้ยืนยันอีเมลไว้? กู้เองในแอปไม่ได้ · ติดต่อทีมผู้ให้บริการทาง LINE (ดูช่องทางในหน้าขอลิงก์)
               </p>
               <Link className="btn btn-block" href="/login">
                 กลับไปเข้าสู่ระบบ

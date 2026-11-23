@@ -14,6 +14,7 @@ const NAV: Array<{ href: string; label: string; roles?: OperatorRole[] }> = [
   { href: '/ops/billing', label: 'บิลค่าระบบ', roles: ['admin', 'billing', 'payments'] },
   { href: '/ops/payments', label: 'ตรวจรับชำระ', roles: ['admin', 'billing', 'payments'] },
   { href: '/ops/receivables', label: 'ยอดค้าง' },
+  { href: '/ops/support', label: 'เรื่องช่วยเหลือ' },
   { href: '/ops/notifications', label: 'แจ้งเตือน' },
   { href: '/ops/team', label: 'ทีมงาน', roles: ['admin'] },
   { href: '/ops/audit', label: 'ประวัติการกระทำ' },

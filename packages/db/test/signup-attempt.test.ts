@@ -184,6 +184,8 @@ describe('สิทธิ์ของฟังก์ชัน', () => {
     );
     expect(r.rows.map((x) => x.fn).sort()).toEqual([
       'auth.create_org(text,text,text,text,text,text,text)',
+      // B8 (0042) · ตัวรับอีเมลเจ้าของ เรียกตัว 7 ช่องข้างใน · ต้องปิด PUBLIC/เป็น DEFINER เหมือนกัน
+      'auth.create_org(text,text,text,text,text,text,text,text)',
       'auth.signup_attempt_lookup(text)',
       'auth.signup_attempt_resolve(text)',
       'auth.signup_recovery_claim(text,text)',

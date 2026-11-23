@@ -43,6 +43,7 @@ function fill(slug = 'sairee-bike') {
   fireEvent.change(screen.getByLabelText('ชื่อย่อร้าน (ภาษาอังกฤษ)'), { target: { value: slug } });
   fireEvent.change(screen.getByLabelText('ชื่อที่แสดง'), { target: { value: 'พี่ต้น' } });
   fireEvent.change(screen.getByLabelText('ชื่อผู้ใช้ (ใช้เข้าระบบ)'), { target: { value: 'ton.sairee' } });
+  fireEvent.change(screen.getByLabelText('อีเมลเจ้าของ'), { target: { value: 'ton@example.com' } });
   fireEvent.change(screen.getByLabelText('รหัสผ่าน'), { target: { value: PW } });
   fireEvent.change(screen.getByLabelText('ใส่รหัสผ่านอีกครั้ง'), { target: { value: PW } });
 }

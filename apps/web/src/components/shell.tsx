@@ -11,6 +11,7 @@ import { ACTIVITY_KEY, LOCK_KEY, readLocal, writeLocal } from '@/lib/storage';
 
 import styles from './shell.module.css';
 import { NotifyBell } from './notify-bell';
+import { AccountBanners } from './account-banners';
 
 const MeContext = createContext<{ me: Me; reload: () => Promise<void>; logout: () => void } | null>(null);
 
@@ -51,6 +52,8 @@ export const NAV: NavItem[] = [
   { href: '/audit', label: 'ประวัติการใช้งาน', icon: icon('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'), roles: ['owner', 'manager'] },
   { href: '/settings/shop', label: 'กฎและข้อมูลร้าน', icon: icon('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z'), roles: ['owner'], section: 'admin' },
   { href: '/settings/assets', label: 'ประเภทของให้เช่า', icon: icon('M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1'), roles: ['owner', 'manager'], section: 'admin' },
+  { href: '/settings/account', label: 'บัญชีของฉัน', icon: icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7'), roles: ['owner'], section: 'admin' },
+  { href: '/help', label: 'ขอความช่วยเหลือ', icon: icon('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01'), section: 'admin' },
   { href: '/settings/notifications', label: 'การแจ้งเตือน', icon: icon('M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0'), roles: ['owner', 'manager'], section: 'admin' },
   { href: '/settings/billing', label: 'ค่าบริการระบบ', icon: icon('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3'), roles: ['owner', 'manager'], section: 'admin' },
   {
@@ -191,6 +194,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <button type="button" className={styles.topBtn} onClick={() => setLocked(true)}>ล็อกจอ</button>
         <button type="button" className={styles.topBtn} onClick={logout}>ออก</button>
       </header>
+      {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners />}
       <div className={styles.body}>
         <nav ref={sideRef} className={styles.side} aria-label="เมนูหลัก">
           {nav.filter((n) => !n.section).map((n) => (

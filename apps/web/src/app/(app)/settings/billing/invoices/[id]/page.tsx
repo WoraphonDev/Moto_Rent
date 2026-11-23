@@ -8,6 +8,7 @@ import { Notice, PageHeader, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { PlatformInvoice } from '@/lib/api-owner';
 import { baht, dateText } from '@/lib/format';
+import { DisputeSection } from './dispute-section';
 import { PaySection } from './pay-section';
 
 const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -18,7 +19,7 @@ const monthLong = (ym: string) => {
 
 /**
  * BIL-02 · ใบแจ้งค่าบริการ (Q5 ชื่อเอกสาร) · ยอดตรึงตอนออกบิล ร้านแก้ไม่ได้
- * จ่ายด้วย PromptPay / แจ้งโอน / โต้แย้งยอด มาพร้อมชุด B6 และ B8
+ * จ่ายด้วย PromptPay / แจ้งโอน (B6) · โต้แย้งยอด (B8 BIL-04)
  */
 export default function PlatformInvoicePage() {
   const { id } = useParams<{ id: string }>();
@@ -88,6 +89,7 @@ export default function PlatformInvoicePage() {
         </p>
       </section>
       <PaySection inv={d} onChange={(next) => inv.setData(next)} />
+      {d.status !== 'zero' && <DisputeSection invoiceId={d.id} total={d.total} />}
     </div>
   );
 }

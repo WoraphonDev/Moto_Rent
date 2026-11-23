@@ -23,8 +23,8 @@ import {
 import { REMEMBERED_USERNAME, resetIdleLock, writeLocal } from '@/lib/storage';
 import styles from './signup.module.css';
 
-const EMPTY: SignupForm = { shopName: '', slug: '', displayName: '', username: '', phone: '', password: '' };
-const ORDER: SignupField[] = ['shopName', 'slug', 'displayName', 'username', 'phone', 'password'];
+const EMPTY: SignupForm = { shopName: '', slug: '', displayName: '', username: '', email: '', phone: '', password: '' };
+const ORDER: SignupField[] = ['shopName', 'slug', 'displayName', 'username', 'email', 'phone', 'password'];
 
 /** สมัครร้านใหม่ด้วยตัวเอง (mock "Step 2 · ร้านสมัครเอง") · สมัครเสร็จเข้าระบบเป็นเจ้าของร้านทันที */
 export default function SignupPage() {
@@ -257,6 +257,9 @@ export default function SignupPage() {
                   <input id="signup-username" name="username" className="input" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32} value={form.username} onChange={(e) => set('username', e.target.value)} aria-invalid={errors.username ? true : undefined} aria-describedby={errors.username ? 'signup-username-err' : undefined} />
                 </Field>
               </div>
+              <Field id="email" label="อีเมลเจ้าของ" hint="ใช้กู้บัญชีเองเมื่อลืมรหัสผ่าน · ระบบส่งลิงก์ยืนยันไปที่นี่" error={errors.email}>
+                <input id="signup-email" className="input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" maxLength={254} value={form.email} onChange={(e) => set('email', e.target.value)} aria-invalid={errors.email ? true : undefined} aria-describedby={errors.email ? 'signup-email-err' : 'signup-email-hint'} />
+              </Field>
               <Field
                 id="phone"
                 label={
