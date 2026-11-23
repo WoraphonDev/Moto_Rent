@@ -393,3 +393,28 @@ describe('Codex รอบ 5 (P1) · รอส่ง', () => {
     expect(payBtn()).toBeNull();
   });
 });
+
+describe('Codex รอบ 6 (P1)', () => {
+  it('ผลตรวจเบื้องหลังของ Y ที่มาช้า (หลังผู้ใช้ตรวจ Y เองแล้วรับเงิน Z) → ไม่ลบบันทึกของ Z · ไม่ดึงหน้ากลับ', async () => {
+    const u = userEvent.setup();
+    setStored({ ...rec, queued: true }); // Y อยู่ในกล่องแล้วส่งถึง (กล่องว่าง)
+    const paidY = { ...bill, balance: 40_000, payments: [{ id: 'py', method: 'cash', amount: 30_000, clientId: cid }] };
+    let late: (v: unknown) => void = () => undefined;
+    get.mockReturnValueOnce(new Promise((r) => (late = r))); // ตรวจเบื้องหลังตอนเปิดหน้า · ค้าง
+    render(<PayCard bill={bill} onDone={vi.fn()} onError={vi.fn()} />);
+    // ระหว่างนั้นผู้ใช้ตรวจเอง (ปุ่มเดียวกับ "ส่งแล้ว/รอยืนยัน" หรือ "ยังไม่รู้ผล")
+    get.mockResolvedValueOnce({ data: paidY });
+    const check = await screen.findByRole('button', { name: 'ตรวจยอดล่าสุด' });
+    await u.click(check);
+    const pay = (await screen.findByRole('button', { name: /^รับ ฿/ })) as HTMLButtonElement;
+    post.mockReturnValueOnce(new Promise(() => undefined)); // Z ค้างกลางทาง
+    await u.click(pay);
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    const z = (post.mock.calls[0]![1] as { payments: Array<{ clientId: string }> }).payments.map((p) => p.clientId);
+    expect(mem?.ids).toEqual(z);
+    await act(async () => {
+      late({ data: paidY });
+    });
+    expect(mem?.ids).toEqual(z);
+  });
+});
