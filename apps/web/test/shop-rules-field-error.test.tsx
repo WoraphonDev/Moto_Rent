@@ -48,7 +48,7 @@ describe('A3 · กฎเวลา: ครึ่งวันสั้นกว�
     expect(half.getAttribute('aria-invalid')).toBe('true');
     const errId = half.getAttribute('aria-describedby');
     expect(errId).toBeTruthy();
-    expect(document.getElementById(errId!)?.textContent).toBe('ต้องมากกว่าช่องผ่อนผัน (90 นาที)');
+    expect(document.getElementById(errId!)?.textContent).toBe('ต้องไม่น้อยกว่าช่องผ่อนผัน (90 นาที)');
     expect(half.parentElement?.contains(document.getElementById(errId!))).toBe(true);
     expect(grace.getAttribute('aria-invalid')).toBeNull();
     expect(document.activeElement).toBe(half);
@@ -66,7 +66,7 @@ describe('A3 · กฎเวลา: ครึ่งวันสั้นกว�
 
     fireEvent.change(half, { target: { value: '240' } });
     expect(half.getAttribute('aria-invalid')).toBeNull();
-    expect(screen.queryByText(/ต้องมากกว่าช่องผ่อนผัน/)).toBeNull();
+    expect(screen.queryByText(/ต้องไม่น้อยกว่าช่องผ่อนผัน/)).toBeNull();
 
     fireEvent.submit(form);
     await vi.waitFor(() => expect(patch).toHaveBeenCalledWith('/v1/settings', { lateGraceMinutes: 90, lateHalfDayUntilMinutes: 240, maxRentalDays: 15 }));

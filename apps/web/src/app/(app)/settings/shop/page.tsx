@@ -222,7 +222,7 @@ function RulesForm({ s, run }: { s: OrgSettings; run: Run }) {
         if (md === 'bad' || (md !== null && md < 1)) return setError('จำนวนวันเช่าสูงสุดไม่ถูกต้อง');
         if (!Number.isInteger(g) || !Number.isInteger(h) || g < 0 || h < 0) return setError('นาทีต้องเป็นจำนวนเต็ม');
         if (h < g) {
-          setHalfError(`ต้องมากกว่าช่องผ่อนผัน (${g} นาที)`);
+          setHalfError(`ต้องไม่น้อยกว่าช่องผ่อนผัน (${g} นาที)`);
           document.getElementById('rules-half')?.focus();
           return;
         }
