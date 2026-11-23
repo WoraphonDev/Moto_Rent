@@ -11,12 +11,16 @@ const queued = vi.fn();
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: vi.fn() } }));
 vi.mock('@/lib/offline', async (orig) => ({ ...(await orig<object>()), listQueued: () => queued() }));
 
+const { setOutboxOwner } = await import('../src/lib/offline');
 const { PayCard } = await import('../src/app/(app)/bills/[id]/pay-card');
 
 const bill = { id: '11111111-1111-4111-8111-111111111111', status: 'open', balance: 70_000, payments: [] } as unknown as Bill;
 const sentIds = (call: number) => (post.mock.calls[call]![1] as { payments: Array<{ clientId: string }> }).payments.map((p) => p.clientId);
 
 beforeEach(() => {
+  // มีคนเข้าระบบอยู่ (เหมือนในแอปจริง) · รายการค้างในเครื่องผูกกับคนนี้
+  window.localStorage.clear();
+  setOutboxOwner('u1', 'o1');
   post.mockReset();
   get.mockReset();
   queued.mockReset();
@@ -87,7 +91,11 @@ describe('FIX-DAY-08a/b', () => {
   it('เน็ตหลุด เก็บรอส่ง → "รอส่ง · ยังไม่ยืนยันกับระบบ" สีเหลือง · ไม่ใช่ error · ซ่อนฟอร์ม', async () => {
     const u = userEvent.setup();
     const onError = vi.fn();
-    post.mockRejectedValueOnce(new ApiError(0, 'queued_offline'));
+    // เหมือนของจริง: api.post เก็บคำขอเข้ากล่องรอส่งก่อนโยน queued_offline
+    post.mockImplementationOnce(async (path: string, body: unknown) => {
+      queued.mockResolvedValue([{ id: 'q1', path, body, label: 'รับเงิน', createdAt: 0, attempts: 0 }]);
+      throw new ApiError(0, 'queued_offline');
+    });
     render(<PayCard bill={bill} onDone={vi.fn()} onError={onError} />);
     await u.click(await screen.findByRole('button', { name: /^รับ/ }));
     const box = await screen.findByText('รอส่ง · ยังไม่ยืนยันกับระบบ');

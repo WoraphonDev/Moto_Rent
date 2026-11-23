@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, isUncertainOutcome, type Bill, type PaymentMethod } from '@/lib/api';
 import { baht, METHOD_LABEL, parseBaht, timeText } from '@/lib/format';
-import { messageFor } from '@/lib/messages';
+import { messageFor, UNRESOLVED_STORAGE_BLOCKED } from '@/lib/messages';
 import { clearUnresolved, getUnresolved, listQueued, OUTBOX_EVENT, removeQueued, saveUnresolved, type QueuedRequest, type Unresolved } from '@/lib/offline';
 import styles from './bill.module.css';
 
@@ -47,58 +47,69 @@ const fromQueued = (q: QueuedRequest): Attempt => {
 };
 
 export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?: string | null; onDone: (b: Bill, how?: PayDone) => void; onError: (t: string) => void }) {
+  // อ่านรายการค้างจากเครื่องทันทีตั้งแต่ render แรก · มีรายการค้าง = ไม่เห็นฟอร์มเลยแม้ชั่วขณะ
+  const [initial] = useState(() => getUnresolved('payment', bill.id));
   const [rows, setRows] = useState<PayRow[]>([{ method: 'cash', amount: String(bill.balance / 100) }]);
   const [received, setReceived] = useState('');
   const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState<Attempt | null>(null);
-  const [phase, setPhase] = useState<Phase>('entry');
+  const [attempt, setAttempt] = useState<Attempt | null>(() => (initial ? fromRecord(initial) : null));
+  const [phase, setPhase] = useState<Phase>(() => (initial ? 'remembered' : 'entry'));
   const [checkError, setCheckError] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   const [voidedNote, setVoidedNote] = useState<string | null>(null);
   const path = `/v1/bills/${bill.id}/payments`;
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
-  const phaseRef = useRef<Phase>('entry');
+  const phaseRef = useRef<Phase>(phase);
   phaseRef.current = phase;
-  /** โหลดสถานะจากเครื่องครั้งแรก · กดรับเงินก่อนโหลดเสร็จ = รอผลก่อน (กันรับซ้ำตอนเปิดหน้า) */
-  const loaded = useRef<Promise<boolean> | null>(null);
+  /** กันกดซ้ำ: ตั้งทันทีก่อน await ใด ๆ (Codex รอบ 2 ข้อ 1) */
+  const submitting = useRef(false);
+  /** ผลตรวจกล่องรอส่งที่ช้ากว่ารอบใหม่ = ทิ้ง (Codex รอบ 2 ข้อ 6) */
+  const syncSeq = useRef(0);
 
-  const forget = useCallback(async () => {
-    await clearUnresolved('payment', bill.id);
-    // รายการค้างจบแล้ว · ไม่ต้องรอผลโหลดครั้งแรกอีก (รับเงินใหม่ได้)
-    loaded.current = null;
+  const forget = useCallback(() => {
+    clearUnresolved('payment', bill.id);
     setAttempt(null);
   }, [bill.id]);
 
   /** รายการรอส่งหายจากกล่องแล้ว → บิลต้องยืนยันรหัสก่อน จึงบอกว่าถึงแล้ว */
   const confirmSent = useCallback(
-    async (a: Attempt) => {
+    async (a: Attempt, seq: number) => {
       try {
         const { data } = await api.get<Bill>(`/v1/bills/${bill.id}`);
+        if (seq !== syncSeq.current) return;
         if (hasAll(data, a)) {
-          await forget();
+          forget();
           setPhase('entry');
           doneRef.current(data, 'synced');
         } else setPhase('notyet');
       } catch {
-        setPhase('sent');
+        if (seq === syncSeq.current) setPhase('sent');
       }
     },
     [bill.id, forget],
   );
 
-  // รายการของบิลนี้ในเครื่อง: รอส่ง / ถูกปฏิเสธ / ไม่รู้ผล → แสดงแทนฟอร์ม (กันรับเงินซ้ำ)
-  const sync = useCallback(async (): Promise<boolean> => {
+  // รายการของบิลนี้ในกล่องรอส่ง: รอส่ง / ถูกปฏิเสธ / ส่งถึงแล้ว → แสดงแทนฟอร์ม (กันรับเงินซ้ำ)
+  const sync = useCallback(async () => {
+    const seq = ++syncSeq.current;
     const items = (await listQueued().catch(() => [])).filter((i) => i.path === path);
-    const rec = await getUnresolved('payment', bill.id);
+    if (seq !== syncSeq.current) return;
+    const rec = getUnresolved('payment', bill.id);
     const waiting = items.find((i) => !i.failed);
     const bad = items.find((i) => i.failed);
     if (waiting) {
       const a = rec ? fromRecord(rec) : fromQueued(waiting);
       setAttempt(a);
       setPhase('queued');
-      if (!rec && a.payments.length) await saveUnresolved({ kind: 'payment', targetId: bill.id, ids: a.payments.map((p) => p.clientId), payments: a.payments, queued: true, createdAt: a.createdAt });
-      return true;
+      if (a.payments.length && !rec?.queued) {
+        try {
+          saveUnresolved({ kind: 'payment', targetId: bill.id, ids: a.payments.map((p) => p.clientId), payments: a.payments, queued: true, createdAt: a.createdAt, byName: a.byName ?? null });
+        } catch {
+          /* กล่องรอส่งยังถือรายการไว้ · ส่งถึงแล้วจะตรวจกับบิลจากรายการในกล่องไม่ได้ แต่ฟอร์มยังปิดจนกล่องว่าง */
+        }
+      }
+      return;
     }
     if (bad) {
       setAttempt(rec ? fromRecord(rec) : fromQueued(bad));
@@ -109,20 +120,18 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
         .get<Bill>(`/v1/bills/${bill.id}`)
         .then(({ data }) => doneRef.current(data, 'refresh'))
         .catch(() => undefined);
-      return true;
+      return;
     }
-    if (rec) {
+    if (rec?.queued) {
+      // ไม่อยู่ในกล่องแล้ว (ส่งถึง หรือกล่องถูกล้าง) → ให้บิลยืนยัน
       const a = fromRecord(rec);
       setAttempt(a);
-      if (rec.queued) await confirmSent(a);
-      else if (phaseRef.current === 'entry') setPhase('remembered');
-      return true;
+      await confirmSent(a, seq);
     }
-    return false;
   }, [path, bill.id, confirmSent]);
 
   useEffect(() => {
-    loaded.current = sync();
+    void sync();
     const onChange = () => {
       // เปลี่ยนเฉพาะตอนที่หน้านี้กำลังรอกล่องรอส่ง · ไม่แทรกตอนพนักงานกำลังเลือก
       if (phaseRef.current === 'queued' || phaseRef.current === 'rejected') void sync();
@@ -151,6 +160,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   }
 
+  /** จำรายการไว้ในเครื่อง (แบบทันที) · เก็บไม่ได้ = โยน UnresolvedStorageError */
   const remember = (a: Attempt, queued = false) =>
     saveUnresolved({ kind: 'payment', targetId: bill.id, ids: a.payments.map((p) => p.clientId), payments: a.payments, queued, createdAt: a.createdAt, byName: a.byName ?? null });
 
@@ -160,21 +170,32 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     setCheckError(null);
     try {
       const { data } = await api.post<Bill>(path, { payments: a.payments });
-      await forget();
+      forget();
       setPhase('entry');
       onDone(data, 'paid');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'queued_offline') {
         // อยู่ในกล่องรอส่งพร้อม clientId เดิมแล้ว · ส่งเองเมื่อเน็ตกลับมา · ส่งถึงแล้วยังต้องให้บิลยืนยัน
-        await remember(a, true);
+        try {
+          remember(a, true);
+        } catch {
+          /* รายการเดิม (queued=false) ยังอยู่ในเครื่อง · เปิดใหม่จะให้ตรวจผล */
+        }
         setPhase('queued');
+        phaseRef.current = 'queued';
+        // กล่องอาจส่งเสร็จ/ถูกปฏิเสธไปก่อนหน้านี้แล้ว (event หลุดตอนยังไม่อยู่ในสถานะรอส่ง) → ตรวจซ้ำเอง
+        void sync();
       } else if (isUncertainOutcome(err)) {
         // ส่งถึงระบบแล้วแต่ไม่รู้ผล · เก็บรายการเดิมไว้ (จำในเครื่องแล้วตั้งแต่ก่อนส่ง) ห้ามสร้างรายการใหม่
         if (retry) setCheckError(`ส่งไม่ได้: ${messageFor(err)} · ไม่รู้ว่าถึงระบบหรือยัง กด “ส่งอีกครั้ง” ได้ (รายการเดิม)`);
         else setPhase('unsure');
+      } else if (err instanceof ApiError && err.code === 'request_ids_mixed') {
+        // ชุดปน: ห้ามลืมรายการ · ให้ตรวจยอดกับบิล
+        setPhase('notyet');
+        setCheckError(messageFor(err));
       } else {
         // ถูกปฏิเสธแน่นอน (รวมถึงรหัสถูกปิดไปแล้ว) → ไม่มีเงินเข้าจากรายการนี้ · เริ่มใหม่ได้
-        await forget();
+        forget();
         setPhase('entry');
         onError(messageFor(err));
       }
@@ -185,15 +206,24 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (loaded.current && (await loaded.current)) return;
+    if (submitting.current || busy) return;
     if (!valid) return onError('จำนวนเงินไม่ถูกรูปแบบ');
     if (remaining < 0) return onError('รับเงินเกินยอดค้าง');
-    const a: Attempt = { payments: rows.map((r, i) => ({ method: r.method, amount: parsed[i]!, clientId: crypto.randomUUID() })), createdAt: Date.now(), byName: byName ?? null };
-    setAttempt(a);
-    setVoidedNote(null);
-    // จำไว้ในเครื่องก่อนส่ง · ถ้าแอปปิด/รีเฟรชกลางทาง เปิดใหม่ยังรู้ว่ามีรายการค้าง
-    await remember(a);
-    await send(a);
+    submitting.current = true;
+    try {
+      const a: Attempt = { payments: rows.map((r, i) => ({ method: r.method, amount: parsed[i]!, clientId: crypto.randomUUID() })), createdAt: Date.now(), byName: byName ?? null };
+      // จำไว้ในเครื่องก่อนส่ง (แบบทันที) · ถ้าแอปปิด/รีเฟรชกลางทาง เปิดใหม่ยังรู้ว่ามีรายการค้าง · จำไม่ได้ = ไม่ส่ง
+      try {
+        remember(a);
+      } catch {
+        return onError(UNRESOLVED_STORAGE_BLOCKED);
+      }
+      setAttempt(a);
+      setVoidedNote(null);
+      await send(a);
+    } finally {
+      submitting.current = false;
+    }
   }
 
   /** โหลดบิลล่าสุด ดูว่ามีรายการ clientId ของรอบนี้หรือยัง (มีแล้ว = สำเร็จตั้งแต่ครั้งแรก) */
@@ -205,7 +235,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     try {
       const { data } = await api.get<Bill>(`/v1/bills/${bill.id}`);
       if (hasAll(data, attempt)) {
-        await forget();
+        forget();
         setPhase('entry');
         onDone(data, wasSent ? 'synced' : 'already');
       } else {
@@ -226,10 +256,14 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     try {
       const { data } = await api.post<{ status: 'voided' | 'applied'; bill: Bill }>(`${path}/void`, { clientIds: attempt.payments.map((p) => p.clientId) });
       const detail = detailOf(attempt);
-      await forget();
+      forget();
       setPhase('entry');
       if (data.status === 'applied') onDone(data.bill, 'already');
-      else setVoidedNote(`ไม่รับรายการ ${detail} แล้ว · ยอดค้าง ${baht(data.bill.balance)} เท่าเดิม · รับเงินใหม่ได้ด้านล่าง`);
+      else {
+        // ยอดล่าสุดจากระบบ (อีกเครื่องอาจรับไปบางส่วนแล้ว) · Codex รอบ 2 ข้อ 8
+        onDone(data.bill, 'refresh');
+        setVoidedNote(`ไม่รับรายการ ${detail} แล้ว · ยอดค้าง ${baht(data.bill.balance)} · รับเงินใหม่ได้ด้านล่าง`);
+      }
     } catch (err) {
       setCheckError(`ยกเลิกรายการไม่ได้: ${messageFor(err)} · ลองอีกครั้งเมื่อเน็ตดีขึ้น`);
     } finally {
@@ -243,7 +277,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     setBusy(true);
     try {
       await removeQueued(failed.id);
-      await forget();
+      forget();
       setFailed(null);
       setPhase('entry');
       const { data } = await api.get<Bill>(`/v1/bills/${bill.id}`).catch(() => ({ data: bill }));

@@ -2,10 +2,11 @@
 // - จำคำขอไว้แม้ออกจากหน้า/รีเฟรช · ตรวจผลด้วยรหัสคำขอ ไม่ใช่ดูว่าวันคืนเปลี่ยน
 // - อีกเครื่องต่อไปแล้ว → บอกตรง ๆ ให้เลือก "ไม่ต่อเพิ่ม" (ปิดรหัส) หรือส่งคำขอนี้
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Rental } from '../src/lib/api';
-import type { Unresolved } from '../src/lib/offline';
+import { UnresolvedStorageError, type Unresolved } from '../src/lib/offline';
 
 const post = vi.fn();
 const get = vi.fn();
@@ -34,11 +35,17 @@ const statusPath = `/v1/rentals/${rental.id}/extensions/${rid}`;
 const extended = { ...rental, dueAt: '2026-11-26T02:15:00.000Z' } as Rental;
 const byOther = { days: 1, dueBefore: rental.dueAt, dueAfter: extended.dueAt, by: 'แอม', createdAt: '2026-11-23T07:06:00.000Z' };
 
+let mem: Unresolved | null = null;
 beforeEach(() => {
   for (const f of [post, get, stored, save, clear]) f.mockReset();
-  stored.mockResolvedValue(null);
-  save.mockResolvedValue(undefined);
-  clear.mockResolvedValue(undefined);
+  mem = null;
+  stored.mockImplementation(() => mem);
+  save.mockImplementation((r: Unresolved) => {
+    mem = r;
+  });
+  clear.mockImplementation(() => {
+    mem = null;
+  });
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
 });
 afterEach(() => {
@@ -60,7 +67,7 @@ describe('Codex ข้อ 1 · จำคำขอข้ามการออก�
   });
 
   it('เปิดสัญญาใหม่ที่มีคำขอไม่รู้ผล → ซ่อนปุ่มต่อเวลา · บอกคำขอ + ตรวจผล', async () => {
-    stored.mockResolvedValue(rec);
+    mem = rec;
     render(<ExtendCard rental={rental} maxDays={null} onDone={vi.fn()} onError={vi.fn()} />);
     expect(await screen.findByText('ยังไม่รู้ผลการต่อเวลา')).toBeTruthy();
     expect(screen.getByText(/\+1 วัน/)).toBeTruthy();
@@ -74,7 +81,7 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
   it('ระบบยืนยันรหัสนี้ (applied) → ต่อแล้ว · ลืมคำขอ · ไม่ส่งซ้ำ', async () => {
     const u = userEvent.setup();
     const onDone = vi.fn();
-    stored.mockResolvedValue(rec);
+    mem = rec;
     render(<ExtendCard rental={rental} maxDays={null} onDone={onDone} onError={vi.fn()} />);
     get.mockResolvedValueOnce({ data: { status: 'applied', extension: { ...byOther, by: 'นิด' }, recent: [], rental: extended } });
     await u.click(await screen.findByRole('button', { name: 'ตรวจผล' }));
@@ -88,7 +95,7 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
     const u = userEvent.setup();
     const onDone = vi.fn();
     const onRental = vi.fn();
-    stored.mockResolvedValue(rec);
+    mem = rec;
     render(<ExtendCard rental={rental} maxDays={null} onDone={onDone} onRental={onRental} onError={vi.fn()} />);
     get.mockResolvedValueOnce({ data: { status: 'unknown', extension: null, recent: [byOther], rental: extended } });
     await u.click(await screen.findByRole('button', { name: 'ตรวจผล' }));
@@ -110,7 +117,7 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
   it('อีกเครื่องต่อแล้ว → ส่งคำขอนี้ = ส่งรหัสเดิม', async () => {
     const u = userEvent.setup();
     const onDone = vi.fn();
-    stored.mockResolvedValue(rec);
+    mem = rec;
     render(<ExtendCard rental={rental} maxDays={null} onDone={onDone} onRental={vi.fn()} onError={vi.fn()} />);
     get.mockResolvedValueOnce({ data: { status: 'unknown', extension: null, recent: [byOther], rental: extended } });
     await u.click(await screen.findByRole('button', { name: 'ตรวจผล' }));
@@ -124,7 +131,7 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
   it('ยังไม่มีรหัสนี้ วันคืนไม่เปลี่ยน → ส่งอีกครั้ง (รหัสเดิม) / ไม่ต่อแล้ว · ปิดรหัสไม่ทัน (applied) = ต่อแล้ว', async () => {
     const u = userEvent.setup();
     const onDone = vi.fn();
-    stored.mockResolvedValue(rec);
+    mem = rec;
     render(<ExtendCard rental={rental} maxDays={null} onDone={onDone} onError={vi.fn()} />);
     get.mockResolvedValueOnce({ data: { status: 'unknown', extension: null, recent: [], rental } });
     await u.click(await screen.findByRole('button', { name: 'ตรวจผล' }));
@@ -138,7 +145,7 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
 
   it('ระบบบอกว่ารหัสนี้ถูกปิดแล้ว (voided) → ลืมคำขอ · ปุ่มต่อเวลากลับมา', async () => {
     const u = userEvent.setup();
-    stored.mockResolvedValue(rec);
+    mem = rec;
     render(<ExtendCard rental={rental} maxDays={null} onDone={vi.fn()} onError={vi.fn()} />);
     get.mockResolvedValueOnce({ data: { status: 'voided', extension: null, recent: [], rental } });
     await u.click(await screen.findByRole('button', { name: 'ตรวจผล' }));
@@ -149,5 +156,47 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
     await u.click(screen.getByRole('button', { name: /ยืนยันต่อ/ }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect((post.mock.calls[0]![1] as { requestId: string }).requestId).not.toBe(rid);
+  });
+});
+
+describe('Codex รอบ 2', () => {
+  it('ข้อ 5: หน้าสัญญาอัปเดตวันคืนจากผลตรวจ (เครื่องอื่นต่อแล้ว) → ยังอยู่ที่ "อีกเครื่องต่อแล้ว" + ปุ่มไม่ต่อเพิ่ม', async () => {
+    const u = userEvent.setup();
+    mem = rec;
+    function Page() {
+      const [r, setR] = useState<Rental>(rental);
+      return <ExtendCard rental={r} maxDays={null} onDone={vi.fn()} onRental={setR} onError={vi.fn()} />;
+    }
+    render(<Page />);
+    get.mockResolvedValueOnce({ data: { status: 'unknown', extension: null, recent: [byOther], rental: extended } });
+    await u.click(await screen.findByRole('button', { name: 'ตรวจผล' }));
+    expect(await screen.findByText('มีการต่อเวลาจากเครื่องอื่นแล้ว')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText('มีการต่อเวลาจากเครื่องอื่นแล้ว')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'ไม่ต่อเพิ่ม (ยกเลิกคำขอนี้)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /ส่งคำขอนี้ · ต่ออีก 1 วัน → คืน .*27 พ\.ย\./ })).toBeTruthy();
+  });
+
+  it('ข้อ 1: กดต่อเวลาสองครั้งเร็ว ๆ → ส่งครั้งเดียว', async () => {
+    const u = userEvent.setup();
+    post.mockImplementation(() => new Promise(() => undefined));
+    render(<ExtendCard rental={rental} maxDays={null} onDone={vi.fn()} onError={vi.fn()} />);
+    const btn = await screen.findByRole('button', { name: /ยืนยันต่อ/ });
+    await u.dblClick(btn);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('ข้อ 2: เก็บคำขอในเครื่องไม่ได้ → ไม่ส่งต่อเวลา · บอกเหตุผล', async () => {
+    const u = userEvent.setup();
+    const onError = vi.fn();
+    save.mockImplementation(() => {
+      throw new UnresolvedStorageError('storage');
+    });
+    render(<ExtendCard rental={rental} maxDays={null} onDone={vi.fn()} onError={onError} />);
+    await u.click(await screen.findByRole('button', { name: /ยืนยันต่อ/ }));
+    await waitFor(() => expect(onError).toHaveBeenCalled());
+    expect(String(onError.mock.calls[0]![0])).toMatch(/บันทึกรายการค้างในเครื่องนี้ไม่ได้/);
+    expect(post).not.toHaveBeenCalled();
   });
 });

@@ -10,6 +10,7 @@ const post = vi.fn();
 const get = vi.fn();
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: vi.fn() } }));
 
+const { setOutboxOwner } = await import('../src/lib/offline');
 const { ExtendCard } = await import('../src/app/(app)/rentals/[id]/extend-card');
 
 const rental = {
@@ -22,6 +23,9 @@ const reqId = (call: number) => (post.mock.calls[call]![1] as { requestId: strin
 const extendBtn = () => screen.getByRole('button', { name: /ยืนยันต่อ/ }) as HTMLButtonElement;
 
 beforeEach(() => {
+  // มีคนเข้าระบบอยู่ (เหมือนในแอปจริง) · รายการค้างในเครื่องผูกกับคนนี้
+  window.localStorage.clear();
+  setOutboxOwner('u1', 'o1');
   post.mockReset();
   get.mockReset();
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);

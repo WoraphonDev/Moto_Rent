@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Stepper } from '@/components/ui';
 import { api, ApiError, isUncertainOutcome, type Rental } from '@/lib/api';
 import { baht, dateTimeText, timeText } from '@/lib/format';
-import { messageFor } from '@/lib/messages';
+import { messageFor, UNRESOLVED_STORAGE_BLOCKED } from '@/lib/messages';
 import { clearUnresolved, getUnresolved, saveUnresolved } from '@/lib/offline';
 import styles from './rental.module.css';
 
@@ -71,15 +71,20 @@ export function ExtendCard({
   onRental?: (r: Rental) => void;
   onError: (t: string) => void;
 }) {
+  // อ่านคำขอค้างจากเครื่องทันทีตั้งแต่ render แรก · ผูกกับสัญญา ไม่ใช่วันคืน (Codex รอบ 2 ข้อ 5)
+  const [initial] = useState(() => getUnresolved('extension', rental.id));
   const [days, setDays] = useState(1);
   const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState<Attempt | null>(null);
-  const [phase, setPhase] = useState<Phase>('entry');
+  const [attempt, setAttempt] = useState<Attempt | null>(() =>
+    initial?.ids[0] ? { requestId: initial.ids[0], days: initial.days ?? 1, dueBefore: initial.dueBefore ?? rental.dueAt, createdAt: initial.createdAt, byName: initial.byName } : null,
+  );
+  const [phase, setPhase] = useState<Phase>(() => (initial?.ids[0] ? 'remembered' : 'entry'));
   const [checked, setChecked] = useState<string | null>(null);
   const [other, setOther] = useState<ExtensionInfo | null>(null);
   const [voidedNote, setVoidedNote] = useState<string | null>(null);
   const online = useOnline();
-  const loaded = useRef<Promise<boolean> | null>(null);
+  /** กันกดซ้ำ: ตั้งทันทีก่อน await ใด ๆ (Codex รอบ 2 ข้อ 1) */
+  const submitting = useRef(false);
   const used = Math.round((new Date(rental.dueAt).getTime() - new Date(rental.startAt).getTime()) / 86_400_000);
   const max = Math.max(0, (maxDays ?? 60) - used);
   const showDays = attempt?.days ?? days;
@@ -87,22 +92,8 @@ export function ExtendCard({
   const newDue = new Date(new Date(phase === 'other' ? rental.dueAt : (attempt?.dueBefore ?? rental.dueAt)).getTime() + showDays * 86_400_000).toISOString();
   const perDay = rental.items.reduce((s, i) => s + i.pricePerDay * i.quantity, 0);
 
-  // คำขอต่อเวลาที่ยังไม่รู้ผลในเครื่อง (ออกจากหน้า/รีเฟรชระหว่างไม่รู้ผล) → แสดงแทนปุ่มต่อเวลา
-  const load = useCallback(async () => {
-    const rec = await getUnresolved('extension', rental.id);
-    if (!rec || !rec.ids[0]) return false;
-    setAttempt({ requestId: rec.ids[0], days: rec.days ?? 1, dueBefore: rec.dueBefore ?? rental.dueAt, createdAt: rec.createdAt, byName: rec.byName });
-    setPhase('remembered');
-    return true;
-  }, [rental.id, rental.dueAt]);
-  useEffect(() => {
-    loaded.current = load();
-  }, [load]);
-
   async function forget() {
-    await clearUnresolved('extension', rental.id);
-    // คำขอค้างจบแล้ว · ไม่ต้องรอผลโหลดครั้งแรกอีก (ต่อเวลาใหม่ได้)
-    loaded.current = null;
+    clearUnresolved('extension', rental.id);
     setAttempt(null);
     setOther(null);
     setChecked(null);
@@ -122,29 +113,40 @@ export function ExtendCard({
   }
 
   async function submit() {
-    if (!attempt && loaded.current && (await loaded.current)) return;
-    const a = attempt ?? { requestId: crypto.randomUUID(), days, dueBefore: rental.dueAt, createdAt: Date.now(), byName: byName ?? null };
-    setAttempt(a);
-    setBusy(true);
-    setChecked(null);
-    setVoidedNote(null);
-    // จำไว้ในเครื่องก่อนส่ง · ถ้าแอปปิด/รีเฟรชกลางทาง เปิดใหม่ยังรู้ว่ามีคำขอค้าง
-    if (!attempt) await saveUnresolved({ kind: 'extension', targetId: rental.id, ids: [a.requestId], days: a.days, dueBefore: a.dueBefore, createdAt: a.createdAt, byName: a.byName ?? null });
+    if (submitting.current || busy) return;
+    submitting.current = true;
     try {
-      const { data } = await api.post<Rental>(`/v1/rentals/${rental.id}/extend`, { days: a.days, requestId: a.requestId });
-      await finish(data, a.days);
-    } catch (e) {
-      if (isUncertainOutcome(e)) {
-        // ไม่รู้ผล (เน็ตขาดกลางทาง/คำตอบไม่ครบ/server ล้ม) = เก็บรหัสเดิมไว้ · ต้องตรวจผลก่อนส่งอีก
-        if (phase === 'entry') setPhase('unsure');
-        else setChecked(`ส่งไม่ได้: ${messageFor(e)} · ยังไม่รู้ผล กด “ตรวจผล” หรือส่งอีกครั้งได้ (รหัสเดิม)`);
-      } else {
-        // ถูกปฏิเสธแน่นอน (รวมถึงรหัสถูกปิดแล้ว) = ไม่ต่อ · เริ่มรอบใหม่ได้
-        await forget();
-        onError(messageFor(e));
+      const a = attempt ?? { requestId: crypto.randomUUID(), days, dueBefore: rental.dueAt, createdAt: Date.now(), byName: byName ?? null };
+      // จำไว้ในเครื่องก่อนส่ง (แบบทันที) · ถ้าแอปปิด/รีเฟรชกลางทาง เปิดใหม่ยังรู้ว่ามีคำขอค้าง · จำไม่ได้ = ไม่ส่ง
+      if (!attempt) {
+        try {
+          saveUnresolved({ kind: 'extension', targetId: rental.id, ids: [a.requestId], days: a.days, dueBefore: a.dueBefore, createdAt: a.createdAt, byName: a.byName ?? null });
+        } catch {
+          return onError(UNRESOLVED_STORAGE_BLOCKED);
+        }
+      }
+      setAttempt(a);
+      setBusy(true);
+      setChecked(null);
+      setVoidedNote(null);
+      try {
+        const { data } = await api.post<Rental>(`/v1/rentals/${rental.id}/extend`, { days: a.days, requestId: a.requestId });
+        await finish(data, a.days);
+      } catch (e) {
+        if (isUncertainOutcome(e)) {
+          // ไม่รู้ผล (เน็ตขาดกลางทาง/คำตอบไม่ครบ/server ล้ม) = เก็บรหัสเดิมไว้ · ต้องตรวจผลก่อนส่งอีก
+          if (phase === 'entry') setPhase('unsure');
+          else setChecked(`ส่งไม่ได้: ${messageFor(e)} · ยังไม่รู้ผล กด “ตรวจผล” หรือส่งอีกครั้งได้ (รหัสเดิม)`);
+        } else {
+          // ถูกปฏิเสธแน่นอน (รวมถึงรหัสถูกปิดแล้ว) = ไม่ต่อ · เริ่มรอบใหม่ได้
+          await forget();
+          onError(messageFor(e));
+        }
+      } finally {
+        setBusy(false);
       }
     } finally {
-      setBusy(false);
+      submitting.current = false;
     }
   }
 

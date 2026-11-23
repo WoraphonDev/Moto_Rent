@@ -9,7 +9,6 @@
 
 const DB_NAME = 'rental-outbox';
 const STORE = 'requests';
-const UNRESOLVED = 'unresolved';
 export const OUTBOX_EVENT = 'outbox-change';
 
 export interface QueuedRequest {
@@ -67,24 +66,19 @@ export function withPaymentClientIds(path: string, body: unknown): unknown {
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    // v2 เพิ่มที่เก็บ "ยังไม่รู้ผล" (B1 หลัง Codex review) · ของเดิมในกล่องรอส่งอยู่ครบ
-    const req = indexedDB.open(DB_NAME, 2);
-    req.onupgradeneeded = () => {
-      const names = req.result.objectStoreNames;
-      if (!names.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' });
-      if (!names.contains(UNRESOLVED)) req.result.createObjectStore(UNRESOLVED, { keyPath: 'key' });
-    };
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
 
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>, store: string = STORE): Promise<T> {
+async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await open();
   try {
     return await new Promise<T>((resolve, reject) => {
-      const t = db.transaction(store, mode);
-      const r = fn(t.objectStore(store));
+      const t = db.transaction(STORE, mode);
+      const r = fn(t.objectStore(STORE));
       t.oncomplete = () => resolve(r.result);
       t.onerror = () => reject(t.error);
       t.onabort = () => reject(t.error);
@@ -198,8 +192,9 @@ export async function flush(send: Sender, returnedBy?: ReturnedByLookup): Promis
 
 /**
  * คำขอที่ส่งไปแล้วแต่ยังไม่รู้ผล (B1 หลัง Codex review · mock V1B1PayFix / V1B1ExtendFix)
- * จำไว้ในเครื่องแม้ออกจากหน้า รีเฟรช ปิดแอป · ระหว่างนี้ฟอร์มของบิล/สัญญานั้นปิด
- * จบได้ 2 ทาง: ระบบยืนยันรหัส (applied) หรือปิดรหัส (voided) · ผูกกับคนที่กด + ร้าน เหมือนกล่องรอส่ง
+ * เก็บแบบทันทีใน localStorage ก่อนส่ง (รอดการรีเฟรช/ปิดแอป) · ระหว่างนี้ฟอร์มของบิล/สัญญานั้นปิด
+ * จบได้ 2 ทาง: ระบบยืนยันรหัส (applied) หรือปิดรหัส (voided)
+ * กุญแจผูกกับร้าน + คน (Codex รอบ 2 ข้อ 3): คนละคนในเครื่องเดียวกันไม่ทับ/ไม่ลบของกัน
  */
 export interface Unresolved {
   kind: 'payment' | 'extension';
@@ -215,35 +210,41 @@ export interface Unresolved {
   queued?: boolean;
   createdAt: number;
   byName?: string | null;
-  userId?: string | null;
-  orgId?: string | null;
 }
 
-const unresolvedKey = (kind: Unresolved['kind'], targetId: string) => `${kind}:${targetId}`;
+/** เก็บรายการค้างในเครื่องไม่ได้ (ไม่รู้ว่าใครเข้าระบบ / localStorage ถูกปิดหรือเต็ม) · ผู้เรียกต้องไม่ส่งคำขอ */
+export class UnresolvedStorageError extends Error {}
 
-export async function saveUnresolved(rec: Omit<Unresolved, 'userId' | 'orgId'>): Promise<void> {
-  if (!owner) return;
+const unresolvedKey = (o: { userId: string; orgId: string }, kind: Unresolved['kind'], targetId: string) =>
+  `rental.unresolved.${o.orgId}.${o.userId}.${kind}.${targetId.toLowerCase()}`;
+
+export function saveUnresolved(rec: Unresolved): void {
+  const o = owner;
+  if (!o) throw new UnresolvedStorageError('no_owner');
   try {
-    await tx('readwrite', (s) => s.put({ ...rec, key: unresolvedKey(rec.kind, rec.targetId), userId: owner!.userId, orgId: owner!.orgId }), UNRESOLVED);
+    window.localStorage.setItem(unresolvedKey(o, rec.kind, rec.targetId), JSON.stringify(rec));
   } catch {
-    /* ไม่มี IndexedDB: จำได้แค่ในหน้านี้ */
+    throw new UnresolvedStorageError('storage');
   }
 }
 
-export async function getUnresolved(kind: Unresolved['kind'], targetId: string): Promise<Unresolved | null> {
+export function getUnresolved(kind: Unresolved['kind'], targetId: string): Unresolved | null {
+  const o = owner;
+  if (!o) return null;
   try {
-    const rec = await tx<Unresolved | undefined>('readonly', (s) => s.get(unresolvedKey(kind, targetId)) as IDBRequest<Unresolved | undefined>, UNRESOLVED);
-    if (!rec || !owner || rec.userId !== owner.userId || rec.orgId !== owner.orgId) return null;
-    return rec;
+    const raw = window.localStorage.getItem(unresolvedKey(o, kind, targetId));
+    return raw ? (JSON.parse(raw) as Unresolved) : null;
   } catch {
     return null;
   }
 }
 
-export async function clearUnresolved(kind: Unresolved['kind'], targetId: string): Promise<void> {
+export function clearUnresolved(kind: Unresolved['kind'], targetId: string): void {
+  const o = owner;
+  if (!o) return;
   try {
-    await tx('readwrite', (s) => s.delete(unresolvedKey(kind, targetId)), UNRESOLVED);
+    window.localStorage.removeItem(unresolvedKey(o, kind, targetId));
   } catch {
-    /* ไม่มี IndexedDB */
+    /* ลบไม่ได้: ครั้งหน้าจะขึ้นให้ตรวจผลอีกครั้ง (ปลอดภัย ไม่ซ้ำ) */
   }
 }
