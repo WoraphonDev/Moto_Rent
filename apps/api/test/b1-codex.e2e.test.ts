@@ -126,9 +126,25 @@ describe('รับเงิน: ปิดรหัสรายการที�
     const mixedPay = await staff.post(`/v1/bills/${r.billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 10_000, clientId: a }, { method: 'cash', amount: 10_000, clientId: b }] });
     expect(mixedPay.status).toBe(409);
     expect(mixedPay.body.error).toBe('request_ids_mixed');
+    // Codex รอบ 3 ข้อ 4: ปิดรหัสชุดปน = ปิดตัวที่ยังไม่ถึง (partial) ให้เครื่องจบได้ · ตัวที่เหลือมาทีหลังไม่บันทึก
     const mixedVoid = await voidPay(staff, r.billId, [a, b]);
-    expect(mixedVoid.status).toBe(409);
-    expect(mixedVoid.body.error).toBe('request_ids_mixed');
+    expect(mixedVoid.status).toBe(200);
+    expect(mixedVoid.body.status).toBe('partial');
+    expect(await count(sql`select count(*)::int as n from request_voids where request_id = ${b}`)).toBe(1);
+    expect(await count(sql`select count(*)::int as n from request_voids where request_id = ${a}`)).toBe(0);
+    const lateB = await pay(staff, r.billId, b);
+    expect(lateB.status).toBe(409);
+    expect(lateB.body.error).toBe('request_voided');
+    expect((await staff.get(`/v1/bills/${r.billId}`)).body.payments).toHaveLength(1);
+  });
+
+  it('Codex รอบ 3 ข้อ 5: ชุดที่บางรายการมี clientId บางรายการไม่มี → 400 client_id_partial · ไม่บันทึก', async () => {
+    const r = await newRental();
+    const a = randomUUID();
+    expect((await pay(staff, r.billId, a)).status).toBe(200);
+    const res = await staff.post(`/v1/bills/${r.billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 10_000, clientId: a }, { method: 'cash', amount: 5_000 }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('client_id_partial');
     expect((await staff.get(`/v1/bills/${r.billId}`)).body.payments).toHaveLength(1);
   });
 

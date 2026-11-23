@@ -112,6 +112,8 @@ export class BillsController {
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         const clientIds = input.payments.map((p) => p.clientId).filter((x): x is string => !!x);
+        // มีรหัสบางรายการ ไม่มีบางรายการ = ตรวจผลทั้งชุดไม่ได้ (Codex รอบ 3 ข้อ 5)
+        if (clientIds.length && clientIds.length !== input.payments.length) throw new AppError(HttpStatus.BAD_REQUEST, 'client_id_partial');
         // ล็อกรหัสรายการก่อนบิล (ลำดับเดียวกับการปิดรหัส) · กันรับเงินกับปิดรหัสรหัสเดียวกันพร้อมกัน แม้คนละบิล
         await lockRequestIds(tx, a.orgId, 'payment', clientIds);
         // ล็อกแถวบิลก่อน แล้วค่อยอ่านยอด (คำสั่งแยก) · ถ้าอ่านยอดในคำสั่งเดียวกับ FOR UPDATE
@@ -162,16 +164,21 @@ export class BillsController {
         if (!bill) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         const state = await this.paymentIdsState(tx, id, clientIds);
         if (state === 'elsewhere') throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
-        // ชุดปน ห้ามตอบ applied ทั้งชุด (ตัวที่ยังไม่ถึงจะไม่ถูกปิด) · Codex รอบ 2 ข้อ 4
-        if (state === 'mixed') throw new AppError(HttpStatus.CONFLICT, 'request_ids_mixed');
         if (state === 'applied') return { status: 'applied' as const, bill: await this.detailIn(tx, id) };
+        // ชุดปน: ปิดเฉพาะตัวที่ยังไม่ถึง · ตอบ partial (ไม่ใช่ applied ทั้งชุด) ให้เครื่องจบได้ · Codex รอบ 2 ข้อ 4 + รอบ 3 ข้อ 4
+        const applied = new Set(
+          state === 'mixed'
+            ? (await tx.select({ clientId: payments.clientId }).from(payments).where(and(eq(payments.billId, id), inArray(payments.clientId, clientIds)))).map((p) => (p.clientId ?? '').toLowerCase())
+            : [],
+        );
+        const toVoid = clientIds.filter((x) => !applied.has(x.toLowerCase()));
         const added = await tx
           .insert(requestVoids)
-          .values(clientIds.map((requestId) => ({ orgId: a.orgId, kind: 'payment', requestId, targetId: id, createdBy: a.userId })))
+          .values(toVoid.map((requestId) => ({ orgId: a.orgId, kind: 'payment', requestId, targetId: id, createdBy: a.userId })))
           .onConflictDoNothing()
           .returning({ id: requestVoids.id });
-        if (added.length) await audit(tx, a, { action: 'bill.payment_request_voided', entityType: 'bill', entityId: id, after: { clientIds } });
-        return { status: 'voided' as const, bill: await this.detailIn(tx, id) };
+        if (added.length) await audit(tx, a, { action: 'bill.payment_request_voided', entityType: 'bill', entityId: id, after: { clientIds: toVoid, ...(applied.size ? { alreadyApplied: [...applied] } : {}) } });
+        return { status: state === 'mixed' ? ('partial' as const) : ('voided' as const), bill: await this.detailIn(tx, id) };
       }),
     );
   }
