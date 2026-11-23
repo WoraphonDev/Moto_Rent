@@ -167,3 +167,33 @@ describe('FIX-DAY-12a นับรถ: สัญญาที่ยังไม�
     expect(result(released.id)).toBe('out');
   });
 });
+
+describe('B1 AC · สองเครื่องพร้อมกัน', () => {
+  it('สองเครื่องกดปล่อยรถสัญญาเดียวกันพร้อมกัน → ทั้งคู่ได้ผลเดียวกัน · ค่าบริการนับครั้งเดียว · audit ครั้งเดียว', async () => {
+    const r = await newRental((await newAsset()).id);
+    const { uploadReleasePhotos } = await import('./helpers.js');
+    await uploadReleasePhotos(staff, r.id);
+    const at = new Date().toISOString();
+    const [x, y] = await Promise.all([
+      staff.post(`/v1/rentals/${r.id}/release`).set(json).send({ releasedAt: at }),
+      owner.post(`/v1/rentals/${r.id}/release`).set(json).send({ releasedAt: at }),
+    ]);
+    expect([x.status, y.status]).toEqual([200, 200]);
+    expect(x.body.releasedAt).toBe(y.body.releasedAt);
+    expect(await count(sql`select count(*)::int as n from usage_events where rental_id = ${r.id}`)).toBe(1);
+    expect(await count(sql`select count(*)::int as n from audit_log where action = 'rental.released' and entity_id = ${r.id}`)).toBe(1);
+  });
+
+  it('สองเครื่องปล่อยเช่ารถคันเดียวกันพร้อมกัน (คนละสัญญา) → ได้สัญญาเดียว อีกเครื่อง asset_unavailable', async () => {
+    const a = await newAsset();
+    const c = await staff.post('/v1/customers').set(json).send({ fullName: 'Race One' });
+    const d = await owner.post('/v1/customers').set(json).send({ fullName: 'Race Two' });
+    const [x, y] = await Promise.all([
+      staff.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: c.body.id, days: 1, items: [{ assetId: a.id }] }),
+      owner.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: d.body.id, days: 1, items: [{ assetId: a.id }] }),
+    ]);
+    const st = [x.status, y.status].sort();
+    expect(st).toEqual([201, 409]);
+    expect([x, y].find((v) => v.status === 409)!.body.error).toBe('asset_unavailable');
+  });
+});
