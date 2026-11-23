@@ -99,7 +99,9 @@ export class FleetCountsController {
         const p = await this.progress(tx, c);
         const missing = p.assets.filter((x) => x.result === 'missing').map((x) => ({ assetId: x.id, code: x.code }));
         const seenButRented = p.assets.filter((x) => x.result === 'seen_but_rented').map((x) => ({ assetId: x.id, code: x.code, rentalId: x.rentalId }));
-        const result = { counts: p.counts, missing, seenButRented };
+        // เก็บผลรายคัน ณ ตอนจบรอบ · ดูย้อนหลังแล้วไม่เปลี่ยนตามสถานะรถภายหลัง (Codex B2/B3 ข้อ 5) · ไม่เก็บชื่อลูกค้าซ้ำในผล
+        const snapshot = p.assets.map((x) => ({ id: x.id, code: x.code, status: x.status, scannedAt: x.scannedAt, rentalId: x.rentalId, result: x.result }));
+        const result = { counts: p.counts, missing, seenButRented, assets: snapshot };
         const [row] = await tx
           .update(fleetCounts)
           .set({ completedAt: sql`now()`, completedBy: a.userId, missingCount: missing.length, result })
@@ -129,8 +131,35 @@ export class FleetCountsController {
     return { id: c.id, kind: c.kind, startedAt: c.startedAt, completedAt: c.completedAt, missingCount: c.missingCount };
   }
 
-  /** รถทุกคัน (ยกเว้นปลดระวาง) พร้อมผลนับ ณ ตอนนี้ */
+  /** รถทุกคัน (ยกเว้นปลดระวาง) พร้อมผลนับ · รอบที่จบแล้วใช้ผลที่บันทึกตอนจบ · รอบที่ยังนับอยู่คำนวณ ณ ตอนนี้ */
   private async progress(tx: Tx, c: typeof fleetCounts.$inferSelect) {
+    const saved = c.completedAt ? (c.result as SavedResult | null) : null;
+    if (saved?.counts) {
+      const [by] = await tx.select({ name: users.displayName }).from(users).where(eq(users.id, c.completedBy ?? c.startedBy));
+      // รอบเก่าก่อนมีผลรายคัน: มีแค่รายการที่หาย · บอกหน้าเว็บว่าเป็นผลไม่ครบ
+      const list = saved.assets ?? (saved.missing ?? []).map((m) => ({ id: m.assetId, code: m.code, status: 'available', scannedAt: null, rentalId: null, result: 'missing' as const }));
+      const rentalIds = [...new Set(list.map((x) => x.rentalId).filter((x): x is string => !!x))];
+      const names = rentalIds.length
+        ? (
+            await tx.execute<{ id: string; customer: string }>(sql`
+              select r.id, cu.full_name as customer from rentals r join customers cu on cu.id = r.customer_id
+              where r.id = any(${sql.raw(`array[${rentalIds.map((i) => `'${i}'::uuid`).join(',')}]`)})`)
+          ).rows
+        : [];
+      const nameOf = new Map(names.map((n) => [n.id, n.customer]));
+      return {
+        ...this.summary(c),
+        date: c.businessDate,
+        by: by?.name ?? '',
+        counts: saved.counts,
+        assets: list.map((x) => ({ ...x, customer: x.rentalId ? (nameOf.get(x.rentalId) ?? null) : null })),
+        snapshot: saved.assets ? ('full' as const) : ('missing_only' as const),
+      };
+    }
+    return this.live(tx, c);
+  }
+
+  private async live(tx: Tx, c: typeof fleetCounts.$inferSelect) {
     const rows = await tx.execute<{ id: string; code: string; status: string; scanned_at: Date | null; rental_id: string | null; customer: string | null }>(sql`
       select a.id, a.code, a.status, s.scanned_at, ri.rental_id, cu.full_name as customer
       from assets a
@@ -153,6 +182,12 @@ export class FleetCountsController {
     const counts = { total: list.length, seen: 0, out: 0, maintenance: 0, missing: 0, seen_but_rented: 0 };
     for (const x of list) counts[x.result]++;
     const [by] = await tx.select({ name: users.displayName }).from(users).where(eq(users.id, c.completedBy ?? c.startedBy));
-    return { ...this.summary(c), date: c.businessDate, by: by?.name ?? '', counts, assets: list };
+    return { ...this.summary(c), date: c.businessDate, by: by?.name ?? '', counts, assets: list, snapshot: 'live' as const };
   }
 }
+
+type SavedResult = {
+  counts?: Record<string, number>;
+  missing?: Array<{ assetId: string; code: string }>;
+  assets?: Array<{ id: string; code: string; status: string; scannedAt: string | null; rentalId: string | null; result: 'seen' | 'out' | 'maintenance' | 'missing' | 'seen_but_rented' }>;
+};

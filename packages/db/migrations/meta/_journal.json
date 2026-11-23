@@ -183,6 +183,13 @@
       "when": 1795416061612,
       "tag": "0025_device_request_cancelled",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795419846259,
+      "tag": "0026_device_approval_attempts",
+      "breakpoints": true
     }
   ]
 }

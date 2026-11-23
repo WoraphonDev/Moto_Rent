@@ -12,6 +12,7 @@ import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { addLine, baht, clientTime, emit, lockAssets, lockBill, openBillFor, settingsOf, settleIfZero } from './billing.js';
 import { ensureShift } from '../owner/cash.js';
+import { assertTypesActive, typeIdsOfItems } from './type-lock.js';
 
 const money = z.number().int().min(0).max(100_000_000);
 
@@ -107,6 +108,15 @@ export class RentalsController {
           tx,
           input.items.map((it) => ('assetId' in it ? it.assetId : null)),
           input.items.map((it) => ('variantId' in it ? it.variantId : null)),
+        );
+        // ของประเภทที่เก็บเข้ากรุ ปล่อยเช่าไม่ได้ (ฟอร์มที่เปิดค้างไว้ก่อนเก็บ · Codex B2/B3 ข้อ 4)
+        await assertTypesActive(
+          tx,
+          await typeIdsOfItems(
+            tx,
+            input.items.flatMap((it) => ('assetId' in it ? [it.assetId] : [])),
+            input.items.flatMap((it) => ('variantId' in it ? [it.variantId] : [])),
+          ),
         );
         const lines = await this.priceItems(tx, input.items, input.days, { start: startAt, end: due, bookingId: input.bookingId ?? null });
         // รถที่คำขอจองอื่นกันไว้ในช่วงที่ทับกัน ปล่อยไม่ได้ (คำขอของตัวเองปล่อยได้)

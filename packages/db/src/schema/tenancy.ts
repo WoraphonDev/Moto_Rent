@@ -168,6 +168,8 @@ export const devices = pgTable(
     userAgent: text(),
     status: text().notNull().default('pending'),
     approvalCode: text().notNull(),
+    /** รหัสอนุมัติที่เจ้าของใส่ผิดของคำขอนี้ · ครบเพดาน = cancelled · อยู่ตลอดอายุคำขอ (เดิมนับใน Valkey 1 ชั่วโมง) */
+    approvalAttempts: integer().notNull().default(0),
     requestedBy: uuid()
       .notNull()
       .references(() => users.id),

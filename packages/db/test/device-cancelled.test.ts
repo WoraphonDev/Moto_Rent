@@ -50,6 +50,14 @@ describe('devices.status cancelled', () => {
     expect(r.rowCount).toBe(0);
   });
 
+  it('พนักงานรีเซ็ตตัวนับการเดารหัสของตัวเองไม่ได้ (approval_attempts · Codex B2/B3 ข้อ 2)', async () => {
+    await withTenant(db, { userId: owner, orgId }, (tx) => tx.execute(sql`update devices set approval_attempts = 4 where id = ${deviceId}`));
+    const r = await withTenant(db, { userId: staff, orgId }, (tx) => tx.execute(sql`update devices set approval_attempts = 0 where id = ${deviceId}`));
+    expect(r.rowCount).toBe(0);
+    const [row] = (await withTenant(db, { userId: owner, orgId }, (tx) => tx.execute<{ n: number }>(sql`select approval_attempts as n from devices where id = ${deviceId}`))).rows;
+    expect(row!.n).toBe(4);
+  });
+
   it('สถานะนอกรายการไม่ได้ · เจ้าของตั้ง cancelled ได้', async () => {
     await rejects(withTenant(db, { userId: owner, orgId }, (tx) => tx.execute(sql`update devices set status = 'expired' where id = ${deviceId}`)), /devices_status_check/);
     const r = await withTenant(db, { userId: owner, orgId }, (tx) => tx.execute(sql`update devices set status = 'cancelled' where id = ${deviceId}`));

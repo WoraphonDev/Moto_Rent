@@ -60,7 +60,8 @@ export class OwnerController {
       for (const s of open) {
         const { expected, lines } = await shiftLedger(tx, s);
         const [u] = await q<{ name: string }>(sql`select display_name as name from users where id = ${s.userId}`);
-        openShifts.push({ id: s.id, userName: u?.name ?? '', openedAt: s.openedAt, expectedCash: expected, lines: lines.length });
+        // รายการเงินของกะมากับตัวเลขในคำตอบเดียวกัน · drawer รวมได้เท่าการ์ดเสมอ (Codex B2/B3 ข้อ 6)
+        openShifts.push({ id: s.id, userId: s.userId, userName: u?.name ?? '', openedAt: s.openedAt, openingFloat: s.openingFloat, expectedCash: expected, lineCount: lines.length, lines });
       }
 
       const mismatches = await q<{ id: string; user_name: string; closed_at: Date; expected_cash: string; counted_cash: string; note: string | null }>(sql`

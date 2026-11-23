@@ -7,6 +7,7 @@ import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
 import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
+import { assertTypesActive, lockTypeExclusive } from './type-lock.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { retireCover } from '../p1/media.controller.js';
@@ -135,6 +136,8 @@ export class AssetsController {
         const { archived, coverMediaId, ...rest } = input;
         // เก็บเข้ากรุ = ไม่แสดงตอนปล่อยเช่า · รถรายคันที่ยังใช้งานจะยังขึ้นในรายการรถ จึงต้องปลดระวางก่อน (FIX-SET-03b)
         if (archived && !before.archivedAt) {
+          // exclusive: รอการเพิ่มรถ/ปล่อยเช่าที่กำลังทำอยู่ของประเภทนี้ให้จบก่อน แล้วค่อยนับ
+          await lockTypeExclusive(tx, id);
           const [{ n }] = (await tx.select({ n: sql<number>`count(*)::int` }).from(assets).where(and(eq(assets.assetTypeId, id), sql`${assets.status} <> 'retired'`))) as [{ n: number }];
           if (n > 0) throw new AppError(HttpStatus.CONFLICT, 'type_has_units', { units: n });
         }
@@ -236,6 +239,8 @@ export class AssetsController {
         const [t] = await tx.select().from(assetTypes).where(eq(assetTypes.id, input.assetTypeId));
         if (!t) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         if (t.tracking !== 'unit') throw new AppError(HttpStatus.BAD_REQUEST, 'type_not_unit');
+        // ประเภทที่เก็บเข้ากรุแล้ว เพิ่มรถไม่ได้ (ล็อก shared กันจังหวะเดียวกับการเก็บเข้ากรุ)
+        await assertTypesActive(tx, [t.id]);
         const code = input.code ?? (await nextCode(tx, t.id, t.codePrefix ?? ''));
         const [row] = await tx
           .insert(assets)
@@ -258,6 +263,8 @@ export class AssetsController {
         await lockAssets(tx, [id]);
         const [before] = await tx.select().from(assets).where(eq(assets.id, id));
         if (!before) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        // เปิดรถที่ปลดระวางกลับมา ต้องเป็นประเภทที่ยังไม่เก็บเข้ากรุ
+        if (before.status === 'retired' && input.status && input.status !== 'retired') await assertTypesActive(tx, [before.assetTypeId]);
         if (input.status && input.status !== 'available' && input.status !== before.status) {
           const [inUse] = await tx
             .select({ id: rentalItems.id })
