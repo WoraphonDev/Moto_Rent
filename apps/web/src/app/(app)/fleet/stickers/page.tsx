@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { PageSkeleton } from '@/components/motion';
 import { useMe } from '@/components/shell';
-import { Notice, PageHeader, useLoad } from '@/components/ui';
+import { LoadFailed, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, type Asset, type AssetType } from '@/lib/api';
 import { qrLink } from '@/lib/api-assets';
 import styles from './stickers.module.css';
@@ -61,6 +61,19 @@ function StickersPage() {
   }, [list]);
 
   if (me.role !== 'owner' && me.role !== 'manager') return <Notice notice={{ kind: 'danger', text: 'เฉพาะเจ้าของร้านและผู้จัดการ' }} />;
+  // โหลดล้ม → บอก + ลองใหม่ (เดิม skeleton ค้างตลอด · FIX-SET-05)
+  if (assets.error || types.error) {
+    return (
+      <LoadFailed
+        what={assets.error ? 'รายการรถ' : 'ประเภทของให้เช่า'}
+        error={(assets.error ?? types.error)!}
+        onRetry={() => {
+          void assets.reload();
+          void types.reload();
+        }}
+      />
+    );
+  }
   if (!assets.data || !types.data || !picked) return <PageSkeleton />;
 
   const chosen = list.filter((a) => picked.has(a.id));

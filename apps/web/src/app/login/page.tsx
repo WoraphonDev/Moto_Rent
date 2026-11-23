@@ -163,10 +163,7 @@ export default function LoginPage() {
                     />
                   </label>
                   <label className="field">
-                    <span className="field-row">
-                      รหัสผ่าน
-                      <span className="muted" style={{ fontWeight: 400 }}>ลืมรหัส? ขอลิงก์ใหม่จากเจ้าของร้าน</span>
-                    </span>
+                    รหัสผ่าน
                     <span className={styles.pwWrap}>
                       <input
                         ref={passwordRef}
@@ -211,6 +208,12 @@ export default function LoginPage() {
               )}
             </>
           )}
+          {/* ทุกขั้นของการเข้าระบบ (ฟอร์ม · รออนุมัติ · รหัส 6 หลัก) มีทางไปหน้า "เข้าไม่ได้?" (FIX-AUTH-01) */}
+          <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>
+            <Link href="/login/help" style={{ fontWeight: 600 }}>
+              เข้าไม่ได้? ลืมรหัส / เปลี่ยนมือถือ
+            </Link>
+          </p>
         </div>
       </section>
     </main>

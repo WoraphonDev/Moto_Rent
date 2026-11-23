@@ -10,7 +10,7 @@ import { CoverUpload } from '@/components/cover-upload';
 import { Modal, PageSkeleton, Segmented } from '@/components/motion';
 import { QrScanner } from '@/components/qr-scanner';
 import { useMe } from '@/components/shell';
-import { ConfirmButton, Empty, Notice, PageHeader, useLoad } from '@/components/ui';
+import { ConfirmButton, Empty, LoadFailed, Notice, PageHeader, useLoad } from '@/components/ui';
 import { useScanResolver } from '@/components/use-scan';
 import { api, type Asset, type AssetState, type AssetType } from '@/lib/api';
 import { baht, dueText, overdueText } from '@/lib/format';
@@ -81,7 +81,21 @@ function FleetPage() {
     () => router.replace('/fleet', { scroll: false }),
   );
 
-  if (!assets.data || !types.data) return assets.error ? <Notice notice={{ kind: 'danger', text: assets.error }} /> : <PageSkeleton />;
+  // โหลดรายการรถหรือประเภทไม่ได้ → บอก + ลองใหม่ (เดิมประเภทล้มแล้ว skeleton ค้างตลอด · FIX-SET-04a)
+  if (!assets.data || !types.data) {
+    const err = assets.error ?? types.error;
+    if (!err) return <PageSkeleton />;
+    return (
+      <LoadFailed
+        what={assets.error ? 'รายการรถและของ' : 'ประเภทของให้เช่า'}
+        error={err}
+        onRetry={() => {
+          void assets.reload();
+          void types.reload();
+        }}
+      />
+    );
+  }
   const editing = list.find((a) => a.id === editId) ?? null;
 
   return (
@@ -223,6 +237,7 @@ function FleetPage() {
       <Modal open={!!editing} onClose={() => setEditId(null)} title={editing ? `แก้ไข ${editing.code}` : ''} width={760} labelledBy="edit-asset-title">
         {editing && (
           <EditAsset
+            limited={!canEdit}
             asset={editing}
             type={unitTypes.find((t) => t.id === editing.assetTypeId)}
             onSaved={async (text) => {
@@ -327,7 +342,11 @@ function AddAsset({ types, onDone }: { types: AssetType[]; onDone: (text: string
 }
 
 /** แก้ไขรถ: ข้อมูล · รูปเฉพาะคัน · สติกเกอร์ QR (mock 9.W4 / 10.W1) */
-function EditAsset({ asset, type, onSaved, onClose }: { asset: Asset; type?: AssetType; onSaved: (text: string) => Promise<void>; onClose: () => void }) {
+/**
+ * แก้ข้อมูลรถ · พนักงาน (limited) แก้ได้แค่เลขไมล์/หมายเหตุ ตามกฎฐานข้อมูล assets_staff_guard
+ * เดิมพนักงานเห็นฟอร์มเต็มแล้วไปโดน forbidden_field ตอนบันทึก (FIX-SET-04b)
+ */
+function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; type?: AssetType; limited?: boolean; onSaved: (text: string) => Promise<void>; onClose: () => void }) {
   const [model, setModel] = useState(asset.model ?? '');
   const [plate, setPlate] = useState(asset.plate ?? '');
   const [color, setColor] = useState(asset.color ?? '');
@@ -343,7 +362,11 @@ function EditAsset({ asset, type, onSaved, onClose }: { asset: Asset; type?: Ass
     try {
       const odo = odometer.trim() ? Number(odometer.replace(/[,\s]/g, '')) : undefined;
       if (odo !== undefined && (!Number.isInteger(odo) || odo < 0)) throw new Error('odometer');
-      await api.patch(`/v1/assets/${asset.id}`, { model: model.trim(), plate: plate.trim(), color: color.trim(), notes: notes.trim(), ...(odo !== undefined ? { odometer: odo } : {}) });
+      await api.patch(`/v1/assets/${asset.id}`, {
+        ...(limited ? {} : { model: model.trim(), plate: plate.trim(), color: color.trim() }),
+        notes: notes.trim(),
+        ...(odo !== undefined ? { odometer: odo } : {}),
+      });
       await onSaved(`บันทึก ${asset.code} แล้ว`);
       onClose();
     } catch (err) {
@@ -363,7 +386,12 @@ function EditAsset({ asset, type, onSaved, onClose }: { asset: Asset; type?: Ass
   }
 
   return (
-    <div className={`dialog-body ${styles.editGrid}`}>
+    <div className={`dialog-body ${limited ? '' : styles.editGrid}`}>
+      {limited ? (
+        <p className="muted" style={{ fontSize: 13 }}>
+          พนักงานแก้ได้เฉพาะเลขไมล์และหมายเหตุ · รุ่น สี ทะเบียน รูป และ QR ให้เจ้าของหรือผู้จัดการแก้
+        </p>
+      ) : (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <b>รูปคันนี้</b>
         <CoverUpload
@@ -391,8 +419,11 @@ function EditAsset({ asset, type, onSaved, onClose }: { asset: Asset; type?: Ass
           </div>
         </div>
       </div>
+      )}
       <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className={styles.formGrid}>
+          {!limited && (
+            <>
           <label className="field">
             รุ่น
             <input className="input" maxLength={60} value={model} onChange={(e) => setModel(e.target.value)} />
@@ -405,6 +436,8 @@ function EditAsset({ asset, type, onSaved, onClose }: { asset: Asset; type?: Ass
             ทะเบียน
             <input className="input" maxLength={20} value={plate} onChange={(e) => setPlate(e.target.value)} />
           </label>
+            </>
+          )}
           <label className="field">
             เลขไมล์
             <input className="input" inputMode="numeric" value={odometer} onChange={(e) => setOdometer(e.target.value)} />

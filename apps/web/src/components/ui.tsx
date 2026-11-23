@@ -90,3 +90,17 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
   }, [reload]);
   return { data, error, reload, setData };
 }
+
+/** โหลดข้อมูลไม่ได้ · บอกตรง ๆ + ลองใหม่ (แทน skeleton ที่ค้างตลอด) */
+export function LoadFailed({ what, error, onRetry }: { what: string; error: string; onRetry: () => void }) {
+  return (
+    <div className="alert alert-warn" role="alert" style={{ flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+      <span style={{ flex: 1, minWidth: 200 }}>
+        โหลด{what}ไม่สำเร็จ · {error}
+      </span>
+      <button type="button" className="btn btn-sm" onClick={onRetry}>
+        ลองใหม่
+      </button>
+    </div>
+  );
+}
