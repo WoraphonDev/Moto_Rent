@@ -9,6 +9,7 @@ import { Redis } from 'ioredis';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentStep, totpCode } from '../src/auth/totp.js';
+import { CONFIG, type Config } from '../src/config.js';
 import { DEV_MAIL_KEY, Mailer } from '../src/mail/mailer.js';
 import { NotifyService } from '../src/notify/notify.service.js';
 import { createOperator } from '../src/ops/operators.js';
@@ -222,5 +223,65 @@ describe('#9 / #13 เปลี่ยนอีเมล: ส่งลิงก�
     expect(await mailTo(mail, 'ถูกเปลี่ยน')).not.toBeNull();
     const audit = (await owner.get('/v1/audit?action=auth.email_changed')).body;
     expect(JSON.stringify(audit)).toContain('auth.email_changed');
+  });
+});
+
+describe('รอบสอง (Codex @cbb8fc1)', () => {
+  it('R2-1 รายการยกเลิกแบบเดิม (ไม่มีบิลต้นทาง) ถูกผูกย้อนหลัง → ยกเลิกสัญญาที่สองไม่ได้เครดิตซ้ำ', async () => {
+    const c = await customer('Legacy');
+    const mk = async () => (await owner.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: c, days: 1, items: [{ variantId: ids.gearM, quantity: 1 }] })).body;
+    const r1 = await mk();
+    const r2 = await mk();
+    await owner.post(`/v1/bills/${r1.billId}/lines`).set(json).send({ kind: 'discount', description: 'ส่วนลด', amount: 10_000, reason: 'ลูกค้าประจำ' });
+    await owner.post(`/v1/bills/${r1.billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 10_000, clientId: randomUUID() }] });
+    const a = await owner.post(`/v1/rentals/${r1.id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' });
+    // จำลองข้อมูลก่อน 0047: รายการยกเลิกไม่มีบิลต้นทาง
+    await ownerDb.execute(sql`update bill_lines set source_bill_id = null where bill_id = ${a.body.billId} and kind = 'cancel'`);
+    const [n] = (await ownerDb.execute<{ n: number }>(sql`select app.backfill_cancel_sources() as n`)).rows;
+    expect(Number(n!.n)).toBeGreaterThanOrEqual(1);
+    const [src] = (await ownerDb.execute<{ s: string }>(sql`select source_bill_id as s from bill_lines where bill_id = ${a.body.billId} and kind = 'cancel'`)).rows;
+    expect(src!.s).toBe(r1.billId);
+    const b = await owner.post(`/v1/rentals/${r2.id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' });
+    expect(b.status).toBe(200);
+    expect((await owner.get(`/v1/bills/${a.body.billId}`)).body.refundDue).toBe(10_000);
+  });
+
+  it('R2-3 ส่งลิงก์กู้บัญชี (ครบ 72 ชม.) ไม่ได้ → คำขอกลับเป็นรอ ลิงก์ที่ออกใช้ไม่ได้ · รอบถัดไปส่งใหม่', async () => {
+    const [u] = (await ownerDb.execute<{ id: string }>(sql`select id from users where username = ${`own.${s}`}`)).rows;
+    await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where user_id = ${u!.id} and status in ('open', 'waiting', 'ready')`);
+    const [r] = (await ownerDb.execute<{ id: string }>(sql`insert into recovery_requests (user_id, status, mode, wait_until) values (${u!.id}, 'waiting', 'reset_2fa', now() - interval '1 minute') returning id`)).rows;
+    const spy = vi.spyOn(app.get(Mailer), 'send').mockResolvedValue(false);
+    await app.get(NotifyService).runOnce();
+    spy.mockRestore();
+    const st1 = (await ownerDb.execute<{ status: string }>(sql`select status from recovery_requests where id = ${r!.id}`)).rows[0]!;
+    expect(st1.status).toBe('waiting');
+    const dead = (await ownerDb.execute<{ n: number }>(sql`select count(*)::int as n from email_tokens where request_id = ${r!.id} and purpose = 'recovery_ready' and used_at is null`)).rows[0]!;
+    expect(dead.n).toBe(0);
+    await app.get(NotifyService).runOnce();
+    const st2 = (await ownerDb.execute<{ status: string }>(sql`select status from recovery_requests where id = ${r!.id}`)).rows[0]!;
+    expect(st2.status).toBe('ready');
+    await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where id = ${r!.id}`);
+  });
+
+  it('R2-5 ไม่ได้ตั้งงานเบื้องหลัง → เริ่มรอ 72 ชม. ไม่ได้ (recovery_unavailable)', async () => {
+    const cfg = app.get<Config>(CONFIG);
+    const saved = cfg.DATABASE_WORKER_URL;
+    cfg.DATABASE_WORKER_URL = undefined;
+    try {
+      const r = await request(app.getHttpServer()).post(`/v1/auth/recovery/${'x'.repeat(43)}/wait`).set(nobody);
+      expect(r.status).toBe(503);
+      expect(r.body.error).toBe('recovery_unavailable');
+    } finally {
+      cfg.DATABASE_WORKER_URL = saved;
+    }
+  });
+
+  it('R2-6 ผู้จัดการปิด/ตอบเรื่องโต้แย้งของเจ้าของไม่ได้', async () => {
+    const d = await owner.post('/v1/support/cases').set(json).send({ topic: 'billing_dispute', invoiceId: invId, amount: 100, body: 'ยอดไม่ตรงครับ ช่วยตรวจ' });
+    expect(d.status).toBe(201);
+    expect((await manager.post(`/v1/support/cases/${d.body.id}/close`).set(nobody)).status).toBe(403);
+    expect((await manager.post(`/v1/support/cases/${d.body.id}/messages`).set(json).send({ body: 'ถอนเรื่อง' })).status).toBe(403);
+    expect((await manager.get(`/v1/support/cases/${d.body.id}`)).status).toBe(200);
+    expect((await owner.post(`/v1/support/cases/${d.body.id}/close`).set(nobody)).status).toBe(200);
   });
 });

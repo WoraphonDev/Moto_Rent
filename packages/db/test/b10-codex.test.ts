@@ -46,21 +46,29 @@ afterAll(async () => {
 });
 
 describe('SECURITY DEFINER ไม่ค้น pg_temp ก่อน (Codex #1)', () => {
-  it('ทุกฟังก์ชัน definer ใน app/auth/platform/public มี pg_temp ท้าย search_path', async () => {
+  it('ทุกฟังก์ชัน definer ในทุก schema ของแอป (รวม pub) มี pg_temp ท้าย search_path', async () => {
     const rows = (
       await owner.execute<{ fn: string; path: string | null }>(sql`
         select p.oid::regprocedure::text as fn, (select c from unnest(p.proconfig) c where c like 'search_path=%') as path
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-         where p.prosecdef and n.nspname in ('app', 'auth', 'platform', 'public')`)
+         where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\_%'`)
     ).rows;
+    expect(rows.some((r) => r.fn.startsWith('pub.'))).toBe(true);
     expect(rows.length).toBeGreaterThan(50);
     const bad = rows.filter((r) => !r.path || !/,\s*pg_temp$/.test(r.path));
     expect(bad).toEqual([]);
   });
 
   it('role ร้าน / ทีมงาน / งานเบื้องหลัง สร้างตารางหรือ view ชั่วคราวไม่ได้ (เงาของตาราง orgs)', async () => {
+    // ทดลองในธุรกรรมที่ย้อนกลับเสมอ (ถ้าสร้างได้ จะไม่ค้างเป็นเงาของ orgs ในการเชื่อมต่อของเทสต์อื่น)
     for (const db of [app, platform, worker]) {
-      await rejects(db.execute(sql`create temp view orgs as select 1 as id`), /permission denied/);
+      await rejects(
+        db.transaction(async (tx) => {
+          await tx.execute(sql`create temp view orgs as select 1 as id`);
+          throw new Error('temp view was created (should be denied)');
+        }),
+        /permission denied/,
+      );
     }
   });
 });
@@ -110,6 +118,16 @@ describe('โต้แย้งยอดบิลค่าบริการ = �
       );
     await rejects(dispute(sh.manager), /row-level security/);
     await dispute(sh.owner);
+    // รอบสอง: ผู้จัดการปิด/ตอบเรื่องโต้แย้งของเจ้าของไม่ได้ (เดิมปิดได้ = ถอนการคุ้มครองยอดค้าง)
+    const [c] = (await owner.execute<{ id: string }>(sql`select id from support_cases where org_id = ${sh.orgId} and topic = 'billing_dispute'`)).rows;
+    const closed = await withTenant(app, ctx, (tx) => tx.execute(sql`update support_cases set status = 'closed', closed_at = now() where id = ${c!.id} returning id`));
+    expect(closed.rows).toHaveLength(0);
+    await rejects(
+      withTenant(app, ctx, (tx) => tx.execute(sql`insert into support_messages (org_id, case_id, author_kind, author_user_id, body) values (${sh.orgId}, ${c!.id}, 'shop', ${sh.manager}, 'ถอนเรื่องครับ')`)),
+      /row-level security/,
+    );
+    const st = (await owner.execute<{ status: string }>(sql`select status from support_cases where id = ${c!.id}`)).rows[0]!;
+    expect(st.status).toBe('new');
     await withTenant(app, ctx, (tx) => tx.execute(sql`insert into support_cases (org_id, topic, body, opened_by) values (${sh.orgId}, 'usage', 'ใช้งานไม่ได้ครับ ช่วยดูหน่อย', ${sh.manager})`));
   });
 });

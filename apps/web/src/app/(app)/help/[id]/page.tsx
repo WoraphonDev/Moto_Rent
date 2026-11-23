@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { PageSkeleton } from '@/components/motion';
+import { useMe } from '@/components/shell';
 import { ConfirmButton, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { baht, dateTimeText } from '@/lib/format';
@@ -28,6 +29,7 @@ interface CaseDetail {
 /** SUP-01 · รายละเอียดเรื่อง + ตอบกลับ/ปิดเรื่อง */
 export default function HelpCasePage() {
   const { id } = useParams<{ id: string }>();
+  const { me } = useMe();
   const c = useLoad(() => api.get<CaseDetail>(`/v1/support/cases/${id}`).then((r) => r.data), [id]);
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,6 +39,8 @@ export default function HelpCasePage() {
   if (!c.data) return <PageSkeleton />;
   const d = c.data;
   const closed = d.status === 'closed';
+  // เรื่องโต้แย้งยอดบิล = ของเจ้าของ · ผู้จัดการดูได้อย่างเดียว
+  const readOnly = d.topic === 'billing_dispute' && me.role !== 'owner';
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -109,7 +113,9 @@ export default function HelpCasePage() {
           ))}
         </div>
       </section>
-      {closed ? (
+      {!closed && readOnly ? (
+        <Notice notice={{ kind: 'warn', text: 'เรื่องโต้แย้งยอดบิลเป็นของเจ้าของร้าน · ผู้จัดการดูได้อย่างเดียว' }} />
+      ) : closed ? (
         <Notice notice={{ kind: 'warn', text: `เรื่องนี้ปิดแล้ว${d.closedAt ? ` เมื่อ ${dateTimeText(d.closedAt)}` : ''} · เปิดเรื่องใหม่ถ้ายังต้องการความช่วยเหลือ` }} />
       ) : (
         <form className="card" onSubmit={send}>

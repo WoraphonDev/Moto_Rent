@@ -139,9 +139,11 @@ export class SupportController {
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         // ไม่ใช้ FOR UPDATE: นโยบายแก้ไขไม่ครอบเรื่องที่ปิดแล้ว (จะได้ 404 แทน 409) · ข้อความใหม่ของเรื่องที่ปิดถูกกันที่ RLS อีกชั้น
-        const [c] = await tx.select({ status: supportCases.status }).from(supportCases).where(eq(supportCases.id, id));
+        const [c] = await tx.select({ status: supportCases.status, topic: supportCases.topic }).from(supportCases).where(eq(supportCases.id, id));
         if (!c) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         if (c.status === 'closed') throw new AppError(HttpStatus.CONFLICT, 'case_closed');
+        // เรื่องโต้แย้งยอดบิล = ของเจ้าของ (ผู้จัดการดูได้ ตอบ/ปิดแทนไม่ได้) · ฐานข้อมูลตรวจซ้ำ
+        if (c.topic === 'billing_dispute' && a.role !== 'owner') throw new AppError(HttpStatus.FORBIDDEN, 'forbidden');
         await tx.insert(supportMessages).values({ orgId: a.orgId, caseId: id, authorKind: 'shop', authorUserId: a.userId, body: text });
         await tx.update(supportCases).set({ status: 'in_progress', updatedAt: new Date() }).where(eq(supportCases.id, id));
         return { status: 'in_progress' };
@@ -154,6 +156,8 @@ export class SupportController {
   async close(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string) {
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
+        const [c] = await tx.select({ topic: supportCases.topic }).from(supportCases).where(eq(supportCases.id, id));
+        if (c?.topic === 'billing_dispute' && a.role !== 'owner') throw new AppError(HttpStatus.FORBIDDEN, 'forbidden');
         const r = await tx.update(supportCases).set({ status: 'closed', closedAt: new Date(), updatedAt: new Date() }).where(eq(supportCases.id, id)).returning({ id: supportCases.id });
         if (!r.length) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         await audit(tx, a, { action: 'support.case_closed', entityType: 'support_case', entityId: id });

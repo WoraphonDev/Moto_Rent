@@ -203,6 +203,8 @@ export class RecoveryController {
   @HttpCode(200)
   async startWait(@Param('token') token: string, @Req() req: Request) {
     await this.limiter.hit('recovery-link', clientKey(req), 60, 3600);
+    // ครบ 72 ชม. แล้วงานเบื้องหลังเป็นคนส่งลิงก์ใหม่ · ไม่ได้ตั้งงานเบื้องหลัง = ไม่รับคำขอที่จะค้างตลอดไป
+    if (!this.config.DATABASE_WORKER_URL) throw new AppError(HttpStatus.SERVICE_UNAVAILABLE, 'recovery_unavailable');
     const cancel = newToken();
     // เริ่มรอ + ส่งลิงก์ยกเลิกในธุรกรรมเดียว: ส่งไม่ได้ = ยังไม่เริ่มรอ (ลองใหม่ได้ด้วยลิงก์เดิม)
     const r = await this.db.transaction(async (tx) => {

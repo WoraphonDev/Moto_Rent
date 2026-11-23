@@ -539,7 +539,10 @@ export class RentalsController {
             select distinct b.id as bill_id, b.status from bill_lines l join bills b on b.id = l.bill_id
              where l.rental_id = ${id} and b.status in ('open', 'paid') order by b.id`)
         ).rows;
-        // ล็อกต่อบิลต้นทางก่อนคำนวณ (ยกเลิกสัญญาอื่นจากบิลเดียวกันพร้อมกันต้องรอคิว)
+        // ลำดับล็อกเดียวกับ app.bill_lines_guard: บิลปลายทาง (ที่เปิดอยู่) ก่อน แล้วบิลต้นทางเรียงตาม id
+        // (ยกเลิกสัญญาอื่นจากบิลเดียวกันพร้อมกันต้องรอคิว · ไม่ล็อกสวนทางกัน)
+        const openTarget = billsOf.find((x) => x.status === 'open');
+        if (openTarget) await lockBill(tx, openTarget.bill_id);
         for (const b of billsOf.filter((x) => x.status === 'paid')) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bill-credit:${b.bill_id}`}, 0))`);
         const parts = (
           await tx.execute<{ bill_id: string; status: 'open' | 'paid'; amount: string; net_paid: string; given: string; given_rental: string }>(sql`
@@ -557,7 +560,8 @@ export class RentalsController {
         const paidCredits = parts
           .filter((p) => p.status === 'paid')
           .map((p) => ({ source: p.bill_id, amount: Math.max(0, Math.min(Number(p.amount) - Number(p.given_rental), Number(p.net_paid) - Number(p.given))) }))
-          .filter((p) => p.amount > 0);
+          .filter((p) => p.amount > 0)
+          .sort((x, y) => (x.source < y.source ? -1 : 1));
         if (openCredit > 0 || paidCredits.length) {
           const billId = openPart?.bill_id ?? (await openBillFor(tx, a, r.customerId));
           const bill = await lockBill(tx, billId);

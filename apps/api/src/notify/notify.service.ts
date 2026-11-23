@@ -52,30 +52,36 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
     if (this.timer) clearInterval(this.timer);
   }
 
-  private lockToken: string | null = null;
   private get lockMs() {
     return Math.max(30, this.config.NOTIFY_INTERVAL_SECONDS * 2) * 1000;
   }
-
-  /** ต่ออายุล็อกระหว่างทำงานนาน (ส่ง push ทีละรายการ) · ไม่ใช่ของเราแล้ว = หยุด */
-  private async renewLock(): Promise<boolean> {
-    if (!this.lockToken) return true; // เทสต์เรียก runOnce ตรง ไม่มีล็อก
-    const r = await this.valkey.eval(RENEW_LUA, 1, LOCK_KEY, this.lockToken, String(this.lockMs)).catch(() => 0);
-    return Number(r) === 1;
-  }
+  /** รอบในเครื่องนี้ยังทำงานอยู่ = ไม่เริ่มรอบซ้อน */
+  private running = false;
 
   private async tick() {
-    if (!this.wdb) return;
+    if (this.running || !this.db) return;
     const token = newToken();
     const got = await this.valkey.set(LOCK_KEY, token, 'PX', this.lockMs, 'NX').catch(() => null);
     if (got !== 'OK') return;
-    this.lockToken = token;
+    this.running = true;
+    const lease: Lease = { token, lost: false };
+    // ต่ออายุล็อกตลอดรอบ (ส่งอีเมล/push ช้า) · ต่อไม่ได้ = ล็อกไม่ใช่ของเราแล้ว → หยุดก่อนรายการถัดไป
+    const beat = setInterval(() => {
+      void this.valkey
+        .eval(RENEW_LUA, 1, LOCK_KEY, token, String(this.lockMs))
+        .then((r) => {
+          if (Number(r) !== 1) lease.lost = true;
+        })
+        .catch(() => (lease.lost = true));
+    }, Math.floor(this.lockMs / 3));
+    beat.unref();
     try {
-      await this.runOnce();
+      await this.runOnce(lease);
     } catch (e) {
       this.log.warn(`notify tick failed: ${(e as Error).message}`);
     } finally {
-      this.lockToken = null;
+      clearInterval(beat);
+      this.running = false;
       await this.valkey.eval(RELEASE_LUA, 1, LOCK_KEY, token).catch(() => undefined);
     }
   }
@@ -89,44 +95,38 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
     return this.wdb;
   }
 
-  /** หนึ่งรอบ (เทสต์เรียกเอง) · คืนจำนวนที่ทำ */
-  async runOnce(): Promise<{ scheduled: number; fanned: number; pushed: number; recovery: number }> {
+  /** หนึ่งรอบ (เทสต์เรียกเอง ไม่มีล็อก) · คืนจำนวนที่ทำ */
+  async runOnce(lease: Lease = { token: '', lost: false }): Promise<{ scheduled: number; fanned: number; pushed: number; recovery: number }> {
     const db = this.db;
     if (!db) return { scheduled: 0, fanned: 0, pushed: 0, recovery: 0 };
-    const recovery = await this.matureRecoveries(db);
+    const recovery = await this.matureRecoveries(db, lease);
     const scheduled = await this.emitScheduled(db);
-    const fanned = await this.fanout(db);
-    const pushed = this.pushEnabled ? await this.sendPush(db) : 0;
+    const fanned = await this.fanout(db, lease);
+    const pushed = this.pushEnabled ? await this.sendPush(db, lease) : 0;
     await this.valkey.set(LAST_TICK_KEY, new Date().toISOString()).catch(() => undefined);
     return { scheduled, fanned, pushed, recovery };
   }
 
-  /** B8 · คำขอกู้บัญชีที่รอครบ 72 ชม. → ส่งลิงก์ตั้งรหัส + 2 ชั้นใหม่ (24 ชม.) */
-  private async matureRecoveries(db: Db): Promise<number> {
+  /**
+   * B8 · คำขอกู้บัญชีที่รอครบ 72 ชม. → ส่งลิงก์ตั้งรหัส + 2 ชั้นใหม่ (24 ชม.)
+   * ออกลิงก์ (commit) แล้วค่อยส่ง · ไม่ถือธุรกรรมระหว่างส่งอีเมล · ส่งไม่ได้ = คืนคำขอเป็น "รอ" ลิงก์นั้นใช้ไม่ได้ รอบหน้าออกใหม่
+   */
+  private async matureRecoveries(db: Db, lease: Lease): Promise<number> {
     let n = 0;
-    for (let i = 0; i < 50; i++) {
-      // ออกลิงก์ + ส่งอีเมลในธุรกรรมเดียว: ส่งไม่ได้ = ย้อนกลับ คำขอยังรอ รอบหน้าลองใหม่ (ลิงก์เดียวไม่หาย)
-      const done = await db
-        .transaction(async (tx) => {
-          const token = newToken();
-          const [r] = (await tx.execute<{ request_id: string; email: string; display_name: string }>(sql`select * from auth.recovery_mature(${tokenHash(token)})`)).rows;
-          if (!r) return false;
-          const sent = await this.mailer.send({
-            to: r.email,
-            subject: 'ครบ 72 ชั่วโมง · ตั้งรหัสผ่านและ 2 ชั้นใหม่ได้แล้ว',
-            text: `ตั้งรหัสผ่าน ยืนยันตัวตน 2 ชั้น และรหัสสำรองใหม่ของบัญชีเจ้าของร้าน (${r.display_name})\nลิงก์นี้ใช้ได้ครั้งเดียว ภายใน 24 ชั่วโมง:\n\n${this.config.WEB_ORIGIN}/recover/${token}`,
-          });
-          if (!sent) throw new MailNotSent();
-          return true;
-        })
-        .catch((e) => {
-          if (e instanceof MailNotSent) {
-            this.log.warn('recovery link email not sent; will retry next tick');
-            return false;
-          }
-          throw e;
-        });
-      if (!done) break;
+    for (let i = 0; i < 50 && !lease.lost; i++) {
+      const token = newToken();
+      const [r] = (await db.execute<{ request_id: string; email: string; display_name: string }>(sql`select * from auth.recovery_mature(${tokenHash(token)})`)).rows;
+      if (!r) break;
+      const sent = await this.mailer.send({
+        to: r.email,
+        subject: 'ครบ 72 ชั่วโมง · ตั้งรหัสผ่านและ 2 ชั้นใหม่ได้แล้ว',
+        text: `ตั้งรหัสผ่าน ยืนยันตัวตน 2 ชั้น และรหัสสำรองใหม่ของบัญชีเจ้าของร้าน (${r.display_name})\nลิงก์นี้ใช้ได้ครั้งเดียว ภายใน 24 ชั่วโมง:\n\n${this.config.WEB_ORIGIN}/recover/${token}`,
+      });
+      if (!sent) {
+        await db.execute(sql`select auth.recovery_mature_revert(${r.request_id})`);
+        this.log.warn('recovery link email not sent; request back to waiting, will retry next tick');
+        break;
+      }
       n++;
     }
     return n;
@@ -138,10 +138,10 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
     return Number(a?.n ?? 0) + Number(b?.n ?? 0);
   }
 
-  private async fanout(db: Db): Promise<number> {
+  private async fanout(db: Db, lease: Lease): Promise<number> {
     let n = 0;
     for (let round = 0; round < 10; round++) {
-      if (!(await this.renewLock())) break;
+      if (lease.lost) break;
       const events = (await db.execute<{ id: string; org_id: string; type: string; payload: Record<string, unknown> }>(sql`select * from app.outbox_claim(100)`)).rows;
       for (const e of events) {
         const msg = notifyMessage(e.type, e.payload ?? {});
@@ -165,23 +165,27 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
     return n;
   }
 
-  private async sendPush(db: Db): Promise<number> {
+  private async sendPush(db: Db, lease: Lease): Promise<number> {
     const due = (
       await db.execute<{ delivery_id: string; endpoint: string; p256dh: string; auth: string; title: string; body: string; href: string | null }>(sql`select * from app.push_due(${PUSH_BATCH})`)
     ).rows;
     let sent = 0;
     for (const d of due) {
       // ล็อกไม่ใช่ของเราแล้ว = หยุด (รายการที่เหลือหมดเวลาจองแล้วเครื่องอื่นส่งต่อ · ไม่ส่งซ้ำพร้อมกัน)
-      if (!(await this.renewLock())) break;
+      if (lease.lost) break;
       try {
-        await webpush.sendNotification(
-          { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
-          JSON.stringify({ title: d.title, body: d.body, href: d.href }),
-          {
-            TTL: 3600,
-            timeout: PUSH_TIMEOUT_MS,
-            vapidDetails: { subject: this.config.WEB_PUSH_SUBJECT!, publicKey: this.config.WEB_PUSH_PUBLIC_KEY!, privateKey: this.config.WEB_PUSH_PRIVATE_KEY! },
-          },
+        // เส้นตายจริงตามนาฬิกา (timeout ของ web-push คือ socket idle) · ทั้งชุด ≤ 10 × 8 วิ < เวลาจองรายการส่ง 2 นาที
+        await withDeadline(
+          webpush.sendNotification(
+            { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
+            JSON.stringify({ title: d.title, body: d.body, href: d.href }),
+            {
+              TTL: 3600,
+              timeout: PUSH_TIMEOUT_MS,
+              vapidDetails: { subject: this.config.WEB_PUSH_SUBJECT!, publicKey: this.config.WEB_PUSH_PUBLIC_KEY!, privateKey: this.config.WEB_PUSH_PRIVATE_KEY! },
+            },
+          ),
+          PUSH_TIMEOUT_MS,
         );
         await db.execute(sql`select app.push_result(${d.delivery_id}, true, null, false)`);
         sent++;
@@ -197,4 +201,18 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
   }
 }
 
-class MailNotSent extends Error {}
+interface Lease {
+  token: string;
+  lost: boolean;
+}
+
+/** รอไม่เกิน ms ตามนาฬิกา · เกิน = ถือว่าล้ม (ส่งต่อรอบหน้า) */
+export function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: NodeJS.Timeout | undefined;
+  return Promise.race([
+    p.finally(() => clearTimeout(t)),
+    new Promise<never>((_, reject) => {
+      t = setTimeout(() => reject(new Error('deadline exceeded')), ms);
+    }),
+  ]);
+}

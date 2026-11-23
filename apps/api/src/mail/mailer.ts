@@ -5,6 +5,7 @@ import { CONFIG, type Config } from '../config.js';
 import { VALKEY } from '../infra.js';
 
 export const DEV_MAIL_KEY = 'mail:dev';
+const SEND_DEADLINE_MS = 20_000;
 
 export interface Mail {
   to: string;
@@ -26,7 +27,8 @@ export class Mailer {
     @Inject(CONFIG) private readonly config: Config,
     @Inject(VALKEY) private readonly valkey: Redis,
   ) {
-    this.transport = config.SMTP_URL ? nodemailer.createTransport(config.SMTP_URL) : null;
+    // เวลารอแต่ละขั้นของ SMTP มีเพดาน (คำขอที่ถือธุรกรรมอยู่ไม่ค้างนาน)
+    this.transport = config.SMTP_URL ? nodemailer.createTransport(config.SMTP_URL, { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 }) : null;
   }
 
   /** ส่งอีเมลได้จริงไหม (production ต้องตั้ง SMTP) */
@@ -38,7 +40,14 @@ export class Mailer {
   async send(mail: Mail): Promise<boolean> {
     try {
       if (this.transport) {
-        await this.transport.sendMail({ from: this.config.MAIL_FROM ?? 'no-reply@localhost', to: mail.to, subject: mail.subject, text: mail.text });
+        // เส้นตายตามนาฬิกา 20 วิ · เกิน = ถือว่าส่งไม่ได้ (ผู้เรียกย้อนกลับ/ลองใหม่)
+        let t: NodeJS.Timeout | undefined;
+        await Promise.race([
+          this.transport.sendMail({ from: this.config.MAIL_FROM ?? 'no-reply@localhost', to: mail.to, subject: mail.subject, text: mail.text }).finally(() => clearTimeout(t)),
+          new Promise<never>((_, reject) => {
+            t = setTimeout(() => reject(new Error('MailDeadline')), SEND_DEADLINE_MS);
+          }),
+        ]);
         return true;
       }
       if (this.config.NODE_ENV === 'production') return false;
