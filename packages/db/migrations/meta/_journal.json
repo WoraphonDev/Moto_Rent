@@ -288,6 +288,34 @@
       "when": 1795428611144,
       "tag": "0040_notifications_security",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795429303573,
+      "tag": "0041_owner_email_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795429304237,
+      "tag": "0042_owner_email_recovery_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795429844074,
+      "tag": "0043_support_cases",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795429878073,
+      "tag": "0044_support_cases_security",
+      "breakpoints": true
     }
   ]
 }

@@ -18,7 +18,7 @@ const otherBrowser = () => ({ a: agent(), cookie: `rd=${randomBytes(24).toString
 async function newShop(tag: string) {
   const k = randomBytes(32).toString('base64url');
   const o = agent();
-  const r = await o.post('/v1/auth/signup').set(json).send({ shopName: `Lock ${tag} ${s}`, slug: `lock-${tag}-${s}`, username: `lock${tag}.${s}`, displayName: 'เจ้าของ', password: PW, attempt: k });
+  const r = await o.post('/v1/auth/signup').set(json).send({ shopName: `Lock ${tag} ${s}`, slug: `lock-${tag}-${s}`, username: `lock${tag}.${s}`, email: `lock${tag}.${s}@example.test`, displayName: 'เจ้าของ', password: PW, attempt: k });
   expect(r.status).toBe(201);
   return { k, o, orgId: r.body.orgId as string, userId: r.body.userId as string, username: `lock${tag}.${s}` };
 }

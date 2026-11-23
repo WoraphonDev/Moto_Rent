@@ -12,7 +12,7 @@ const s = suffix();
 const PW = 'Coconut-Beach-77';
 const key = () => randomBytes(32).toString('base64url');
 const agent = () => request.agent(app.getHttpServer());
-const body = (tag: string, k: string) => ({ shopName: `Life ${tag} ${s}`, slug: `life-${tag}-${s}`, username: `life${tag}.${s}`, displayName: 'เจ้าของ', password: PW, attempt: k });
+const body = (tag: string, k: string) => ({ shopName: `Life ${tag} ${s}`, slug: `life-${tag}-${s}`, username: `life${tag}.${s}`, email: `life${tag}.${s}@example.test`, displayName: 'เจ้าของ', password: PW, attempt: k });
 const shops = async (slugs: string[]) =>
   Number((await owner().$client.query<{ n: string }>('select count(*) as n from orgs where slug = any($1)', [slugs])).rows[0]!.n);
 

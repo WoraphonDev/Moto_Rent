@@ -13,7 +13,7 @@ const browser = (): Agent => request.agent(app.getHttpServer());
 const body = (tag: string, k?: string) => ({
   shopName: `Lost ${tag} ${s}`,
   slug: `lost-${tag}-${s}`,
-  username: `lost${tag}.${s}`,
+  username: `lost${tag}.${s}`, email: `lost${tag}.${s}@example.test`,
   displayName: 'เจ้าของ',
   password: 'Coconut-Beach-77',
   ...(k ? { attempt: k } : {}),

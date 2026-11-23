@@ -4,9 +4,13 @@ import { sql } from 'drizzle-orm';
 /** ใช้ใน overview: จำนวนบิลรอตรวจเงิน / เลยกำหนด */
 export async function paymentKpis(db: Db) {
   const [r] = (
-    await db.execute<{ awaiting: number; overdue: number }>(sql`
+    await db.execute<{ awaiting: number; overdue: number; open_cases: number }>(sql`
       select (select count(distinct invoice_id)::int from platform.payment_reports where status = 'pending') as awaiting,
-             (select count(*)::int from platform.invoices i where i.status = 'issued' and i.due_at < now()) as overdue`)
+             (select count(*)::int from platform.invoices i
+               where i.status = 'issued' and i.due_at < now()
+                 and i.total - (select coalesce(sum(m.amount), 0) from platform.payment_matches m where m.invoice_id = i.id and m.reversed_at is null)
+                     - coalesce((select d.amount from platform.invoice_disputes() d where d.invoice_id = i.id), 0) > 0) as overdue,
+             (select count(*)::int from platform.support_list('open', 500)) as open_cases`)
   ).rows;
-  return { awaitingCheck: r?.awaiting ?? 0, overdue: r?.overdue ?? 0 };
+  return { awaitingCheck: r?.awaiting ?? 0, overdue: r?.overdue ?? 0, openCases: r?.open_cases ?? 0 };
 }

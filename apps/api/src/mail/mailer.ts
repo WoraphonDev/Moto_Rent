@@ -1,0 +1,63 @@
+import { Global, Inject, Injectable, Logger, Module } from '@nestjs/common';
+import type { Redis } from 'ioredis';
+import nodemailer, { type Transporter } from 'nodemailer';
+import { CONFIG, type Config } from '../config.js';
+import { VALKEY } from '../infra.js';
+
+export const DEV_MAIL_KEY = 'mail:dev';
+
+export interface Mail {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+/**
+ * B8 · ส่งอีเมล (SMTP ที่ตั้งค่าได้ · ไม่ผูกผู้ให้บริการ)
+ * ไม่ตั้ง SMTP_URL: เครื่องพัฒนา/เทสต์เก็บไว้ใน Valkey (ดูได้ ไม่ส่งออก) · production ไม่ส่ง
+ * ห้าม log เนื้อความ/ลิงก์ (มี token)
+ */
+@Injectable()
+export class Mailer {
+  private readonly log = new Logger('Mailer');
+  private readonly transport: Transporter | null;
+
+  constructor(
+    @Inject(CONFIG) private readonly config: Config,
+    @Inject(VALKEY) private readonly valkey: Redis,
+  ) {
+    this.transport = config.SMTP_URL ? nodemailer.createTransport(config.SMTP_URL) : null;
+  }
+
+  /** ส่งอีเมลได้จริงไหม (production ต้องตั้ง SMTP) */
+  get enabled(): boolean {
+    return !!this.transport || this.config.NODE_ENV !== 'production';
+  }
+
+  /** คืน true = ส่ง/เก็บแล้ว · false = ส่งไม่ได้ (ไม่โยน error ให้ผู้เรียกตอบเหมือนเดิมได้) */
+  async send(mail: Mail): Promise<boolean> {
+    try {
+      if (this.transport) {
+        await this.transport.sendMail({ from: this.config.MAIL_FROM ?? 'no-reply@localhost', to: mail.to, subject: mail.subject, text: mail.text });
+        return true;
+      }
+      if (this.config.NODE_ENV === 'production') return false;
+      await this.valkey.multi().lpush(DEV_MAIL_KEY, JSON.stringify({ ...mail, at: new Date().toISOString() })).ltrim(DEV_MAIL_KEY, 0, 199).exec();
+      return true;
+    } catch (e) {
+      this.log.warn(`mail send failed: ${(e as Error).name}`);
+      return false;
+    }
+  }
+}
+
+@Global()
+@Module({ providers: [Mailer], exports: [Mailer] })
+export class MailModule {}
+
+/** ปิดอีเมลบางส่วน t••@example.com */
+export function maskEmail(email: string): string {
+  const [user, domain] = email.split('@');
+  return `${(user ?? '').slice(0, 1)}••@${domain ?? ''}`;
+}
+

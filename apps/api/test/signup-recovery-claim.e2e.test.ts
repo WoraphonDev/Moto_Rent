@@ -10,7 +10,7 @@ let app: INestApplication;
 const s = suffix();
 const k = randomBytes(32).toString('base64url');
 const browser = (): Agent => request.agent(app.getHttpServer());
-const payload = { shopName: `Claim ${s}`, slug: `claim-${s}`, username: `claim.${s}`, displayName: 'เจ้าของ', password: 'Coconut-Beach-77' };
+const payload = { shopName: `Claim ${s}`, slug: `claim-${s}`, username: `claim.${s}`, email: `claim.${s}@example.test`, displayName: 'เจ้าของ', password: 'Coconut-Beach-77' };
 
 async function noSession(b: Agent) {
   expect((await b.get('/v1/auth/me')).status).toBe(401);

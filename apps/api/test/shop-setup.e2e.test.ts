@@ -13,7 +13,7 @@ beforeAll(async () => {
   app = await startApp();
   // สมัครเองแบบที่หน้าเว็บทำ (ยังไม่เปิด 2 ชั้น · signupShop ใน helpers เปิดให้เลย จึงไม่ใช้ตรงนี้)
   owner = request.agent(app.getHttpServer());
-  const r = await owner.post('/v1/auth/signup').set(json).send({ shopName: `Setup ${s}`, slug: `setup-${s}`, username: `setup.${s}`, displayName: 'เจ้าของ', password: 'Owner-island-2026' });
+  const r = await owner.post('/v1/auth/signup').set(json).send({ shopName: `Setup ${s}`, slug: `setup-${s}`, username: `setup.${s}`, email: `setup.${s}@example.test`, displayName: 'เจ้าของ', password: 'Owner-island-2026' });
   expect(r.status).toBe(201);
 });
 afterAll(async () => {

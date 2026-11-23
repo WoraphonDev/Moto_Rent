@@ -25,7 +25,7 @@ afterAll(async () => {
 async function newOwner(tag: string) {
   const s = `${tag}${suffix()}`;
   const pc = device();
-  const r = await pc.post('/v1/auth/signup').set(json).send({ shopName: `Ovr ${s}`, slug: `ovr-${s}`, username: `ovr.${s}`, displayName: 'O', password: PASSWORD });
+  const r = await pc.post('/v1/auth/signup').set(json).send({ shopName: `Ovr ${s}`, slug: `ovr-${s}`, username: `ovr.${s}`, email: `ovr.${s}@example.test`, displayName: 'O', password: PASSWORD });
   expect(r.status).toBe(201);
   return { pc, username: `ovr.${s}` };
 }

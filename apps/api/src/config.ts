@@ -56,6 +56,15 @@ const schema = z.object({
   WEB_PUSH_PUBLIC_KEY: z.string().trim().min(40).optional(),
   WEB_PUSH_PRIVATE_KEY: z.string().trim().min(20).optional(),
   WEB_PUSH_SUBJECT: z.string().trim().regex(/^(mailto:|https:\/\/)/).optional(),
+  /**
+   * B8 อีเมล (Q1-B) · SMTP ของผู้ให้บริการส่งอีเมลแบบฟรีที่เลือกเอง (smtps://user:pass@host:465)
+   * ไม่ตั้ง: dev/test เก็บอีเมลไว้ใน Valkey (ไม่ส่งออก) · production = ไม่ส่ง (ยืนยัน/กู้บัญชีด้วยอีเมลใช้ไม่ได้)
+   */
+  SMTP_URL: z.string().url().optional(),
+  MAIL_FROM: z.string().trim().min(3).max(200).optional(),
+  /** Q10 ช่องทางซัพพอร์ต (แสดงในหน้า ขอความช่วยเหลือ / เข้าไม่ได้) */
+  SUPPORT_LINE_ID: z.string().trim().max(60).optional(),
+  SUPPORT_HOURS: z.string().trim().max(60).default('08:30–20:00'),
   /** รอบของตัวส่งแจ้งเตือน (วินาที) */
   NOTIFY_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(600).default(15),
   /** อายุ session ทีมงาน (ชั่วโมง) · ไม่ใช้งานเกิน OPS_IDLE_MINUTES = หมด */

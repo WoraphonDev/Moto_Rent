@@ -20,7 +20,7 @@ afterAll(async () => {
 describe('กู้การสมัครหลังเจ้าของเปิด 2 ชั้นแล้ว', () => {
   it('ส่งคำขอเดิมซ้ำ / resolve จากเบราว์เซอร์ใหม่ → สร้างแล้วแต่กู้ไม่ได้ ไม่ได้ session · เข้าระบบใหม่ต้องใส่รหัส 6 หลัก', async () => {
     const k = randomBytes(32).toString('base64url');
-    const payload = { shopName: `Totp ${s}`, slug: `totp-${s}`, username: `totp.${s}`, displayName: 'เจ้าของ', password: 'Coconut-Beach-77', attempt: k };
+    const payload = { shopName: `Totp ${s}`, slug: `totp-${s}`, username: `totp.${s}`, email: `totp.${s}@example.test`, displayName: 'เจ้าของ', password: 'Coconut-Beach-77', attempt: k };
     const owner = request.agent(app.getHttpServer());
     expect((await owner.post('/v1/auth/signup').set(json).send(payload)).status).toBe(201);
     await enableTotp(owner);

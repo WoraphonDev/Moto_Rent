@@ -2,6 +2,7 @@ import { HttpStatus, Module, type MiddlewareConsumer, type NestModule } from '@n
 import type { NextFunction, Request, Response } from 'express';
 import { AuthController } from './auth/auth.controller.js';
 import { TotpController } from './auth/totp.controller.js';
+import { RecoveryController } from './auth/recovery.controller.js';
 import { TotpService } from './auth/totp.service.js';
 import { AuthService } from './auth/auth.service.js';
 import { SessionGuard } from './auth/session.guard.js';
@@ -21,6 +22,8 @@ import { Phase3Module } from './p3/p3.module.js';
 import { OwnerModule } from './owner/owner.module.js';
 import { OpsModule } from './ops/ops.module.js';
 import { NotifyModule } from './notify/notify.module.js';
+import { MailModule } from './mail/mailer.js';
+import { SupportModule } from './support/support.module.js';
 
 /**
  * กัน CSRF: คำขอที่เปลี่ยนข้อมูลต้องเป็น JSON
@@ -47,8 +50,8 @@ function jsonOnly(req: Request, res: Response, next: NextFunction) {
 }
 
 @Module({
-  imports: [InfraModule, StorageModule, Phase1ExtrasModule, Phase2Module, Phase3Module, OwnerModule, OpsModule, NotifyModule],
-  controllers: [HealthController, AuthController, TotpController, MembersController, AssetsController, CustomersController, RentalsController, BillsController, TodayController],
+  imports: [InfraModule, MailModule, StorageModule, Phase1ExtrasModule, Phase2Module, Phase3Module, OwnerModule, OpsModule, NotifyModule, SupportModule],
+  controllers: [HealthController, AuthController, TotpController, RecoveryController, MembersController, AssetsController, CustomersController, RentalsController, BillsController, TodayController],
   providers: [AuthService, TotpService, RateLimiter, SessionGuard],
 })
 export class AppModule implements NestModule {

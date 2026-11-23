@@ -82,6 +82,10 @@ export const users = pgTable(
     displayName: text().notNull(),
     phone: text(),
     email: text(),
+    /** B8 · Q1-B ยืนยันอีเมลแล้ว (กู้บัญชีเจ้าของด้วยอีเมลได้) */
+    emailVerifiedAt: timestamp({ withTimezone: true }),
+    /** เปลี่ยนอีเมลล่าสุด · 72 ชม. หลังเปลี่ยนขอกู้บัญชีไม่ได้ (กันแอบเปลี่ยนแล้วกู้ไปอีเมลตัวเอง) */
+    emailChangedAt: timestamp({ withTimezone: true }),
     passwordHash: text(),
     failedLogins: integer().notNull().default(0),
     lockedUntil: timestamp({ withTimezone: true }),

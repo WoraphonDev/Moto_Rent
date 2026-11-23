@@ -25,7 +25,7 @@ async function newOwner(tag: string): Promise<{ pc: Agent; username: string }> {
   const pc = device();
   const s = suffix();
   const username = `${tag}.${s}`;
-  const r = await pc.post('/v1/auth/signup').set(json).send({ shopName: `2FA ${s}`, slug: `${tag}-${s}`, username, displayName: 'x', password: PASSWORD });
+  const r = await pc.post('/v1/auth/signup').set(json).send({ shopName: `2FA ${s}`, slug: `${tag}-${s}`, username, email: `${username}@example.test`, displayName: 'x', password: PASSWORD });
   expect(r.status).toBe(201);
   return { pc, username };
 }

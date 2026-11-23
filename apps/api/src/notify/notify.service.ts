@@ -5,6 +5,8 @@ import { sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import webpush from 'web-push';
 import { CONFIG, type Config } from '../config.js';
+import { newToken, tokenHash } from '../auth/crypto.js';
+import { Mailer } from '../mail/mailer.js';
 import { DB, VALKEY } from '../infra.js';
 
 const LOCK_KEY = 'lock:notify';
@@ -25,6 +27,7 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
     @Inject(DB) private readonly db: Db,
     @Inject(VALKEY) private readonly valkey: Redis,
     @Inject(CONFIG) private readonly config: Config,
+    private readonly mailer: Mailer,
   ) {}
 
   get pushEnabled(): boolean {
@@ -55,12 +58,30 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
   }
 
   /** หนึ่งรอบ (เทสต์เรียกเอง) · คืนจำนวนที่ทำ */
-  async runOnce(): Promise<{ scheduled: number; fanned: number; pushed: number }> {
+  async runOnce(): Promise<{ scheduled: number; fanned: number; pushed: number; recovery: number }> {
+    const recovery = await this.matureRecoveries();
     const scheduled = await this.emitScheduled();
     const fanned = await this.fanout();
     const pushed = this.pushEnabled ? await this.sendPush() : 0;
     await this.valkey.set(LAST_TICK_KEY, new Date().toISOString()).catch(() => undefined);
-    return { scheduled, fanned, pushed };
+    return { scheduled, fanned, pushed, recovery };
+  }
+
+  /** B8 · คำขอกู้บัญชีที่รอครบ 72 ชม. → ส่งลิงก์ตั้งรหัส + 2 ชั้นใหม่ (24 ชม.) */
+  private async matureRecoveries(): Promise<number> {
+    let n = 0;
+    for (let i = 0; i < 50; i++) {
+      const token = newToken();
+      const [r] = (await this.db.execute<{ request_id: string; email: string; display_name: string }>(sql`select * from auth.recovery_mature(${tokenHash(token)})`)).rows;
+      if (!r) break;
+      await this.mailer.send({
+        to: r.email,
+        subject: 'ครบ 72 ชั่วโมง · ตั้งรหัสผ่านและ 2 ชั้นใหม่ได้แล้ว',
+        text: `ตั้งรหัสผ่าน ยืนยันตัวตน 2 ชั้น และรหัสสำรองใหม่ของบัญชีเจ้าของร้าน (${r.display_name})\nลิงก์นี้ใช้ได้ครั้งเดียว ภายใน 24 ชั่วโมง:\n\n${this.config.WEB_ORIGIN}/recover/${token}`,
+      });
+      n++;
+    }
+    return n;
   }
 
   private async emitScheduled(): Promise<number> {
@@ -76,8 +97,9 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
       for (const e of events) {
         const msg = notifyMessage(e.type, e.payload ?? {});
         if (msg) {
+          // ทดสอบ/คำขอกู้บัญชี: ถึงเจ้าของคนนั้นเท่านั้น (ปิดเรื่องนี้ไม่ได้)
           const targets =
-            e.type === 'notify.test'
+            e.type === 'notify.test' || msg.kind === 'recovery_pending'
               ? typeof e.payload?.userId === 'string'
                 ? [e.payload.userId]
                 : []

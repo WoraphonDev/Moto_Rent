@@ -23,13 +23,13 @@ afterAll(async () => {
 describe('โควตาสมัครเต็ม', () => {
   it('สมัครสำเร็จแต่คำตอบหาย → โควตาเต็ม → ส่งซ้ำได้ 429 → ถามผล (โควตาแยก) → ได้ร้านเดิม · ไม่มีร้านที่สอง', async () => {
     const k = randomBytes(32).toString('base64url');
-    const payload = { shopName: `Quota ${s}`, slug: `quota-${s}`, username: `quota.${s}`, displayName: 'เจ้าของ', password: PW, attempt: k };
+    const payload = { shopName: `Quota ${s}`, slug: `quota-${s}`, username: `quota.${s}`, email: `quota.${s}@example.test`, displayName: 'เจ้าของ', password: PW, attempt: k };
     expect((await request.agent(app.getHttpServer()).post('/v1/auth/signup').set(json).send(payload)).status).toBe(201); // คำตอบหาย
 
     // ใช้โควตาที่เหลือ (รหัสผ่านอ่อน: ผ่านตัวนับแล้วถูกปฏิเสธ ไม่สร้างอะไร)
     for (let i = 0; i < 4; i++) {
       const w = await request.agent(app.getHttpServer()).post('/v1/auth/signup').set(json)
-        .send({ shopName: `Q${i} ${s}`, slug: `q${i}-${s}`, username: `q${i}.${s}`, displayName: 'x', password: `q${i}.${s}99` });
+        .send({ shopName: `Q${i} ${s}`, slug: `q${i}-${s}`, username: `q${i}.${s}`, email: `q${i}.${s}@example.test`, displayName: 'x', password: `q${i}.${s}99` });
       expect(w.status).toBe(400);
     }
     const b = request.agent(app.getHttpServer());

@@ -18,7 +18,7 @@ afterAll(async () => {
 describe('รหัสผ่านมีชื่อผู้ใช้แบบมีจุด', () => {
   it('สมัครร้าน: ton.sairee + ton.sairee99 → weak_password', async () => {
     const r = await request(app.getHttpServer()).post('/v1/auth/signup').set(json).send({
-      shopName: 'Weak dot', slug: `weakdot-${s}`, username: `dot.${s}`, displayName: 'x', password: `dot.${s}99`,
+      shopName: 'Weak dot', slug: `weakdot-${s}`, username: `dot.${s}`, email: `dot.${s}@example.test`, displayName: 'x', password: `dot.${s}99`,
     });
     expect(r.status).toBe(400);
     expect(r.body).toMatchObject({ error: 'weak_password', problems: ['password_contains_identity'] });

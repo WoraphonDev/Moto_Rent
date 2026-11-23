@@ -49,6 +49,8 @@ const signupBody = z.object({
     .trim()
     .regex(/^\+?[0-9]{8,15}$/, 'phone_format')
     .optional(),
+  /** B8 · Q1-B อีเมลเจ้าของ (บังคับ) · ใช้กู้บัญชีเองเมื่อลืมรหัสผ่าน · ส่งลิงก์ยืนยันหลังสมัคร */
+  email: z.string().trim().toLowerCase().max(254).email('email_format'),
   password: passwordSchema(),
   /** รหัสคำขอสมัคร (32 ไบต์สุ่ม base64url) · ผูกกับข้อมูลชุดนี้ · ส่งซ้ำแล้วได้ผลของร้านเดิม (ดู AuthService.recoverSignup) */
   attempt: z.string().regex(SIGNUP_ATTEMPT_RE, 'attempt_format').optional(),

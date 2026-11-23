@@ -9,6 +9,7 @@ import { AppError, pgError } from '../common/http.js';
 import { DB, VALKEY } from '../infra.js';
 import type { Role } from './context.js';
 import { TotpService, type TotpInput } from './totp.service.js';
+import { Mailer } from '../mail/mailer.js';
 import { approvalCode, hashPassword, newToken, tokenHash, verifyPassword } from './crypto.js';
 
 export interface OrgChoice {
@@ -44,6 +45,7 @@ export interface SignupInput {
   username: string;
   displayName: string;
   phone?: string;
+  email: string;
   password: string;
   attempt?: string;
 }
@@ -82,6 +84,7 @@ export class AuthService {
     @Inject(VALKEY) private readonly valkey: Redis,
     @Inject(CONFIG) private readonly config: Config,
     private readonly totp: TotpService,
+    private readonly mailer: Mailer,
   ) {
     this.signupDeviceKey = createHmac('sha256', totpKey(config)).update('rental:signup-device-key:v1').digest();
   }
@@ -228,6 +231,19 @@ export class AuthService {
     return this.startSession(p.userId, p.orgId, role, p.deviceId, ip, true);
   }
 
+  /** ส่งลิงก์ยืนยันอีเมลปัจจุบัน (24 ชม.) · ยืนยันแล้ว/ไม่มีอีเมล = ไม่ส่ง */
+  async sendEmailVerification(userId: string): Promise<boolean> {
+    const token = newToken();
+    const r = await this.db.execute<{ e: string | null }>(sql`select auth.email_verify_create(${userId}, ${tokenHash(token)}) as e`);
+    const email = r.rows[0]?.e;
+    if (!email) return false;
+    return this.mailer.send({
+      to: email,
+      subject: 'ยืนยันอีเมลสำหรับกู้บัญชีร้าน',
+      text: `กดลิงก์นี้ภายใน 24 ชั่วโมง เพื่อยืนยันอีเมลของบัญชีเจ้าของร้าน (ใช้กู้บัญชีเมื่อลืมรหัสผ่าน)\n\n${this.config.WEB_ORIGIN}/verify-email/${token}\n\nถ้าคุณไม่ได้สมัคร ไม่ต้องทำอะไร`,
+    });
+  }
+
   /**
    * สมัครร้านใหม่: ร้าน + สาขาแรก + เจ้าของ + เครื่องนี้ (อนุมัติแล้ว) + session
    * มีรหัสคำขอ (attempt) แล้วเจอข้อมูลซ้ำ → อาจเป็นคำขอเดิมที่สร้างร้านไปแล้วแต่คำตอบหาย: กู้ผลเดิมถ้าพิสูจน์ได้ (recoverSignup)
@@ -238,7 +254,7 @@ export class AuthService {
     let ids: { user_id: string; org_id: string };
     try {
       const r = await this.db.execute<{ user_id: string; org_id: string }>(
-        sql`select * from auth.create_org(${input.slug}, ${input.shopName}, ${input.username}, ${input.displayName}, ${input.phone ?? null}, ${passwordHash}, ${attemptHash})`,
+        sql`select * from auth.create_org(${input.slug}, ${input.shopName}, ${input.username}, ${input.displayName}, ${input.phone ?? null}, ${passwordHash}, ${attemptHash}, ${input.email})`,
       );
       ids = r.rows[0]!;
     } catch (e) {
@@ -253,12 +269,14 @@ export class AuthService {
           if (outcome.kind === 'not_created') throw new AppError(HttpStatus.CONFLICT, 'signup_attempt_resolved');
           throw new AppError(HttpStatus.CONFLICT, 'signup_attempt_unrecoverable', { slug: outcome.slug, username: outcome.username });
         }
-        const field = msg.includes('orgs_slug') ? 'slug_taken' : msg.includes('phone') ? 'phone_taken' : 'username_taken';
+        const field = msg.includes('orgs_slug') ? 'slug_taken' : msg.includes('phone') ? 'phone_taken' : msg.includes('email') ? 'email_taken' : 'username_taken';
         throw new AppError(HttpStatus.CONFLICT, field);
       }
-      if (pe.code === '23514') throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
+      if (pe.code === '23514') throw new AppError(HttpStatus.BAD_REQUEST, (pe.message ?? '').includes('email_format') ? 'email_format' : 'invalid_input');
       throw e;
     }
+    // ลิงก์ยืนยันอีเมล (ส่งไม่ได้ไม่ทำให้การสมัครล้ม · ส่งใหม่ได้ในตั้งค่า)
+    await this.sendEmailVerification(ids.user_id).catch(() => undefined);
     const ctx = { userId: ids.user_id, orgId: ids.org_id, role: 'owner' as const, ip: meta.ip };
     // เครื่องแรกของร้านใหม่ อนุมัติให้เลย (ยังไม่มีใครอนุมัติแทน)
     const device = await withTenant(this.db, ctx, (tx) => this.resolveDevice(tx, ctx, deviceSecret, 'เครื่องเจ้าของ', meta.userAgent, 'self_approve'));

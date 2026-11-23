@@ -32,7 +32,7 @@ export async function signupShop(app: INestApplication, s: string): Promise<Agen
   const r = await owner.post('/v1/auth/signup').set(json).send({
     shopName: `Shop ${s}`,
     slug: `shop-${s}`,
-    username: `own.${s}`,
+    username: `own.${s}`, email: `own.${s}@example.test`,
     displayName: 'เจ้าของ',
     password: 'Owner-island-2026',
   });

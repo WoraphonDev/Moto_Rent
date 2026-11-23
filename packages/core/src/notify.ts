@@ -3,7 +3,7 @@
  * ข้อความไม่มีเลข/ชื่อพาสปอร์ต และไม่มีลิงก์ที่มี token (ลิงก์ = หน้าในแอป ต้องเข้าระบบตามปกติ)
  * คืน null = เหตุการณ์ที่ไม่ต้องแจ้ง
  */
-export type NotifyKind = 'cancel_after_release' | 'cash_mismatch' | 'fleet_missing' | 'morning_count_overdue' | 'platform_invoice' | 'test';
+export type NotifyKind = 'cancel_after_release' | 'cash_mismatch' | 'fleet_missing' | 'morning_count_overdue' | 'platform_invoice' | 'recovery_pending' | 'test';
 
 export interface NotifyMessage {
   kind: NotifyKind;
@@ -44,6 +44,9 @@ export function notifyMessage(type: string, payload: Record<string, unknown>): N
       const codes = Array.isArray(payload.codes) ? payload.codes.map((c) => clip(c, 12)).filter(Boolean) : [];
       return { kind: 'fleet_missing', title: 'นับรถแล้วไม่เจอ', body: codes.length ? `${codes.length} คัน: ${codes.slice(0, 8).join(', ')}${codes.length > 8 ? ' …' : ''}` : 'ดูผลนับรถ', href: '/fleet-count' };
     }
+    case 'recovery_pending':
+      // B8 · Q1-B: ทุกเครื่องของเจ้าของที่ยังเข้าอยู่ต้องรู้ (ยกเลิกได้ถ้าไม่ใช่ตัวเอง)
+      return { kind: 'recovery_pending', title: 'มีคำขอกู้บัญชีเจ้าของ', body: 'จะตั้งรหัสผ่านและ 2 ชั้นใหม่ได้ใน 72 ชม. · ถ้าไม่ใช่คุณ เปิดแอปแล้วกดยกเลิกทันที', href: '/' };
     case 'morning_count_overdue':
       return { kind: 'morning_count_overdue', title: 'เลย 9:00 ยังไม่นับรถเช้า', body: 'ให้พนักงานนับรถก่อนเริ่มปล่อยรถ', href: '/fleet-count' };
     default:

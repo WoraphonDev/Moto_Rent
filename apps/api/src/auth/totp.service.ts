@@ -100,6 +100,13 @@ export class TotpService {
     return { backupCodes: codes };
   }
 
+  /** ยืนยันตัวซ้ำด้วยรหัสผ่าน + รหัส 6 หลัก/รหัสสำรอง (เปลี่ยนอีเมล · B8) · ยังไม่เปิด 2 ชั้น = 409 totp_not_set */
+  async reauth(a: AuthCtx, password: string, input: TotpInput) {
+    const r = await this.db.execute<{ h: string | null }>(sql`select auth.password_hash_of(${a.userId}) as h`);
+    if (!(await verifyPassword(r.rows[0]?.h ?? null, password))) throw new AppError(HttpStatus.UNAUTHORIZED, 'invalid_credentials');
+    await this.check(a.userId, input, a.sessionId);
+  }
+
   /** ปิด: ต้องใส่ทั้งรหัสผ่านและรหัส 6 หลัก/รหัสสำรอง */
   async disable(a: AuthCtx, password: string, input: TotpInput) {
     const r = await this.db.execute<{ h: string | null }>(sql`select auth.password_hash_of(${a.userId}) as h`);

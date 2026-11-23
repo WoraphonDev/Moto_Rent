@@ -80,9 +80,11 @@ export class OpsPaymentsController {
     };
     const buckets: Record<string, { count: number; amount: number }> = { not_due: { count: 0, amount: 0 }, d1_15: { count: 0, amount: 0 }, d16_30: { count: 0, amount: 0 }, d30_plus: { count: 0, amount: 0 } };
     for (const r of rows) {
+      const owed = r.remaining - r.disputed;
+      if (owed <= 0) continue;
       const b = buckets[bucket(r)]!;
       b.count += 1;
-      b.amount += r.remaining;
+      b.amount += owed;
     }
     await opsAudit(db, o, { action: 'receivables.view' });
     return { buckets, rows: rows.map((r) => ({ ...r, bucket: bucket(r), overdueDays: Math.max(0, Math.floor((now - new Date(r.dueAt).getTime()) / 86_400_000)) })) };
@@ -250,18 +252,25 @@ export class OpsPaymentsController {
                (select s.name from platform.shop_list() s where s.org_id = i.org_id) as name
           from platform.invoices i where i.status = 'issued' order by i.due_at, i.number`)
     ).rows;
-    return rows.map((r) => ({
-      id: r.id,
-      orgId: r.org_id,
-      shop: r.name,
-      number: r.number,
-      period: r.period,
-      total: Number(r.total),
-      confirmed: Number(r.confirmed),
-      remaining: Number(r.total) - Number(r.confirmed),
-      dueAt: r.due_at,
-      reported: r.pending,
-    }));
+    // Q7: ยอดที่โต้แย้งและยังไม่ตัดสิน ไม่นับเป็นค้าง
+    const disputes = new Map((await db.execute<{ invoice_id: string; amount: string }>(sql`select * from platform.invoice_disputes()`)).rows.map((d) => [d.invoice_id, Number(d.amount)]));
+    return rows.map((r) => {
+      const remaining = Number(r.total) - Number(r.confirmed);
+      const disputed = Math.min(disputes.get(r.id) ?? 0, remaining);
+      return {
+        id: r.id,
+        orgId: r.org_id,
+        shop: r.name,
+        number: r.number,
+        period: r.period,
+        total: Number(r.total),
+        confirmed: Number(r.confirmed),
+        remaining,
+        disputed,
+        dueAt: r.due_at,
+        reported: r.pending,
+      };
+    });
   }
 
   private async confirmedSum(tx: Tx, invoiceId: string): Promise<number> {
