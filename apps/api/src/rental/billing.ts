@@ -52,6 +52,16 @@ export async function lockAssets(tx: Tx, assetIds: Array<string | null | undefin
   for (const id of sizes) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`variant:${id}`}, 0))`);
 }
 
+/**
+ * ล็อกรหัสคำขอจากเครื่อง (clientId ของการรับเงิน / requestId ของการต่อเวลา) ก่อนล็อกบิล/สัญญา
+ * ผูกกับร้าน + ตัวพิมพ์เล็ก (UUID ตัวใหญ่/เล็กเป็นรหัสเดียวกัน) · เรียงตามรหัส กัน deadlock
+ * ทุกทางที่ดู/บันทึก/ปิดรหัสเดียวกันจึงทำทีละคำขอ แม้คนละบิล/คนละสัญญา (Codex รอบ 2 ข้อ 7, 9)
+ */
+export async function lockRequestIds(tx: Tx, orgId: string, kind: 'payment' | 'extension', ids: Array<string | null | undefined>) {
+  const keys = [...new Set(ids.filter((x): x is string => !!x).map((x) => x.toLowerCase()))].sort();
+  for (const id of keys) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${kind}-request:${orgId}:${id}`}, 0))`);
+}
+
 /** เลขใบเสร็จ RC-YYMM-NNNN · เดือนตามเขตเวลาของร้าน (ไม่ใช่ของเซิร์ฟเวอร์) */
 export async function nextReceiptNo(tx: Tx, orgId: string): Promise<string> {
   const [org] = await tx.select({ tz: orgs.timezone }).from(orgs).where(eq(orgs.id, orgId));

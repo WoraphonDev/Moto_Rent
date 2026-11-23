@@ -5,7 +5,7 @@ import { PayCard } from '../src/app/(app)/bills/[id]/pay-card';
 import type { Bill } from '../src/lib/api';
 
 afterEach(cleanup);
-const bill = { id: 'b1', balance: 100000 } as Bill; // ฿1,000 ค้าง
+const bill = { id: 'b1', status: 'open', balance: 100000 } as Bill; // ฿1,000 ค้าง
 const submit = () => screen.getByRole('button', { name: /^รับ/ }) as HTMLButtonElement;
 
 describe('F03 รับเงินแยกหลายวิธี: บอกแถวที่ยังไม่ครบ', () => {

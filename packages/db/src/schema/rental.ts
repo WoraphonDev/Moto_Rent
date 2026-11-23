@@ -220,6 +220,31 @@ export const rentalExtensions = pgTable(
 );
 
 /**
+ * รหัสคำขอที่ถูกปิด (B1 หลัง Codex review) · เครื่องที่ไม่รู้ผลกด "ไม่รับรายการนี้แล้ว" / "ยกเลิกคำขอนี้"
+ * → คำขอเดิม (รับเงิน clientId / ต่อเวลา requestId) ไปถึงทีหลังจะถูกปฏิเสธ request_voided
+ * kind 'payment' → target_id = บิล · 'extension' → target_id = สัญญา · เพิ่มอย่างเดียว แก้/ลบไม่ได้
+ */
+export const requestVoids = pgTable(
+  'request_voids',
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text().notNull(),
+    requestId: uuid().notNull(),
+    targetId: uuid().notNull(),
+    createdBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('request_voids_request_key').on(t.orgId, t.kind, t.requestId),
+    index('request_voids_target_idx').on(t.targetId),
+    check('request_voids_kind_check', sql`${t.kind} in ('payment', 'extension')`),
+  ],
+);
+
+/**
  * ของในสัญญา · ของรายชิ้นอ้าง asset_id · ของนับจำนวนอ้าง variant_id + quantity
  * released_at = เวลาที่ของกลับเข้าร้าน (คืน/ยกเลิก)
  * unique index บังคับว่าของรายชิ้นอยู่ในสัญญาที่ยังไม่คืนได้แค่ใบเดียว · กันปล่อยรถคันเดียวซ้อนกันแม้มีหลายเซิร์ฟเวอร์

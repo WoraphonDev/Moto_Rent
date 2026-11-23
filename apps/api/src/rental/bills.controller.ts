@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { billLines, bills, customers, payments, users, withTenant, type Db, type Tx } from '@rental/db';
+import { billLines, bills, customers, payments, requestVoids, users, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -9,7 +9,7 @@ import { DB } from '../infra.js';
 import { ensureShift } from '../owner/cash.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
-import { addLine, billBalanceSql, billTotals, lockBill, settingsOf, settleIfZero } from './billing.js';
+import { addLine, billBalanceSql, billTotals, lockBill, lockRequestIds, settingsOf, settleIfZero } from './billing.js';
 
 const lineBody = z.object({
   kind: z.enum(['discount', 'gear', 'fuel', 'damage', 'other']),
@@ -32,6 +32,8 @@ const payBody = z.object({
     .max(4),
 });
 const voidBody = z.object({ reason: z.string().trim().min(2).max(300) });
+/** ปิดรหัสรายการรับเงินที่เครื่องไม่รู้ผล (B1 หลัง Codex review · mock V1B1PayFix) */
+const voidPaymentBody = z.object({ clientIds: z.array(z.string().uuid()).min(1).max(4) });
 
 /** บิลค้าง + รับเงิน (mock 1.07 / 1.W4) */
 @Controller('v1/bills')
@@ -109,15 +111,28 @@ export class BillsController {
     const input = parse(payBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
+        const clientIds = input.payments.map((p) => p.clientId).filter((x): x is string => !!x);
+        // มีรหัสบางรายการ ไม่มีบางรายการ = ตรวจผลทั้งชุดไม่ได้ (Codex รอบ 3 ข้อ 5)
+        if (clientIds.length && clientIds.length !== input.payments.length) throw new AppError(HttpStatus.BAD_REQUEST, 'client_id_partial');
+        // ล็อกรหัสรายการก่อนบิล (ลำดับเดียวกับการปิดรหัส) · กันรับเงินกับปิดรหัสรหัสเดียวกันพร้อมกัน แม้คนละบิล
+        await lockRequestIds(tx, a.orgId, 'payment', clientIds);
         // ล็อกแถวบิลก่อน แล้วค่อยอ่านยอด (คำสั่งแยก) · ถ้าอ่านยอดในคำสั่งเดียวกับ FOR UPDATE
         // เครื่องที่รอล็อกจะได้ยอดก่อนอีกเครื่อง commit → รับเงินเกิน หรือบิลไม่ปิดทั้งที่ยอดเป็น 0
         const bill = await lockBill(tx, id);
         if (!bill) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
-        // ส่งซ้ำจากโหมดออฟไลน์: เคยรับรายการนี้แล้ว → คืนบิลปัจจุบันโดยไม่รับเงินซ้ำ
-        const clientIds = input.payments.map((p) => p.clientId).filter((x): x is string => !!x);
         if (clientIds.length) {
-          const seen = await tx.select({ id: payments.id }).from(payments).where(and(eq(payments.billId, id), inArray(payments.clientId, clientIds)));
-          if (seen.length) return this.detailIn(tx, id);
+          const state = await this.paymentIdsState(tx, id, clientIds);
+          // ส่งซ้ำจากโหมดออฟไลน์/คำตอบหาย: เคยรับรายการชุดนี้ครบแล้ว → คืนบิลปัจจุบันโดยไม่รับเงินซ้ำ
+          if (state === 'applied') return this.detailIn(tx, id);
+          if (state === 'elsewhere') throw new AppError(HttpStatus.CONFLICT, 'payment_duplicate');
+          // ชุดปน (บางรหัสถึงแล้ว บางรหัสไม่) ห้ามตอบว่าสำเร็จทั้งชุด (Codex รอบ 2 ข้อ 4)
+          if (state === 'mixed') throw new AppError(HttpStatus.CONFLICT, 'request_ids_mixed');
+          // เครื่องปิดรหัสนี้ไปแล้ว ("ไม่รับรายการนี้แล้ว") → คำขอเดิมที่มาถึงทีหลังไม่บันทึก
+          const voided = await tx
+            .select({ id: requestVoids.id })
+            .from(requestVoids)
+            .where(and(eq(requestVoids.kind, 'payment'), inArray(requestVoids.requestId, clientIds)));
+          if (voided.length) throw new AppError(HttpStatus.CONFLICT, 'request_voided');
         }
         if (bill.status !== 'open') throw new AppError(HttpStatus.CONFLICT, 'bill_closed');
         const { balance } = await billTotals(tx, id);
@@ -130,6 +145,40 @@ export class BillsController {
         const receiptNo = remaining === 0 ? await settleIfZero(tx, a, id, bill.customerId) : null;
         await audit(tx, a, { action: 'bill.payment', entityType: 'bill', entityId: id, after: { payments: input.payments, remaining, receiptNo } });
         return this.detailIn(tx, id);
+      }),
+    );
+  }
+
+  /**
+   * ปิดรหัสรายการรับเงินที่เครื่องไม่รู้ผล · ล็อกบิลเดียวกับการรับเงิน จึงได้ผลเดียวเสมอ:
+   * มีรายการนี้แล้ว = applied (ไม่ปิด) · ยังไม่มี = voided (คำขอเดิมไปถึงทีหลังได้ 409 request_voided)
+   */
+  @Post(':id/payments/void')
+  @HttpCode(200)
+  async voidPaymentRequest(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { clientIds } = parse(voidPaymentBody, body);
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        await lockRequestIds(tx, a.orgId, 'payment', clientIds);
+        const bill = await lockBill(tx, id);
+        if (!bill) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        const state = await this.paymentIdsState(tx, id, clientIds);
+        if (state === 'elsewhere') throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
+        if (state === 'applied') return { status: 'applied' as const, bill: await this.detailIn(tx, id) };
+        // ชุดปน: ปิดเฉพาะตัวที่ยังไม่ถึง · ตอบ partial (ไม่ใช่ applied ทั้งชุด) ให้เครื่องจบได้ · Codex รอบ 2 ข้อ 4 + รอบ 3 ข้อ 4
+        const applied = new Set(
+          state === 'mixed'
+            ? (await tx.select({ clientId: payments.clientId }).from(payments).where(and(eq(payments.billId, id), inArray(payments.clientId, clientIds)))).map((p) => (p.clientId ?? '').toLowerCase())
+            : [],
+        );
+        const toVoid = clientIds.filter((x) => !applied.has(x.toLowerCase()));
+        const added = await tx
+          .insert(requestVoids)
+          .values(toVoid.map((requestId) => ({ orgId: a.orgId, kind: 'payment', requestId, targetId: id, createdBy: a.userId })))
+          .onConflictDoNothing()
+          .returning({ id: requestVoids.id });
+        if (added.length) await audit(tx, a, { action: 'bill.payment_request_voided', entityType: 'bill', entityId: id, after: { clientIds: toVoid, ...(applied.size ? { alreadyApplied: [...applied] } : {}) } });
+        return { status: state === 'mixed' ? ('partial' as const) : ('voided' as const), bill: await this.detailIn(tx, id) };
       }),
     );
   }
@@ -148,6 +197,16 @@ export class BillsController {
         return this.detailIn(tx, id);
       }),
     );
+  }
+
+  /** รหัสรายการชุดนี้อยู่ที่ไหน: ยังไม่มี · ถึงบิลนี้ครบ · ปน (บางตัว) · อยู่บิลอื่น */
+  private async paymentIdsState(tx: Tx, billId: string, clientIds: string[]): Promise<'none' | 'applied' | 'mixed' | 'elsewhere'> {
+    const seen = await tx.select({ billId: payments.billId, clientId: payments.clientId }).from(payments).where(inArray(payments.clientId, clientIds));
+    if (!seen.length) return 'none';
+    if (seen.some((p) => p.billId !== billId)) return 'elsewhere';
+    const want = new Set(clientIds.map((x) => x.toLowerCase()));
+    const got = new Set(seen.map((p) => (p.clientId ?? '').toLowerCase()));
+    return [...want].every((x) => got.has(x)) ? 'applied' : 'mixed';
   }
 
   private async detailIn(tx: Tx, id: string) {

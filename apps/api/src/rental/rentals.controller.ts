@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { cancelCharge, dueAt as computeDue, lateFee, missingSlots, rentalDaysCharge, USAGE_FEE_PER_RELEASE } from '@rental/core';
-import { assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, rentalExtensions, rentalItems, rentals, usageEvents, withTenant, type Db, type Tx } from '@rental/db';
+import { assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, rentalExtensions, rentalItems, rentals, requestVoids, usageEvents, users, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -10,7 +10,7 @@ import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
-import { addLine, baht, clientTime, emit, lockAssets, lockBill, openBillFor, settingsOf, settleIfZero } from './billing.js';
+import { addLine, baht, clientTime, emit, lockAssets, lockBill, lockRequestIds, openBillFor, settingsOf, settleIfZero } from './billing.js';
 import { ensureShift } from '../owner/cash.js';
 import { assertTypesActive, typeIdsOfItems } from './type-lock.js';
 
@@ -52,6 +52,8 @@ const extendBody = z.object({
   /** id จากเครื่อง (สร้างครั้งเดียวต่อการกด) · คำตอบหายแล้วส่งซ้ำ = ได้ผลเดิม ไม่ต่อซ้ำ */
   requestId: z.string().uuid().optional(),
 });
+/** ปิดรหัสคำขอต่อเวลาที่เครื่องไม่รู้ผล (B1 หลัง Codex review · mock V1B1ExtendFix) */
+const extendVoidBody = z.object({ requestId: z.string().uuid() });
 const releaseBody = z.object({ releasedAt: z.string().datetime({ offset: true }).optional() });
 const returnBody = z.object({
   returnedAt: z.string().datetime({ offset: true }).optional(),
@@ -291,14 +293,16 @@ export class RentalsController {
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         // ล็อกสัญญาก่อนตรวจรหัสคำขอ: สองคำขอรหัสเดียวกันมาพร้อมกัน คำขอหลังจะเห็นแถวของคำขอแรก
-        const [locked] = await tx.select({ id: rentals.id }).from(rentals).where(eq(rentals.id, id)).for('update');
+        const locked = await this.lockForExtension(tx, a.orgId, id, requestId);
         if (!locked) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         if (requestId) {
-          const [seen] = await tx.select({ rentalId: rentalExtensions.rentalId }).from(rentalExtensions).where(eq(rentalExtensions.requestId, requestId));
+          const seen = await this.extensionByRequest(tx, requestId);
           if (seen) {
             if (seen.rentalId !== id) throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
             return this.detailIn(tx, id);
           }
+          // เครื่องปิดรหัสนี้ไปแล้ว ("ยกเลิกคำขอนี้") → คำขอเดิมที่มาถึงทีหลังไม่ต่อ
+          if (await this.extensionVoided(tx, requestId)) throw new AppError(HttpStatus.CONFLICT, 'request_voided');
         }
         const r = await this.activeRental(tx, id);
         const settings = await settingsOf(tx, a.orgId);
@@ -338,6 +342,80 @@ export class RentalsController {
         return this.detailIn(tx, id);
       }),
     );
+  }
+
+  /**
+   * ผลของคำขอต่อเวลาหนึ่งรหัส (เครื่องที่ไม่รู้ผลใช้ตรวจ) · ดูจากรหัส ไม่ใช่ดูว่าวันคืนเปลี่ยน
+   * applied = ต่อแล้วด้วยรหัสนี้ · voided = ปิดรหัสแล้ว · unknown = ยังไม่ถึงระบบ
+   * recent = การต่อเวลาล่าสุดของสัญญานี้ (ใคร กี่วัน) ไว้บอกว่าอีกเครื่องต่อไปแล้ว · ไม่ส่งรหัสของเครื่องอื่น
+   */
+  @Get(':id/extensions/:requestId')
+  async extensionStatus(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Param('requestId', ParseUUIDPipe) requestId: string) {
+    return withTenant(this.db, a, async (tx) => {
+      const rental = await this.detailIn(tx, id);
+      const seen = await this.extensionByRequest(tx, requestId);
+      if (seen && seen.rentalId !== id) throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
+      const recent = await tx
+        .select({ days: rentalExtensions.days, dueBefore: rentalExtensions.dueBefore, dueAfter: rentalExtensions.dueAfter, by: users.displayName, createdAt: rentalExtensions.createdAt })
+        .from(rentalExtensions)
+        .innerJoin(users, eq(users.id, rentalExtensions.createdBy))
+        .where(eq(rentalExtensions.rentalId, id))
+        .orderBy(desc(rentalExtensions.createdAt))
+        .limit(5);
+      const status = seen ? 'applied' : (await this.extensionVoided(tx, requestId)) ? 'voided' : 'unknown';
+      const extension = seen ? { days: seen.days, dueBefore: seen.dueBefore, dueAfter: seen.dueAfter, by: seen.by, createdAt: seen.createdAt } : null;
+      return { status, extension, recent, rental };
+    });
+  }
+
+  /**
+   * ปิดรหัสคำขอต่อเวลาที่เครื่องไม่รู้ผล · ล็อกลำดับเดียวกับการต่อเวลา จึงได้ผลเดียวเสมอ:
+   * ต่อไปแล้วด้วยรหัสนี้ = applied (ไม่ปิด) · ยังไม่มี = voided (คำขอเดิมไปถึงทีหลังได้ 409 request_voided)
+   */
+  @Post(':id/extend/void')
+  @HttpCode(200)
+  async voidExtendRequest(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { requestId } = parse(extendVoidBody, body);
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        const locked = await this.lockForExtension(tx, a.orgId, id, requestId);
+        if (!locked) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        const seen = await this.extensionByRequest(tx, requestId);
+        if (seen && seen.rentalId !== id) throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
+        if (seen) return { status: 'applied' as const, rental: await this.detailIn(tx, id) };
+        const added = await tx
+          .insert(requestVoids)
+          .values({ orgId: a.orgId, kind: 'extension', requestId, targetId: id, createdBy: a.userId })
+          .onConflictDoNothing()
+          .returning({ id: requestVoids.id });
+        if (added.length) await audit(tx, a, { action: 'rental.extend_request_voided', entityType: 'rental', entityId: id, after: { requestId } });
+        return { status: 'voided' as const, rental: await this.detailIn(tx, id) };
+      }),
+    );
+  }
+
+  /**
+   * ล็อกก่อนดูรหัสคำขอต่อเวลา · รหัส (advisory ต่อร้าน · ตัวพิมพ์เล็ก) ก่อน แล้วสัญญา (FOR UPDATE) ลำดับเดียวกันทุกทาง
+   * รหัสเดียวกันกับสองสัญญาพร้อมกัน → อีกคำขอรอแล้วเห็นแถวแรก = request_id_reused (Codex ข้อ 4)
+   */
+  private async lockForExtension(tx: Tx, orgId: string, id: string, requestId: string | undefined) {
+    await lockRequestIds(tx, orgId, 'extension', [requestId]);
+    const [locked] = await tx.select({ id: rentals.id }).from(rentals).where(eq(rentals.id, id)).for('update');
+    return locked ?? null;
+  }
+
+  private async extensionByRequest(tx: Tx, requestId: string) {
+    const [row] = await tx
+      .select({ rentalId: rentalExtensions.rentalId, days: rentalExtensions.days, dueBefore: rentalExtensions.dueBefore, dueAfter: rentalExtensions.dueAfter, by: users.displayName, createdAt: rentalExtensions.createdAt })
+      .from(rentalExtensions)
+      .innerJoin(users, eq(users.id, rentalExtensions.createdBy))
+      .where(eq(rentalExtensions.requestId, requestId));
+    return row ?? null;
+  }
+
+  private async extensionVoided(tx: Tx, requestId: string) {
+    const [row] = await tx.select({ id: requestVoids.id }).from(requestVoids).where(and(eq(requestVoids.kind, 'extension'), eq(requestVoids.requestId, requestId)));
+    return !!row;
   }
 
   @Post(':id/return')

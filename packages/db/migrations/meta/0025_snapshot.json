@@ -1,5 +1,5 @@
 {
-  "id": "c3476816-b6d8-4031-855a-61db0a99bd14",
+  "id": "59c4df79-0552-417c-b534-31838ea5a336",
   "prevId": "1e69c0a4-f488-4b08-a65b-32b415f4e05f",
   "version": "7",
   "dialect": "postgresql",
@@ -427,7 +427,7 @@
       "checkConstraints": {
         "devices_status_check": {
           "name": "devices_status_check",
-          "value": "\"devices\".\"status\" in ('pending', 'approved', 'revoked', 'cancelled')"
+          "value": "\"devices\".\"status\" in ('pending', 'approved', 'revoked')"
         }
       },
       "isRLSEnabled": false
@@ -3460,6 +3460,138 @@
         "rentals_dates_check": {
           "name": "rentals_dates_check",
           "value": "\"rentals\".\"due_at\" > \"rentals\".\"start_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.request_voids": {
+      "name": "request_voids",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "request_voids_request_key": {
+          "name": "request_voids_request_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "request_voids_target_idx": {
+          "name": "request_voids_target_idx",
+          "columns": [
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "request_voids_org_id_orgs_id_fk": {
+          "name": "request_voids_org_id_orgs_id_fk",
+          "tableFrom": "request_voids",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "request_voids_created_by_users_id_fk": {
+          "name": "request_voids_created_by_users_id_fk",
+          "tableFrom": "request_voids",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "request_voids_kind_check": {
+          "name": "request_voids_kind_check",
+          "value": "\"request_voids\".\"kind\" in ('payment', 'extension')"
         }
       },
       "isRLSEnabled": false

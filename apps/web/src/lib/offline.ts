@@ -110,11 +110,16 @@ export async function enqueueUpload(fields: Record<string, string>, blob: Blob, 
 
 export async function listQueued(): Promise<QueuedRequest[]> {
   try {
-    const all = await tx<QueuedRequest[]>('readonly', (s) => s.getAll() as IDBRequest<QueuedRequest[]>);
-    return all.sort((a, b) => a.createdAt - b.createdAt);
+    return await listQueuedStrict();
   } catch {
     return [];
   }
+}
+
+/** เหมือน listQueued แต่อ่านไม่ได้ = โยน error (ใช้ตอนต้องรู้แน่ว่ากล่องว่าง เช่น ก่อนรับเงิน · B1 Codex รอบ 4 ข้อ 2) */
+export async function listQueuedStrict(): Promise<QueuedRequest[]> {
+  const all = await tx<QueuedRequest[]>('readonly', (s) => s.getAll() as IDBRequest<QueuedRequest[]>);
+  return all.sort((a, b) => a.createdAt - b.createdAt);
 }
 
 export async function removeQueued(id: string): Promise<void> {
@@ -187,5 +192,98 @@ export async function flush(send: Sender, returnedBy?: ReturnedByLookup): Promis
     }
   } finally {
     flushing = false;
+  }
+}
+
+/**
+ * คำขอที่ส่งไปแล้วแต่ยังไม่รู้ผล (B1 หลัง Codex review · mock V1B1PayFix / V1B1ExtendFix)
+ * เก็บแบบทันทีใน localStorage ก่อนส่ง (รอดการรีเฟรช/ปิดแอป) · ระหว่างนี้ฟอร์มของบิล/สัญญานั้นปิด
+ * จบได้ 2 ทาง: ระบบยืนยันรหัส (applied) หรือปิดรหัส (voided)
+ * กุญแจผูกกับร้าน + คน (Codex รอบ 2 ข้อ 3): คนละคนในเครื่องเดียวกันไม่ทับ/ไม่ลบของกัน
+ */
+export interface Unresolved {
+  kind: 'payment' | 'extension';
+  /** บิล (payment) หรือสัญญา (extension) */
+  targetId: string;
+  /** clientId ของการรับเงิน หรือ requestId ของการต่อเวลา */
+  ids: string[];
+  /** รับเงิน: รายการ · ต่อเวลา: จำนวนวัน + วันคืนก่อนกด */
+  payments?: Array<{ method: string; amount: number; clientId: string }>;
+  days?: number;
+  dueBefore?: string;
+  /** อยู่ในกล่องรอส่ง (เน็ตหลุดตอนกด) · ส่งถึงแล้วยังต้องให้บิลยืนยัน */
+  queued?: boolean;
+  createdAt: number;
+  byName?: string | null;
+}
+
+/** เก็บรายการค้างในเครื่องไม่ได้ (ไม่รู้ว่าใครเข้าระบบ / localStorage ถูกปิดหรือเต็ม) · ผู้เรียกต้องไม่ส่งคำขอ */
+export class UnresolvedStorageError extends Error {}
+
+export type OutboxOwner = { userId: string; orgId: string };
+
+const unresolvedKey = (o: OutboxOwner, kind: Unresolved['kind'], targetId: string) =>
+  `rental.unresolved.${o.orgId}.${o.userId}.${kind}.${targetId.toLowerCase()}`;
+
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.some((y) => y.toLowerCase() === x.toLowerCase()));
+
+/**
+ * จำรายการค้าง · ระบุเจ้าของได้ (คนที่กด) · ไม่ระบุ = คนที่เข้าระบบอยู่ · เก็บไม่ได้ = โยน UnresolvedStorageError
+ * onlyIfIds: ทับเฉพาะเมื่อรายการในเครื่องเป็นรายการเดียวกัน (หรือไม่มี) · คืน false ถ้าไม่ได้ทับ
+ * (คำตอบที่มาช้าของรายการ X ต้องไม่ทับรายการใหม่ Y ที่อีกแท็บบันทึกไว้ · Codex รอบ 5)
+ */
+export function saveUnresolved(rec: Unresolved, o: OutboxOwner | null = owner, opts?: { onlyIfIds?: string[] }): boolean {
+  if (!o) throw new UnresolvedStorageError('no_owner');
+  const key = unresolvedKey(o, rec.kind, rec.targetId);
+  try {
+    if (opts?.onlyIfIds) {
+      const raw = window.localStorage.getItem(key);
+      if (raw && !sameIds((JSON.parse(raw) as Unresolved).ids ?? [], opts.onlyIfIds)) return false;
+    }
+    window.localStorage.setItem(key, JSON.stringify(rec));
+    return true;
+  } catch {
+    throw new UnresolvedStorageError('storage');
+  }
+}
+
+/**
+ * รายการค้างของคนที่เข้าระบบอยู่ · ไม่มี = null
+ * อ่านไม่ได้/ข้อมูลเสีย = โยน UnresolvedStorageError (ไม่ใช่ "ไม่มีรายการค้าง" · Codex รอบ 3 ข้อ 3)
+ */
+export function getUnresolved(kind: Unresolved['kind'], targetId: string): Unresolved | null {
+  const o = owner;
+  if (!o) return null;
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(unresolvedKey(o, kind, targetId));
+  } catch {
+    throw new UnresolvedStorageError('storage');
+  }
+  if (!raw) return null;
+  try {
+    const rec = JSON.parse(raw) as Unresolved;
+    if (!rec || !Array.isArray(rec.ids)) throw new Error('bad');
+    return rec;
+  } catch {
+    throw new UnresolvedStorageError('corrupt');
+  }
+}
+
+/** ลืมรายการค้าง · ระบุเจ้าของ (คนที่กด) และรหัสของรายการที่จบได้ · ไม่ลบของคนอื่น/ของรายการใหม่กว่า (Codex รอบ 3 ข้อ 2, รอบ 4 ข้อ 1) */
+export function clearUnresolved(kind: Unresolved['kind'], targetId: string, o: OutboxOwner | null = owner, onlyIds?: string[]): void {
+  if (!o) return;
+  try {
+    const key = unresolvedKey(o, kind, targetId);
+    // ล้างเฉพาะเมื่อรายการในเครื่องคือรายการที่จบ · อีกแท็บอาจบันทึกรายการใหม่ทับไว้แล้ว (Codex รอบ 4 ข้อ 1)
+    if (onlyIds) {
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        if (!sameIds((JSON.parse(raw) as Unresolved).ids ?? [], onlyIds)) return;
+      }
+    }
+    window.localStorage.removeItem(key);
+  } catch {
+    /* ลบไม่ได้: ครั้งหน้าจะขึ้นให้ตรวจผลอีกครั้ง (ปลอดภัย ไม่ซ้ำ) */
   }
 }

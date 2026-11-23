@@ -67,7 +67,7 @@ export default function ReleasePage() {
     const body = { releasedAt: new Date().toISOString() };
     const done = (offline: boolean) => {
       clearDraft(id);
-      const flag = `released=${offline ? 'offline' : '1'}`;
+      const flag = offline ? `released=offline&rental=${id}` : 'released=1';
       router.push(next ? `${next}${next.includes('?') ? '&' : '?'}${flag}` : `/rentals/${id}?${flag}`);
     };
     try {
