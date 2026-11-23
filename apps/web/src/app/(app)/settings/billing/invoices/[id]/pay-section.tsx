@@ -47,7 +47,8 @@ async function sendReport(invoiceId: string, f: { clientId: string; amount: numb
  * BIL-02/03 · จ่ายด้วย PromptPay + แจ้งว่าโอนแล้ว · การแจ้งยังไม่ใช่การชำระ
  * ไม่รู้ผลการส่ง → "ส่งอีกครั้ง" ด้วยรหัสเดิม (ระบบไม่เกิดการแจ้งซ้ำ)
  */
-export function PaySection({ inv, onChange }: { inv: PlatformInvoice; onChange: (next: PlatformInvoice) => void }) {
+/** canReport: เจ้าของเท่านั้น (ผู้จัดการดูได้อย่างเดียว · 02-navigation-roles) */
+export function PaySection({ inv, onChange, canReport = true }: { inv: PlatformInvoice; onChange: (next: PlatformInvoice) => void; canReport?: boolean }) {
   const p = inv.payment;
   const [svg, setSvg] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -95,6 +96,7 @@ export function PaySection({ inv, onChange }: { inv: PlatformInvoice; onChange: 
         <div className="alert alert-warn" role="status">
           <span>
             <b>เลยกำหนดชำระ {p.overdueDays} วัน</b> · การใช้งานร้านไม่ถูกจำกัด
+            {p.disputed > 0 ? ` · ยอดที่โต้แย้ง ${baht(p.disputed)} ไม่นับว่าเลยกำหนด` : ''}
           </span>
         </div>
       )}
@@ -148,9 +150,15 @@ export function PaySection({ inv, onChange }: { inv: PlatformInvoice; onChange: 
               </p>
             )}
             <div style={{ flexBasis: '100%' }}>
-              <button type="button" className="btn btn-primary" disabled={!!p.pendingReport} onClick={() => setOpen(true)}>
-                แจ้งว่าโอนแล้ว
-              </button>
+              {canReport ? (
+                <button type="button" className="btn btn-primary" disabled={!!p.pendingReport} onClick={() => setOpen(true)}>
+                  แจ้งว่าโอนแล้ว
+                </button>
+              ) : (
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                  เจ้าของร้านเป็นคนแจ้งโอน · ผู้จัดการดูบิลได้อย่างเดียว
+                </p>
+              )}
             </div>
           </div>
         </section>

@@ -138,6 +138,13 @@ describe('BIL-04 โต้แย้งยอดบิล', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/v1/support/cases', { topic: 'billing_dispute', invoiceId: 'inv1', amount: 600, body: 'สัญญา R-0123 ยกเลิกแต่ยังนับ' }));
   });
 
+  it('B10 · ผู้จัดการ: ไม่มีปุ่มโต้แย้ง (Codex #8)', async () => {
+    get.mockResolvedValue({ data: { rows: [] } });
+    render(<DisputeSection invoiceId="inv1" total={85_200} canDispute={false} />);
+    await screen.findByText(/ให้เจ้าของร้านเป็นคนโต้แย้ง/);
+    expect(screen.queryByRole('button', { name: 'โต้แย้งยอด' })).toBeNull();
+  });
+
   it('มีเรื่องโต้แย้งเปิดอยู่ → ไม่มีปุ่มเปิดซ้ำ บอกว่าไม่นับเลยกำหนด', async () => {
     get.mockResolvedValue({ data: { rows: [{ id: 'c2', number: 'SUP-0002', topic: 'billing_dispute', status: 'new', invoiceId: 'inv1', disputedAmount: 600, resolution: null }] } });
     render(<DisputeSection invoiceId="inv1" total={85_200} />);

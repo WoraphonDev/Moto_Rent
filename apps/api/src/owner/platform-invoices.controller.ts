@@ -63,6 +63,8 @@ export class PlatformInvoicesController {
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('slip', { storage: memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 8, parts: 10 } }))
   async report(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @UploadedFile() file?: UploadedFileLike) {
+    // แจ้งโอน = งานเงินของเจ้าของ · ผู้จัดการดูได้อย่างเดียว (02-navigation-roles)
+    if (a.role !== 'owner') throw new AppError(HttpStatus.FORBIDDEN, 'forbidden');
     const input = parse(reportBody, body);
     let slip: { key: string; type: string } | null = null;
     if (file) {
@@ -99,7 +101,13 @@ export class PlatformInvoicesController {
     const pending = reports.find((r) => r.status === 'pending') ?? null;
     const lastRejected = [...reports].reverse().find((r) => r.status === 'rejected') ?? null;
     const remaining = Math.max(0, total - confirmed);
-    const overdueDays = inv.status === 'issued' && remaining > 0 ? Math.max(0, Math.floor((Date.now() - new Date(inv.due_at).getTime()) / 86_400_000)) : 0;
+    // Q7: ยอดที่โต้แย้งและยังไม่ตัดสิน ไม่นับว่าเลยกำหนด (กฎเดียวกับยอดค้างฝั่งทีมงาน และการเตือนบิล)
+    const [dq] = (
+      await tx.execute<{ n: string }>(sql`select coalesce(sum(disputed_amount), 0) as n from support_cases
+        where invoice_id = ${id} and topic = 'billing_dispute' and status <> 'closed' and resolution is null`)
+    ).rows;
+    const disputed = Math.min(remaining, Number(dq?.n ?? 0));
+    const overdueDays = inv.status === 'issued' && remaining - disputed > 0 ? Math.max(0, Math.floor((Date.now() - new Date(inv.due_at).getTime()) / 86_400_000)) : 0;
     const ppId = this.config.PLATFORM_PROMPTPAY_ID && promptPayTarget(this.config.PLATFORM_PROMPTPAY_ID) ? this.config.PLATFORM_PROMPTPAY_ID : null;
     return {
       id: inv.id,
@@ -117,6 +125,7 @@ export class PlatformInvoicesController {
       payment: {
         confirmed,
         remaining,
+        disputed,
         overdueDays,
         pendingReport: pending ? { id: pending.id, amount: Number(pending.amount), at: pending.at } : null,
         lastRejected: lastRejected && !pending ? { amount: Number(lastRejected.amount), at: lastRejected.at, reason: lastRejected.reason } : null,

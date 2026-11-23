@@ -530,26 +530,39 @@ export class RentalsController {
         }
         await tx.update(rentalItems).set({ releasedAt: new Date() }).where(and(eq(rentalItems.rentalId, id), isNull(rentalItems.releasedAt)));
         // คืนยอดของสัญญานี้เป็นรายการ "ยกเลิกสัญญา" (Q9)
-        // - บิลที่ยังเปิด: คืนเต็มยอดของสัญญาในบิลนั้น (เหมือนเดิม)
-        // - บิลที่จ่ายปิดไปแล้ว: คืนไม่เกินเงินสุทธิที่บิลนั้นรับจริง (กันคืนเกินเมื่อบิลมีส่วนลดทั้งบิล)
-        // ลงในบิลที่เปิดอยู่ (ของสัญญานี้ หรือของลูกค้า) → ยอดติดลบ = ต้องคืนเงิน · บันทึกคืนได้ที่บิลนั้น
+        // - บิลที่ยังเปิด: คืนเต็มยอดของสัญญาในบิลนั้น
+        // - บิลที่จ่ายปิดไปแล้ว (แต่ละใบ): คืนไม่เกินยอดของสัญญาในบิลนั้น และไม่เกินเงินสุทธิที่บิลนั้นรับ
+        //   หักเครดิตที่คืนจากบิลนั้นไปแล้วทุกสัญญา (B10 · กันยกเลิกหลายสัญญาจากบิลลดราคาทั้งบิลแล้วคืนเกินเงินที่จ่าย)
+        //   ลงเป็นรายการแยกต่อบิลต้นทาง (source_bill_id) · ฐานข้อมูลตรวจเพดานเดียวกันอีกชั้น
+        const billsOf = (
+          await tx.execute<{ bill_id: string; status: 'open' | 'paid' }>(sql`
+            select distinct b.id as bill_id, b.status from bill_lines l join bills b on b.id = l.bill_id
+             where l.rental_id = ${id} and b.status in ('open', 'paid') order by b.id`)
+        ).rows;
+        // ล็อกต่อบิลต้นทางก่อนคำนวณ (ยกเลิกสัญญาอื่นจากบิลเดียวกันพร้อมกันต้องรอคิว)
+        for (const b of billsOf.filter((x) => x.status === 'paid')) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bill-credit:${b.bill_id}`}, 0))`);
         const parts = (
-          await tx.execute<{ bill_id: string; status: 'open' | 'paid'; amount: string; net_paid: string }>(sql`
+          await tx.execute<{ bill_id: string; status: 'open' | 'paid'; amount: string; net_paid: string; given: string; given_rental: string }>(sql`
             select b.id as bill_id, b.status, sum(l.amount) as amount,
                    (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = b.id)
-                   - (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = b.id) as net_paid
+                   - (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = b.id) as net_paid,
+                   (select coalesce(-sum(x.amount), 0) from bill_lines x where x.source_bill_id = b.id) as given,
+                   (select coalesce(-sum(x.amount), 0) from bill_lines x where x.source_bill_id = b.id and x.rental_id = ${id}) as given_rental
               from bill_lines l join bills b on b.id = l.bill_id
              where l.rental_id = ${id} and b.status in ('open', 'paid')
              group by b.id, b.status`)
         ).rows;
         const openPart = parts.find((p) => p.status === 'open');
-        const credit =
-          Math.max(0, Number(openPart?.amount ?? 0)) +
-          parts.filter((p) => p.status === 'paid').reduce((n, p) => n + Math.max(0, Math.min(Number(p.amount), Number(p.net_paid))), 0);
-        if (credit > 0) {
+        const openCredit = Math.max(0, Number(openPart?.amount ?? 0));
+        const paidCredits = parts
+          .filter((p) => p.status === 'paid')
+          .map((p) => ({ source: p.bill_id, amount: Math.max(0, Math.min(Number(p.amount) - Number(p.given_rental), Number(p.net_paid) - Number(p.given))) }))
+          .filter((p) => p.amount > 0);
+        if (openCredit > 0 || paidCredits.length) {
           const billId = openPart?.bill_id ?? (await openBillFor(tx, a, r.customerId));
           const bill = await lockBill(tx, billId);
-          await addLine(tx, a, { billId, rentalId: id, kind: 'cancel', description: 'ยกเลิกสัญญา', amount: -credit, reason });
+          if (openCredit > 0) await addLine(tx, a, { billId, rentalId: id, kind: 'cancel', description: 'ยกเลิกสัญญา', amount: -openCredit, reason });
+          for (const p of paidCredits) await addLine(tx, a, { billId, rentalId: id, kind: 'cancel', description: 'ยกเลิกสัญญา (คืนจากบิลที่จ่ายแล้ว)', amount: -p.amount, reason, sourceBillId: p.source });
           // ยอดเหลือ 0 = ปิดบิล · ติดลบ (จ่ายไปแล้ว) = บิลเปิดค้างไว้ แสดง "ต้องคืนเงิน"
           if (bill) await settleIfZero(tx, a, billId, bill.customerId);
         }

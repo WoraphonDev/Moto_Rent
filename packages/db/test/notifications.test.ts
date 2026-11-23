@@ -5,8 +5,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, withTenant, type Db } from '../src/index.ts';
 
 const APP_URL = process.env.DATABASE_APP_URL ?? 'postgres://rental_api:rental_api_dev@localhost:54330/rental';
+// B10: ฟังก์ชันของตัวส่งแจ้งเตือนเรียกได้เฉพาะ role งานเบื้องหลัง (rental_worker)
+const WORKER_URL = process.env.DATABASE_WORKER_URL ?? 'postgres://rental_worker_api:rental_worker_dev@localhost:54330/rental';
 const s = randomBytes(3).toString('hex');
 let db: Db;
+let worker: Db;
 interface Shop {
   orgId: string;
   owner: string;
@@ -38,14 +41,16 @@ let a: Shop;
 let b: Shop;
 beforeAll(async () => {
   db = createDb(APP_URL, 3);
+  worker = createDb(WORKER_URL, 1);
   a = await shop('na');
   b = await shop('nb');
   // เหตุการณ์ + แจ้งเตือนของเจ้าของร้าน A (ผ่านฟังก์ชันของตัวส่ง) · แอปเขียน outbox ได้แต่อ่านไม่ได้ จึงกำหนด id เอง
   const eventId = randomUUID();
   await withTenant(db, { userId: a.owner, orgId: a.orgId }, (tx) => tx.execute(sql`insert into outbox_events (id, org_id, type, payload) values (${eventId}, ${a.orgId}, 'notify.test', '{}')`));
-  await db.execute(sql`select app.notify_insert(${eventId}, ${a.orgId}, ${a.owner}, 'test', 'ทดสอบ', 'body', '/settings/notifications')`);
+  await worker.execute(sql`select app.notify_insert(${eventId}, ${a.orgId}, ${a.owner}, 'test', 'ทดสอบ', 'body', '/settings/notifications')`);
 });
 afterAll(async () => {
+  await worker.$client.end();
   await db.$client.end();
 });
 

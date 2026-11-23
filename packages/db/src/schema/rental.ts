@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, bigint, boolean, check, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { branches, orgs, users } from './tenancy.ts';
 
 const id = () => uuid().primaryKey().default(sql`uuidv7()`);
@@ -317,6 +317,8 @@ export const billLines = pgTable(
     description: text().notNull(),
     amount: money().notNull(),
     reason: text(),
+    /** B10 · รายการยกเลิก (cancel) ที่คืนจากบิลที่จ่ายปิดแล้ว: บิลต้นทางของเงิน (กันคืนเกินเงินที่บิลนั้นรับจริงเมื่อยกเลิกหลายสัญญา) */
+    sourceBillId: uuid().references((): AnyPgColumn => bills.id),
     createdBy: uuid()
       .notNull()
       .references(() => users.id),
@@ -324,6 +326,8 @@ export const billLines = pgTable(
   },
   (t) => [
     index('bill_lines_bill_idx').on(t.billId),
+    index('bill_lines_source_bill_idx').on(t.sourceBillId),
+    check('bill_lines_source_check', sql`${t.sourceBillId} is null or (${t.kind} = 'cancel' and ${t.sourceBillId} <> ${t.billId})`),
     // cancel = หักยอดของสัญญาที่ยกเลิก (ไม่ใช่ส่วนลด ไม่นับเพดานส่วนลด · ฐานข้อมูลรับเฉพาะสัญญาที่ยกเลิกแล้ว)
     check('bill_lines_kind_check', sql`${t.kind} in ('rental', 'extension', 'late_fee', 'fuel', 'damage', 'gear', 'discount', 'cancel', 'other')`),
     check('bill_lines_discount_check', sql`(${t.kind} in ('discount', 'cancel')) = (${t.amount} < 0)`),

@@ -19,10 +19,10 @@ interface CaseRow {
 }
 
 /**
- * BIL-04 · โต้แย้งยอดบิลค่าบริการ (เจ้าของ/ผู้จัดการ) · Q7 ระหว่างโต้แย้งไม่นับว่าเลยกำหนด
+ * BIL-04 · โต้แย้งยอดบิลค่าบริการ (เจ้าของ · ผู้จัดการเห็นสถานะอย่างเดียว) · Q7 ระหว่างโต้แย้งไม่นับว่าเลยกำหนด
  * ยอดโต้แย้ง ≤ ยอดสุทธิ · ทีมงานตอบในเรื่องช่วยเหลือ · ยอมรับ = ปรับยอดเป็นบรรทัดแยก (Q6)
  */
-export function DisputeSection({ invoiceId, total }: { invoiceId: string; total: number }) {
+export function DisputeSection({ invoiceId, total, canDispute = true }: { invoiceId: string; total: number; canDispute?: boolean }) {
   const cases = useLoad(() => api.get<{ rows: CaseRow[] }>('/v1/support/cases').then((r) => r.data.rows.filter((c) => c.topic === 'billing_dispute' && c.invoiceId === invoiceId)), [invoiceId]);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
@@ -57,7 +57,7 @@ export function DisputeSection({ invoiceId, total }: { invoiceId: string; total:
     <section className="card">
       <div className="card-head">
         <h2>ยอดไม่ถูกต้อง?</h2>
-        {!active && !open && (
+        {canDispute && !active && !open && (
           <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
             โต้แย้งยอด
           </button>
@@ -70,7 +70,7 @@ export function DisputeSection({ invoiceId, total }: { invoiceId: string; total:
             {STATUS_LABEL[active.status]} · ระหว่างนี้บิลนี้ไม่นับว่าเลยกำหนด
           </span>
         ) : (
-          !open && <span className="muted">ถ้ายอดในบิลไม่ตรงกับที่ร้านปล่อยรถจริง แจ้งได้ที่นี่ · ทีมงานจะตรวจกับรายการที่ตรึงไว้</span>
+          !open && <span className="muted">{canDispute ? 'ถ้ายอดในบิลไม่ตรงกับที่ร้านปล่อยรถจริง แจ้งได้ที่นี่ · ทีมงานจะตรวจกับรายการที่ตรึงไว้' : 'ถ้ายอดไม่ตรง ให้เจ้าของร้านเป็นคนโต้แย้ง'}</span>
         )}
         {cases.data
           ?.filter((c) => c.status === 'closed')

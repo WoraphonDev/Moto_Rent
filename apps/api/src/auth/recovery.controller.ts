@@ -100,14 +100,17 @@ export class RecoveryController {
     await this.totp.reauth(a, input.password, { code: input.code, backupCode: input.backupCode });
     const token = newToken();
     try {
-      await this.db.execute(sql`select auth.email_change_request(${a.userId}, ${input.email}, ${tokenHash(token)})`);
+      // คำขอ + audit ในธุรกรรมเดียว
+      await withTenant(this.db, a, async (tx) => {
+        await tx.execute(sql`select auth.email_change_request(${a.userId}, ${input.email}, ${tokenHash(token)})`);
+        await audit(tx, a, { action: 'auth.email_change_requested', entityType: 'user', entityId: a.userId, risk: 'risky' });
+      });
     } catch (e) {
       const pe = pgError(e);
       if (pe.code === '23505') throw new AppError(HttpStatus.CONFLICT, 'email_taken');
       if (pe.code === '23514') throw new AppError(HttpStatus.BAD_REQUEST, 'email_format');
       throw e;
     }
-    await withTenant(this.db, a, (tx) => audit(tx, a, { action: 'auth.email_change_requested', entityType: 'user', entityId: a.userId, risk: 'risky' }));
     const sent = await this.mailer.send({
       to: input.email,
       subject: 'ยืนยันอีเมลใหม่ของบัญชีเจ้าของร้าน',
@@ -123,15 +126,19 @@ export class RecoveryController {
     await this.limiter.hit('email-link', clientKey(req), 30, 3600);
     const { token } = parse(tokenBody, body);
     const cancel = newToken();
-    const [r] = (await this.db.execute<{ user_id: string; old_email: string | null; new_email: string }>(sql`select * from auth.email_change_confirm(${tokenHash(token)}, ${tokenHash(cancel)})`)).rows;
-    if (!r) throw new AppError(HttpStatus.NOT_FOUND, 'link_invalid');
-    if (r.old_email) {
-      await this.mailer.send({
-        to: r.old_email,
-        subject: 'อีเมลของบัญชีเจ้าของร้านถูกเปลี่ยน',
-        text: `อีเมลของบัญชีเจ้าของร้านถูกเปลี่ยนเป็น ${maskEmail(r.new_email)}\n\nถ้าไม่ใช่คุณ กดลิงก์นี้ภายใน 72 ชั่วโมงเพื่อยกเลิกและออกจากระบบทุกเครื่อง:\n${this.link(`/email-cancel/${cancel}`)}`,
-      });
-    }
+    // เปลี่ยน + ส่งลิงก์ยกเลิกไปอีเมลเดิมในธุรกรรมเดียว: ส่งไม่ได้ = ไม่เปลี่ยน (ลิงก์ยืนยันยังใช้ได้ ลองใหม่ได้)
+    await this.db.transaction(async (tx) => {
+      const [r] = (await tx.execute<{ user_id: string; old_email: string | null; new_email: string }>(sql`select * from auth.email_change_confirm(${tokenHash(token)}, ${tokenHash(cancel)})`)).rows;
+      if (!r) throw new AppError(HttpStatus.NOT_FOUND, 'link_invalid');
+      if (r.old_email) {
+        const sent = await this.mailer.send({
+          to: r.old_email,
+          subject: 'อีเมลของบัญชีเจ้าของร้านถูกเปลี่ยน',
+          text: `อีเมลของบัญชีเจ้าของร้านถูกเปลี่ยนเป็น ${maskEmail(r.new_email)}\n\nถ้าไม่ใช่คุณ กดลิงก์นี้ภายใน 72 ชั่วโมงเพื่อยกเลิกและออกจากระบบทุกเครื่อง:\n${this.link(`/email-cancel/${cancel}`)}`,
+        });
+        if (!sent) throw new AppError(HttpStatus.SERVICE_UNAVAILABLE, 'mail_failed');
+      }
+    });
     return { status: 'changed' };
   }
 
@@ -197,12 +204,17 @@ export class RecoveryController {
   async startWait(@Param('token') token: string, @Req() req: Request) {
     await this.limiter.hit('recovery-link', clientKey(req), 60, 3600);
     const cancel = newToken();
-    const [r] = (await this.db.execute<{ user_id: string; email: string; wait_until: Date }>(sql`select * from auth.recovery_start_wait(${tokenOf(token)}, ${tokenHash(cancel)})`)).rows;
-    if (!r) throw new AppError(HttpStatus.NOT_FOUND, 'link_invalid');
-    await this.mailer.send({
-      to: r.email,
-      subject: 'มีคำขอกู้บัญชีเจ้าของร้าน · รอ 72 ชั่วโมง',
-      text: `มีคำขอตั้งรหัสผ่านและยืนยันตัวตน 2 ชั้นใหม่ของบัญชีเจ้าของร้าน\nจะทำได้ตั้งแต่ ${new Date(r.wait_until).toISOString()} (เราจะส่งลิงก์ใหม่เมื่อครบเวลา)\n\nถ้าไม่ใช่คุณ กดลิงก์นี้เพื่อยกเลิกทันที:\n${this.link(`/recover/cancel/${cancel}`)}`,
+    // เริ่มรอ + ส่งลิงก์ยกเลิกในธุรกรรมเดียว: ส่งไม่ได้ = ยังไม่เริ่มรอ (ลองใหม่ได้ด้วยลิงก์เดิม)
+    const r = await this.db.transaction(async (tx) => {
+      const [row] = (await tx.execute<{ user_id: string; email: string; wait_until: Date }>(sql`select * from auth.recovery_start_wait(${tokenOf(token)}, ${tokenHash(cancel)})`)).rows;
+      if (!row) throw new AppError(HttpStatus.NOT_FOUND, 'link_invalid');
+      const sent = await this.mailer.send({
+        to: row.email,
+        subject: 'มีคำขอกู้บัญชีเจ้าของร้าน · รอ 72 ชั่วโมง',
+        text: `มีคำขอตั้งรหัสผ่านและยืนยันตัวตน 2 ชั้นใหม่ของบัญชีเจ้าของร้าน\nจะทำได้ตั้งแต่ ${new Date(row.wait_until).toISOString()} (เราจะส่งลิงก์ใหม่เมื่อครบเวลา)\n\nถ้าไม่ใช่คุณ กดลิงก์นี้เพื่อยกเลิกทันที:\n${this.link(`/recover/cancel/${cancel}`)}`,
+      });
+      if (!sent) throw new AppError(HttpStatus.SERVICE_UNAVAILABLE, 'mail_failed');
+      return row;
     });
     return { status: 'waiting', waitUntil: r.wait_until };
   }

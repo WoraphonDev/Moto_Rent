@@ -107,7 +107,7 @@ export class OpsShopsController {
         amount: rows.reduce((n, r) => n + Number(r.amount_month), 0),
       },
       // B6: บิลที่มีการแจ้งโอนรอตรวจ · บิลเลยกำหนด 15 วันหลังออก (Q7)
-      invoices: await paymentKpis(db),
+      invoices: await paymentKpis(db, hasRole(o, 'admin', 'support')),
       at: new Date(),
     };
     await opsAudit(db, o, { action: 'overview.view' });

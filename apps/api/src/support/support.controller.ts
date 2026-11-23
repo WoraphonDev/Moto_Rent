@@ -75,6 +75,8 @@ export class SupportController {
   @Post()
   async create(@Auth() a: AuthCtx, @Body() body: unknown) {
     const input = parse(caseBody, body);
+    // โต้แย้งยอดบิลค่าบริการ = เจ้าของเท่านั้น (ผู้จัดการดูบิลได้อย่างเดียว) · ฐานข้อมูลตรวจซ้ำ
+    if (input.topic === 'billing_dispute' && a.role !== 'owner') throw new AppError(HttpStatus.FORBIDDEN, 'forbidden');
     await this.limiter.hit('support-case', a.userId, 10, 3600);
     try {
       return await withTenant(this.db, a, async (tx) => {

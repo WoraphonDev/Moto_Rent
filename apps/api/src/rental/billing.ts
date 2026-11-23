@@ -19,11 +19,11 @@ export async function openBillFor(tx: Tx, a: AuthCtx, customerId: string): Promi
 export async function addLine(
   tx: Tx,
   a: AuthCtx,
-  line: { billId: string; rentalId?: string | null; kind: (typeof billLines.$inferInsert)['kind']; description: string; amount: number; reason?: string | null },
+  line: { billId: string; rentalId?: string | null; kind: (typeof billLines.$inferInsert)['kind']; description: string; amount: number; reason?: string | null; sourceBillId?: string | null },
 ) {
   const [row] = await tx
     .insert(billLines)
-    .values({ orgId: a.orgId, createdBy: a.userId, rentalId: line.rentalId ?? null, billId: line.billId, kind: line.kind, description: line.description, amount: line.amount, reason: line.reason ?? null })
+    .values({ orgId: a.orgId, createdBy: a.userId, rentalId: line.rentalId ?? null, billId: line.billId, kind: line.kind, description: line.description, amount: line.amount, reason: line.reason ?? null, sourceBillId: line.sourceBillId ?? null })
     .returning();
   return row!;
 }
@@ -94,11 +94,8 @@ export async function billTotals(tx: Tx, billId: string) {
  * กฎเดียวกับ app.refunds_guard ในฐานข้อมูล · เจ้าของ/ผู้จัดการคืนได้ทุกบิล
  */
 export async function staffMayRefund(tx: Tx, billId: string): Promise<boolean> {
-  const r = await tx.execute<{ ok: boolean }>(sql`
-    select exists (
-      select 1 from bill_lines l join rentals r on r.id = l.rental_id
-       where l.bill_id = ${billId} and l.kind = 'cancel'
-         and (r.released_at is null or exists (select 1 from usage_events e where e.rental_id = r.id and e.kind = 'reversal'))) as ok`);
+  // พนักงานอ่านตารางค่าบริการไม่ได้ (RLS) → ตรวจผ่านฟังก์ชันของฐานข้อมูล (ตัวเดียวกับ app.refunds_guard)
+  const r = await tx.execute<{ ok: boolean }>(sql`select app.bill_staff_refundable(${billId}) as ok`);
   return !!r.rows[0]?.ok;
 }
 

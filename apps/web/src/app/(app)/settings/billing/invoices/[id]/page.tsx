@@ -88,8 +88,8 @@ export default function PlatformInvoicePage() {
           ออก {dateText(d.issuedAt)} · ครบกำหนด {dateText(d.dueAt)} · ผู้ออก: {d.provider ?? 'ทีมผู้ให้บริการ (ยังไม่ได้ตั้งชื่อบนเอกสาร)'} · ยอดมาจากรายการ {d.usageCount} รายการที่ตรึงไว้ตอนออกบิล ร้านแก้ไม่ได้ · ต่อเวลาไม่คิดค่าบริการ
         </p>
       </section>
-      <PaySection inv={d} onChange={(next) => inv.setData(next)} />
-      {d.status !== 'zero' && <DisputeSection invoiceId={d.id} total={d.total} />}
+      <PaySection inv={d} onChange={(next) => inv.setData(next)} canReport={me.role === 'owner'} />
+      {d.status !== 'zero' && <DisputeSection invoiceId={d.id} total={d.total} canDispute={me.role === 'owner'} />}
     </div>
   );
 }

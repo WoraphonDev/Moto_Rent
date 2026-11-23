@@ -123,6 +123,11 @@ export class OpsBillingController {
           .for('update');
         const { events, start, end } = await this.shopEvents(tx, shop.orgId, period, shop.timezone);
         const d = draftInvoice(events, start, end, pending.map((p) => ({ id: p.id, amount: p.amount, reason: p.reason, reference: p.reference })));
+        // ข้อมูลที่ออกบิลจริง (หลังล็อกปรับยอด) ต้องตรงกับที่ตรวจแล้ว · มีรายการเข้ามาระหว่างนั้น = ยกเลิกทั้งชุด ให้ตรวจใหม่
+        const ids = d.usage.map((u) => u.eventId).sort();
+        if (d.total !== shop.total || pending.length !== shop.pendingAdjustments || ids.length !== shop.eventIds.length || ids.some((x, i) => x !== shop.eventIds[i])) {
+          throw new AppError(HttpStatus.CONFLICT, 'preview_stale');
+        }
         seq += 1;
         const issuedAt = new Date();
         const [inv] = await tx
@@ -194,11 +199,23 @@ export class OpsBillingController {
     return db.transaction(async (tx) => {
       const [inv] = await tx.select().from(platformInvoices).where(eq(platformInvoices.id, id)).for('update');
       if (!inv) throw new AppError(HttpStatus.NOT_FOUND, 'invoice_not_found');
+      // แยกอำนาจ (Q4) ทั้งสองทาง: คนที่เคยยืนยันเงินบิลนี้ ปรับยอดบิลนี้ไม่ได้ (รวมการยืนยันที่ยกเลิกไปแล้ว)
+      const [m] = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from platform.payment_matches where invoice_id = ${id} and matched_by = ${o.operatorId}`)).rows;
+      if (Number(m?.n ?? 0) > 0) throw new AppError(HttpStatus.FORBIDDEN, 'separation_of_duty');
       let where: 'this' | 'next';
       if (inv.status === 'issued') {
-        if (inv.total + amount < 0) throw new AppError(HttpStatus.CONFLICT, 'adjustment_exceeds_total', { total: inv.total });
+        const [c] = (await tx.execute<{ n: string }>(sql`select coalesce(sum(amount), 0) as n from platform.payment_matches where invoice_id = ${id} and reversed_at is null`)).rows;
+        const confirmed = Number(c?.n ?? 0);
+        const next = inv.total + amount;
+        // ลดยอดได้ไม่เกินส่วนที่ยังไม่ได้รับเงิน (ไม่ให้เกิดเงินรับเกินบิล) · ส่วนเกินให้ปรับในบิลถัดไป
+        if (next < confirmed) throw new AppError(HttpStatus.CONFLICT, 'adjustment_exceeds_remaining', { remaining: inv.total - confirmed });
         await tx.insert(platformInvoiceLines).values({ invoiceId: id, kind: 'adjustment', description: 'ปรับยอด', quantity: 0, amount, reason: input.reason, reference: input.reference ?? null, createdBy: o.operatorId });
-        await tx.update(platformInvoices).set({ total: inv.total + amount }).where(eq(platformInvoices.id, id));
+        // ยอดใหม่เท่ากับเงินที่รับแล้ว = ชำระครบ · 0 บาทและยังไม่รับเงิน = ไม่มียอดต้องจ่าย
+        const status = next === confirmed ? (confirmed > 0 ? 'paid' : 'zero') : 'issued';
+        await tx
+          .update(platformInvoices)
+          .set({ total: next, ...(status === 'paid' ? { status, paidAt: new Date() } : status === 'zero' ? { status } : {}) })
+          .where(eq(platformInvoices.id, id));
         where = 'this';
       } else {
         await tx.insert(platformPendingAdjustments).values({ orgId: inv.orgId, sourceInvoiceId: id, amount, reason: input.reason, reference: input.reference ?? null, createdBy: o.operatorId });

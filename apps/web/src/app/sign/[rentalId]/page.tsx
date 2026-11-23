@@ -370,4 +370,3 @@ function StaffExit({ onCancel, onOk }: { onCancel: () => void; onOk: () => void 
     </div>
   );
 }
-

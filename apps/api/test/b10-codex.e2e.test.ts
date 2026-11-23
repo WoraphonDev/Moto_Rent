@@ -1,0 +1,226 @@
+// B10 · ผลตรวจอิสระ (Codex B4–B9 @089fb64) · สถานการณ์ตามที่รายงาน → ต้องไม่เกิดอีก
+// #4 ยกเลิกหลายสัญญาจากบิลลดราคาทั้งบิล คืนเกินเงินที่จ่าย · #5 ยืนยันเงินแล้วปรับยอดบิลเดียวกัน · #6 ลดยอดแล้วสถานะไม่ตรง
+// #7 พนักงานคืนเงินกรณียกเลิกภายใน 15 นาที · #8 ผู้จัดการแจ้งโอน/โต้แย้ง · #9 ส่งอีเมลไม่ได้แล้วลิงก์หาย · #11 ยอดโต้แย้งยังถูกเตือน · #13 audit เปลี่ยนอีเมล
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { createDb, type Db } from '@rental/db';
+import { sql } from 'drizzle-orm';
+import { Redis } from 'ioredis';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { currentStep, totpCode } from '../src/auth/totp.js';
+import { DEV_MAIL_KEY, Mailer } from '../src/mail/mailer.js';
+import { NotifyService } from '../src/notify/notify.service.js';
+import { createOperator } from '../src/ops/operators.js';
+import { periodLabel } from '../src/ops/ops-billing.controller.js';
+import { addStaff, json, nobody, releaseRental, signupShop, startApp, suffix, totpSecretOf, type Agent } from './helpers.js';
+
+let app: INestApplication;
+let pdb: Db;
+let ownerDb: Db;
+let valkey: Redis;
+let owner: Agent;
+let staff: Agent;
+let manager: Agent;
+let billing: Agent;
+let payments: Agent;
+let both: Agent;
+const s = suffix();
+const PASS = 'Ops-harbour-2026';
+const ids = {} as Record<'atv' | 'gear' | 'gearM', string>;
+let invId = '';
+
+const monthAgo = (n: number) => {
+  const d = new Date();
+  const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - n, 1));
+  return `${m.getUTCFullYear()}-${String(m.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+const P = monthAgo(8);
+
+async function ops(username: string, roles: Array<'admin' | 'support' | 'billing' | 'payments'>) {
+  await createOperator(pdb, { username, displayName: username, password: PASS, roles });
+  const a = request.agent(app.getHttpServer());
+  await a.post('/v1/ops/auth/login').set(json).send({ username, password: PASS });
+  const st = await a.post('/v1/ops/auth/enroll/start').set(nobody);
+  await a.post('/v1/ops/auth/enroll/confirm').set(json).send({ code: totpCode(st.body.secret, currentStep()) });
+  return a;
+}
+async function addManager(username: string): Promise<Agent> {
+  const inv = await owner.post('/v1/invitations').set(json).send({ username, displayName: username, role: 'manager' });
+  const m = request.agent(app.getHttpServer());
+  await m.post(`/v1/invitations/${String(inv.body.url).split('/').pop()}/accept`).set(json).send({ password: 'Manager-lagoon-88' });
+  const login = await m.post('/v1/auth/login').set(json).send({ identifier: username, password: 'Manager-lagoon-88' });
+  await owner.post(`/v1/devices/${login.body.deviceId}/approve`).set(json).send({ code: login.body.approvalCode });
+  await m.get('/v1/auth/pending');
+  return m;
+}
+async function customer(name: string) {
+  return (await owner.post('/v1/customers').set(json).send({ fullName: `${name} ${s}` })).body.id as string;
+}
+async function mailTo(to: string, subjectPart: string) {
+  for (let i = 0; i < 20; i++) {
+    const all = (await valkey.lrange(DEV_MAIL_KEY, 0, 199)).map((x) => JSON.parse(x) as { to: string; subject: string; text: string });
+    const m = all.find((x) => x.to === to && x.subject.includes(subjectPart));
+    if (m) return m;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return null;
+}
+const tokenIn = (text: string, path: string) => new RegExp(`${path}/([A-Za-z0-9_-]{20,})`).exec(text)?.[1] ?? null;
+const confirmPay = (a: Agent, amount: number) =>
+  a.post(`/v1/ops/invoices/${invId}/confirm-payment`).set(json).send({ receivedAt: new Date().toISOString(), account: 'PromptPay x5678', amount, reference: randomUUID().slice(0, 8) });
+const adjust = (a: Agent, id: string, amount: number, direction: 'credit' | 'debit' = 'credit') =>
+  a.post(`/v1/ops/invoices/${id}/adjustments`).set(json).send({ direction, amount, reason: 'ทดสอบปรับยอด' });
+
+beforeAll(async () => {
+  app = await startApp();
+  pdb = createDb(process.env.DATABASE_PLATFORM_URL!, 2);
+  ownerDb = createDb(process.env.DATABASE_OWNER_URL!, 1);
+  valkey = new Redis(process.env.VALKEY_URL!);
+  owner = await signupShop(app, s);
+  staff = await addStaff(app, owner, `cx.${s}`);
+  manager = await addManager(`cxm.${s}`);
+  ids.atv = (await owner.post('/v1/asset-types').set(json).send({ name: 'ATV', tracking: 'unit', codePrefix: 'A-', pricePerDay: 70_000 })).body.id;
+  ids.gear = (await owner.post('/v1/asset-types').set(json).send({ name: 'Snorkel', tracking: 'quantity', pricePerDay: 10_000 })).body.id;
+  ids.gearM = (await owner.post(`/v1/asset-types/${ids.gear}/variants`).set(json).send({ label: 'M', quantity: 20 })).body.id;
+  billing = await ops(`cxb.${s}`, ['billing']);
+  payments = await ops(`cxp.${s}`, ['payments']);
+  both = await ops(`cxx.${s}`, ['billing', 'payments']);
+  // บิลค่าบริการของร้านนี้: ปล่อยรถ 3 คันในเดือน P = 1,800 สตางค์
+  for (let i = 0; i < 3; i++) {
+    const unit = (await owner.post('/v1/assets').set(json).send({ assetTypeId: ids.atv })).body.id;
+    const at = new Date(`${P}-${String(5 + i).padStart(2, '0')}T10:00:00+07:00`).toISOString();
+    const r = await owner.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: await customer(`U${i}`), days: 1, startAt: at, items: [{ assetId: unit }] });
+    await releaseRental(owner, r.body.id, at);
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const pv = await billing.get(`/v1/ops/billing/periods/${P}/preview`);
+    const r = await billing.post(`/v1/ops/billing/periods/${P}/issue`).set(json).send({ confirm: periodLabel(P), fingerprint: pv.body.fingerprint });
+    if (r.status !== 409) break; // รายการเดือนเดียวกันจากเทสต์อื่น → ตรวจใหม่
+  }
+  invId = ((await owner.get('/v1/billing/invoices')).body.rows as Array<{ id: string; period: string }>).find((x) => x.period === P)!.id;
+});
+afterAll(async () => {
+  vi.restoreAllMocks();
+  await valkey.quit();
+  await ownerDb.$client.end();
+  await pdb.$client.end();
+  await app.close();
+});
+
+describe('#4 ยกเลิกหลายสัญญาจากบิลที่ลดราคาทั้งบิล', () => {
+  it('สองสัญญา 100+100 ลดทั้งบิล 100 จ่าย 100 → ยกเลิกทั้งสอง คืนรวมไม่เกิน 100', async () => {
+    const c = await customer('Pool');
+    const mk = async () => (await owner.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: c, days: 1, items: [{ variantId: ids.gearM, quantity: 1 }] })).body;
+    const r1 = await mk();
+    const r2 = await mk();
+    expect(r2.billId).toBe(r1.billId); // ลูกค้าเดียวกัน = บิลเดียว
+    await owner.post(`/v1/bills/${r1.billId}/lines`).set(json).send({ kind: 'discount', description: 'ส่วนลด', amount: 10_000, reason: 'ลูกค้าประจำ' });
+    const pay = await owner.post(`/v1/bills/${r1.billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 10_000, clientId: randomUUID() }] });
+    expect(pay.body.status).toBe('paid');
+    const a = await owner.post(`/v1/rentals/${r1.id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' });
+    const b = await owner.post(`/v1/rentals/${r2.id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' });
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    // สัญญาแรกได้เครดิตเต็มเงินที่บิลรับ (100) · สัญญาที่สองไม่ได้เพิ่ม (เดิมได้อีก 100 = คืนเกิน)
+    const credit = (await owner.get(`/v1/bills/${a.body.billId}`)).body;
+    expect(credit.refundDue).toBe(10_000);
+    expect(b.body.billId).toBe(r1.billId);
+    // ถึงจะคืนครบแล้ว ก็คืนเพิ่มจากบิลเดิมไม่ได้อีก
+    const lines = (await ownerDb.execute<{ n: string }>(sql`select coalesce(-sum(amount), 0) as n from bill_lines where source_bill_id = ${r1.billId}`)).rows[0]!;
+    expect(Number(lines.n)).toBe(10_000);
+  });
+});
+
+describe('#7 พนักงานคืนเงินกรณียกเลิกภายใน 15 นาที', () => {
+  it('ปล่อยรถ จ่าย แล้วยกเลิกภายใน 15 นาที → พนักงานบันทึกคืนเงินได้ (เดิมได้ refund_owner_or_manager)', async () => {
+    const unit = (await owner.post('/v1/assets').set(json).send({ assetTypeId: ids.atv })).body.id;
+    const r = await staff.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: await customer('Grace'), days: 1, items: [{ assetId: unit }] });
+    expect(r.status).toBe(201);
+    await staff.post(`/v1/bills/${r.body.billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 70_000, clientId: randomUUID() }] });
+    await releaseRental(staff, r.body.id);
+    const c = await staff.post(`/v1/rentals/${r.body.id}/cancel`).set(json).send({ reason: 'รถสตาร์ทไม่ติด' });
+    expect(c.status).toBe(200);
+    const billId = c.body.billId as string;
+    expect((await staff.get(`/v1/bills/${billId}`)).body).toMatchObject({ refundDue: 70_000, staffMayRefund: true });
+    const rf = await staff.post(`/v1/bills/${billId}/refunds`).set(json).send({ method: 'cash', amount: 70_000, reason: 'คืนลูกค้า', clientId: randomUUID() });
+    expect(rf.status).toBe(200);
+  });
+});
+
+describe('#8 ผู้จัดการดูบิลค่าบริการได้อย่างเดียว', () => {
+  it('แจ้งโอน / โต้แย้ง = 403 · เจ้าของทำได้ · ผู้จัดการยังเปิดดูบิลได้', async () => {
+    expect((await manager.get(`/v1/billing/invoices/${invId}`)).status).toBe(200);
+    const rep = await manager.post(`/v1/billing/invoices/${invId}/reports`).set(json).send({ clientId: randomUUID(), amount: 600, transferredAt: new Date().toISOString() });
+    expect(rep.status).toBe(403);
+    const dis = await manager.post('/v1/support/cases').set(json).send({ topic: 'billing_dispute', invoiceId: invId, amount: 600, body: 'ยอดไม่ตรงครับ ช่วยตรวจ' });
+    expect(dis.status).toBe(403);
+  });
+});
+
+describe('#11 ยอดโต้แย้งไม่ถูกเตือน/ไม่นับเลยกำหนด', () => {
+  it('โต้แย้งเต็มยอด + เลยกำหนด → หน้าบิลไม่นับเลยกำหนด · ตัวส่งไม่สร้างเตือนบิลนี้', async () => {
+    const d = await owner.post('/v1/support/cases').set(json).send({ topic: 'billing_dispute', invoiceId: invId, amount: 1_800, body: 'ยอดไม่ตรงครับ ช่วยตรวจ' });
+    expect(d.status).toBe(201);
+    const setDue = (iv: string) =>
+      ownerDb.transaction(async (tx) => {
+        // บิลที่ออกแล้วแก้ไม่ได้ (trigger) · เทสต์เลื่อนวันครบกำหนดตรง ๆ ในธุรกรรมนี้เท่านั้น
+        await tx.execute(sql`set local session_replication_role = replica`);
+        await tx.execute(sql`update platform.invoices set due_at = now() + ${iv}::interval where id = ${invId}`);
+      });
+    await setDue('-8 days');
+    const v = (await owner.get(`/v1/billing/invoices/${invId}`)).body;
+    expect(v.payment).toMatchObject({ disputed: 1_800, overdueDays: 0 });
+    await app.get(NotifyService).runOnce();
+    const ev = (await ownerDb.execute<{ n: number }>(sql`select count(*)::int as n from outbox_events where type = 'platform.invoice' and payload->>'invoiceId' = ${invId} and payload->>'stage' in ('due', 'overdue7')`)).rows[0]!;
+    expect(ev.n).toBe(0);
+    // ปิดเรื่อง (ไม่ตัดสิน) → กลับมานับ
+    await owner.post(`/v1/support/cases/${d.body.id}/close`).set(nobody);
+    await setDue('15 days');
+  });
+});
+
+describe('#5 / #6 ปรับยอดบิลค่าบริการ', () => {
+  it('คนที่ยืนยันเงินบิลนี้แล้ว ปรับยอดบิลนี้ไม่ได้ (แม้มีบทบาทออกบิล)', async () => {
+    const c = await confirmPay(both, 600);
+    expect(c.status).toBe(201);
+    const a = await adjust(both, invId, 100);
+    expect(a.status).toBe(403);
+    expect(a.body.error).toBe('separation_of_duty');
+  });
+
+  it('ลดยอดเกินส่วนที่ยังไม่รับเงิน = 409 · ลดพอดีส่วนที่เหลือ → ชำระครบ', async () => {
+    // บิล 1,800 รับแล้ว 600 → เหลือ 1,200
+    const over = await adjust(billing, invId, 1_300);
+    expect(over.status).toBe(409);
+    expect(over.body.error).toBe('adjustment_exceeds_remaining');
+    const ok = await adjust(billing, invId, 1_200);
+    expect([200, 201]).toContain(ok.status);
+    expect(ok.body.invoice.status).toBe('paid');
+    expect((await owner.get(`/v1/billing/invoices/${invId}`)).body).toMatchObject({ status: 'paid', total: 600 });
+  });
+});
+
+describe('#9 / #13 เปลี่ยนอีเมล: ส่งลิงก์ยกเลิกไม่ได้ = ไม่เปลี่ยน · สำเร็จ = audit', () => {
+  it('อีเมลเดิมส่งไม่ได้ → 503 mail_failed อีเมลยังเดิม ลิงก์ยืนยันยังใช้ได้ · ส่งได้ → เปลี่ยน + audit auth.email_changed', async () => {
+    const mail = `own.${s}@example.test`;
+    const verify = tokenIn((await mailTo(mail, 'ยืนยันอีเมล'))!.text, '/verify-email')!;
+    await request(app.getHttpServer()).post('/v1/auth/email/verify').set(json).send({ token: verify });
+    await ownerDb.execute(sql`update user_totp set last_step = null where user_id = (select id from users where username = ${`own.${s}`})`);
+    const ch = await owner.post('/v1/auth/email/change').set(json).send({ email: `n2.${s}@example.test`, password: 'Owner-island-2026', code: totpCode(totpSecretOf(owner), currentStep()) });
+    expect(ch.status).toBe(200);
+    const token = tokenIn((await mailTo(`n2.${s}@example.test`, 'อีเมลใหม่'))!.text, '/email-change')!;
+    const spy = vi.spyOn(app.get(Mailer), 'send').mockResolvedValueOnce(false);
+    const fail = await request(app.getHttpServer()).post('/v1/auth/email/change/confirm').set(json).send({ token });
+    expect(fail.status).toBe(503);
+    expect(fail.body.error).toBe('mail_failed');
+    expect((await owner.get('/v1/auth/email')).body.masked).toBe('o••@example.test');
+    spy.mockRestore();
+    const ok = await request(app.getHttpServer()).post('/v1/auth/email/change/confirm').set(json).send({ token });
+    expect(ok.status).toBe(200);
+    expect((await owner.get('/v1/auth/email')).body.masked).toBe('n••@example.test');
+    expect(await mailTo(mail, 'ถูกเปลี่ยน')).not.toBeNull();
+    const audit = (await owner.get('/v1/audit?action=auth.email_changed')).body;
+    expect(JSON.stringify(audit)).toContain('auth.email_changed');
+  });
+});

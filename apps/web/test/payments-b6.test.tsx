@@ -26,7 +26,7 @@ const inv = (over: Partial<PlatformInvoice['payment']> = {}, status: PlatformInv
   provider: 'ผู้ให้บริการทดสอบ',
   lines: [],
   usageCount: 146,
-  payment: { confirmed: 0, remaining: 85_200, overdueDays: 0, pendingReport: null, lastRejected: null, confirmations: [], promptPay: { payload: '000201', id: 'xxxxxx5678', reference: 'SV2569100001', amount: 85_200 }, ...over },
+  payment: { confirmed: 0, remaining: 85_200, disputed: 0, overdueDays: 0, pendingReport: null, lastRejected: null, confirmations: [], promptPay: { payload: '000201', id: 'xxxxxx5678', reference: 'SV2569100001', amount: 85_200 }, ...over },
 });
 
 const fetchMock = vi.fn();
@@ -39,6 +39,15 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe('B10 · ผู้จัดการดูบิลค่าบริการได้อย่างเดียว (Codex #8)', () => {
+  it('ไม่มีปุ่มแจ้งโอน · บอกว่าเจ้าของเป็นคนแจ้ง · ยอดโต้แย้งไม่นับเลยกำหนด', async () => {
+    render(<PaySection inv={inv({ overdueDays: 3, disputed: 600 })} onChange={vi.fn()} canReport={false} />);
+    expect(screen.queryByRole('button', { name: 'แจ้งว่าโอนแล้ว' })).toBeNull();
+    expect(screen.getByText(/เจ้าของร้านเป็นคนแจ้งโอน/)).toBeTruthy();
+    expect(screen.getByText(/ยอดที่โต้แย้ง .* ไม่นับว่าเลยกำหนด/)).toBeTruthy();
+  });
 });
 
 describe('PaySection (ร้าน)', () => {

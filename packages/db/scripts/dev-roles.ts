@@ -46,6 +46,29 @@ try {
     if (bad.length) throw new Error('rental_platform_api must not be a member of rental_app');
     console.log('role rental_platform_api ready');
   }
+
+  // บัญชีฐานข้อมูลของงานเบื้องหลัง (B10 · ส่งแจ้งเตือน/เตือนบิล/กู้บัญชีครบเวลา) · ไม่ตั้งรหัส = งานเบื้องหลังไม่ทำงาน
+  const workerPassword = process.env.RENTAL_WORKER_DB_PASSWORD;
+  if (workerPassword) {
+    const wq = client.escapeLiteral(workerPassword);
+    const { rows: wr } = await client.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
+      `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'rental_worker_api'`,
+    );
+    if (wr[0]) {
+      if (wr[0].rolsuper || wr[0].rolbypassrls) throw new Error('rental_worker_api must be NOSUPERUSER NOBYPASSRLS (fix with a superuser)');
+      await client.query(`ALTER ROLE rental_worker_api WITH LOGIN PASSWORD ${wq}`);
+    } else {
+      await client.query(`CREATE ROLE rental_worker_api WITH LOGIN PASSWORD ${wq} NOSUPERUSER NOBYPASSRLS IN ROLE rental_worker`);
+    }
+    await client.query(`GRANT rental_worker TO rental_worker_api`);
+    // ไม่ใช่สมาชิก role ร้านหรือทีมงาน
+    const { rows: bad } = await client.query(
+      `SELECT 1 FROM pg_auth_members am JOIN pg_roles r ON r.oid = am.roleid JOIN pg_roles m ON m.oid = am.member
+        WHERE m.rolname = 'rental_worker_api' AND r.rolname IN ('rental_app', 'rental_platform')`,
+    );
+    if (bad.length) throw new Error('rental_worker_api must not be a member of rental_app or rental_platform');
+    console.log('role rental_worker_api ready');
+  }
 } finally {
   await client.end();
 }

@@ -107,6 +107,8 @@ export interface PlatformInvoice extends Omit<PlatformInvoiceRow, 'releases'> {
   payment: {
     confirmed: number;
     remaining: number;
+    /** B10 · ยอดที่โต้แย้งและยังไม่ตัดสิน (ไม่นับว่าเลยกำหนด) */
+    disputed: number;
     overdueDays: number;
     pendingReport: { id: string; amount: number; at: string } | null;
     lastRejected: { amount: number; at: string; reason: string | null } | null;

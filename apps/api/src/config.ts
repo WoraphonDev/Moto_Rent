@@ -41,6 +41,8 @@ const schema = z.object({
    * ไม่ตั้ง = ปิด /v1/ops/* ทั้งหมด (ตอบ 503 ops_disabled)
    */
   DATABASE_PLATFORM_URL: z.string().url().optional(),
+  /** B10 · บัญชีฐานข้อมูลของงานเบื้องหลัง (role rental_worker) · ไม่ตั้ง = ไม่ส่งแจ้งเตือน/ไม่เตือนบิล/ไม่ปล่อยลิงก์กู้บัญชีที่ครบเวลา */
+  DATABASE_WORKER_URL: z.string().url().optional(),
   /** Q5 ค่าตั้งของแพลตฟอร์ม: ชื่อผู้ให้บริการบนใบแจ้งค่าบริการ/ใบรับเงิน · ไม่ตั้ง = แสดงว่ายังไม่ได้ตั้ง */
   PLATFORM_PROVIDER_NAME: z.string().trim().min(1).max(120).optional(),
   /** Q5 เลข PromptPay ที่รับค่าบริการ (เบอร์มือถือ 10 หลัก / เลข 13 หลัก / e-Wallet 15 หลัก) · ไม่ตั้ง = ไม่แสดง QR */

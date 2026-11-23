@@ -1,0 +1,4 @@
+ALTER TABLE "bill_lines" ADD COLUMN "source_bill_id" uuid;--> statement-breakpoint
+ALTER TABLE "bill_lines" ADD CONSTRAINT "bill_lines_source_bill_id_bills_id_fk" FOREIGN KEY ("source_bill_id") REFERENCES "public"."bills"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "bill_lines_source_bill_idx" ON "bill_lines" USING btree ("source_bill_id");--> statement-breakpoint
+ALTER TABLE "bill_lines" ADD CONSTRAINT "bill_lines_source_check" CHECK ("bill_lines"."source_bill_id" is null or ("bill_lines"."kind" = 'cancel' and "bill_lines"."source_bill_id" <> "bill_lines"."bill_id"));
