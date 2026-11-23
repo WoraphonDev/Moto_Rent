@@ -19,7 +19,11 @@ const now = {
     { rentalId: 'r2', amount: 100_000, receivedAt: T, by: 'นิด', customer: 'Lukas Weber', codes: 'A-02' },
     { rentalId: 'r3', amount: 100_000, receivedAt: T, by: 'บอล', customer: 'Sven Olsen', codes: 'A-01' },
   ] },
-  openShifts: [{ id: 's1', userName: 'นิด', openedAt: T, expectedCash: 475_000, lines: 3 }],
+  openShifts: [{ id: 's1', userId: 'u1', userName: 'นิด', openedAt: T, openingFloat: 100_000, expectedCash: 475_000, lineCount: 3, lines: [
+    { at: T, kind: 'float', label: 'เงินทอนตั้งต้น', amount: 100_000, rentalId: null, billId: null },
+    { at: T, kind: 'payment', label: 'รับเงิน · Emma Schmidt', amount: 275_000, rentalId: null, billId: 'b1' },
+    { at: T, kind: 'deposit_in', label: 'มัดจำเงินสด · A-02 · Lukas Weber', amount: 100_000, rentalId: 'r2', billId: null },
+  ] }],
   expectedCashNow: 475_000,
   mismatches: [
     { id: 's0', userName: 'นิด', closedAt: T, expectedCash: 398_000, countedCash: 388_000, difference: -10_000, note: 'ทอนผิดให้ลูกค้าห้อง 305' },
@@ -72,6 +76,8 @@ describe('FIX-DAY-14', () => {
     expect(await within(dialog()).findByText('รับเงิน · Emma Schmidt')).toBeTruthy();
     expect(total(/รวม = เงินที่ควรมี/)).toContain('฿4,750');
     expect(within(dialog()).getByRole('link', { name: 'รับเงิน · Emma Schmidt' }).getAttribute('href')).toBe('/bills/b1');
+    // Codex 6: รายการมาจากคำตอบเดียวกับการ์ด ไม่โหลดกะซ้ำ (ยอดจึงตรงกันเสมอ)
+    expect(get).not.toHaveBeenCalledWith('/v1/shifts/s1');
   });
 
   it('ยอดไม่ตรง 7 วัน → แถวต่อกะ · รวมต่าง · กดแถวเปิดรายการของกะนั้น', async () => {
@@ -104,5 +110,17 @@ describe('FIX-DAY-14', () => {
     render(<OwnerPage />);
     fireEvent.click(await screen.findByRole('button', { name: /พาสปอร์ตในลิ้นชัก/ }));
     expect(within(dialog()).getByText('···0092')).toBeTruthy();
+  });
+
+  it('Codex 5: รอบนับเก่าที่ไม่มีผลรายคัน → บอกว่าแสดงเฉพาะคันที่ไม่เจอ · รอบใหม่บอกว่าเป็นผลตอนจบรอบ', async () => {
+    get.mockImplementation(async (url: string) => {
+      if (url === '/v1/owner/now') return { data: now };
+      if (url === '/v1/auth/2fa') return { data: { enabled: true } };
+      if (url === '/v1/fleet-counts/f2') return { data: { ...count, snapshot: 'missing_only', assets: [count.assets[0]] } };
+      throw new Error(url);
+    });
+    render(<OwnerPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /นับรถเย็น/ }));
+    expect(await within(dialog()).findByText(/แสดงเฉพาะคันที่ไม่เจอตอนจบรอบ/)).toBeTruthy();
   });
 });

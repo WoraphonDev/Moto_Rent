@@ -68,4 +68,31 @@ describe('FIX-DAY-11a/b', () => {
     expect(await within(dlg).findByText(/นิดยังมีกะที่เปิดอยู่ · ให้นิดปิดกะนั้นก่อน/)).toBeTruthy();
     expect(reason.getAttribute('aria-invalid')).toBeNull();
   });
+
+  it('Codex 7: เลือกสองวันเร็ว ๆ คำตอบวันแรกมาช้า → ไม่แสดงกะของวันแรกใต้หัววันที่สอง · โหลดล้มไม่ค้างแถวเก่า', async () => {
+    const pending: Record<string, (v: unknown) => void> = {};
+    get.mockImplementation((url: string) => {
+      if (url === '/v1/shifts/current') return Promise.resolve({ data: { shift: null, suggestedFloat: 100_000 } });
+      if (url === '/v1/shifts') return Promise.resolve({ data: [] });
+      if (url === '/v1/shifts?date=2026-11-19') return Promise.reject(new ApiError(503, 'http_503'));
+      return new Promise((ok) => (pending[url] = ok));
+    });
+    render(<ShiftPage />);
+    const input = await screen.findByLabelText('วันที่');
+    fireEvent.change(input, { target: { value: '2026-11-21' } });
+    fireEvent.change(input, { target: { value: '2026-11-20' } });
+    await waitFor(() => expect(pending['/v1/shifts?date=2026-11-20']).toBeTruthy());
+    pending['/v1/shifts?date=2026-11-20']!({ data: [] });
+    pending['/v1/shifts?date=2026-11-21']!({ data: [nid] });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText(/กะวันที่ .*20 พ\.ย\./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /นิด/ })).toBeNull();
+    // วันที่โหลดล้ม: ไม่ค้างแถวของวันก่อน
+    fireEvent.change(input, { target: { value: '2026-11-21' } });
+    pending['/v1/shifts?date=2026-11-21']!({ data: [nid] });
+    expect(await screen.findByRole('button', { name: /นิด/ })).toBeTruthy();
+    fireEvent.change(input, { target: { value: '2026-11-19' } });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /นิด/ })).toBeNull());
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
 });

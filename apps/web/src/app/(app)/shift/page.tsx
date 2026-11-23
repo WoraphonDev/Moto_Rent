@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMe } from '@/components/shell';
 import { Modal, PageSkeleton } from '@/components/motion';
 import { ShiftDetail } from '@/components/shift-detail';
@@ -25,8 +25,26 @@ export default function ShiftPage() {
   const cur = useLoad(() => api.get<CurrentShift>('/v1/shifts/current').then((r) => r.data));
   const admin = me.role === 'owner' || me.role === 'manager';
   // เจ้าของ/ผู้จัดการเลือกวันย้อนหลังได้ (FIX-DAY-11a) · ว่าง = วันนี้ (ตามเขตเวลาร้าน)
+  // ผลผูกกับวันที่ขอ · คำตอบที่มาช้าของวันก่อนถูกทิ้ง · เปลี่ยนวัน/โหลดล้ม ไม่ค้างแถวเก่า (Codex B2/B3 ข้อ 7)
   const [date, setDate] = useState('');
-  const today = useLoad(() => (admin ? api.get<Shift[]>(`/v1/shifts${date ? `?date=${date}` : ''}`).then((r) => r.data) : Promise.resolve([] as Shift[])), [admin, date]);
+  const [day, setDay] = useState<{ for: string; rows: Shift[] | null; error: string | null }>({ for: '', rows: null, error: null });
+  const seq = useRef(0);
+  const loadDay = useCallback(async () => {
+    if (!admin) return;
+    const my = ++seq.current;
+    const want = date;
+    setDay((d) => (d.for === want ? { ...d, error: null } : { for: want, rows: null, error: null }));
+    try {
+      const { data } = await api.get<Shift[]>(`/v1/shifts${want ? `?date=${want}` : ''}`);
+      if (my === seq.current) setDay({ for: want, rows: data, error: null });
+    } catch (e) {
+      if (my === seq.current) setDay({ for: want, rows: null, error: messageFor(e) });
+    }
+  }, [admin, date]);
+  useEffect(() => {
+    void loadDay();
+  }, [loadDay]);
+  const today = { reload: loadDay };
   const [notice, setNotice] = useState<NoticeT>(null);
   const [closed, setClosed] = useState<Shift | null>(null);
 
@@ -71,8 +89,8 @@ export default function ShiftPage() {
 
       {admin && (
         <ShiftsByDay
-          shifts={today.data ?? []}
-          error={today.error}
+          shifts={day.for === date ? day.rows : null}
+          error={day.for === date ? day.error : null}
           date={date}
           onDate={setDate}
           meId={me.user.id}
@@ -311,7 +329,8 @@ function ShiftsByDay({
   isOwner,
   onChanged,
 }: {
-  shifts: Shift[];
+  /** null = กำลังโหลดวันนี้ / โหลดไม่ได้ */
+  shifts: Shift[] | null;
   error: string | null;
   date: string;
   onDate: (d: string) => void;
@@ -342,7 +361,13 @@ function ShiftsByDay({
           </div>
         </div>
       )}
-      {shifts.length === 0 ? (
+      {shifts === null ? (
+        !error && (
+          <div className="card-body">
+            <p className="muted">กำลังโหลด…</p>
+          </div>
+        )
+      ) : shifts.length === 0 ? (
         <div className="card-body">
           <Empty>{date ? 'ไม่มีกะในวันนี้' : 'ยังไม่มีใครเปิดกะวันนี้'}</Empty>
         </div>

@@ -39,6 +39,7 @@ const MESSAGES: Record<string, string> = {
   // เฟส 1
   not_found: 'ไม่พบรายการนี้',
   asset_unavailable: 'ของชิ้นนี้ไม่ว่าง (ถูกเช่าอยู่หรือส่งซ่อม)',
+  type_archived: 'ประเภทนี้ถูกเก็บเข้ากรุแล้ว · เพิ่มหรือปล่อยเช่าไม่ได้ (นำกลับมาใช้ได้ที่ ประเภทของให้เช่า)',
   asset_code_taken: 'รหัสนี้มีอยู่แล้ว',
   variant_label_taken: 'มีไซส์นี้อยู่แล้ว',
   not_enough_stock: 'ของไม่พอ',

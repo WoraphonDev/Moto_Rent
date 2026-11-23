@@ -12,11 +12,13 @@ import { messageFor } from '@/lib/messages';
  * รายละเอียดกะ (FIX-DAY-11b · ใช้ในตาเจ้าของร้านด้วย)
  * ทุกรายการเงินสดของกะ รวมกัน = เงินที่ควรมี · ลิงก์ไปบิล/สัญญา · เจ้าของเปิดกะที่ปิดแล้วใหม่ได้พร้อมเหตุผล
  */
-export function ShiftDetail({ id, canReopen, onChanged }: { id: string; canReopen?: boolean; onChanged?: () => void }) {
-  const s = useLoad(() => api.get<Shift>(`/v1/shifts/${id}`).then((r) => r.data), [id]);
-  if (s.error) return <div className="alert alert-danger" role="alert">{s.error}</div>;
-  if (!s.data) return <p className="muted">กำลังโหลด…</p>;
-  const sh = s.data;
+export function ShiftDetail({ id, data, canReopen, onChanged }: { id: string; data?: Shift; canReopen?: boolean; onChanged?: () => void }) {
+  // data = กะจากคำตอบเดียวกับตัวเลขบนการ์ด (ตาเจ้าของร้าน) · ไม่โหลดซ้ำ ยอดจึงตรงกันเสมอ (Codex B2/B3 ข้อ 6)
+  const given = !!data;
+  const s = useLoad(() => (given ? Promise.resolve(null) : api.get<Shift>(`/v1/shifts/${id}`).then((r) => r.data)), [id, given]);
+  if (!data && s.error) return <div className="alert alert-danger" role="alert">{s.error}</div>;
+  const sh = data ?? s.data;
+  if (!sh) return <p className="muted">กำลังโหลด…</p>;
   const sum = sh.lines.reduce((t, l) => t + l.amount, 0);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -73,7 +75,7 @@ export function ShiftDetail({ id, canReopen, onChanged }: { id: string; canReope
           id={sh.id}
           name={sh.userName}
           onDone={() => {
-            void s.reload();
+            if (!given) void s.reload();
             onChanged?.();
           }}
         />

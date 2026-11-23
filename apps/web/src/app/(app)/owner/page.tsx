@@ -7,7 +7,7 @@ import { ShiftDetail } from '@/components/shift-detail';
 import { useMe } from '@/components/shell';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
-import type { FleetCount, OwnerNow } from '@/lib/api-owner';
+import type { FleetCount, OwnerNow, Shift } from '@/lib/api-owner';
 import { baht, dateText, dateTimeText, overdueText, timeText } from '@/lib/format';
 import styles from './owner.module.css';
 
@@ -181,7 +181,7 @@ export default function OwnerPage() {
                     <span style={{ flex: 1 }}>
                       <b>{s.userName}</b>
                       <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                        เปิด {timeText(s.openedAt)} · {s.lines} รายการ
+                        เปิด {timeText(s.openedAt)} · {s.lineCount} รายการ
                       </span>
                     </span>
                     <b>{baht(s.expectedCash)}</b>
@@ -314,7 +314,30 @@ function Rows({ head, rows, total }: { head: string[]; rows: ReactNode[][]; tota
 }
 
 function EvidenceBody({ ev, n, canReopen, open, onChanged }: { ev: Evidence; n: OwnerNow; canReopen: boolean; open: (e: Evidence) => void; onChanged: () => void }) {
-  if (ev.kind === 'shift') return <ShiftDetail id={ev.id} canReopen={canReopen} onChanged={onChanged} />;
+  if (ev.kind === 'shift') {
+    // กะที่เปิดอยู่: ใช้รายการจากคำตอบเดียวกับการ์ด (รีเฟรชทุกนาทีพร้อมกัน) · กะที่ปิดแล้ว (ยอดไม่ตรง) ค่าคงที่ โหลดตาม id
+    const open = n.openShifts.find((s) => s.id === ev.id);
+    const data: Shift | undefined = open
+      ? {
+          id: open.id,
+          userId: open.userId,
+          userName: open.userName,
+          openedAt: open.openedAt,
+          openingFloat: open.openingFloat,
+          closedAt: null,
+          expectedCash: open.expectedCash,
+          countedCash: null,
+          difference: null,
+          countedDetail: null,
+          note: null,
+          floatLeft: null,
+          reopenedAt: null,
+          reopenReason: null,
+          lines: open.lines,
+        }
+      : undefined;
+    return <ShiftDetail id={ev.id} data={data} canReopen={canReopen} onChanged={onChanged} />;
+  }
   if (ev.kind === 'fleet') return <FleetEvidence id={ev.id} />;
   if (ev.kind === 'out') {
     if (!n.out.length) return <Empty>ไม่มีรถออก</Empty>;
@@ -443,8 +466,13 @@ function FleetEvidence({ id }: { id: string }) {
         ])}
         total={{ label: `รวม · โดย ${c.data.by}`, value: `${c.data.counts.total} คัน` }}
       />
+      {c.data.snapshot === 'missing_only' && (
+        <p className="muted" style={{ fontSize: 12 }}>
+          รอบนี้นับก่อนระบบเก็บผลรายคัน · แสดงเฉพาะคันที่ไม่เจอตอนจบรอบ
+        </p>
+      )}
       <p className="muted" style={{ fontSize: 12 }}>
-        สัญญาที่สร้างแต่ยังไม่ปล่อย ไม่นับว่า “อยู่กับลูกค้า” · ระบบไม่สรุปว่ารถถูกขโมย แสดงเฉพาะสิ่งที่บันทึกไว้
+        {c.data.snapshot === 'live' ? 'กำลังนับ · ผล ณ ตอนนี้' : 'ผลตอนจบรอบ ไม่เปลี่ยนตามสถานะรถภายหลัง'} · สัญญาที่สร้างแต่ยังไม่ปล่อย ไม่นับว่า “อยู่กับลูกค้า” · ระบบไม่สรุปว่ารถถูกขโมย แสดงเฉพาะสิ่งที่บันทึกไว้
       </p>
     </>
   );

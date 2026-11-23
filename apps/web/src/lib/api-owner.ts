@@ -44,6 +44,8 @@ export interface FleetCount {
   by: string;
   counts: Record<'total' | FleetResult, number>;
   assets: Array<{ id: string; code: string; status: string; scannedAt: string | null; rentalId: string | null; customer: string | null; result: FleetResult }>;
+  /** full = ผลรายคันที่บันทึกตอนจบรอบ · missing_only = รอบเก่ามีแค่รายการที่หาย · live = รอบที่ยังนับอยู่ */
+  snapshot?: 'full' | 'missing_only' | 'live';
 }
 
 export interface FleetToday {
@@ -59,7 +61,8 @@ export interface OwnerNow {
   overdueCount: number;
   passports: Array<{ rentalId: string; drawerSlot: string; passportName: string; passportLast4: string; customer: string; codes: string | null; dueAt: string }>;
   cashDepositsHeld: { total: number; count: number; rows: Array<{ rentalId: string; amount: number; receivedAt: string; by: string; customer: string; codes: string | null }> };
-  openShifts: Array<{ id: string; userName: string; openedAt: string; expectedCash: number; lines: number }>;
+  /** lines = รายการเงินของกะ ณ คำตอบเดียวกัน (drawer รวมได้เท่าการ์ดเสมอ) */
+  openShifts: Array<{ id: string; userId: string; userName: string; openedAt: string; openingFloat: number; expectedCash: number; lineCount: number; lines: LedgerLine[] }>;
   expectedCashNow: number;
   mismatches: Array<{ id: string; userName: string; closedAt: string; expectedCash: number; countedCash: number; difference: number; note: string | null }>;
   cancellationsToday: Array<{ rentalId: string; at: string; reason: string | null; by: string | null; usage: string | null; customer: string | null; codes: string | null }>;
