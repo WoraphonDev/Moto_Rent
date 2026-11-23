@@ -92,9 +92,11 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
 
   /** จำรายการไว้ในเครื่อง (แบบทันที) ในนามคนที่กด · เก็บไม่ได้ = โยน UnresolvedStorageError */
   function remember(a: Attempt, queued = false) {
-    const rec: Unresolved = { kind: 'payment', targetId: bill.id, ids: a.payments.map((p) => p.clientId), payments: a.payments, queued, createdAt: a.createdAt, byName: a.byName ?? null };
-    if (ownerRef.current) saveUnresolved(rec, ownerRef.current);
-    else saveUnresolved(rec);
+    const ids = a.payments.map((p) => p.clientId);
+    const rec: Unresolved = { kind: 'payment', targetId: bill.id, ids, payments: a.payments, queued, createdAt: a.createdAt, byName: a.byName ?? null };
+    // ทำเครื่องหมาย "อยู่ในกล่องรอส่ง" ทีหลัง = ทับเฉพาะรายการเดียวกัน (อีกแท็บอาจบันทึกรายการใหม่แล้ว · Codex รอบ 5)
+    if (queued) saveUnresolved(rec, ownerRef.current ?? undefined, { onlyIfIds: ids });
+    else saveUnresolved(rec, ownerRef.current ?? undefined);
   }
 
   const forget = useCallback(() => {

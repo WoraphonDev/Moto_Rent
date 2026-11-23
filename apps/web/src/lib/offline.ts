@@ -225,11 +225,23 @@ export type OutboxOwner = { userId: string; orgId: string };
 const unresolvedKey = (o: OutboxOwner, kind: Unresolved['kind'], targetId: string) =>
   `rental.unresolved.${o.orgId}.${o.userId}.${kind}.${targetId.toLowerCase()}`;
 
-/** จำรายการค้าง · ระบุเจ้าของได้ (คนที่กด) · ไม่ระบุ = คนที่เข้าระบบอยู่ · เก็บไม่ได้ = โยน UnresolvedStorageError */
-export function saveUnresolved(rec: Unresolved, o: OutboxOwner | null = owner): void {
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.some((y) => y.toLowerCase() === x.toLowerCase()));
+
+/**
+ * จำรายการค้าง · ระบุเจ้าของได้ (คนที่กด) · ไม่ระบุ = คนที่เข้าระบบอยู่ · เก็บไม่ได้ = โยน UnresolvedStorageError
+ * onlyIfIds: ทับเฉพาะเมื่อรายการในเครื่องเป็นรายการเดียวกัน (หรือไม่มี) · คืน false ถ้าไม่ได้ทับ
+ * (คำตอบที่มาช้าของรายการ X ต้องไม่ทับรายการใหม่ Y ที่อีกแท็บบันทึกไว้ · Codex รอบ 5)
+ */
+export function saveUnresolved(rec: Unresolved, o: OutboxOwner | null = owner, opts?: { onlyIfIds?: string[] }): boolean {
   if (!o) throw new UnresolvedStorageError('no_owner');
+  const key = unresolvedKey(o, rec.kind, rec.targetId);
   try {
-    window.localStorage.setItem(unresolvedKey(o, rec.kind, rec.targetId), JSON.stringify(rec));
+    if (opts?.onlyIfIds) {
+      const raw = window.localStorage.getItem(key);
+      if (raw && !sameIds((JSON.parse(raw) as Unresolved).ids ?? [], opts.onlyIfIds)) return false;
+    }
+    window.localStorage.setItem(key, JSON.stringify(rec));
+    return true;
   } catch {
     throw new UnresolvedStorageError('storage');
   }
@@ -267,9 +279,7 @@ export function clearUnresolved(kind: Unresolved['kind'], targetId: string, o: O
     if (onlyIds) {
       const raw = window.localStorage.getItem(key);
       if (raw) {
-        const ids = (JSON.parse(raw) as Unresolved).ids ?? [];
-        const same = ids.length === onlyIds.length && ids.every((x) => onlyIds.some((y) => y.toLowerCase() === x.toLowerCase()));
-        if (!same) return;
+        if (!sameIds((JSON.parse(raw) as Unresolved).ids ?? [], onlyIds)) return;
       }
     }
     window.localStorage.removeItem(key);

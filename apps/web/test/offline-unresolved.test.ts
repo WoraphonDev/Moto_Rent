@@ -40,7 +40,7 @@ describe('ยังไม่รู้ผล · ผูกกับคน + ร้
   it('เก็บแบบทันที (ไม่ต้องรอ) · อ่านกลับได้ในคำสั่งถัดไป', () => {
     setOutboxOwner('userA', 'org1');
     const r = saveUnresolved(recA);
-    expect(r).toBeUndefined();
+    expect(r).toBe(true);
     expect(getUnresolved('payment', bill)?.ids).toEqual(['a']);
   });
 });
@@ -92,5 +92,20 @@ describe('Codex รอบ 4', () => {
     expect(getUnresolved('payment', bill)?.ids).toEqual(['b']);
     clearUnresolved('payment', bill, undefined, ['b']);
     expect(getUnresolved('payment', bill)).toBeNull();
+  });
+});
+
+describe('Codex รอบ 5', () => {
+  it('บันทึกแบบมีเงื่อนไข: ทับได้เฉพาะเมื่อรายการในเครื่องเป็นรายการเดียวกัน (หรือไม่มี) · คำตอบช้าของ X ไม่ทับ Y ของอีกแท็บ', () => {
+    setOutboxOwner('userA', 'org1');
+    saveUnresolved(recB); // อีกแท็บบันทึก Y แล้ว
+    const wrote = saveUnresolved({ ...recA, queued: true }, undefined, { onlyIfIds: ['a'] });
+    expect(wrote).toBe(false);
+    expect(getUnresolved('payment', bill)?.ids).toEqual(['b']);
+    saveUnresolved(recA);
+    expect(saveUnresolved({ ...recA, queued: true }, undefined, { onlyIfIds: ['a'] })).toBe(true);
+    expect(getUnresolved('payment', bill)?.queued).toBe(true);
+    clearUnresolved('payment', bill);
+    expect(saveUnresolved({ ...recA, queued: true }, undefined, { onlyIfIds: ['a'] })).toBe(true);
   });
 });

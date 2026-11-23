@@ -186,7 +186,7 @@ describe('Codex ข้อ 2 · รอส่งที่ถูกปฏิเส�
     render(<PayCard bill={bill} onDone={vi.fn()} onError={vi.fn()} />);
     await u.click((await screen.findByRole('button', { name: /^รับ ฿/ })) as HTMLElement);
     await screen.findByText('รอส่ง · ยังไม่ยืนยันกับระบบ');
-    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'payment', targetId: bill.id, queued: true }), { userId: 'A', orgId: 'o1' });
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'payment', targetId: bill.id, queued: true }), { userId: 'A', orgId: 'o1' }, { onlyIfIds: expect.any(Array) });
   });
 });
 
