@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { billLines, bills, customers, payments, users, withTenant, type Db, type Tx } from '@rental/db';
+import { billLines, bills, customers, payments, requestVoids, users, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -32,6 +32,8 @@ const payBody = z.object({
     .max(4),
 });
 const voidBody = z.object({ reason: z.string().trim().min(2).max(300) });
+/** ปิดรหัสรายการรับเงินที่เครื่องไม่รู้ผล (B1 หลัง Codex review · mock V1B1PayFix) */
+const voidPaymentBody = z.object({ clientIds: z.array(z.string().uuid()).min(1).max(4) });
 
 /** บิลค้าง + รับเงิน (mock 1.07 / 1.W4) */
 @Controller('v1/bills')
@@ -118,6 +120,12 @@ export class BillsController {
         if (clientIds.length) {
           const seen = await tx.select({ id: payments.id }).from(payments).where(and(eq(payments.billId, id), inArray(payments.clientId, clientIds)));
           if (seen.length) return this.detailIn(tx, id);
+          // เครื่องปิดรหัสนี้ไปแล้ว ("ไม่รับรายการนี้แล้ว") → คำขอเดิมที่มาถึงทีหลังไม่บันทึก
+          const voided = await tx
+            .select({ id: requestVoids.id })
+            .from(requestVoids)
+            .where(and(eq(requestVoids.kind, 'payment'), inArray(requestVoids.requestId, clientIds)));
+          if (voided.length) throw new AppError(HttpStatus.CONFLICT, 'request_voided');
         }
         if (bill.status !== 'open') throw new AppError(HttpStatus.CONFLICT, 'bill_closed');
         const { balance } = await billTotals(tx, id);
@@ -130,6 +138,32 @@ export class BillsController {
         const receiptNo = remaining === 0 ? await settleIfZero(tx, a, id, bill.customerId) : null;
         await audit(tx, a, { action: 'bill.payment', entityType: 'bill', entityId: id, after: { payments: input.payments, remaining, receiptNo } });
         return this.detailIn(tx, id);
+      }),
+    );
+  }
+
+  /**
+   * ปิดรหัสรายการรับเงินที่เครื่องไม่รู้ผล · ล็อกบิลเดียวกับการรับเงิน จึงได้ผลเดียวเสมอ:
+   * มีรายการนี้แล้ว = applied (ไม่ปิด) · ยังไม่มี = voided (คำขอเดิมไปถึงทีหลังได้ 409 request_voided)
+   */
+  @Post(':id/payments/void')
+  @HttpCode(200)
+  async voidPaymentRequest(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { clientIds } = parse(voidPaymentBody, body);
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        const bill = await lockBill(tx, id);
+        if (!bill) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        const seen = await tx.select({ billId: payments.billId }).from(payments).where(inArray(payments.clientId, clientIds));
+        if (seen.some((p) => p.billId !== id)) throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
+        if (seen.length) return { status: 'applied' as const, bill: await this.detailIn(tx, id) };
+        const added = await tx
+          .insert(requestVoids)
+          .values(clientIds.map((requestId) => ({ orgId: a.orgId, kind: 'payment', requestId, targetId: id, createdBy: a.userId })))
+          .onConflictDoNothing()
+          .returning({ id: requestVoids.id });
+        if (added.length) await audit(tx, a, { action: 'bill.payment_request_voided', entityType: 'bill', entityId: id, after: { clientIds } });
+        return { status: 'voided' as const, bill: await this.detailIn(tx, id) };
       }),
     );
   }
