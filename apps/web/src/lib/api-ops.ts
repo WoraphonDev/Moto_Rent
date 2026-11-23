@@ -156,6 +156,9 @@ export const OPS_ACTION_LABEL: Record<string, string> = {
   'payment.confirmed': 'ยืนยันเงินเข้า',
   'payment.report_rejected': 'ปฏิเสธการแจ้งโอน',
   'payment.reversed': 'ยกเลิกการยืนยันเงิน',
+  'invoice.reminder_sent': 'ส่งเตือนการชำระ',
+  'notifications.view': 'เปิดดูสถานะแจ้งเตือน',
+  'notifications.retry': 'ลองส่งแจ้งเตือนใหม่',
 };
 
 const OPS_MESSAGES: Record<string, string> = {
@@ -182,6 +185,8 @@ const OPS_MESSAGES: Record<string, string> = {
   invoice_not_payable: 'บิลนี้ชำระครบแล้วหรือไม่มียอดต้องจ่าย',
   report_not_pending: 'การแจ้งนี้มีผลตรวจไปแล้ว · โหลดหน้าใหม่',
   already_reversed: 'ยกเลิกการยืนยันนี้ไปแล้ว',
+  reminder_too_soon: 'ส่งเตือนบิลนี้ไปแล้วใน 24 ชม. · ส่งซ้ำได้หลังครบ 24 ชม.',
+  not_failed: 'รายการนี้ไม่ได้อยู่ในสถานะล้มเหลว',
   totp_already_enabled: 'บัญชีนี้ตั้ง 2 ชั้นแล้ว · เข้าระบบใหม่',
   totp_setup_not_started: 'เริ่มตั้ง 2 ชั้นใหม่อีกครั้ง',
   username_format: 'ชื่อผู้ใช้ 3–32 ตัว ใช้ a-z 0-9 . _ - ขึ้นต้นด้วยตัวอักษรหรือตัวเลข',
@@ -299,4 +304,10 @@ export const AR_BUCKET_LABEL: Record<ArBucket, string> = { not_due: 'ยัง�
 export interface OpsReceivables {
   buckets: Record<ArBucket, { count: number; amount: number }>;
   rows: Array<OpsOpenInvoice & { bucket: ArBucket; overdueDays: number }>;
+}
+
+// ---------------- B7 · สถานะการส่งแจ้งเตือน ----------------
+export interface OpsNotifications {
+  health: { pending: number; oldestPendingAt: string | null; sent24h: number; retrying: number; failed: number; lastTickAt: string | null };
+  rows: Array<{ id: string; at: string; orgId: string; shop: string; kind: string; recipient: string; recipientRole: string | null; channel: string; attempts: number; status: string; lastError: string | null; sentAt: string | null }>;
 }

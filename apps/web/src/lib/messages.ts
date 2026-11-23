@@ -52,6 +52,8 @@ const MESSAGES: Record<string, string> = {
   overpayment: 'รับเงินเกินยอดค้าง',
   refund_over_due: 'คืนเงินเกินยอดที่ต้องคืน',
   report_pending: 'มีการแจ้งโอนที่รอทีมงานตรวจอยู่แล้ว · แจ้งใหม่ได้หลังมีผลตรวจ',
+  push_not_configured: 'ระบบยังไม่ได้เปิดการแจ้งเตือนบนเครื่อง',
+  device_used_by_other: 'เครื่องนี้เปิดแจ้งเตือนให้อีกบัญชีในร้านแล้ว · ให้บัญชีนั้นปิดก่อน',
   invoice_not_payable: 'บิลนี้ไม่ต้องชำระแล้ว',
   report_duplicate: 'รหัสการแจ้งนี้ถูกใช้แล้ว · โหลดหน้าใหม่',
   unsupported_file: 'ไฟล์ต้องเป็นรูป JPG/PNG/WEBP',

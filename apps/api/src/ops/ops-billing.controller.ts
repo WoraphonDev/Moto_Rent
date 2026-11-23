@@ -163,6 +163,8 @@ export class OpsBillingController {
         if (d.carryForward < 0) {
           await tx.insert(platformPendingAdjustments).values({ orgId: shop.orgId, sourceInvoiceId: inv!.id, amount: d.carryForward, reason: 'เครดิตยกมาจากบิลก่อน', reference: inv!.number, createdBy: o.operatorId });
         }
+        // แจ้งเจ้าของร้าน "บิลออกแล้ว" (B7 · ร้านปิดเรื่องนี้ได้) · บิล 0 บาทไม่แจ้ง
+        if (d.status === 'issued') await tx.execute(sql`select platform.notify_shop(${shop.orgId}, ${JSON.stringify({ stage: 'issued', invoiceId: inv!.id, number: inv!.number, total: d.total })}::jsonb)`);
         await opsAudit(tx, o, { action: 'invoice.issued', orgId: shop.orgId, entityType: 'invoice', entityId: inv!.id, detail: { number: inv!.number, total: d.total, events: d.usage.length } });
         created.push(inv!.id);
       }

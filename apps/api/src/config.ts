@@ -49,6 +49,15 @@ const schema = z.object({
     .trim()
     .regex(/^[0-9 -]{10,20}$/)
     .optional(),
+  /**
+   * B7 Web Push (Q3-A · ฟรี ไม่ต้องมีบัญชีบริการ) · สร้างกุญแจด้วย npx web-push generate-vapid-keys
+   * ไม่ตั้ง = มีแค่กล่องแจ้งเตือนในแอป (ปุ่มเปิดแจ้งเตือนบนเครื่องจะบอกว่ายังไม่เปิดใช้)
+   */
+  WEB_PUSH_PUBLIC_KEY: z.string().trim().min(40).optional(),
+  WEB_PUSH_PRIVATE_KEY: z.string().trim().min(20).optional(),
+  WEB_PUSH_SUBJECT: z.string().trim().regex(/^(mailto:|https:\/\/)/).optional(),
+  /** รอบของตัวส่งแจ้งเตือน (วินาที) */
+  NOTIFY_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(600).default(15),
   /** อายุ session ทีมงาน (ชั่วโมง) · ไม่ใช้งานเกิน OPS_IDLE_MINUTES = หมด */
   OPS_SESSION_HOURS: z.coerce.number().int().positive().default(8),
   OPS_IDLE_MINUTES: z.coerce.number().int().positive().default(30),

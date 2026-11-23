@@ -6,3 +6,4 @@ export * from './owner-control.ts';
 export * from './rental-terms.ts';
 export * from './platform-billing.ts';
 export * from './promptpay.ts';
+export * from './notify.ts';

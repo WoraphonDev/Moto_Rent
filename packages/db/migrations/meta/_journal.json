@@ -274,6 +274,20 @@
       "when": 1795426992500,
       "tag": "0038_platform_payments_security",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795428610462,
+      "tag": "0039_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795428611144,
+      "tag": "0040_notifications_security",
+      "breakpoints": true
     }
   ]
 }

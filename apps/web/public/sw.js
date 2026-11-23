@@ -7,7 +7,7 @@
  * - /api/*: ไม่เก็บเด็ดขาด (ข้อมูลลูกค้า/เงินต้องสดและไม่ค้างในเครื่อง) · งานที่ต้องส่งตอนออฟไลน์อยู่ใน lib/offline.ts
  */
 // เปลี่ยนเวอร์ชัน = ล้างหน้าที่เคยเก็บไว้ทั้งหมด (v2: เลิกเก็บหน้าบิล/หน้าจองเสร็จที่มีข้อมูลลูกค้า)
-const VERSION = 'rental-v2';
+const VERSION = 'rental-v3';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
@@ -63,4 +63,32 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => (await caches.match(req)) || (await caches.match('/')) || Response.error()),
     );
   }
+});
+
+// B7 · แจ้งเตือนบนเครื่อง (Web Push) · ข้อความไม่มีข้อมูลลับ · กดแล้วเปิดหน้าในแอป (ต้องเข้าระบบตามปกติ)
+self.addEventListener('push', (event) => {
+  let data = { title: 'การแจ้งเตือน', body: '', href: '/' };
+  try {
+    data = { ...data, ...event.data.json() };
+  } catch {
+    /* ข้อมูลอ่านไม่ได้ = ใช้ค่าเริ่มต้น */
+  }
+  const href = typeof data.href === 'string' && /^\/[A-Za-z0-9/_?=&.-]*$/.test(data.href) ? data.href : '/';
+  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: '/icon.svg', data: { href }, tag: href }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const href = (event.notification.data && event.notification.data.href) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (new URL(c.url).origin === self.location.origin && 'focus' in c) {
+          c.navigate(href);
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(href);
+    }),
+  );
 });

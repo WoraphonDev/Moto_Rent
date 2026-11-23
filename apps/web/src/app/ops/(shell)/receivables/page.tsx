@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useOpsLoad } from '@/components/ops-me';
+import { useState } from 'react';
+import { useOpsFail, useOpsLoad } from '@/components/ops-me';
 import { LoadFailed } from '@/components/ui';
 import { api } from '@/lib/api';
 import { AR_BUCKET_LABEL, baht, thaiDate, type ArBucket, type OpsReceivables } from '@/lib/api-ops';
@@ -12,10 +13,21 @@ const ORDER: ArBucket[] = ['not_due', 'd1_15', 'd16_30', 'd30_plus'];
 /** PLT-10 · ยอดค้าง (ครบกำหนด 15 วันหลังออกบิล · Q7) · ไม่มีปุ่มล็อกหรือระงับร้าน (Q4-A) */
 export default function OpsReceivablesPage() {
   const ar = useOpsLoad(() => api.get<OpsReceivables>('/v1/ops/receivables').then((r) => r.data));
+  const fail = useOpsFail();
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
+  async function remind(id: string, shop: string | null) {
+    try {
+      await api.post(`/v1/ops/invoices/${id}/remind`);
+      setNotice({ kind: 'ok', text: `ส่งเตือนถึงเจ้าของร้าน${shop ?? ''}แล้ว (กล่องแจ้งเตือนในแอป + บนเครื่อง) · ส่งซ้ำได้อีกครั้งหลัง 24 ชม.` });
+    } catch (e) {
+      setNotice({ kind: 'warn', text: fail(e) });
+    }
+  }
   return (
     <>
       <h1>ยอดค้าง</h1>
       <p className={styles.note}>ครบกำหนด 15 วันหลังออกบิล · ยอดค้างไม่มีผลต่อการใช้งานร้าน · หน้านี้ไม่มีปุ่มล็อกหรือระงับร้าน</p>
+ {notice && <div className={`alert alert-${notice.kind}`}>{notice.text}</div>}
       {ar.error && <LoadFailed what="ยอดค้าง" error={ar.error} onRetry={ar.reload} />}
       {!ar.data && !ar.error && <div className="skeleton" style={{ height: 160 }} />}
       {ar.data && (
@@ -41,12 +53,13 @@ export default function OpsReceivablesPage() {
                   <th>คงเหลือ</th>
                   <th>ครบกำหนด</th>
                   <th>สถานะ</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {ar.data.rows.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="muted">
+                    <td colSpan={6} className="muted">
                       ไม่มียอดค้าง
                     </td>
                   </tr>
@@ -73,12 +86,19 @@ export default function OpsReceivablesPage() {
                         <span className="badge badge-neutral">รอชำระ</span>
                       )}
                     </td>
+                    <td data-label="">
+                      {!r.reported && (
+                        <button className="btn btn-sm" onClick={() => void remind(r.id, r.shop)}>
+                          ส่งเตือนการชำระ
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </section>
-          <p className={styles.note}>ส่งเตือนการชำระถึงร้านมาพร้อมระบบแจ้งเตือน (B7) · ข้อโต้แย้งยอดมาพร้อมเรื่องช่วยเหลือ (B8)</p>
+          <p className={styles.note}>ระบบเตือนเองวันครบกำหนดและเลยกำหนด 7 วัน · ข้อโต้แย้งยอดมาพร้อมเรื่องช่วยเหลือ (B8)</p>
         </>
       )}
     </>

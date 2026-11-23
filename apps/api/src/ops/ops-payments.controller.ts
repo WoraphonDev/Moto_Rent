@@ -5,7 +5,8 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { AppError, parse, pgError } from '../common/http.js';
 import { STORAGE, type Storage } from '../common/storage.js';
-import { PLATFORM_DB } from '../infra.js';
+import { PLATFORM_DB, VALKEY } from '../infra.js';
+import type { Redis } from 'ioredis';
 import { opsAudit } from './audit.js';
 import { Ops, OpsRoles, type OpsCtx } from './context.js';
 import { OperatorGuard } from './ops.guard.js';
@@ -33,6 +34,7 @@ export class OpsPaymentsController {
   constructor(
     @Inject(PLATFORM_DB) private readonly pdb: Db | null,
     @Inject(STORAGE) private readonly storage: Storage,
+    @Inject(VALKEY) private readonly valkey: Redis,
   ) {}
 
   private get db() {
@@ -84,6 +86,29 @@ export class OpsPaymentsController {
     }
     await opsAudit(db, o, { action: 'receivables.view' });
     return { buckets, rows: rows.map((r) => ({ ...r, bucket: bucket(r), overdueDays: Math.max(0, Math.floor((now - new Date(r.dueAt).getTime()) / 86_400_000)) })) };
+  }
+
+  /** PLT-10 ส่งเตือนการชำระถึงเจ้าของร้าน (กล่องแจ้งเตือน + บนเครื่อง) · ส่งซ้ำได้หลัง 24 ชม. */
+  @Post('invoices/:id/remind')
+  async remind(@Ops() o: OpsCtx, @Param('id') rawId: string) {
+    const db = this.db;
+    const id = uuidParam(rawId);
+    const rows = await this.openInvoices(db);
+    const inv = rows.find((r) => r.id === id);
+    if (!inv) throw new AppError(HttpStatus.CONFLICT, 'invoice_not_payable');
+    const ok = await this.valkey.set(`remind:${id}`, o.operatorId, 'EX', 86_400, 'NX');
+    if (ok !== 'OK') throw new AppError(HttpStatus.TOO_MANY_REQUESTS, 'reminder_too_soon', { retryAfterSeconds: Math.max(await this.valkey.ttl(`remind:${id}`), 1) });
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`select platform.notify_shop(${inv.orgId}, ${JSON.stringify({ stage: 'reminder', invoiceId: id, number: inv.number, remaining: inv.remaining })}::jsonb)`);
+        await opsAudit(tx, o, { action: 'invoice.reminder_sent', orgId: inv.orgId, entityType: 'invoice', entityId: id, detail: { remaining: inv.remaining } });
+      });
+    } catch (e) {
+      // ส่งไม่สำเร็จ = ไม่นับเป็นการเตือน (กดใหม่ได้)
+      await this.valkey.del(`remind:${id}`).catch(() => undefined);
+      throw e;
+    }
+    return { sent: true };
   }
 
   /** สลิปที่ร้านแนบ (ภาพประกอบ ไม่ใช่หลักฐาน) */

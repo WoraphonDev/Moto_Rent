@@ -102,6 +102,8 @@ export const api = {
   get: <T>(path: string) => call<T>('GET', path),
   post: <T>(path: string, body?: Json) => call<T>('POST', path, body),
   patch: <T>(path: string, body: Json) => call<T>('PATCH', path, body),
+  put: <T>(path: string, body: Json) => call<T>('PUT', path, body),
+  delete: <T>(path: string, body?: Json) => call<T>('DELETE', path, body),
 };
 
 // ---------- เฟส 1 · เงินทุกช่องเป็นหน่วยย่อย (สตางค์) ----------
