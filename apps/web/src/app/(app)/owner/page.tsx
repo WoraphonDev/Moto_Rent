@@ -51,6 +51,12 @@ export default function OwnerPage() {
       .filter((f) => f && f.missing.length)
       .map((f) => ({ tone: 'danger', text: `นับรถแล้วไม่เจอ: ${f!.missing.join(', ')}`, href: '/fleet-count', open: { kind: 'fleet', id: f!.id, label: f === n.fleet.morning ? 'นับรถเช้า' : 'นับรถเย็น' } as Evidence })),
     ...n.unreleased.map((u) => ({ tone: 'warn', text: `${u.by} เปิดสัญญา ${u.customer} ตั้งแต่ ${timeText(u.createdAt)} แต่ยังไม่กดปล่อยรถ`, href: `/rentals/${u.rentalId}` })),
+    // Q2-A: ปล่อยคนนอกโรงแรมแบบไม่มีหลักประกัน · หายเองเมื่อบิลจ่ายครบ
+    ...(n.riskyTerms ?? []).map((r) => ({
+      tone: 'warn',
+      text: `คนนอก ไม่มัดจำ จ่ายทีหลัง · ${r.customer}${r.codes ? ` · ${r.codes}` : ''} · ${r.by}${r.releasedAt ? ` ปล่อย ${timeText(r.releasedAt)}` : ''} · ค้าง ${baht(r.balance)}${r.reason ? ` · "${r.reason}"` : ''}`,
+      href: `/rentals/${r.rentalId}`,
+    })),
     ...n.mismatches.map((m) => ({ tone: 'danger', text: `ปิดยอด ${m.userName} ${m.difference < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(m.difference))}${m.note ? ` · ${m.note}` : ''}`, href: '/shift', open: { kind: 'shift', id: m.id } as Evidence })),
     ...n.cancellationsToday
       .filter((c) => c.usage !== 'not_released')

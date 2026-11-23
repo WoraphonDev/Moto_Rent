@@ -319,7 +319,7 @@ export interface Me {
   deviceId: string | null;
   /** อยู่ในโหมดลูกค้า (ยื่นเครื่องให้เซ็นสัญญานี้) */
   customerModeRentalId?: string | null;
-  settings: { idleLockMinutes: number; staffDiscountCap: number; maxRentalDays: number | null; docRetentionDays: number };
+  settings: { idleLockMinutes: number; staffDiscountCap: number; maxRentalDays: number | null; docRetentionDays: number; depositNonGuest?: number | null };
 }
 
 export interface Member {

@@ -67,6 +67,8 @@ export interface OwnerNow {
   mismatches: Array<{ id: string; userName: string; closedAt: string; expectedCash: number; countedCash: number; difference: number; note: string | null }>;
   cancellationsToday: Array<{ rentalId: string; at: string; reason: string | null; by: string | null; usage: string | null; customer: string | null; codes: string | null }>;
   unreleased: Array<{ rentalId: string; customer: string; createdAt: string; by: string }>;
+  /** Q2 คนนอกโรงแรม ไม่มัดจำ จ่ายทีหลัง ที่บิลยังไม่จ่ายครบ */
+  riskyTerms?: Array<{ rentalId: string; customer: string; codes: string | null; releasedAt: string | null; createdAt: string; by: string; reason: string | null; balance: number }>;
   fleet: { morning: { id: string; done: boolean; missing: string[] } | null; evening: { id: string; done: boolean; missing: string[] } | null; morningOverdue: boolean };
   releasedToday: number;
 }

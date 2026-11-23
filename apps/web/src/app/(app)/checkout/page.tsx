@@ -17,6 +17,7 @@ import { messageFor } from '@/lib/messages';
 import type { StaffBooking } from '@/lib/api-p3';
 import { saveDraft } from '@/lib/release-draft';
 import styles from './checkout.module.css';
+import { defaultTerms, isHotelGuest, isRiskyTerms, type DepositMethod, type PaymentMode } from '@/lib/rental-terms';
 
 interface Picked {
   id: string;
@@ -51,6 +52,9 @@ export default function CheckoutPage() {
   const [passportName, setPassportName] = useState('');
   const [drawerSlot, setDrawerSlot] = useState('');
   const [cashDeposit, setCashDeposit] = useState('');
+  // Q2-A: ค่าเริ่มต้นตามประเภทลูกค้า (ตั้งใหม่เมื่อเปลี่ยนลูกค้า) · พนักงานเปลี่ยนได้
+  const [terms, setTerms] = useState<{ customerId: string; paymentMode: PaymentMode; depositMethod: DepositMethod } | null>(null);
+  const [termsReason, setTermsReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'danger' | 'warn' | 'ok'; text: string } | null>(null);
   // ส่งสัญญาแล้วไม่รู้ผล (คำตอบไม่ครบ/server ล้ม) · เลขสัญญามาจากเครื่อง ตรวจได้และส่งซ้ำไม่สร้างซ้ำ (FIX-DAY-02a)
@@ -67,6 +71,17 @@ export default function CheckoutPage() {
   const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data));
 
   // เปิดจากหน้าอื่นพร้อมเลือกลูกค้า/รถไว้แล้ว (?customer=…&asset=…)
+  useEffect(() => {
+    if (!customer || terms?.customerId === customer.id) return;
+    const d = defaultTerms(customer, me.settings.depositNonGuest);
+    setPaymentMode(d.paymentMode);
+    setDepositMethod(d.depositMethod);
+    setCashDeposit(d.depositAmount ? String(d.depositAmount / 100) : '');
+    setTermsReason('');
+    setTerms({ customerId: customer.id, paymentMode: d.paymentMode, depositMethod: d.depositMethod });
+  }, [customer, terms?.customerId, me.settings.depositNonGuest]);
+  const risky = !!customer && isRiskyTerms(customer, { paymentMode, depositMethod });
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const c = params.get('customer');
@@ -215,6 +230,7 @@ export default function CheckoutPage() {
         ...(depositMethod === 'passport' ? { passport: { no: passportNo.trim(), name: passportName.trim(), drawerSlot: drawerSlot.trim().toUpperCase() } } : {}),
         ...(depositMethod === 'cash' ? { deposit: cashMinor } : {}),
         ...(booking ? { bookingId: booking.id, channel: 'booking_page' } : {}),
+        ...(risky && termsReason.trim() ? { termsReason: termsReason.trim() } : {}),
       });
       await proceed(data, units, depositText);
     } catch (err) {
@@ -416,6 +432,11 @@ export default function CheckoutPage() {
                   </div>
                 )}
               </div>
+              {customer && terms && (
+                <span className={`badge ${paymentMode === terms.paymentMode ? 'badge-ok' : 'badge-warn'}`} style={{ alignSelf: 'flex-start' }}>
+                  {paymentMode === terms.paymentMode ? `ค่าเริ่มต้น · ${isHotelGuest(customer) ? 'แขกโรงแรม' : 'คนนอก'}` : 'เปลี่ยนจากค่าเริ่มต้น'}
+                </span>
+              )}
               <div className={styles.payModes} role="radiogroup" aria-label="วิธีจ่าย">
                 {(
                   [
@@ -447,6 +468,17 @@ export default function CheckoutPage() {
               </span>
             </div>
             <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {customer && terms && (
+                <span className={`badge ${depositMethod === terms.depositMethod ? 'badge-ok' : 'badge-warn'}`} style={{ alignSelf: 'flex-start' }}>
+                  {depositMethod === terms.depositMethod
+                    ? isHotelGuest(customer)
+                      ? 'ค่าเริ่มต้น · แขกโรงแรม ไม่มัดจำ'
+                      : terms.depositMethod === 'cash'
+                        ? 'ค่าเริ่มต้น · มัดจำคนนอกโรงแรมที่ร้านตั้ง'
+                        : 'ค่าเริ่มต้น'
+                    : 'เปลี่ยนจากค่าเริ่มต้น'}
+                </span>
+              )}
               <div className={styles.payModes} role="radiogroup" aria-label="มัดจำ">
                 {(
                   [
@@ -484,6 +516,19 @@ export default function CheckoutPage() {
                     ช่องที่มีพาสปอร์ตเล่มอื่นอยู่จะใช้ซ้ำไม่ได้ · ตอนคืนรถต้องยืนยันคืนพาสปอร์ตก่อนรับคืน
                   </span>
                 </div>
+              )}
+              {risky && (
+                <>
+                  <div className="alert alert-warn" role="status">
+                    <span>
+                      <b>คนนอกโรงแรม · ไม่มัดจำ · จ่ายทีหลัง</b> · ทำต่อได้ · รายการนี้จะขึ้นในหน้าตาเจ้าของร้าน พร้อมชื่อคนปล่อย
+                    </span>
+                  </div>
+                  <label className="field">
+                    เหตุผล (ไม่บังคับ)
+                    <input className="input" value={termsReason} onChange={(e) => setTermsReason(e.target.value)} maxLength={300} placeholder="เช่น ลูกค้าประจำ" />
+                  </label>
+                </>
               )}
               {depositMethod === 'cash' && (
                 <label className="field" style={{ maxWidth: 240 }}>

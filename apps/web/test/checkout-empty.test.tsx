@@ -40,6 +40,8 @@ describe('F02 checkout ไม่มีรถว่าง', () => {
     render(<CheckoutPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Emma Test/ }));
     fireEvent.click(await screen.findByRole('button', { name: /^เลือก QA-02/ }));
+    // Q2-A: คนนอกโรงแรม ค่าเริ่มต้นเป็นจ่ายเลย (ร้านไม่ได้ตั้งมัดจำ = ไม่มัดจำ) · เลือกยึดพาสปอร์ตเอง แล้วกรอกไม่ครบ
+    fireEvent.click(screen.getByRole('radio', { name: /ยึดพาสปอร์ต/ }));
     const confirm = screen.getAllByRole('button', { name: NEXT })[0] as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     expect(why(confirm)).toContain('พาสปอร์ต');
