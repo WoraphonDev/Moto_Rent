@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { orgs } from './tenancy.ts';
 
 /**
@@ -143,5 +143,113 @@ export const shopNotes = platform.table(
   (t) => [
     index('shop_notes_org_idx').on(t.orgId, t.createdAt),
     check('shop_notes_body_len', sql`char_length(${t.body}) between 1 and 2000`),
+  ],
+);
+
+// ---------------- B5 · บิลค่าระบบ (Q5/Q6 อนุมัติ 2026-11-23) ----------------
+// ออกบิลวันที่ 3 ของเดือนถัดไป (รอรายการออฟไลน์ 48 ชม.) · เดือนตามเขตเวลาร้าน ตรึงไว้ในบิล
+// รายการ usage แต่ละตัวอยู่ในบิลเดียวเท่านั้น · บิลที่ออกแล้วไม่ถูกแก้ ปรับยอดเป็นบรรทัดแยก
+// ร้านอ่านบิลของตัวเองผ่าน app.platform_invoice* (SECURITY DEFINER · ผูก app.org_id) เท่านั้น
+
+/** บิลค่าระบบต่อร้านต่อเดือน · status: issued = รอชำระ · paid = ชำระแล้ว (B6) · zero = ยอด 0 ไม่ต้องจ่าย */
+export const platformInvoices = platform.table(
+  'invoices',
+  {
+    id: id(),
+    orgId: uuid()
+      .notNull()
+      .references(() => orgs.id),
+    /** เดือนของบิล YYYY-MM ตามเขตเวลาร้าน ณ วันออกบิล */
+    period: text().notNull(),
+    number: text().notNull(),
+    timezone: text().notNull(),
+    status: text().notNull(),
+    total: bigint({ mode: 'number' }).notNull(),
+    issuedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    issuedBy: uuid()
+      .notNull()
+      .references(() => operators.id),
+    dueAt: timestamp({ withTimezone: true }).notNull(),
+    paidAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('platform_invoices_org_period_key').on(t.orgId, t.period),
+    uniqueIndex('platform_invoices_number_key').on(t.number),
+    index('platform_invoices_period_idx').on(t.period),
+    check('platform_invoices_status_check', sql`${t.status} in ('issued', 'paid', 'zero')`),
+    check('platform_invoices_period_format', sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  ],
+);
+
+/** บรรทัดของบิล (ตรึงตอนออก) · adjustment = ปรับยอดด้วยมือ (มีเหตุผล + ผู้ปรับ) */
+export const platformInvoiceLines = platform.table(
+  'invoice_lines',
+  {
+    id: id(),
+    invoiceId: uuid()
+      .notNull()
+      .references(() => platformInvoices.id),
+    kind: text().notNull(),
+    description: text().notNull(),
+    quantity: integer().notNull().default(0),
+    amount: bigint({ mode: 'number' }).notNull(),
+    reason: text(),
+    reference: text(),
+    createdBy: uuid()
+      .notNull()
+      .references(() => operators.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('platform_invoice_lines_invoice_idx').on(t.invoiceId),
+    check('platform_invoice_lines_kind_check', sql`${t.kind} in ('release', 'reversal', 'late', 'adjustment')`),
+    check('platform_invoice_lines_reason_check', sql`${t.kind} <> 'adjustment' or (${t.reason} is not null and char_length(btrim(${t.reason})) between 3 and 500)`),
+  ],
+);
+
+/** usage event ที่รวมในบิล (สำเนาที่ตรึงไว้ · ไม่มีข้อมูลลูกค้า) · event หนึ่งตัวอยู่ในบิลเดียว */
+export const platformInvoiceUsage = platform.table(
+  'invoice_usage',
+  {
+    usageEventId: uuid().primaryKey(),
+    invoiceId: uuid()
+      .notNull()
+      .references(() => platformInvoices.id),
+    kind: text().notNull(),
+    amount: bigint({ mode: 'number' }).notNull(),
+    occurredAt: timestamp({ withTimezone: true }).notNull(),
+    assetCode: text(),
+    /** true = เกิดก่อนเดือนของบิลนี้ (มาช้า/ย้อนหลัง) */
+    late: boolean().notNull().default(false),
+  },
+  (t) => [index('platform_invoice_usage_invoice_idx').on(t.invoiceId)],
+);
+
+/**
+ * ปรับยอดที่ยังไม่ได้ลงบิล (บิลต้นทางชำระแล้ว → ลงบิลถัดไปของร้าน)
+ * appliedInvoiceId = บิลที่ลงแล้ว · null = รอบิลถัดไป
+ */
+export const platformPendingAdjustments = platform.table(
+  'pending_adjustments',
+  {
+    id: id(),
+    orgId: uuid()
+      .notNull()
+      .references(() => orgs.id),
+    sourceInvoiceId: uuid()
+      .notNull()
+      .references(() => platformInvoices.id),
+    amount: bigint({ mode: 'number' }).notNull(),
+    reason: text().notNull(),
+    reference: text(),
+    createdBy: uuid()
+      .notNull()
+      .references(() => operators.id),
+    createdAt: createdAt(),
+    appliedInvoiceId: uuid().references(() => platformInvoices.id),
+  },
+  (t) => [
+    index('platform_pending_adjustments_org_idx').on(t.orgId),
+    check('platform_pending_adjustments_amount_check', sql`${t.amount} <> 0`),
   ],
 );

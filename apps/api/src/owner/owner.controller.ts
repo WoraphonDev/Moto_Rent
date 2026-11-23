@@ -1,4 +1,6 @@
-import { Controller, Get, Inject, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Inject, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
+import { csv } from '../p2/common.js';
 import { FREE_CANCEL_MINUTES, USAGE_FEE_PER_RELEASE } from '@rental/core';
 import { cashShifts, withTenant, type Db } from '@rental/db';
 import { isNull, sql } from 'drizzle-orm';
@@ -165,6 +167,31 @@ export class OwnerController {
   }
 
   /** ค่าบริการระบบของเดือน (6 บาท/คันที่ปล่อยออก) + บิลย้อนหลัง */
+  /** FIX-BIL-01c · CSV ครบทุกรายการของเดือน (เดิมหน้าเว็บสร้างจาก 300 แถวแรก) · เดือนตามเขตเวลาร้าน */
+  @Get('usage.csv')
+  async usageCsv(@Auth() a: AuthCtx, @Res() res: Response, @Query('month') month?: string) {
+    if (month !== undefined) parse(monthQ, month);
+    const out = await withTenant(this.db, a, async (tx) => {
+      const tz = await tzOf(tx, a.orgId);
+      const m = month ? sql`${`${month}-01`}::date` : sql`date_trunc('month', now() at time zone ${tz})::date`;
+      const from = sql`(${m}::timestamp at time zone ${tz})`;
+      const to = sql`((${m} + interval '1 month')::timestamp at time zone ${tz})`;
+      const rows = (
+        await tx.execute<{ at: string; kind: string; amount: string; code: string; staff: string; ym: string }>(sql`
+          select to_char(e.occurred_at at time zone ${tz}, 'YYYY-MM-DD HH24:MI') as at, e.kind, e.amount, a.code, u.display_name as staff,
+                 to_char(${m}, 'YYYY-MM') as ym
+          from usage_events e join assets a on a.id = e.asset_id join users u on u.id = e.created_by
+          where e.occurred_at >= ${from} and e.occurred_at < ${to}
+          order by e.occurred_at`)
+      ).rows;
+      const [ym] = (await tx.execute<{ ym: string }>(sql`select to_char(${m}, 'YYYY-MM') as ym`)).rows;
+      return { rows, ym: ym!.ym };
+    });
+    res.setHeader('content-type', 'text/csv; charset=utf-8');
+    res.setHeader('content-disposition', `attachment; filename="usage-${out.ym}.csv"`);
+    res.send(csv([['เวลา', 'รถ', 'พนักงาน', 'รายการ', 'บาท'], ...out.rows.map((r) => [r.at, r.code, r.staff, r.kind === 'release' ? 'ปล่อยรถ' : 'ยกเลิกใน 15 นาที', (Number(r.amount) / 100).toFixed(2)])]));
+  }
+
   @Get('usage')
   async usage(@Auth() a: AuthCtx, @Query('month') month?: string) {
     if (month !== undefined) parse(monthQ, month);

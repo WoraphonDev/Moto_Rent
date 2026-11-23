@@ -246,6 +246,20 @@
       "when": 1795425822018,
       "tag": "0034_passport_text_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795426176257,
+      "tag": "0035_platform_invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795426176907,
+      "tag": "0036_platform_invoices_security",
+      "breakpoints": true
     }
   ]
 }

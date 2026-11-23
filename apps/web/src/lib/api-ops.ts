@@ -143,6 +143,12 @@ export const OPS_ACTION_LABEL: Record<string, string> = {
   'team.disable': 'ปิดบัญชีทีมงาน',
   'audit.view': 'เปิดดูประวัติการกระทำ',
   'audit.export': 'ดาวน์โหลดประวัติ (CSV)',
+  'billing.periods_view': 'เปิดดูรอบบิล',
+  'billing.preview': 'ตรวจก่อนออกบิล',
+  'billing.issue': 'ออกบิลรอบเดือน',
+  'invoice.issued': 'ออกบิล',
+  'invoice.view': 'เปิดดูบิล',
+  'invoice.adjust': 'ปรับยอดบิล',
 };
 
 const OPS_MESSAGES: Record<string, string> = {
@@ -159,6 +165,10 @@ const OPS_MESSAGES: Record<string, string> = {
   cannot_disable_self: 'ปิดบัญชีของตัวเองไม่ได้',
   already_disabled: 'บัญชีนี้ถูกปิดไปแล้ว',
   shop_not_found: 'ไม่พบร้านนี้',
+  invoice_not_found: 'ไม่พบบิลนี้',
+  confirm_mismatch: 'พิมพ์ชื่อเดือนไม่ตรง',
+  preview_stale: 'มีรายการเข้ามาหลังเปิดหน้านี้ · กด "ตรวจใหม่" ก่อนออกบิล',
+  adjustment_exceeds_total: 'ลดยอดเกินยอดบิล · ลดได้ไม่เกินยอดรวมของบิลนี้',
   totp_already_enabled: 'บัญชีนี้ตั้ง 2 ชั้นแล้ว · เข้าระบบใหม่',
   totp_setup_not_started: 'เริ่มตั้ง 2 ชั้นใหม่อีกครั้ง',
   username_format: 'ชื่อผู้ใช้ 3–32 ตัว ใช้ a-z 0-9 . _ - ขึ้นต้นด้วยตัวอักษรหรือตัวเลข',
@@ -198,4 +208,57 @@ export function ago(iso: string | null, now = Date.now()): string {
   if (h < 24) return `${h} ชม.ก่อน`;
   const d = Math.floor(h / 24);
   return d === 1 ? 'เมื่อวาน' : `${d} วันก่อน`;
+}
+
+// ---------------- B5 · บิลค่าระบบ ----------------
+export type InvoiceStatus = 'issued' | 'paid' | 'zero';
+export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = { issued: 'รอชำระ', paid: 'ชำระแล้ว', zero: '0 บาท' };
+export const INVOICE_LINE_LABEL: Record<string, string> = { release: 'ปล่อยรถ', reversal: 'คืนค่าบริการ', late: 'รายการย้อนหลัง', adjustment: 'ปรับยอด' };
+
+export interface OpsPeriods {
+  current: { period: string; label: string };
+  previous: { period: string; label: string; issued: boolean };
+  rows: Array<{ period: string; label: string; invoices: number; issued: number; paid: number; zero: number; total: number; issuedAt: string }>;
+}
+export interface OpsPeriodShop {
+  orgId: string;
+  name: string;
+  timezone: string;
+  eligible: boolean;
+  eligibleAt: string;
+  invoice: { id: string; number: string; total: number; status: InvoiceStatus } | null;
+  releases: number;
+  reversals: number;
+  late: number;
+  pendingAdjustments: number;
+  total: number;
+  carryForward: number;
+  events: number;
+}
+export interface OpsPeriodPreview {
+  period: string;
+  label: string;
+  fingerprint: string;
+  shops: OpsPeriodShop[];
+  totals: { toIssue: number; zero: number; noUsage: number; notEligible: number; issued: number; amount: number; releases: number };
+  created?: number;
+  alreadyIssued?: boolean;
+}
+export interface OpsInvoice {
+  id: string;
+  orgId: string;
+  shop: string | null;
+  period: string;
+  label: string;
+  number: string;
+  timezone: string;
+  status: InvoiceStatus;
+  total: number;
+  issuedAt: string;
+  dueAt: string;
+  paidAt: string | null;
+  lines: Array<{ id: string; kind: string; description: string; quantity: number; amount: number; reason: string | null; reference: string | null; createdAt: string }>;
+  usage: Array<{ eventId: string; kind: 'release' | 'reversal'; amount: number; occurredAt: string; assetCode: string | null; late: boolean }>;
+  pendingAdjustments: Array<{ id: string; amount: number; reason: string; reference: string | null; appliedInvoiceId: string | null; createdAt: string }>;
+  history: Array<{ at: string; action: string; by: string | null; detail: Record<string, unknown> | null }>;
 }

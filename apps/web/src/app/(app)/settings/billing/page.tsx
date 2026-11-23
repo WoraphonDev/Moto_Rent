@@ -6,11 +6,16 @@ import { PageSkeleton, Segmented } from '@/components/motion';
 import { useMe } from '@/components/shell';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
-import type { Usage } from '@/lib/api-owner';
-import { baht, dateTimeText } from '@/lib/format';
+import type { PlatformInvoiceRow, Usage } from '@/lib/api-owner';
+import { baht, dateText, dateTimeText } from '@/lib/format';
 import styles from './billing.module.css';
 
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const prevMonth = (ym: string) => {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(Date.UTC(y!, m! - 2, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
 const monthText = (ym: string) => {
   const [y, m] = ym.split('-').map(Number);
   return `${MONTHS[(m ?? 1) - 1]} ${(y ?? 0) + 543}`;
@@ -23,27 +28,27 @@ const monthText = (ym: string) => {
 export default function BillingPage() {
   const { me } = useMe();
   const [month, setMonth] = useState<'this' | 'last'>('this');
-  const ym = (() => {
-    const d = new Date();
-    if (month === 'last') d.setMonth(d.getMonth() - 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  })();
-  const usage = useLoad(() => api.get<Usage>(`/v1/owner/usage?month=${ym}`).then((r) => r.data), [ym]);
+  // FIX-BIL-01d: เดือนนี้ = เดือนตามเขตเวลาร้านจากระบบ (ไม่ใช้นาฬิกาเครื่อง) · เดือนก่อน = ก่อนหน้าเดือนที่ระบบบอก
+  const [thisMonth, setThisMonth] = useState<string | null>(null);
+  const ym = month === 'this' || !thisMonth ? null : prevMonth(thisMonth);
+  const usage = useLoad(
+    () =>
+      api.get<Usage>(ym ? `/v1/owner/usage?month=${ym}` : '/v1/owner/usage').then((r) => {
+        if (!ym) setThisMonth(r.data.month);
+        return r.data;
+      }),
+    [ym],
+  );
+  const invoices = useLoad(() => api.get<{ rows: PlatformInvoiceRow[] }>('/v1/billing/invoices').then((r) => r.data.rows));
 
   if (me.role !== 'owner' && me.role !== 'manager') return <Notice notice={{ kind: 'danger', text: 'หน้านี้สำหรับเจ้าของร้านและผู้จัดการ' }} />;
   if (usage.error) return <Notice notice={{ kind: 'danger', text: usage.error }} />;
   if (!usage.data) return <PageSkeleton />;
   const u = usage.data;
   const max = Math.max(1, ...u.perDay.map((d) => d.releases));
-  const csv = () => {
-    const rows = [['เวลา', 'รถ', 'พนักงาน', 'รายการ', 'บาท'], ...u.events.map((e) => [dateTimeText(e.at), e.code, e.staff, e.kind === 'release' ? 'ปล่อยรถ' : 'ยกเลิกใน 15 นาที', String(e.amount / 100)])];
-    const blob = new Blob(['﻿' + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `usage-${u.month}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  // FIX-BIL-01c: CSV จากระบบ ครบทุกรายการของเดือน (เดิมได้แค่รายการที่โหลดมาในหน้า)
+  const csvHref = `/api/v1/owner/usage.csv?month=${u.month}`;
+  const latest = invoices.data?.[0] ?? null;
 
   return (
     <div className={styles.page}>
@@ -66,11 +71,25 @@ export default function BillingPage() {
         ไม่มีค่ารายเดือน · คันละ {baht(u.feePerRelease)} เมื่อปล่อยรถออกจริง · เดือนไหนไม่มีการเช่า ไม่มีบิล
       </span>
 
+      {latest && latest.status === 'issued' && (
+        <div className="alert alert-warn" role="status" style={{ alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <span style={{ flex: 1, minWidth: 200 }}>
+            <b>
+              บิลเดือน{monthText(latest.period)} {baht(latest.total)} รอชำระ
+            </b>{' '}
+            · ครบกำหนด {dateText(latest.dueAt)}
+          </span>
+          <Link className="btn btn-sm" href={`/settings/billing/invoices/${latest.id}`}>
+            ดูบิล
+          </Link>
+        </div>
+      )}
+
       <div className={styles.kpis}>
         <div className={styles.kpi} data-main>
           <span>{monthText(u.month)}</span>
           <b>{baht(u.amount)}</b>
-          <span>ออกบิลวันที่ 1 ของเดือนถัดไป</span>
+          <span>{month === 'this' ? 'กำลังนับ · ยังไม่ใช่บิล · ออกบิลวันที่ 3 ของเดือนถัดไป' : 'ดูบิลจริงในรายการบิลที่ออกแล้ว'}</span>
         </div>
         <div className={styles.kpi}>
           <span>ปล่อยรถที่นับ</span>
@@ -85,7 +104,7 @@ export default function BillingPage() {
         <div className={styles.kpi}>
           <span>ยกเลิกใน 15 นาที (ไม่คิด)</span>
           <b>{u.freeCancellations} ครั้ง</b>
-          <span>แจ้งเจ้าของแล้วทุกครั้ง</span>
+          <span>ดูรายการได้ด้านล่าง</span>
         </div>
       </div>
 
@@ -111,9 +130,15 @@ export default function BillingPage() {
         <section className="card">
           <div className="card-head">
             <h2>รายการที่ถูกนับ</h2>
-            <button type="button" className="btn btn-sm" onClick={csv} disabled={!u.events.length}>
-              ดาวน์โหลด CSV
-            </button>
+            {u.events.length ? (
+              <a className="btn btn-sm" href={csvHref} download>
+                ดาวน์โหลด CSV ทั้งหมด
+              </a>
+            ) : (
+              <button type="button" className="btn btn-sm" disabled>
+                ดาวน์โหลด CSV
+              </button>
+            )}
           </div>
           {u.events.length === 0 ? (
             <div className="card-body">
@@ -150,28 +175,45 @@ export default function BillingPage() {
 
         <section className="card">
           <div className="card-head">
-            <h2>บิลย้อนหลัง</h2>
+            <h2>บิลที่ออกแล้ว</h2>
+            <span className="muted" style={{ fontSize: 12 }}>
+              ออกโดยทีมผู้ให้บริการ · ร้านแก้ไม่ได้
+            </span>
           </div>
-          {u.history.length === 0 ? (
+          {invoices.error ? (
             <div className="card-body">
-              <Empty>ยังไม่มีบิลเดือนก่อน</Empty>
+              <Notice notice={{ kind: 'warn', text: `โหลดรายการบิลไม่สำเร็จ · ${invoices.error}` }} />
+            </div>
+          ) : !invoices.data ? (
+            <div className="card-body">
+              <div className="skeleton" style={{ height: 60 }} />
+            </div>
+          ) : invoices.data.length === 0 ? (
+            <div className="card-body">
+              <Empty>ยังไม่มีบิล · บิลแรกออกหลังสิ้นเดือนที่มีการปล่อยรถ · เดือนไหนไม่มีการเช่า ไม่มีบิล</Empty>
             </div>
           ) : (
             <ul className={styles.history}>
-              {u.history.map((h) => (
-                <li key={h.month}>
+              {invoices.data.map((h) => (
+                <li key={h.id}>
                   <span style={{ flex: 1 }}>
-                    <b>{monthText(h.month)}</b>
+                    <Link href={`/settings/billing/invoices/${h.id}`}>
+                      <b>{monthText(h.period)}</b>
+                    </Link>
                     <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                      {h.releases} คัน
+                      {h.number} · {h.releases} คัน
                     </span>
                   </span>
-                  <b>{baht(h.amount)}</b>
+                  <span style={{ textAlign: 'right' }}>
+                    <b>{baht(h.total)}</b>
+                    <span className={`badge ${h.status === 'paid' ? 'badge-ok' : h.status === 'issued' ? 'badge-warn' : 'badge-neutral'}`} style={{ display: 'block', marginTop: 2 }}>
+                      {h.status === 'paid' ? 'ชำระแล้ว' : h.status === 'issued' ? 'รอชำระ' : 'ไม่มียอด'}
+                    </span>
+                  </span>
                 </li>
               ))}
             </ul>
           )}
-          <p className="muted" style={{ fontSize: 12, padding: '0 16px 12px' }}>จ่ายด้วย PromptPay · บิลออกวันที่ 1 ของเดือนถัดไป</p>
         </section>
       </div>
     </div>

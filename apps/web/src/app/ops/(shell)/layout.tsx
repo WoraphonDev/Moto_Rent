@@ -5,13 +5,14 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { OpsMeContext } from '@/components/ops-me';
 import { api, ApiError } from '@/lib/api';
-import { hasOpsRole, OPS_ROLE_LABEL, opsMessage, type OpsMe } from '@/lib/api-ops';
+import { hasOpsRole, OPS_ROLE_LABEL, opsMessage, type OperatorRole, type OpsMe } from '@/lib/api-ops';
 import styles from '../ops.module.css';
 
-const NAV: Array<{ href: string; label: string; admin?: boolean }> = [
+const NAV: Array<{ href: string; label: string; roles?: OperatorRole[] }> = [
   { href: '/ops', label: 'ภาพรวม' },
   { href: '/ops/shops', label: 'ร้าน' },
-  { href: '/ops/team', label: 'ทีมงาน', admin: true },
+  { href: '/ops/billing', label: 'บิลค่าระบบ', roles: ['admin', 'billing', 'payments'] },
+  { href: '/ops/team', label: 'ทีมงาน', roles: ['admin'] },
   { href: '/ops/audit', label: 'ประวัติการกระทำ' },
 ];
 
@@ -72,7 +73,7 @@ export default function OpsShellLayout({ children }: { children: ReactNode }) {
             <span className={styles.tag}>ทีมแพลตฟอร์ม</span>
           </span>
           <nav className={styles.nav} aria-label="เมนูทีมแพลตฟอร์ม">
-            {NAV.filter((n) => !n.admin || hasOpsRole(me, 'admin')).map((n) => (
+            {NAV.filter((n) => !n.roles || hasOpsRole(me, ...n.roles)).map((n) => (
               <Link key={n.href} href={n.href} aria-current={current(n.href) ? 'page' : undefined}>
                 {n.label}
               </Link>

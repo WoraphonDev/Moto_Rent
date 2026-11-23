@@ -83,3 +83,22 @@ export interface Usage {
   events: Array<{ at: string; kind: 'release' | 'reversal'; amount: number; code: string; staff: string; rentalId: string }>;
   history: Array<{ month: string; releases: number; amount: number }>;
 }
+
+/** BIL-01/02 · บิลค่าระบบที่ทีมผู้ให้บริการออกให้ร้าน (อ่านอย่างเดียว) */
+export type PlatformInvoiceStatus = 'issued' | 'paid' | 'zero';
+export interface PlatformInvoiceRow {
+  id: string;
+  period: string;
+  number: string;
+  status: PlatformInvoiceStatus;
+  total: number;
+  issuedAt: string;
+  dueAt: string;
+  paidAt: string | null;
+  releases: number;
+}
+export interface PlatformInvoice extends Omit<PlatformInvoiceRow, 'releases'> {
+  provider: string | null;
+  lines: Array<{ id: string; kind: string; description: string; quantity: number; amount: number; reason: string | null; reference: string | null }>;
+  usageCount: number;
+}
