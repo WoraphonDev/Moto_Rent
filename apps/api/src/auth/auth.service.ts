@@ -10,7 +10,6 @@ import { DB, VALKEY } from '../infra.js';
 import type { Role } from './context.js';
 import { TotpService, type TotpInput } from './totp.service.js';
 import { approvalCode, hashPassword, newToken, tokenHash, verifyPassword } from './crypto.js';
-import { approveLockKey } from './device-approval.js';
 
 export interface OrgChoice {
   orgId: string;
@@ -136,9 +135,17 @@ export class AuthService {
     const ownerTotp = role === 'owner' ? !!(await this.totp.state(userId))?.enabled : false;
     const ownerMode: OwnerDeviceMode = role !== 'owner' ? 'request' : ownerTotp ? 'totp' : this.config.OWNER_TOTP_REQUIRED ? 'refuse' : 'self_approve';
     const secret = input.deviceSecret ?? newDeviceSecret();
-    const device = await withTenant(this.db, { userId, orgId }, (tx) =>
+    let device = await withTenant(this.db, { userId, orgId }, (tx) =>
       this.resolveDevice(tx, { userId, orgId, role, ip: input.ip }, secret, input.deviceName, input.userAgent, ownerMode),
     );
+    // คำขอเดิมของเครื่องนี้ถูกยกเลิก (เจ้าของใส่รหัสผิดครบเพดาน · FIX-SET-06e) → ออก cookie เครื่องใหม่ = คำขอใหม่พร้อมรหัสใหม่
+    // พนักงานแก้แถวเครื่องเองไม่ได้ (RLS) จึงสร้างแถวใหม่แทนการเปิดแถวเดิม
+    if (device.status === 'cancelled') {
+      const fresh = newDeviceSecret();
+      device = await withTenant(this.db, { userId, orgId }, (tx) =>
+        this.resolveDevice(tx, { userId, orgId, role, ip: input.ip }, fresh, input.deviceName, input.userAgent, ownerMode),
+      );
+    }
 
     if (device.status === 'revoked') throw new AppError(HttpStatus.FORBIDDEN, 'device_revoked');
     if (device.status === 'pending' && ownerMode === 'totp') {
@@ -147,8 +154,6 @@ export class AuthService {
       return { status: 'totp_required', pendingToken, expiresInSeconds: PENDING_TTL_SECONDS };
     }
     if (device.status === 'pending') {
-      // เข้าสู่ระบบใหม่หลังเจ้าของเดารหัสผิดครบเพดาน = เริ่มคำขอใหม่ด้วยรหัสที่สุ่มไว้แล้ว (FIX-SET-06e)
-      await this.valkey.del(approveLockKey(device.id));
       const pendingToken = newToken();
       await this.valkey.set(
         `pending:${tokenHash(pendingToken)}`,
@@ -182,7 +187,7 @@ export class AuthService {
       await this.valkey.del(key);
       throw new AppError(HttpStatus.FORBIDDEN, 'device_revoked');
     }
-    if (state.device.status === 'pending' && (await this.valkey.exists(approveLockKey(p.deviceId)))) {
+    if (state.device.status === 'cancelled') {
       // เจ้าของใส่รหัสผิดครบเพดาน · คำขอนี้ถูกยกเลิก ต้องเข้าสู่ระบบใหม่เพื่อได้รหัสใหม่
       await this.valkey.del(key);
       return { status: 'expired' };

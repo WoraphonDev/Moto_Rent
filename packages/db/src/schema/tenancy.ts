@@ -180,7 +180,8 @@ export const devices = pgTable(
   (t) => [
     uniqueIndex('devices_secret_key').on(t.orgId, t.secretHash),
     index('devices_org_idx').on(t.orgId),
-    check('devices_status_check', sql`${t.status} in ('pending', 'approved', 'revoked')`),
+    // cancelled = คำขอที่ถูกยกเลิกเพราะเจ้าของใส่รหัสอนุมัติผิดครบเพดาน · ไม่แสดงในรายการ · เครื่องนั้นเข้าระบบใหม่ได้คำขอใหม่
+    check('devices_status_check', sql`${t.status} in ('pending', 'approved', 'revoked', 'cancelled')`),
   ],
 );
 

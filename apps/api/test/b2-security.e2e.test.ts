@@ -44,6 +44,9 @@ describe('FIX-SET-06e', () => {
     expect(late.status).not.toBe(204);
     const poll = await p.agent.get('/v1/auth/pending');
     expect(poll.body.status).toBe('expired');
+    // คำขอที่ถูกยกเลิกไม่ค้างในรายการเครื่องของเจ้าของ (ทั้งการ์ดรออนุมัติและตารางเครื่อง)
+    const list = await owner.get('/v1/devices');
+    expect((list.body as Array<{ id: string }>).some((d) => d.id === p.deviceId)).toBe(false);
     const audits = await owner.get('/v1/audit?risky=1');
     expect(JSON.stringify(audits.body)).toContain('device.approval_locked');
   });
@@ -53,9 +56,15 @@ describe('FIX-SET-06e', () => {
     for (let i = 0; i < 5; i++) await owner.post(`/v1/devices/${p.deviceId}/approve`).set(json).send({ code: wrong(p.code) });
     const again = await p.agent.post('/v1/auth/login').set(json).send({ identifier: `g2.${s}`, password: 'Staff-sunrise-77' });
     expect(again.body.status).toBe('device_pending');
-    expect(again.body.deviceId).toBe(p.deviceId);
+    // เครื่องเดิม (cookie เดิม) ได้คำขอใหม่ · คำขอเดิมยังเก็บไว้เป็นหลักฐานแต่ไม่แสดง
+    expect(again.body.deviceId).not.toBe(p.deviceId);
     expect(again.body.approvalCode).not.toBe(p.code);
-    const ok = await owner.post(`/v1/devices/${p.deviceId}/approve`).set(json).send({ code: again.body.approvalCode });
+    const pendingIds = ((await owner.get('/v1/devices')).body as Array<{ id: string; status: string }>).filter((d) => d.status === 'pending').map((d) => d.id);
+    expect(pendingIds).toContain(again.body.deviceId);
+    expect(pendingIds).not.toContain(p.deviceId);
+    // คำขอที่ถูกยกเลิกอนุมัติไม่ได้อีก
+    expect((await owner.post(`/v1/devices/${p.deviceId}/approve`).set(json).send({ code: again.body.approvalCode })).status).toBe(404);
+    const ok = await owner.post(`/v1/devices/${again.body.deviceId}/approve`).set(json).send({ code: again.body.approvalCode });
     expect(ok.status).toBe(204);
     expect((await p.agent.get('/v1/auth/pending')).body.status).toBe('ok');
   });

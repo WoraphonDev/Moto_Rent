@@ -10,8 +10,8 @@ import { AppError, parse, pgError } from '../common/http.js';
 import { RateLimiter } from '../common/rate-limit.js';
 import { DB, VALKEY } from '../infra.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
-import { approvalCode, hashPassword, newToken, tokenHash } from '../auth/crypto.js';
-import { APPROVE_MAX_ATTEMPTS, approveAttemptsKey, approveLockKey } from '../auth/device-approval.js';
+import { hashPassword, newToken, tokenHash } from '../auth/crypto.js';
+import { APPROVE_MAX_ATTEMPTS, approveAttemptsKey } from '../auth/device-approval.js';
 import { passwordProblems, passwordSchema } from '../auth/password-policy.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { TotpService } from '../auth/totp.service.js';
@@ -227,6 +227,8 @@ export class MembersController {
         })
         .from(devices)
         .innerJoin(users, eq(users.id, devices.requestedBy))
+        // คำขอที่ถูกยกเลิก (เดารหัสผิดครบ) ไม่แสดง · เก็บแถวไว้เพราะประวัติอ้างถึง
+        .where(sql`${devices.status} <> 'cancelled'`)
         .orderBy(desc(devices.createdAt)),
     );
   }
@@ -251,15 +253,15 @@ export class MembersController {
       await this.valkey.del(approveAttemptsKey(id));
       return;
     }
-    // เดาผิด: นับต่อคำขอ (FIX-SET-06e) · ครบ 5 ครั้ง = ยกเลิกคำขอนี้ (สุ่มรหัสใหม่ที่ไม่มีใครเห็น) ให้เครื่องนั้นเข้าสู่ระบบใหม่
+    // เดาผิด: นับต่อคำขอ (FIX-SET-06e) · ครบ 5 ครั้ง = ยกเลิกคำขอนี้ (cancelled · ไม่แสดงในรายการ) ให้เครื่องนั้นเข้าสู่ระบบใหม่
     const [, incr] = (await this.valkey.multi().set(approveAttemptsKey(id), 0, 'EX', 3600, 'NX').incr(approveAttemptsKey(id)).exec()) ?? [];
     const n = Number(incr?.[1] ?? 0);
     if (n < APPROVE_MAX_ATTEMPTS) throw new AppError(HttpStatus.BAD_REQUEST, 'approval_code_mismatch', { remainingAttempts: APPROVE_MAX_ATTEMPTS - n });
     await withTenant(this.db, a, async (tx) => {
-      await tx.update(devices).set({ approvalCode: approvalCode() }).where(and(eq(devices.id, id), eq(devices.status, 'pending')));
+      await tx.update(devices).set({ status: 'cancelled' }).where(and(eq(devices.id, id), eq(devices.status, 'pending')));
       await audit(tx, a, { action: 'device.approval_locked', entityType: 'device', entityId: id, after: { attempts: n }, risk: 'risky' });
     });
-    await this.valkey.multi().del(approveAttemptsKey(id)).set(approveLockKey(id), '1', 'EX', 3600).exec();
+    await this.valkey.del(approveAttemptsKey(id));
     throw new AppError(HttpStatus.CONFLICT, 'approval_attempts_exceeded');
   }
 

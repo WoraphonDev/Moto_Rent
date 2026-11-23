@@ -81,8 +81,16 @@ describe('SET-06', () => {
     fireEvent.click(screen.getByRole('button', { name: 'อนุมัติ' }));
     expect(await screen.findByText(/รหัสไม่ตรงกับเครื่องนี้ เหลือ 2 ครั้ง/)).toBeTruthy();
     post.mockRejectedValueOnce(new ApiError(409, 'approval_attempts_exceeded'));
+    // คำขอถูกยกเลิก → API ไม่ส่งเครื่องนี้มาในรายการอีก
+    get.mockImplementation(async (url: string) => {
+      if (url === '/v1/members') return { data: members };
+      if (url === '/v1/devices') return { data: [] };
+      return { data: { enabled: true, backupCodesLeft: 8 } };
+    });
     fireEvent.change(input, { target: { value: 'K7QM' } });
     fireEvent.click(screen.getByRole('button', { name: 'อนุมัติ' }));
+    // ข้อความอยู่เป็นแถบบนหน้า · การ์ดเครื่องหายจากรายการ
     await waitFor(() => expect(screen.getByText(/ใส่ผิดเกินกำหนด · คำขอนี้ถูกยกเลิก/)).toBeTruthy());
+    await waitFor(() => expect(screen.queryByLabelText(/รหัสเครื่อง 4 ตัว/)).toBeNull());
   });
 });

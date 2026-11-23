@@ -48,7 +48,7 @@ function StaffAdmin() {
   const [invites, setInvites] = useState<PendingInvitation[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
   const [link, setLink] = useState<InviteLink | null>(null);
-  const [notice, setNotice] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'danger' | 'warn'; text: string } | null>(null);
   // งานสำคัญถามรหัส 6 หลัก (ถ้ายังไม่ได้ยืนยันใน 15 นาที)
   const { guard, dialog } = useTotpPrompt();
 
@@ -129,6 +129,11 @@ function StaffAdmin() {
               key={d.id}
               device={d}
               canApprove={isOwner}
+              onLocked={(text) => {
+                // คำขอถูกยกเลิก → การ์ดหายจากรายการ · ข้อความย้ายมาเป็นแถบบนหน้า
+                setNotice({ kind: 'warn', text });
+                void load();
+              }}
               onApprove={async (code) => {
                 // error ของรหัสแสดงที่การ์ดเครื่อง (จำนวนครั้งที่เหลือ) · โยนต่อให้การ์ดจัดการ
                 await guard(() => api.post(`/v1/devices/${d.id}/approve`, { code }));
@@ -299,9 +304,9 @@ function StaffAdmin() {
   );
 }
 
-function ApproveDevice({ device, canApprove, onApprove }: { device: Device; canApprove: boolean; onApprove: (code: string) => Promise<void> }) {
+function ApproveDevice({ device, canApprove, onApprove, onLocked }: { device: Device; canApprove: boolean; onApprove: (code: string) => Promise<void>; onLocked: (text: string) => void }) {
   const [code, setCode] = useState('');
-  const [error, setError] = useState<{ text: string; locked: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const errId = `code-${device.id}-err`;
 
@@ -315,12 +320,11 @@ function ApproveDevice({ device, canApprove, onApprove }: { device: Device; canA
     } catch (err) {
       // เดาผิดได้จำกัด (FIX-SET-06e): บอกครั้งที่เหลือ · ครบแล้วคำขอถูกยกเลิก เครื่องนั้นต้องเข้าสู่ระบบใหม่
       if (err instanceof ApiError && err.code === 'approval_code_mismatch' && typeof err.data.remainingAttempts === 'number') {
-        setError({ text: `รหัสไม่ตรงกับเครื่องนี้ เหลือ ${err.data.remainingAttempts} ครั้ง · ครบแล้ว${device.requestedBy}ต้องขอรหัสใหม่จากหน้าเข้าระบบ`, locked: false });
+        setError(`รหัสไม่ตรงกับเครื่องนี้ เหลือ ${err.data.remainingAttempts} ครั้ง · ครบแล้ว${device.requestedBy}ต้องขอรหัสใหม่จากหน้าเข้าระบบ`);
       } else if (err instanceof ApiError && err.code === 'approval_attempts_exceeded') {
-        setError({ text: `ใส่ผิดเกินกำหนด · คำขอนี้ถูกยกเลิก ให้${device.requestedBy}กด “เข้าสู่ระบบ” ใหม่เพื่อได้รหัสใหม่ · บันทึกในประวัติแล้ว`, locked: true });
-        setCode('');
+        onLocked(`${device.name}: ใส่ผิดเกินกำหนด · คำขอนี้ถูกยกเลิก ให้${device.requestedBy}กด “เข้าสู่ระบบ” ใหม่เพื่อได้รหัสใหม่ · บันทึกในประวัติแล้ว`);
       } else {
-        setError({ text: messageFor(err), locked: false });
+        setError(messageFor(err));
       }
     } finally {
       setBusy(false);
@@ -343,7 +347,7 @@ function ApproveDevice({ device, canApprove, onApprove }: { device: Device; canA
             maxLength={4}
             autoCapitalize="characters"
             value={code}
-            aria-invalid={error && !error.locked ? true : undefined}
+            aria-invalid={error ? true : undefined}
             aria-describedby={error ? errId : undefined}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
           />
@@ -356,7 +360,7 @@ function ApproveDevice({ device, canApprove, onApprove }: { device: Device; canA
       )}
       {error && (
         <span id={errId} role="alert" className="now-sub" style={{ flexBasis: '100%', fontWeight: 600 }}>
-          {error.text}
+          {error}
         </span>
       )}
     </form>

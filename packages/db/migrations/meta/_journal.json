@@ -176,6 +176,13 @@
       "when": 1795406230623,
       "tag": "0024_rental_extensions_security",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795416061612,
+      "tag": "0025_device_request_cancelled",
+      "breakpoints": true
     }
   ]
 }

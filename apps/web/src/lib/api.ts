@@ -336,7 +336,8 @@ export interface PendingInvitation {
 export interface Device {
   id: string;
   name: string;
-  status: 'pending' | 'approved' | 'revoked';
+  /** cancelled = คำขอที่ถูกยกเลิก (API ไม่ส่งมาในรายการ) */
+  status: 'pending' | 'approved' | 'revoked' | 'cancelled';
   requestedBy: string;
   createdAt: string;
   approvedAt: string | null;
