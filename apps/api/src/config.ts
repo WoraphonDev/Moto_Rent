@@ -36,6 +36,14 @@ const schema = z.object({
   NODE_ENV: z.string().optional(),
   /** กุญแจเข้ารหัส secret ของยืนยันตัวตน 2 ชั้น (base64 ยาว 32 ไบต์) · production ต้องตั้ง */
   TOTP_ENC_KEY: z.string().optional(),
+  /**
+   * ฝั่งทีมแพลตฟอร์ม (B4): ต่อฐานข้อมูลด้วย role rental_platform_api ที่ไม่เห็นตารางร้าน
+   * ไม่ตั้ง = ปิด /v1/ops/* ทั้งหมด (ตอบ 503 ops_disabled)
+   */
+  DATABASE_PLATFORM_URL: z.string().url().optional(),
+  /** อายุ session ทีมงาน (ชั่วโมง) · ไม่ใช้งานเกิน OPS_IDLE_MINUTES = หมด */
+  OPS_SESSION_HOURS: z.coerce.number().int().positive().default(8),
+  OPS_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
   /** เจ้าของร้านต้องเปิดยืนยันตัวตน 2 ชั้นก่อนเข้าจากเครื่องใหม่ */
   OWNER_TOTP_REQUIRED: z
     .enum(['true', 'false'])

@@ -204,6 +204,20 @@
       "when": 1795421465259,
       "tag": "0028_device_approval_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795423600222,
+      "tag": "0029_platform_team",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795423625118,
+      "tag": "0030_platform_team_security",
+      "breakpoints": true
     }
   ]
 }
