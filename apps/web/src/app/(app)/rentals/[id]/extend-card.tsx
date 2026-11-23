@@ -5,7 +5,7 @@ import { Stepper } from '@/components/ui';
 import { api, ApiError, isUncertainOutcome, type Rental } from '@/lib/api';
 import { baht, dateTimeText, timeText } from '@/lib/format';
 import { messageFor, UNRESOLVED_STORAGE_BLOCKED } from '@/lib/messages';
-import { clearUnresolved, getUnresolved, saveUnresolved } from '@/lib/offline';
+import { clearUnresolved, getUnresolved, outboxOwner, saveUnresolved, type OutboxOwner, type Unresolved } from '@/lib/offline';
 import styles from './rental.module.css';
 
 /** การกดต่อเวลาหนึ่งรอบ · requestId สร้างครั้งเดียว ใช้ซ้ำจนรู้ผลแน่นอน (ส่งซ้ำแล้วระบบไม่ต่อซ้ำ · FIX-DAY-05a) */
@@ -72,7 +72,14 @@ export function ExtendCard({
   onError: (t: string) => void;
 }) {
   // อ่านคำขอค้างจากเครื่องทันทีตั้งแต่ render แรก · ผูกกับสัญญา ไม่ใช่วันคืน (Codex รอบ 2 ข้อ 5)
-  const [initial] = useState(() => getUnresolved('extension', rental.id));
+  // อ่านไม่ได้ = ไม่รู้ว่ามีคำขอค้างไหม → ห้ามต่อเวลาจากเครื่องนี้ (Codex รอบ 3 ข้อ 3)
+  const [{ rec: initial, broken }] = useState<{ rec: Unresolved | null; broken: boolean }>(() => {
+    try {
+      return { rec: getUnresolved('extension', rental.id), broken: false };
+    } catch {
+      return { rec: null, broken: true };
+    }
+  });
   const [days, setDays] = useState(1);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState<Attempt | null>(() =>
@@ -85,6 +92,8 @@ export function ExtendCard({
   const online = useOnline();
   /** กันกดซ้ำ: ตั้งทันทีก่อน await ใด ๆ (Codex รอบ 2 ข้อ 1) */
   const submitting = useRef(false);
+  /** คนที่กดคำขอนี้ · ล้างบันทึกในนามคนนี้ (Codex รอบ 3 ข้อ 2) */
+  const ownerRef = useRef<OutboxOwner | null>(outboxOwner());
   const used = Math.round((new Date(rental.dueAt).getTime() - new Date(rental.startAt).getTime()) / 86_400_000);
   const max = Math.max(0, (maxDays ?? 60) - used);
   const showDays = attempt?.days ?? days;
@@ -93,7 +102,9 @@ export function ExtendCard({
   const perDay = rental.items.reduce((s, i) => s + i.pricePerDay * i.quantity, 0);
 
   async function forget() {
-    clearUnresolved('extension', rental.id);
+    const o = ownerRef.current;
+    if (o) clearUnresolved('extension', rental.id, o);
+    else clearUnresolved('extension', rental.id);
     setAttempt(null);
     setOther(null);
     setChecked(null);
@@ -119,8 +130,23 @@ export function ExtendCard({
       const a = attempt ?? { requestId: crypto.randomUUID(), days, dueBefore: rental.dueAt, createdAt: Date.now(), byName: byName ?? null };
       // จำไว้ในเครื่องก่อนส่ง (แบบทันที) · ถ้าแอปปิด/รีเฟรชกลางทาง เปิดใหม่ยังรู้ว่ามีคำขอค้าง · จำไม่ได้ = ไม่ส่ง
       if (!attempt) {
+        let existing: Unresolved | null;
         try {
-          saveUnresolved({ kind: 'extension', targetId: rental.id, ids: [a.requestId], days: a.days, dueBefore: a.dueBefore, createdAt: a.createdAt, byName: a.byName ?? null });
+          existing = getUnresolved('extension', rental.id);
+        } catch {
+          return onError(UNRESOLVED_STORAGE_BLOCKED);
+        }
+        if (broken && !existing) return onError(UNRESOLVED_STORAGE_BLOCKED);
+        if (existing?.ids[0]) {
+          // มีคำขอค้าง (เช่น จากแท็บอื่น) → ตรวจผลก่อน ไม่สร้างคำขอใหม่
+          setAttempt({ requestId: existing.ids[0], days: existing.days ?? 1, dueBefore: existing.dueBefore ?? rental.dueAt, createdAt: existing.createdAt, byName: existing.byName });
+          return setPhase('remembered');
+        }
+        ownerRef.current = outboxOwner();
+        const rec: Unresolved = { kind: 'extension', targetId: rental.id, ids: [a.requestId], days: a.days, dueBefore: a.dueBefore, createdAt: a.createdAt, byName: a.byName ?? null };
+        try {
+          if (ownerRef.current) saveUnresolved(rec, ownerRef.current);
+          else saveUnresolved(rec);
         } catch {
           return onError(UNRESOLVED_STORAGE_BLOCKED);
         }

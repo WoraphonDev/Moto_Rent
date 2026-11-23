@@ -215,11 +215,13 @@ export interface Unresolved {
 /** เก็บรายการค้างในเครื่องไม่ได้ (ไม่รู้ว่าใครเข้าระบบ / localStorage ถูกปิดหรือเต็ม) · ผู้เรียกต้องไม่ส่งคำขอ */
 export class UnresolvedStorageError extends Error {}
 
-const unresolvedKey = (o: { userId: string; orgId: string }, kind: Unresolved['kind'], targetId: string) =>
+export type OutboxOwner = { userId: string; orgId: string };
+
+const unresolvedKey = (o: OutboxOwner, kind: Unresolved['kind'], targetId: string) =>
   `rental.unresolved.${o.orgId}.${o.userId}.${kind}.${targetId.toLowerCase()}`;
 
-export function saveUnresolved(rec: Unresolved): void {
-  const o = owner;
+/** จำรายการค้าง · ระบุเจ้าของได้ (คนที่กด) · ไม่ระบุ = คนที่เข้าระบบอยู่ · เก็บไม่ได้ = โยน UnresolvedStorageError */
+export function saveUnresolved(rec: Unresolved, o: OutboxOwner | null = owner): void {
   if (!o) throw new UnresolvedStorageError('no_owner');
   try {
     window.localStorage.setItem(unresolvedKey(o, rec.kind, rec.targetId), JSON.stringify(rec));
@@ -228,19 +230,31 @@ export function saveUnresolved(rec: Unresolved): void {
   }
 }
 
+/**
+ * รายการค้างของคนที่เข้าระบบอยู่ · ไม่มี = null
+ * อ่านไม่ได้/ข้อมูลเสีย = โยน UnresolvedStorageError (ไม่ใช่ "ไม่มีรายการค้าง" · Codex รอบ 3 ข้อ 3)
+ */
 export function getUnresolved(kind: Unresolved['kind'], targetId: string): Unresolved | null {
   const o = owner;
   if (!o) return null;
+  let raw: string | null;
   try {
-    const raw = window.localStorage.getItem(unresolvedKey(o, kind, targetId));
-    return raw ? (JSON.parse(raw) as Unresolved) : null;
+    raw = window.localStorage.getItem(unresolvedKey(o, kind, targetId));
   } catch {
-    return null;
+    throw new UnresolvedStorageError('storage');
+  }
+  if (!raw) return null;
+  try {
+    const rec = JSON.parse(raw) as Unresolved;
+    if (!rec || !Array.isArray(rec.ids)) throw new Error('bad');
+    return rec;
+  } catch {
+    throw new UnresolvedStorageError('corrupt');
   }
 }
 
-export function clearUnresolved(kind: Unresolved['kind'], targetId: string): void {
-  const o = owner;
+/** ลืมรายการค้าง · ระบุเจ้าของ (คนที่กด) ได้ · คำตอบที่มาช้าหลังเปลี่ยนคนจะไม่ลบของคนปัจจุบัน (Codex รอบ 3 ข้อ 2) */
+export function clearUnresolved(kind: Unresolved['kind'], targetId: string, o: OutboxOwner | null = owner): void {
   if (!o) return;
   try {
     window.localStorage.removeItem(unresolvedKey(o, kind, targetId));

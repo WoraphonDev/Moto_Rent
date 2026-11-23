@@ -58,3 +58,28 @@ describe('เก็บไม่ได้ = บอกผู้เรียก', (
     expect(() => saveUnresolved(recA)).toThrow(UnresolvedStorageError);
   });
 });
+
+describe('Codex รอบ 3', () => {
+  it('ข้อ 3: อ่านไม่ได้ / ข้อมูลเสีย → โยน UnresolvedStorageError (ไม่ใช่ "ไม่มีรายการค้าง")', () => {
+    setOutboxOwner('userA', 'org1');
+    saveUnresolved(recA);
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    expect(() => getUnresolved('payment', bill)).toThrow(UnresolvedStorageError);
+    spy.mockReturnValue('{not json');
+    expect(() => getUnresolved('payment', bill)).toThrow(UnresolvedStorageError);
+  });
+
+  it('ข้อ 2: ล้างด้วยเจ้าของที่ระบุ (คนที่กด) → ไม่ลบของคนที่เข้าระบบอยู่ตอนนี้', () => {
+    const a = { userId: 'userA', orgId: 'org1' };
+    setOutboxOwner('userA', 'org1');
+    saveUnresolved(recA);
+    setOutboxOwner('userB', 'org1');
+    saveUnresolved(recB);
+    clearUnresolved('payment', bill, a);
+    expect(getUnresolved('payment', bill)?.ids).toEqual(['b']);
+    setOutboxOwner('userA', 'org1');
+    expect(getUnresolved('payment', bill)).toBeNull();
+  });
+});

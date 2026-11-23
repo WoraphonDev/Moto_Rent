@@ -12,6 +12,7 @@ import { baht, dateTimeText, LINE_LABEL, overdueText, parseBaht, dateText, timeT
 import { mediaUrl, type Media, type RentalWithSign } from '@/lib/api-p1';
 import { messageFor } from '@/lib/messages';
 import { cancelWindow, clockOffset } from '@/lib/rental-time';
+import { useForgetWhenClosed } from '@/lib/use-forget-closed';
 import { ExtendCard } from './extend-card';
 import styles from './rental.module.css';
 
@@ -32,6 +33,8 @@ export default function RentalPage() {
   const [notice, setNotice] = useState<NoticeT>(null);
   const [tab, setTab] = useState<'contract' | 'photos' | 'bill'>('contract');
   const r = rental.data;
+  // สัญญาจบแล้ว → ล้างคำขอต่อเวลาที่ค้างในเครื่อง (ต่อไม่ได้แล้ว · Codex รอบ 3 ข้อ 7)
+  useForgetWhenClosed('extension', id, !!r && r.status !== 'active');
   // นาฬิกาเครื่องต่างจากระบบเท่าไร (คิดตอนได้ข้อมูลสัญญา) · นับหน้าต่างยกเลิกจากเวลาของระบบ (FIX-DAY-05b)
   const offset = useMemo(() => clockOffset(r?.serverNow), [r?.serverNow]);
   const [, setTick] = useState(0);

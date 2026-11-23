@@ -200,3 +200,18 @@ describe('Codex รอบ 2', () => {
     expect(post).not.toHaveBeenCalled();
   });
 });
+
+describe('Codex รอบ 3', () => {
+  it('ข้อ 3: อ่านที่เก็บในเครื่องไม่ได้ → ไม่ส่งต่อเวลา · บอกเหตุผล', async () => {
+    const u = userEvent.setup();
+    const onError = vi.fn();
+    stored.mockImplementation(() => {
+      throw new UnresolvedStorageError('storage');
+    });
+    render(<ExtendCard rental={rental} maxDays={null} onDone={vi.fn()} onError={onError} />);
+    await u.click(await screen.findByRole('button', { name: /ยืนยันต่อ/ }));
+    await waitFor(() => expect(onError).toHaveBeenCalled());
+    expect(String(onError.mock.calls[0]![0])).toMatch(/บันทึกรายการค้างในเครื่องนี้ไม่ได้/);
+    expect(post).not.toHaveBeenCalled();
+  });
+});

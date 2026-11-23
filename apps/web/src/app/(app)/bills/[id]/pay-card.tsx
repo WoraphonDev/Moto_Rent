@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, isUncertainOutcome, type Bill, type PaymentMethod } from '@/lib/api';
 import { baht, METHOD_LABEL, parseBaht, timeText } from '@/lib/format';
 import { messageFor, UNRESOLVED_STORAGE_BLOCKED } from '@/lib/messages';
-import { clearUnresolved, getUnresolved, listQueued, OUTBOX_EVENT, removeQueued, saveUnresolved, type QueuedRequest, type Unresolved } from '@/lib/offline';
+import { clearUnresolved, getUnresolved, listQueued, OUTBOX_EVENT, outboxOwner, removeQueued, saveUnresolved, type OutboxOwner, type QueuedRequest, type Unresolved } from '@/lib/offline';
 import styles from './bill.module.css';
 
 const METHODS: PaymentMethod[] = ['cash', 'promptpay', 'transfer', 'card'];
@@ -48,12 +48,19 @@ const fromQueued = (q: QueuedRequest): Attempt => {
 
 export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?: string | null; onDone: (b: Bill, how?: PayDone) => void; onError: (t: string) => void }) {
   // อ่านรายการค้างจากเครื่องทันทีตั้งแต่ render แรก · มีรายการค้าง = ไม่เห็นฟอร์มเลยแม้ชั่วขณะ
-  const [initial] = useState(() => getUnresolved('payment', bill.id));
+  // อ่านไม่ได้ = ไม่รู้ว่ามีรายการค้างไหม → ห้ามรับเงินจากเครื่องนี้ (Codex รอบ 3 ข้อ 3)
+  const [initial] = useState<{ rec: Unresolved | null; broken: boolean }>(() => {
+    try {
+      return { rec: getUnresolved('payment', bill.id), broken: false };
+    } catch {
+      return { rec: null, broken: true };
+    }
+  });
   const [rows, setRows] = useState<PayRow[]>([{ method: 'cash', amount: String(bill.balance / 100) }]);
   const [received, setReceived] = useState('');
   const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState<Attempt | null>(() => (initial ? fromRecord(initial) : null));
-  const [phase, setPhase] = useState<Phase>(() => (initial ? 'remembered' : 'entry'));
+  const [attempt, setAttempt] = useState<Attempt | null>(() => (initial.rec ? fromRecord(initial.rec) : null));
+  const [phase, setPhaseState] = useState<Phase>(() => (initial.rec ? 'remembered' : 'entry'));
   const [checkError, setCheckError] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   const [voidedNote, setVoidedNote] = useState<string | null>(null);
@@ -61,14 +68,31 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   const phaseRef = useRef<Phase>(phase);
-  phaseRef.current = phase;
+  /** เปลี่ยนสถานะ + อัปเดต ref ทันที (ตัวกันกดซ้ำ/ตรวจกล่องอ่านค่าล่าสุดได้ก่อน render) */
+  const setPhase = useCallback((p: Phase) => {
+    phaseRef.current = p;
+    setPhaseState(p);
+  }, []);
+  /** คนที่กดรายการนี้ · ล้างบันทึกในนามคนนี้ แม้คำตอบมาหลังเปลี่ยนคนเข้าระบบ (Codex รอบ 3 ข้อ 2) */
+  const ownerRef = useRef<OutboxOwner | null>(outboxOwner());
+  /** ตรวจกล่องรอส่งครั้งแรกเสร็จหรือยัง · กดรับเงินก่อนเสร็จ = รอก่อน (รายการรอส่งเก่าที่ไม่มีบันทึก · Codex รอบ 3 ข้อ 1) */
+  const firstSync = useRef<Promise<void> | null>(null);
   /** กันกดซ้ำ: ตั้งทันทีก่อน await ใด ๆ (Codex รอบ 2 ข้อ 1) */
   const submitting = useRef(false);
   /** ผลตรวจกล่องรอส่งที่ช้ากว่ารอบใหม่ = ทิ้ง (Codex รอบ 2 ข้อ 6) */
   const syncSeq = useRef(0);
 
+  /** จำรายการไว้ในเครื่อง (แบบทันที) ในนามคนที่กด · เก็บไม่ได้ = โยน UnresolvedStorageError */
+  function remember(a: Attempt, queued = false) {
+    const rec: Unresolved = { kind: 'payment', targetId: bill.id, ids: a.payments.map((p) => p.clientId), payments: a.payments, queued, createdAt: a.createdAt, byName: a.byName ?? null };
+    if (ownerRef.current) saveUnresolved(rec, ownerRef.current);
+    else saveUnresolved(rec);
+  }
+
   const forget = useCallback(() => {
-    clearUnresolved('payment', bill.id);
+    const o = ownerRef.current;
+    if (o) clearUnresolved('payment', bill.id, o);
+    else clearUnresolved('payment', bill.id);
     setAttempt(null);
   }, [bill.id]);
 
@@ -87,7 +111,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
         if (seq === syncSeq.current) setPhase('sent');
       }
     },
-    [bill.id, forget],
+    [bill.id, forget, setPhase],
   );
 
   // รายการของบิลนี้ในกล่องรอส่ง: รอส่ง / ถูกปฏิเสธ / ส่งถึงแล้ว → แสดงแทนฟอร์ม (กันรับเงินซ้ำ)
@@ -95,7 +119,12 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     const seq = ++syncSeq.current;
     const items = (await listQueued().catch(() => [])).filter((i) => i.path === path);
     if (seq !== syncSeq.current) return;
-    const rec = getUnresolved('payment', bill.id);
+    let rec: Unresolved | null = null;
+    try {
+      rec = getUnresolved('payment', bill.id);
+    } catch {
+      /* อ่านไม่ได้: ดูจากกล่องรอส่งอย่างเดียว */
+    }
     const waiting = items.find((i) => !i.failed);
     const bad = items.find((i) => i.failed);
     if (waiting) {
@@ -111,6 +140,22 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
       }
       return;
     }
+    if (bad && bad.failed!.code === 'request_ids_mixed') {
+      // ชุดปน: บางรายการถึงแล้ว · ไม่ใช่ "ไม่มีเงินเข้า" → เอาออกจากกล่อง แล้วให้ตรวจ/ปิดรหัส (Codex รอบ 3 ข้อ 4)
+      const a = rec ? fromRecord(rec) : fromQueued(bad);
+      setAttempt(a);
+      if (!rec && a.payments.length) {
+        try {
+          remember(a);
+        } catch {
+          /* ยังปิดรหัสจากหน้านี้ได้ */
+        }
+      }
+      setCheckError(messageFor(new ApiError(409, 'request_ids_mixed')));
+      setPhase('notyet');
+      await removeQueued(bad.id).catch(() => undefined);
+      return;
+    }
     if (bad) {
       setAttempt(rec ? fromRecord(rec) : fromQueued(bad));
       setFailed({ id: bad.id, text: messageFor(new ApiError(bad.failed!.status, bad.failed!.code)) });
@@ -122,16 +167,18 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
         .catch(() => undefined);
       return;
     }
-    if (rec?.queued) {
+    if (rec && (rec.queued || phaseRef.current === 'queued')) {
       // ไม่อยู่ในกล่องแล้ว (ส่งถึง หรือกล่องถูกล้าง) → ให้บิลยืนยัน
+      // ดูสถานะหน้าด้วย: บันทึกว่า "อยู่ในกล่อง" อาจล้มเหลว (Codex รอบ 3 ข้อ 6)
       const a = fromRecord(rec);
       setAttempt(a);
       await confirmSent(a, seq);
     }
-  }, [path, bill.id, confirmSent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, bill.id, confirmSent, setPhase]);
 
   useEffect(() => {
-    void sync();
+    firstSync.current = sync();
     const onChange = () => {
       // เปลี่ยนเฉพาะตอนที่หน้านี้กำลังรอกล่องรอส่ง · ไม่แทรกตอนพนักงานกำลังเลือก
       if (phaseRef.current === 'queued' || phaseRef.current === 'rejected') void sync();
@@ -160,9 +207,6 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   }
 
-  /** จำรายการไว้ในเครื่อง (แบบทันที) · เก็บไม่ได้ = โยน UnresolvedStorageError */
-  const remember = (a: Attempt, queued = false) =>
-    saveUnresolved({ kind: 'payment', targetId: bill.id, ids: a.payments.map((p) => p.clientId), payments: a.payments, queued, createdAt: a.createdAt, byName: a.byName ?? null });
 
   async function send(a: Attempt) {
     const retry = phaseRef.current === 'notyet';
@@ -182,7 +226,6 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
           /* รายการเดิม (queued=false) ยังอยู่ในเครื่อง · เปิดใหม่จะให้ตรวจผล */
         }
         setPhase('queued');
-        phaseRef.current = 'queued';
         // กล่องอาจส่งเสร็จ/ถูกปฏิเสธไปก่อนหน้านี้แล้ว (event หลุดตอนยังไม่อยู่ในสถานะรอส่ง) → ตรวจซ้ำเอง
         void sync();
       } else if (isUncertainOutcome(err)) {
@@ -211,6 +254,24 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     if (remaining < 0) return onError('รับเงินเกินยอดค้าง');
     submitting.current = true;
     try {
+      // รอตรวจกล่องรอส่งครั้งแรกให้เสร็จก่อน · มีรายการค้างของบิลนี้ = ไม่สร้างรายการใหม่
+      if (firstSync.current) await firstSync.current;
+      if (phaseRef.current !== 'entry') return;
+      let existing: Unresolved | null;
+      try {
+        existing = getUnresolved('payment', bill.id);
+      } catch {
+        return onError(UNRESOLVED_STORAGE_BLOCKED);
+      }
+      if (initial.broken && !existing) {
+        // เคยอ่านไม่ได้ตอนเปิดหน้า · ไม่รู้ว่ามีรายการค้างอยู่ไหม
+        return onError(UNRESOLVED_STORAGE_BLOCKED);
+      }
+      if (existing) {
+        setAttempt(fromRecord(existing));
+        return setPhase('remembered');
+      }
+      ownerRef.current = outboxOwner();
       const a: Attempt = { payments: rows.map((r, i) => ({ method: r.method, amount: parsed[i]!, clientId: crypto.randomUUID() })), createdAt: Date.now(), byName: byName ?? null };
       // จำไว้ในเครื่องก่อนส่ง (แบบทันที) · ถ้าแอปปิด/รีเฟรชกลางทาง เปิดใหม่ยังรู้ว่ามีรายการค้าง · จำไม่ได้ = ไม่ส่ง
       try {
@@ -254,12 +315,15 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     setBusy(true);
     setCheckError(null);
     try {
-      const { data } = await api.post<{ status: 'voided' | 'applied'; bill: Bill }>(`${path}/void`, { clientIds: attempt.payments.map((p) => p.clientId) });
+      const { data } = await api.post<{ status: 'voided' | 'applied' | 'partial'; bill: Bill }>(`${path}/void`, { clientIds: attempt.payments.map((p) => p.clientId) });
       const detail = detailOf(attempt);
       forget();
       setPhase('entry');
       if (data.status === 'applied') onDone(data.bill, 'already');
-      else {
+      else if (data.status === 'partial') {
+        onDone(data.bill, 'refresh');
+        setVoidedNote(`บางรายการถึงระบบแล้ว · ที่เหลือปิดรหัสแล้ว (ระบบจะไม่บันทึกถ้ามาทีหลัง) · ตรวจรายการรับเงินในบิล · ยอดค้าง ${baht(data.bill.balance)}`);
+      } else {
         // ยอดล่าสุดจากระบบ (อีกเครื่องอาจรับไปบางส่วนแล้ว) · Codex รอบ 2 ข้อ 8
         onDone(data.bill, 'refresh');
         setVoidedNote(`ไม่รับรายการ ${detail} แล้ว · ยอดค้าง ${baht(data.bill.balance)} · รับเงินใหม่ได้ด้านล่าง`);

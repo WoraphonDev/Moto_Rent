@@ -10,6 +10,7 @@ import { api, ApiError, type Bill, type PaymentMethod } from '@/lib/api';
 import { baht, dateTimeText, LINE_LABEL, METHOD_LABEL, parseBaht, dateText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './bill.module.css';
+import { useForgetWhenClosed } from '@/lib/use-forget-closed';
 import { PayCard } from './pay-card';
 import { ReleaseBanner } from './release-banner';
 
@@ -31,6 +32,8 @@ export default function BillPage() {
   const bill = useLoad(() => api.get<Bill>(`/v1/bills/${encodeURIComponent(id)}`).then((r) => r.data), [id]);
   const [notice, setNotice] = useState<NoticeT>(null);
   const b = bill.data;
+  // บิลถูกยกเลิก → ล้างรายการรับเงินที่ค้างในเครื่อง (รับเงินไม่ได้แล้ว · Codex รอบ 3 ข้อ 7)
+  useForgetWhenClosed('payment', id, !!b && b.status === 'void');
   // มาจากหน้าปล่อยรถตอนเน็ตหลุด (?released=offline&rental=…) · แสดงจนกว่าสัญญายืนยันว่าปล่อยแล้ว (FIX-DAY-03 + Codex ข้อ 2)
   const [releaseFrom, setReleaseFrom] = useState<{ rentalId: string | null } | null>(null);
   useEffect(() => {
