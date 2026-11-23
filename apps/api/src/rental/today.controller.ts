@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, UseGuards } from '@nestjs/common';
-import { assets, assetTypes, assetVariants, bills, customers, orgs, payments, rentalItems, rentals, withTenant, type Db } from '@rental/db';
+import { assets, assetTypes, assetVariants, bills, customers, orgs, payments, refunds, rentalItems, rentals, withTenant, type Db } from '@rental/db';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
@@ -59,6 +59,17 @@ export class TodayController {
         .from(payments)
         .where(sql`${payments.createdAt} >= ${startOfDay} and ${payments.createdAt} < ${endOfDay}`)
         .groupBy(payments.method);
+      // คืนเงินลูกค้าวันนี้ (Q9) หักออก · ตัวเลขบนหน้าหลัก = เงินเข้าสุทธิ
+      const back = await tx
+        .select({ method: refunds.method, total: sql<number>`sum(${refunds.amount})`.mapWith(Number) })
+        .from(refunds)
+        .where(sql`${refunds.createdAt} >= ${startOfDay} and ${refunds.createdAt} < ${endOfDay}`)
+        .groupBy(refunds.method);
+      for (const r of back) {
+        const hit = money.find((x) => x.method === r.method);
+        if (hit) hit.total -= r.total;
+        else money.push({ method: r.method, total: -r.total });
+      }
 
       return {
         date: range!.date,

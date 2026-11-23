@@ -4,9 +4,10 @@ import { eq, sql } from 'drizzle-orm';
 import type { AuthCtx } from '../auth/context.js';
 import { AppError } from '../common/http.js';
 
-/** ยอดคงค้างของบิล = รวมรายการ − รวมเงินที่รับแล้ว (ใช้ในคำสั่งที่ select จากตาราง bills) */
+/** ยอดคงค้างของบิล = รวมรายการ − รวมเงินที่รับแล้ว + รวมเงินที่คืนแล้ว (ใช้ในคำสั่งที่ select จากตาราง bills) */
 export const billBalanceSql = sql`((select coalesce(sum(l.amount), 0) from bill_lines l where l.bill_id = ${bills.id})
-  - (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = ${bills.id}))`;
+  - (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = ${bills.id})
+  + (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = ${bills.id}))`;
 
 /** บิลเปิดของลูกค้า · ไม่มีก็สร้าง (unique index กันสองเครื่องสร้างพร้อมกัน) */
 export async function openBillFor(tx: Tx, a: AuthCtx, customerId: string): Promise<string> {
@@ -57,7 +58,7 @@ export async function lockAssets(tx: Tx, assetIds: Array<string | null | undefin
  * ผูกกับร้าน + ตัวพิมพ์เล็ก (UUID ตัวใหญ่/เล็กเป็นรหัสเดียวกัน) · เรียงตามรหัส กัน deadlock
  * ทุกทางที่ดู/บันทึก/ปิดรหัสเดียวกันจึงทำทีละคำขอ แม้คนละบิล/คนละสัญญา (Codex รอบ 2 ข้อ 7, 9)
  */
-export async function lockRequestIds(tx: Tx, orgId: string, kind: 'payment' | 'extension', ids: Array<string | null | undefined>) {
+export async function lockRequestIds(tx: Tx, orgId: string, kind: 'payment' | 'extension' | 'refund', ids: Array<string | null | undefined>) {
   const keys = [...new Set(ids.filter((x): x is string => !!x).map((x) => x.toLowerCase()))].sort();
   for (const id of keys) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${kind}-request:${orgId}:${id}`}, 0))`);
 }
@@ -73,17 +74,32 @@ export async function nextReceiptNo(tx: Tx, orgId: string): Promise<string> {
   return `RC-${r.ym}-${String(r.n).padStart(4, '0')}`;
 }
 
-/** ยอดรวม · จ่ายแล้ว · คงค้าง · จำนวนรายการ ของบิล (อ่านหลังล็อกแถวบิลแล้ว จึงเห็นข้อมูลล่าสุด) */
+/** ยอดรวม · จ่ายแล้ว · คืนแล้ว · คงค้าง · จำนวนรายการ ของบิล (อ่านหลังล็อกแถวบิลแล้ว จึงเห็นข้อมูลล่าสุด) */
 export async function billTotals(tx: Tx, billId: string) {
   const r = (
-    await tx.execute<{ total: string; paid: string; lines: string }>(sql`
+    await tx.execute<{ total: string; paid: string; refunded: string; lines: string }>(sql`
       select (select coalesce(sum(amount), 0) from bill_lines where bill_id = ${billId}) as total,
              (select coalesce(sum(amount), 0) from payments where bill_id = ${billId}) as paid,
+             (select coalesce(sum(amount), 0) from refunds where bill_id = ${billId}) as refunded,
              (select count(*) from bill_lines where bill_id = ${billId}) as lines`)
   ).rows[0]!;
   const total = Number(r.total);
   const paid = Number(r.paid);
-  return { total, paid, balance: total - paid, lines: Number(r.lines) };
+  const refunded = Number(r.refunded);
+  return { total, paid, refunded, balance: total - paid + refunded, lines: Number(r.lines) };
+}
+
+/**
+ * พนักงานคืนเงินบิลนี้ได้ไหม (Q9): บิลมีการยกเลิกสัญญาแบบที่พนักงานทำได้ = ยกเลิกก่อนปล่อย หรือภายใน 15 นาที (มีค่าบริการคืน)
+ * กฎเดียวกับ app.refunds_guard ในฐานข้อมูล · เจ้าของ/ผู้จัดการคืนได้ทุกบิล
+ */
+export async function staffMayRefund(tx: Tx, billId: string): Promise<boolean> {
+  const r = await tx.execute<{ ok: boolean }>(sql`
+    select exists (
+      select 1 from bill_lines l join rentals r on r.id = l.rental_id
+       where l.bill_id = ${billId} and l.kind = 'cancel'
+         and (r.released_at is null or exists (select 1 from usage_events e where e.rental_id = r.id and e.kind = 'reversal'))) as ok`);
+  return !!r.rows[0]?.ok;
 }
 
 /** ล็อกแถวบิล (กันสองเครื่องรับเงิน/ลดราคาพร้อมกัน) · คืนสถานะ */
@@ -93,13 +109,14 @@ export async function lockBill(tx: Tx, billId: string) {
 }
 
 /**
- * ปิดบิลเมื่อยอดคงค้างเป็น 0 พอดี (มีรายการอย่างน้อย 1 และยอดรวมไม่ติดลบ) · ออกเลขใบเสร็จ
- * ยอดติดลบ (จ่ายแล้วแต่ยกเลิกทีหลัง) = ค้างคืนเงินลูกค้า · บิลยังเปิดไว้ให้เห็น
+ * ปิดบิลเมื่อยอดคงค้างเป็น 0 พอดี (มีรายการอย่างน้อย 1) · ออกเลขใบเสร็จ
+ * ยอดติดลบ (จ่ายแล้วแต่ยกเลิกทีหลัง) = ค้างคืนเงินลูกค้า · บิลยังเปิดไว้จนบันทึกคืนเงินครบ (Q9)
+ * (ยอดรวมติดลบแต่คงค้าง 0 เกิดได้เฉพาะเมื่อคืนเงินครบแล้ว)
  * ต้องล็อกแถวบิลก่อนเรียก
  */
 export async function settleIfZero(tx: Tx, a: AuthCtx, billId: string, customerId: string): Promise<string | null> {
   const t = await billTotals(tx, billId);
-  if (t.lines === 0 || t.total < 0 || t.balance !== 0) return null;
+  if (t.lines === 0 || t.balance !== 0) return null;
   const receiptNo = await nextReceiptNo(tx, a.orgId);
   await tx.update(bills).set({ status: 'paid', paidAt: new Date(), receiptNo }).where(eq(bills.id, billId));
   await emit(tx, a, 'bill.paid', { billId, customerId, receiptNo });

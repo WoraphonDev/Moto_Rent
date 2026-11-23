@@ -283,7 +283,14 @@ export interface Bill {
   balance: number;
   /** ลูกค้าจ่ายเกิน (ยกเลิกสัญญาหลังจ่ายแล้ว) · ร้านต้องคืนเงินเท่านี้ */
   refundDue?: number;
+  /** Q9 คืนเงินที่บันทึกแล้ว */
+  refunds?: Array<{ id: string; method: RefundMethod; amount: number; reason: string; clientId: string; createdAt: string; by: string }>;
+  refunded?: number;
+  /** พนักงานคืนเงินบิลนี้ได้ (ยกเลิกก่อนปล่อย/ภายใน 15 นาที) · เจ้าของ/ผู้จัดการคืนได้เสมอ */
+  staffMayRefund?: boolean;
 }
+
+export type RefundMethod = 'cash' | 'promptpay' | 'transfer';
 
 export interface Today {
   date: string;

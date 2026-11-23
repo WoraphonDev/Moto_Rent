@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpStatus, Inject, Post, Query, UseGuards } from '@nestjs/common';
-import { dayCloses, orgs, payments, users, withTenant, type Db, type Tx } from '@rental/db';
+import { dayCloses, orgs, payments, refunds, users, withTenant, type Db, type Tx } from '@rental/db';
 import { desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -95,6 +95,19 @@ export class DayCloseController {
         sql`${payments.createdAt} >= (${day}::date::timestamp at time zone ${tz}) and ${payments.createdAt} < ((${day}::date + 1)::timestamp at time zone ${tz})`,
       )
       .groupBy(payments.method);
+    // คืนเงินลูกค้า (Q9) ในวันเดียวกันหักออกจากยอดของวิธีนั้น · เงินสดที่คืนออกจากลิ้นชักจริง
+    const back = await tx
+      .select({ method: refunds.method, total: sql<number>`sum(${refunds.amount})`.mapWith(Number), count: sql<number>`count(*)::int` })
+      .from(refunds)
+      .where(
+        sql`${refunds.createdAt} >= (${day}::date::timestamp at time zone ${tz}) and ${refunds.createdAt} < ((${day}::date + 1)::timestamp at time zone ${tz})`,
+      )
+      .groupBy(refunds.method);
+    for (const r of back) {
+      const hit = rows.find((x) => x.method === r.method);
+      if (hit) hit.total -= r.total;
+      else rows.push({ method: r.method, total: -r.total, count: 0 });
+    }
     const cash = rows.find((r) => r.method === 'cash')?.total ?? 0;
     const other = rows.filter((r) => r.method !== 'cash').reduce((s, r) => s + r.total, 0);
     return { byMethod: rows, cash, other };

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplica
 import { withTenant, type Db } from '@rental/db';
 import type { AuthCtx } from '../auth/context.js';
 import { sql } from 'drizzle-orm';
+import { PASSPORT_RETENTION_DAYS } from '@rental/core';
 import type { Redis } from 'ioredis';
 import { STORAGE, type Storage } from '../common/storage.js';
 import { DB, VALKEY } from '../infra.js';
@@ -43,6 +44,8 @@ export class PurgeService implements OnApplicationBootstrap, OnApplicationShutdo
     try {
       const n = await this.runOnce();
       if (n) this.log.log(`purged ${n} expired documents`);
+      const m = await this.maskPassports();
+      if (m) this.log.log(`masked passport text on ${m} rentals`);
     } catch (e) {
       this.log.warn(`purge failed: ${(e as Error).message}`);
     }
@@ -52,6 +55,21 @@ export class PurgeService implements OnApplicationBootstrap, OnApplicationShutdo
   async runOnce(): Promise<number> {
     const due = await this.db.execute<{ media_id: string; org_id: string; storage_key: string }>(sql`select * from app.media_due_for_purge(200)`);
     return this.purgeRows(due.rows);
+  }
+
+  /**
+   * Q8: เลข/ชื่อพาสปอร์ตในสัญญาเหลือ 4 ตัวท้าย หลังคืนพาสปอร์ตเกิน 30 วัน (ทุกร้าน · ไม่ขึ้นกับค่าวันเก็บเอกสารของร้าน)
+   * คืนจำนวนสัญญาที่ปิดข้อมูล
+   */
+  async maskPassports(): Promise<number> {
+    let total = 0;
+    for (let i = 0; i < 20; i++) {
+      const r = await this.db.execute<{ n: number }>(sql`select app.mask_passports_due(${PASSPORT_RETENTION_DAYS}, 200) as n`);
+      const n = Number(r.rows[0]?.n ?? 0);
+      total += n;
+      if (n < 200) break;
+    }
+    return total;
   }
 
   /** เจ้าของร้านกด "ลบทันที" · เฉพาะของร้านตัวเอง (อ่านผ่าน RLS ของร้านนั้น) */

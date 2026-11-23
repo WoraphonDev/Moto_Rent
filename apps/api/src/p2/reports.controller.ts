@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Query, Res, UseGuards } from '@nestjs/common';
-import { assets, assetTypes, billLines, bills, customers, maintenanceRecords, payments, rentalItems, rentals, withTenant, type Db, type Tx } from '@rental/db';
+import { assets, assetTypes, billLines, bills, customers, maintenanceRecords, payments, refunds, rentalItems, rentals, withTenant, type Db, type Tx } from '@rental/db';
 import { and, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 import { DB } from '../infra.js';
@@ -100,8 +100,27 @@ export class ReportsController {
       .innerJoin(bills, eq(bills.id, payments.billId))
       .where(and(gte(payments.createdAt, start), lt(payments.createdAt, end), notVoid))
       .groupBy(sql`1`);
+    // คืนเงินลูกค้า (Q9) หักออกจากเงินเข้า (ตามวิธี และตามวันที่คืน)
+    const refundByMethod = await tx
+      .select({ method: refunds.method, amount: sql<number>`sum(${refunds.amount})`.mapWith(Number), count: sql<number>`count(*)::int` })
+      .from(refunds)
+      .innerJoin(bills, eq(bills.id, refunds.billId))
+      .where(and(gte(refunds.createdAt, start), lt(refunds.createdAt, end), notVoid))
+      .groupBy(refunds.method);
+    for (const r of refundByMethod) {
+      const hit = byMethod.find((x) => x.method === r.method);
+      if (hit) hit.amount -= r.amount;
+      else byMethod.push({ method: r.method, amount: -r.amount, count: 0 });
+    }
+    const refundDays = await tx
+      .select({ d: sql<string>`(${refunds.createdAt} at time zone ${tz})::date::text`, v: sql<number>`sum(${refunds.amount})`.mapWith(Number) })
+      .from(refunds)
+      .innerJoin(bills, eq(bills.id, refunds.billId))
+      .where(and(gte(refunds.createdAt, start), lt(refunds.createdAt, end), notVoid))
+      .groupBy(sql`1`);
     const rev = new Map(revDays.map((r) => [r.d, r.v]));
     const pay = new Map(payDays.map((r) => [r.d, r.v]));
+    for (const r of refundDays) pay.set(r.d, (pay.get(r.d) ?? 0) - r.v);
     const daily: Array<{ date: string; revenue: number; payments: number }> = [];
     for (let d = range.from; d <= range.to; d = nextDay(d)) daily.push({ date: d, revenue: rev.get(d) ?? 0, payments: pay.get(d) ?? 0 });
 

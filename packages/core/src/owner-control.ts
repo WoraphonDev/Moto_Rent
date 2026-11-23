@@ -49,11 +49,13 @@ export interface CashLedger {
   depositsIn: Minor;
   /** มัดจำเงินสดที่คืนตอนรับคืน/ยกเลิก */
   depositsOut: Minor;
+  /** เงินสดที่คืนลูกค้า (Q9 · บิลจ่ายเกิน) · ไม่ใส่ = 0 */
+  refundsOut?: Minor;
 }
 
 /** เงินสดที่ควรมีในลิ้นชักของกะ */
 export function expectedCash(l: CashLedger): Minor {
-  return l.openingFloat + l.cashPayments + l.depositsIn - l.depositsOut;
+  return l.openingFloat + l.cashPayments + l.depositsIn - l.depositsOut - (l.refundsOut ?? 0);
 }
 
 /** ปิดกะ: ยอดไม่ตรงต้องมีเหตุผล */

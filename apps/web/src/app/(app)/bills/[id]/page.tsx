@@ -12,6 +12,7 @@ import { messageFor } from '@/lib/messages';
 import styles from './bill.module.css';
 import { useForgetWhenClosed } from '@/lib/use-forget-closed';
 import { PayCard } from './pay-card';
+import { RefundCard } from './refund-card';
 import { ReleaseBanner } from './release-banner';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
@@ -107,6 +108,12 @@ export default function BillPage() {
               <dd>{baht(b.total)}</dd>
               <dt>จ่ายแล้ว</dt>
               <dd>{baht(b.paid)}</dd>
+              {(b.refunded ?? 0) > 0 && (
+                <>
+                  <dt>คืนเงินแล้ว</dt>
+                  <dd>{baht(-(b.refunded ?? 0))}</dd>
+                </>
+              )}
               <dt className={styles.balanceLabel}>คงค้าง</dt>
               <dd className={styles.balance}>{baht(b.balance)}</dd>
             </dl>
@@ -127,6 +134,27 @@ export default function BillPage() {
                       </span>
                     </span>
                     <b>{baht(p.amount)}</b>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {(b.refunds ?? []).length > 0 && (
+            <section className="card">
+              <div className="card-head">
+                <h2>การคืนเงิน</h2>
+              </div>
+              <ul className={styles.lines}>
+                {(b.refunds ?? []).map((r) => (
+                  <li key={r.id}>
+                    <span>
+                      <span className="badge badge-warn">คืน · {METHOD_LABEL[r.method]}</span>
+                      <span className="muted" style={{ display: 'block', fontSize: 12 }}>
+                        {r.by} · {dateTimeText(r.createdAt)} · {r.reason}
+                      </span>
+                    </span>
+                    <b className={styles.neg}>{baht(-r.amount)}</b>
                   </li>
                 ))}
               </ul>
@@ -183,10 +211,16 @@ export default function BillPage() {
               onError={(t) => setNotice({ kind: 'danger', text: t })}
             />
           )}
-          {open && (b.refundDue ?? 0) > 0 && (
-            <div className="alert alert-warn" role="status">
-              ลูกค้าจ่ายเกิน · ต้องคืนเงิน {baht(b.refundDue ?? 0)} (เช่น ยกเลิกสัญญาหลังจ่ายแล้ว) · บิลยังเปิดไว้จนกว่าจะคืนเงิน
-            </div>
+          {open && (
+            <RefundCard
+              bill={b}
+              role={me.role}
+              onDone={(next, text) => {
+                bill.setData(next);
+                setNotice({ kind: 'ok', text });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
           )}
           {open && b.balance === 0 && (
             <div className="alert alert-ok" role="status">

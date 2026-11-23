@@ -357,6 +357,38 @@ export const payments = pgTable(
   ],
 );
 
+/**
+ * คืนเงินลูกค้า (Q9) · บิลที่ลูกค้าจ่ายเกิน (เช่น ยกเลิกสัญญาหลังจ่าย) · เพิ่มได้อย่างเดียว
+ * เงินสดที่คืนหักจากกะของคนคืน · จำนวนไม่เกินยอดที่ต้องคืน (ตรวจตอนบันทึกหลังล็อกบิล)
+ */
+export const refunds = pgTable(
+  'refunds',
+  {
+    id: id(),
+    orgId: orgId(),
+    billId: uuid()
+      .notNull()
+      .references(() => bills.id),
+    method: text().notNull(),
+    amount: money().notNull(),
+    reason: text().notNull(),
+    refundedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    /** id จากเครื่อง · ส่งซ้ำแล้วไม่คืนซ้ำ */
+    clientId: uuid().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('refunds_bill_idx').on(t.billId),
+    uniqueIndex('refunds_client_key').on(t.orgId, t.clientId),
+    index('refunds_org_time_idx').on(t.orgId, t.createdAt),
+    check('refunds_method_check', sql`${t.method} in ('cash', 'promptpay', 'transfer')`),
+    check('refunds_amount_check', sql`${t.amount} > 0`),
+    check('refunds_reason_check', sql`char_length(btrim(${t.reason})) between 1 and 500`),
+  ],
+);
+
 /** ตัวนับเลขเอกสารต่อร้าน (เลขใบเสร็จ) · เพิ่มแบบ atomic ด้วย UPDATE ... RETURNING */
 export const orgCounters = pgTable(
   'org_counters',

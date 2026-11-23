@@ -522,18 +522,29 @@ export class RentalsController {
           }
         }
         await tx.update(rentalItems).set({ releasedAt: new Date() }).where(and(eq(rentalItems.rentalId, id), isNull(rentalItems.releasedAt)));
-        // คืนยอดของสัญญานี้ในบิลที่ยังเปิด (บิลที่จ่ายแล้วต้องคืนเงินแยก · เฟสถัดไป)
-        const [sum] = await tx
-          .select({ total: sql<number>`coalesce(sum(${billLines.amount}), 0)`.mapWith(Number), billId: billLines.billId })
-          .from(billLines)
-          .innerJoin(bills, and(eq(bills.id, billLines.billId), eq(bills.status, 'open')))
-          .where(eq(billLines.rentalId, id))
-          .groupBy(billLines.billId);
-        if (sum && sum.total > 0) {
-          const bill = await lockBill(tx, sum.billId);
-          await addLine(tx, a, { billId: sum.billId, rentalId: id, kind: 'cancel', description: 'ยกเลิกสัญญา', amount: -sum.total, reason });
+        // คืนยอดของสัญญานี้เป็นรายการ "ยกเลิกสัญญา" (Q9)
+        // - บิลที่ยังเปิด: คืนเต็มยอดของสัญญาในบิลนั้น (เหมือนเดิม)
+        // - บิลที่จ่ายปิดไปแล้ว: คืนไม่เกินเงินสุทธิที่บิลนั้นรับจริง (กันคืนเกินเมื่อบิลมีส่วนลดทั้งบิล)
+        // ลงในบิลที่เปิดอยู่ (ของสัญญานี้ หรือของลูกค้า) → ยอดติดลบ = ต้องคืนเงิน · บันทึกคืนได้ที่บิลนั้น
+        const parts = (
+          await tx.execute<{ bill_id: string; status: 'open' | 'paid'; amount: string; net_paid: string }>(sql`
+            select b.id as bill_id, b.status, sum(l.amount) as amount,
+                   (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = b.id)
+                   - (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = b.id) as net_paid
+              from bill_lines l join bills b on b.id = l.bill_id
+             where l.rental_id = ${id} and b.status in ('open', 'paid')
+             group by b.id, b.status`)
+        ).rows;
+        const openPart = parts.find((p) => p.status === 'open');
+        const credit =
+          Math.max(0, Number(openPart?.amount ?? 0)) +
+          parts.filter((p) => p.status === 'paid').reduce((n, p) => n + Math.max(0, Math.min(Number(p.amount), Number(p.net_paid))), 0);
+        if (credit > 0) {
+          const billId = openPart?.bill_id ?? (await openBillFor(tx, a, r.customerId));
+          const bill = await lockBill(tx, billId);
+          await addLine(tx, a, { billId, rentalId: id, kind: 'cancel', description: 'ยกเลิกสัญญา', amount: -credit, reason });
           // ยอดเหลือ 0 = ปิดบิล · ติดลบ (จ่ายไปแล้ว) = บิลเปิดค้างไว้ แสดง "ต้องคืนเงิน"
-          if (bill) await settleIfZero(tx, a, sum.billId, bill.customerId);
+          if (bill) await settleIfZero(tx, a, billId, bill.customerId);
         }
         await audit(tx, a, {
           action: 'rental.cancelled',
@@ -671,7 +682,8 @@ export class RentalsController {
       .where(eq(billLines.rentalId, id))
       .orderBy(asc(billLines.createdAt));
     // บิลที่สัญญานี้อยู่ · ยังไม่มีรายการ (ราคา 0) ใช้บิลเปิดของลูกค้า
-    let billId = lines[0]?.billId ?? null;
+    // บิลล่าสุดที่มีรายการของสัญญานี้ (เช่น บิลที่ลงยอดคืนตอนยกเลิกหลังจ่ายแล้ว · ต่อเวลาหลังบิลเก่าปิด)
+    let billId = lines[lines.length - 1]?.billId ?? null;
     if (!billId) {
       const [open] = await tx.select({ id: bills.id }).from(bills).where(and(eq(bills.customerId, r.customer.id), eq(bills.status, 'open')));
       billId = open?.id ?? null;

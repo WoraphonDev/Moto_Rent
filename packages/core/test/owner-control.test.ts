@@ -37,6 +37,9 @@ describe('ปิดยอดกะ', () => {
     // เงินทอน 1,000 + เงินสดรับ (500+700+750+250+500+400 = 3,100) + มัดจำรับ 2,000 − มัดจำคืน 2,000 + ค่าเสียหายรับ 250 = 4,350
     expect(expectedCash({ openingFloat: 100_000, cashPayments: 335_000, depositsIn: 200_000, depositsOut: 200_000 })).toBe(435_000);
   });
+  it('คืนเงินลูกค้าเป็นเงินสด (Q9) หักออกจากเงินที่ควรมี', () => {
+    expect(expectedCash({ openingFloat: 100_000, cashPayments: 335_000, depositsIn: 0, depositsOut: 0, refundsOut: 70_000 })).toBe(365_000);
+  });
   it('ยอดไม่ตรงต้องมีเหตุผล', () => {
     expect(closeNeedsReason(435_000, 425_000)).toBe(true);
     expect(closeNeedsReason(435_000, 435_000)).toBe(false);

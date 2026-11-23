@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { billLines, bills, customers, payments, requestVoids, users, withTenant, type Db, type Tx } from '@rental/db';
+import { billLines, bills, customers, payments, refunds, requestVoids, users, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -9,7 +9,7 @@ import { DB } from '../infra.js';
 import { ensureShift } from '../owner/cash.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
-import { addLine, billBalanceSql, billTotals, lockBill, lockRequestIds, settingsOf, settleIfZero } from './billing.js';
+import { addLine, billBalanceSql, billTotals, lockBill, lockRequestIds, settingsOf, settleIfZero, staffMayRefund } from './billing.js';
 
 const lineBody = z.object({
   kind: z.enum(['discount', 'gear', 'fuel', 'damage', 'other']),
@@ -34,6 +34,13 @@ const payBody = z.object({
 const voidBody = z.object({ reason: z.string().trim().min(2).max(300) });
 /** ปิดรหัสรายการรับเงินที่เครื่องไม่รู้ผล (B1 หลัง Codex review · mock V1B1PayFix) */
 const voidPaymentBody = z.object({ clientIds: z.array(z.string().uuid()).min(1).max(4) });
+/** Q9 คืนเงินลูกค้า · clientId จากเครื่อง (ส่งซ้ำได้ผลเดิม) · เหตุผลบังคับ */
+const refundBody = z.object({
+  method: z.enum(['cash', 'promptpay', 'transfer']),
+  amount: z.number().int().positive().max(100_000_000),
+  reason: z.string().trim().min(1).max(500),
+  clientId: z.string().uuid(),
+});
 
 /** บิลค้าง + รับเงิน (mock 1.07 / 1.W4) */
 @Controller('v1/bills')
@@ -183,6 +190,51 @@ export class BillsController {
     );
   }
 
+  /**
+   * Q9 · บันทึกคืนเงินลูกค้า (บิลที่ลูกค้าจ่ายเกิน) · ไม่เกินยอดที่ต้องคืน
+   * เจ้าของ/ผู้จัดการ: ทุกบิล · พนักงาน: เฉพาะบิลที่ยกเลิกก่อนปล่อย/ภายใน 15 นาที
+   * เงินสดหักจากกะของคนคืน · คืนครบ = ปิดบิล · รายการเสี่ยงในประวัติ
+   */
+  @Post(':id/refunds')
+  @HttpCode(200)
+  async refund(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(refundBody, body);
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        await lockRequestIds(tx, a.orgId, 'refund', [input.clientId]);
+        const bill = await lockBill(tx, id);
+        if (!bill) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        // ส่งซ้ำ (คำตอบหาย): เคยบันทึกรหัสนี้กับบิลนี้แล้ว → คืนบิลปัจจุบัน ไม่คืนเงินซ้ำ
+        const [seen] = await tx.select({ billId: refunds.billId, amount: refunds.amount }).from(refunds).where(eq(refunds.clientId, input.clientId));
+        if (seen) {
+          if (seen.billId !== id || seen.amount !== input.amount) throw new AppError(HttpStatus.CONFLICT, 'refund_duplicate');
+          return this.detailIn(tx, id);
+        }
+        if (bill.status !== 'open') throw new AppError(HttpStatus.CONFLICT, 'bill_closed');
+        if (a.role === 'staff' && !(await staffMayRefund(tx, id))) throw new AppError(HttpStatus.FORBIDDEN, 'refund_owner_or_manager');
+        const { balance } = await billTotals(tx, id);
+        const due = balance < 0 ? -balance : 0;
+        if (input.amount > due) throw new AppError(HttpStatus.CONFLICT, 'refund_over_due', { refundDue: due });
+        const [row] = await tx
+          .insert(refunds)
+          .values({ orgId: a.orgId, billId: id, method: input.method, amount: input.amount, reason: input.reason, refundedBy: a.userId, clientId: input.clientId })
+          .returning({ id: refunds.id });
+        // เงินสดออกจากลิ้นชัก = ออกจากกะของคนที่คืน (ไม่มีกะเปิดอยู่ก็เปิดให้)
+        if (input.method === 'cash') await ensureShift(tx, a);
+        const receiptNo = input.amount === due ? await settleIfZero(tx, a, id, bill.customerId) : null;
+        await audit(tx, a, {
+          action: 'bill.refund',
+          entityType: 'bill',
+          entityId: id,
+          after: { refundId: row!.id, method: input.method, amount: input.amount, remainingDue: due - input.amount, receiptNo },
+          reason: input.reason,
+          risk: 'risky',
+        });
+        return this.detailIn(tx, id);
+      }),
+    );
+  }
+
   @Post(':id/void')
   @HttpCode(200)
   @Roles('owner')
@@ -228,10 +280,31 @@ export class BillsController {
       .innerJoin(users, eq(users.id, payments.receivedBy))
       .where(eq(payments.billId, id))
       .orderBy(asc(payments.createdAt));
+    const back = await tx
+      .select({ id: refunds.id, method: refunds.method, amount: refunds.amount, reason: refunds.reason, clientId: refunds.clientId, createdAt: refunds.createdAt, by: users.displayName })
+      .from(refunds)
+      .innerJoin(users, eq(users.id, refunds.refundedBy))
+      .where(eq(refunds.billId, id))
+      .orderBy(asc(refunds.createdAt));
     const total = lines.reduce((s, l) => s + l.amount, 0);
     const paidTotal = paid.reduce((s, p) => s + p.amount, 0);
-    const balance = total - paidTotal;
-    // ยอดติดลบ = ลูกค้าจ่ายเกิน (เช่น ยกเลิกสัญญาหลังจ่ายแล้ว) · ต้องคืนเงินนอกระบบ แสดงให้พนักงานเห็น
-    return { ...b.bill, customer: b.customer, lines, payments: paid, total, paid: paidTotal, balance, refundDue: balance < 0 ? -balance : 0 };
+    const refundedTotal = back.reduce((s, r) => s + r.amount, 0);
+    const balance = total - paidTotal + refundedTotal;
+    // ยอดติดลบ = ลูกค้าจ่ายเกิน (เช่น ยกเลิกสัญญาหลังจ่ายแล้ว) · บันทึกคืนเงิน (Q9) ได้ในบิลนี้
+    const refundDue = balance < 0 ? -balance : 0;
+    return {
+      ...b.bill,
+      customer: b.customer,
+      lines,
+      payments: paid,
+      refunds: back,
+      total,
+      paid: paidTotal,
+      refunded: refundedTotal,
+      balance,
+      refundDue,
+      /** พนักงานคืนเงินบิลนี้ได้ (ยกเลิกก่อนปล่อย/ภายใน 15 นาที) · เจ้าของ/ผู้จัดการคืนได้เสมอ */
+      staffMayRefund: refundDue > 0 ? await staffMayRefund(tx, id) : false,
+    };
   }
 }
