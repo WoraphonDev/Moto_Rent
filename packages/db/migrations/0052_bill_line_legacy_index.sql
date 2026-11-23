@@ -1,0 +1,1 @@
+CREATE INDEX "bill_lines_legacy_cancel_idx" ON "bill_lines" USING btree ("rental_id") WHERE "bill_lines"."kind" = 'cancel' and "bill_lines"."source_bill_id" is null;

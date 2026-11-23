@@ -327,6 +327,8 @@ export const billLines = pgTable(
   (t) => [
     index('bill_lines_bill_idx').on(t.billId),
     index('bill_lines_source_bill_idx').on(t.sourceBillId),
+    // B10 · หารายการยกเลิกแบบเดิม (ไม่รู้บิลต้นทาง) ของสัญญาเร็ว ๆ (app.bill_credit_used)
+    index('bill_lines_legacy_cancel_idx').on(t.rentalId).where(sql`${t.kind} = 'cancel' and ${t.sourceBillId} is null`),
     check('bill_lines_source_check', sql`${t.sourceBillId} is null or (${t.kind} = 'cancel' and ${t.sourceBillId} <> ${t.billId})`),
     // cancel = หักยอดของสัญญาที่ยกเลิก (ไม่ใช่ส่วนลด ไม่นับเพดานส่วนลด · ฐานข้อมูลรับเฉพาะสัญญาที่ยกเลิกแล้ว)
     check('bill_lines_kind_check', sql`${t.kind} in ('rental', 'extension', 'late_fee', 'fuel', 'damage', 'gear', 'discount', 'cancel', 'other')`),

@@ -128,12 +128,12 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
         text: `ตั้งรหัสผ่าน ยืนยันตัวตน 2 ชั้น และรหัสสำรองใหม่ของบัญชีเจ้าของร้าน (${r.display_name})\nลิงก์นี้ใช้ได้ครั้งเดียว ภายใน 24 ชั่วโมง:\n\n${this.config.WEB_ORIGIN}/recover/${token}`,
       });
       if (!sent) {
-        await db.execute(sql`select auth.recovery_mature_revert(${r.request_id})`);
+        await db.execute(sql`select auth.recovery_mature_revert(${r.request_id}, ${tokenHash(token)})`);
         this.log.warn('recovery link email not sent; request back to waiting, will retry next tick');
         break;
       }
       // ยืนยันว่าส่งแล้ว · เครื่องดับก่อนถึงบรรทัดนี้ = ยังไม่ยืนยัน → เกิน 5 นาทีออกลิงก์ใหม่ส่งใหม่ (auth.recovery_mature)
-      await db.execute(sql`select auth.recovery_link_sent(${r.request_id})`);
+      await db.execute(sql`select auth.recovery_link_sent(${r.request_id}, ${tokenHash(token)})`);
       n++;
     }
     return n;

@@ -10,7 +10,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentStep, totpCode } from '../src/auth/totp.js';
 import { CONFIG, type Config } from '../src/config.js';
-import { DEV_MAIL_KEY, Mailer } from '../src/mail/mailer.js';
+import nodemailer from 'nodemailer';
+import { DEV_MAIL_KEY, Mailer, smtpUrlWithTimeouts } from '../src/mail/mailer.js';
 import { NotifyService } from '../src/notify/notify.service.js';
 import { createOperator } from '../src/ops/operators.js';
 import { periodLabel } from '../src/ops/ops-billing.controller.js';
@@ -329,5 +330,51 @@ describe('รอบสอง (Codex @cbb8fc1)', () => {
     expect((await manager.post(`/v1/support/cases/${d.body.id}/messages`).set(json).send({ body: 'ถอนเรื่อง' })).status).toBe(403);
     expect((await manager.get(`/v1/support/cases/${d.body.id}`)).status).toBe(200);
     expect((await owner.post(`/v1/support/cases/${d.body.id}/close`).set(nobody)).status).toBe(200);
+  });
+});
+
+describe('รอบสี่ (Codex @1878ae4)', () => {
+  it('R4-1 ยกเลิกสัญญา A ตอนบิลยังเปิด แล้วบิลจ่ายปิดด้วยเงินของ B → ใส่เครดิตของ A จากบิลนั้นตรง ๆ ไม่ได้', async () => {
+    const c = await customer('Guard');
+    const mk = async () => (await owner.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: c, days: 1, items: [{ variantId: ids.gearM, quantity: 1 }] })).body;
+    const ra = await mk();
+    const rb = await mk();
+    const src = ra.billId as string;
+    expect(rb.billId).toBe(src);
+    await owner.post(`/v1/rentals/${ra.id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' }); // −100 ในบิลเดียวกัน
+    const pay = await owner.post(`/v1/bills/${src}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 10_000, clientId: randomUUID() }] });
+    expect(pay.body.status).toBe('paid'); // เงินของ B
+    const rc = await mk(); // บิลเปิดใบใหม่ของลูกค้า
+    const [u] = (await ownerDb.execute<{ id: string; org: string }>(sql`select u.id, m.org_id as org from users u join memberships m on m.user_id = u.id where u.username = ${`own.${s}`}`)).rows;
+    const err = await ownerDb
+      .execute(sql`insert into bill_lines (org_id, bill_id, rental_id, kind, description, amount, reason, source_bill_id, created_by)
+        values (${u!.org}, ${rc.billId}, ${ra.id}, 'cancel', 'ยกเลิกสัญญา (คืนจากบิลที่จ่ายแล้ว)', -10000, 'ทดสอบ', ${src}, ${u!.id})`)
+      .then(() => null, (e: { cause?: { message?: string }; message: string }) => e.cause?.message ?? e.message);
+    expect(err).toMatch(/cancel_line_invalid/);
+  });
+
+  it('R4-2 เวลารอของ SMTP ใส่ใน URL แล้ว nodemailer ใช้จริง', () => {
+    const t = nodemailer.createTransport(smtpUrlWithTimeouts('smtp://user:pass@smtp.example.test:587'));
+    expect(t.options).toMatchObject({ host: 'smtp.example.test', port: 587, connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 8_000 });
+    expect(smtpUrlWithTimeouts('smtps://h:465?socketTimeout=3000')).toContain('socketTimeout=3000');
+    t.close();
+  });
+
+  it('R4-4 ยืนยันส่ง/คืนสถานะด้วยลิงก์รอบเก่าไม่มีผล · ลิงก์ล่าสุดเท่านั้น', async () => {
+    const [u] = (await ownerDb.execute<{ id: string }>(sql`select id from users where username = ${`own.${s}`}`)).rows;
+    await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where user_id = ${u!.id} and status in ('open', 'waiting', 'ready')`);
+    const [r] = (await ownerDb.execute<{ id: string }>(sql`insert into recovery_requests (user_id, status, mode, wait_until, link_issued_at) values (${u!.id}, 'ready', 'reset_2fa', now() - interval '1 hour', now()) returning id`)).rows;
+    const h1 = randomUUID().replace(/-/g, '').repeat(2);
+    const h2 = randomUUID().replace(/-/g, '').repeat(2);
+    await ownerDb.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at, used_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h1}, ${r!.id}, now() + interval '20 hours', now())`);
+    await ownerDb.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h2}, ${r!.id}, now() + interval '20 hours')`);
+    const ack = async (h: string) => (await ownerDb.execute<{ ok: boolean }>(sql`select auth.recovery_link_sent(${r!.id}, ${h}) as ok`)).rows[0]!.ok;
+    const revert = async (h: string) => (await ownerDb.execute<{ ok: boolean }>(sql`select auth.recovery_mature_revert(${r!.id}, ${h}) as ok`)).rows[0]!.ok;
+    expect(await ack(h1)).toBe(false);
+    expect(await revert(h1)).toBe(false);
+    const st = (await ownerDb.execute<{ status: string; sent: Date | null }>(sql`select status, link_sent_at as sent from recovery_requests where id = ${r!.id}`)).rows[0]!;
+    expect(st).toMatchObject({ status: 'ready', sent: null });
+    expect(await ack(h2)).toBe(true);
+    await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where id = ${r!.id}`);
   });
 });

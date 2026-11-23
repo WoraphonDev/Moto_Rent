@@ -28,9 +28,8 @@ export class Mailer {
     @Inject(VALKEY) private readonly valkey: Redis,
   ) {
     // เวลารอแต่ละขั้นของ SMTP มีเพดาน (คำขอที่ถือธุรกรรมอยู่ไม่ค้างนาน)
-    // อาร์กิวเมนต์แรกเท่านั้นที่เป็นค่าการเชื่อมต่อ (อาร์กิวเมนต์ที่สองของ nodemailer = ค่าเริ่มต้นของข้อความ)
-    // รวมทุกขั้น ≤ 5 + 5 + 8 วิ < เส้นตาย 20 วิ → การส่งที่เลยเส้นตายจบเองในเวลาจำกัด
-    this.transport = config.SMTP_URL ? nodemailer.createTransport({ url: config.SMTP_URL, connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 8_000 }) : null;
+    // nodemailer อ่านค่าการเชื่อมต่อจาก URL เท่านั้นเมื่อให้ url (ค่าอื่นข้าง ๆ ถูกทิ้ง) → ใส่เวลารอเป็น query ของ URL
+    this.transport = config.SMTP_URL ? nodemailer.createTransport(smtpUrlWithTimeouts(config.SMTP_URL)) : null;
   }
 
   /** ส่งอีเมลได้จริงไหม (production ต้องตั้ง SMTP) */
@@ -70,4 +69,13 @@ export class MailModule {}
 export function maskEmail(email: string): string {
   const [user, domain] = email.split('@');
   return `${(user ?? '').slice(0, 1)}••@${domain ?? ''}`;
+}
+
+/** เวลารอของ SMTP (มิลลิวินาที) ใส่ใน URL ถ้ายังไม่ได้กำหนด · nodemailer แปลง query เป็นค่าการเชื่อมต่อ */
+export const SMTP_TIMEOUTS = { connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 8_000 } as const;
+export function smtpUrlWithTimeouts(url: string): string {
+  const [base, query = ''] = url.split('?');
+  const q = new URLSearchParams(query);
+  for (const [k, v] of Object.entries(SMTP_TIMEOUTS)) if (!q.has(k)) q.set(k, String(v));
+  return `${base}?${q.toString()}`;
 }

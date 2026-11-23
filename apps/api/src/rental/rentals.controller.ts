@@ -539,24 +539,25 @@ export class RentalsController {
             select distinct b.id as bill_id, b.status from bill_lines l join bills b on b.id = l.bill_id
              where l.rental_id = ${id} and b.status in ('open', 'paid') order by b.id`)
         ).rows;
-        // ลำดับล็อกเดียวกับ app.bill_lines_guard: บิลปลายทาง (ที่เปิดอยู่) ก่อน แล้วบิลต้นทางเรียงตาม id
-        // (ยกเลิกสัญญาอื่นจากบิลเดียวกันพร้อมกันต้องรอคิว · ไม่ล็อกสวนทางกัน)
-        // ปลายทาง = บิลเปิดที่มีสัญญานี้ หรือบิลเปิดของลูกค้า (ถ้ามี) · ยังไม่มี = สร้างทีหลัง (แถวใหม่ ไม่มีใครถือล็อก)
-        const openTarget =
-          billsOf.find((x) => x.status === 'open')?.bill_id ??
-          (await tx.execute<{ id: string }>(sql`select id from bills where customer_id = ${r.customerId} and status = 'open' limit 1`)).rows[0]?.id;
-        if (openTarget) await lockBill(tx, openTarget);
+        // ลำดับล็อกเดียวกับ app.bill_lines_guard: บิลปลายทางก่อน แล้วบิลต้นทางเรียงตาม id (ไม่ล็อกสวนทางกัน)
+        // ปลายทาง = บิลเปิดที่มีสัญญานี้ หรือบิลเปิดของลูกค้า (หา/สร้างก่อนล็อกบิลต้นทางเสมอ · บิลเปิดมีใบเดียวต่อลูกค้า)
+        // ถ้าสุดท้ายไม่มีเครดิต บิลเปิดที่เพิ่งสร้างจะว่างอยู่ และใช้ต่อกับสัญญาถัดไปของลูกค้าคนนี้
+        let target: string | null = billsOf.find((x) => x.status === 'open')?.bill_id ?? null;
+        if (!target && billsOf.length) target = await openBillFor(tx, a, r.customerId);
+        if (target) await lockBill(tx, target);
         for (const b of billsOf.filter((x) => x.status === 'paid')) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bill-credit:${b.bill_id}`}, 0))`);
         const parts = (
           await tx.execute<{ bill_id: string; status: 'open' | 'paid'; amount: string; net_paid: string; given: string; given_rental: string }>(sql`
-            select b.id as bill_id, b.status, sum(l.amount) as amount,
-                   (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = b.id)
-                   - (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = b.id) as net_paid,
-                   (select u.used_all from app.bill_credit_used(b.id, ${id}) u) as given,
-                   (select u.used_rental from app.bill_credit_used(b.id, ${id}) u) as given_rental
-              from bill_lines l join bills b on b.id = l.bill_id
-             where l.rental_id = ${id} and b.status in ('open', 'paid') and l.kind <> 'cancel'
-             group by b.id, b.status`)
+            with per_bill as (
+              select b.id as bill_id, b.status, sum(l.amount) as amount
+                from bill_lines l join bills b on b.id = l.bill_id
+               where l.rental_id = ${id} and b.status in ('open', 'paid')
+               group by b.id, b.status)
+            select pb.bill_id, pb.status, pb.amount,
+                   (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = pb.bill_id)
+                   - (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = pb.bill_id) as net_paid,
+                   u.used_all as given, u.used_rental as given_rental
+              from per_bill pb cross join lateral app.bill_credit_used(pb.bill_id, ${id}) u`)
         ).rows;
         const openPart = parts.find((p) => p.status === 'open');
         const openCredit = Math.max(0, Number(openPart?.amount ?? 0));
@@ -566,7 +567,7 @@ export class RentalsController {
           .filter((p) => p.amount > 0)
           .sort((x, y) => (x.source < y.source ? -1 : 1));
         if (openCredit > 0 || paidCredits.length) {
-          const billId = openPart?.bill_id ?? (await openBillFor(tx, a, r.customerId));
+          const billId = target ?? (await openBillFor(tx, a, r.customerId));
           const bill = await lockBill(tx, billId);
           if (openCredit > 0) await addLine(tx, a, { billId, rentalId: id, kind: 'cancel', description: 'ยกเลิกสัญญา', amount: -openCredit, reason });
           for (const p of paidCredits) await addLine(tx, a, { billId, rentalId: id, kind: 'cancel', description: 'ยกเลิกสัญญา (คืนจากบิลที่จ่ายแล้ว)', amount: -p.amount, reason, sourceBillId: p.source });

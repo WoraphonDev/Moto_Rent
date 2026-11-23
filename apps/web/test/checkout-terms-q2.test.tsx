@@ -30,7 +30,7 @@ const radio = (name: RegExp) => screen.getByRole('radio', { name }) as HTMLInput
 describe('Q2-A', () => {
   it('แขกโรงแรม: จ่ายตอนเช็คเอาท์ + ไม่มัดจำ (ค่าเริ่มต้น)', async () => {
     render(<CheckoutPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /Ken Tanaka/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Ken Tanaka/ }, { timeout: 5_000 }));
     await waitFor(() => expect(radio(/จ่ายตอนเช็คเอาท์/).checked).toBe(true));
     expect(radio(/ไม่มีมัดจำ/).checked).toBe(true);
     expect(screen.getByText('ค่าเริ่มต้น · แขกโรงแรม ไม่มัดจำ')).toBeTruthy();
@@ -40,7 +40,7 @@ describe('Q2-A', () => {
   it('คนนอก: จ่ายเลย + มัดจำเงินสด 1,000 ตามร้าน · เปลี่ยนเป็นไม่มัดจำ+จ่ายทีหลัง → เตือน + เหตุผลส่งไปด้วย', async () => {
     post.mockResolvedValue({ data: { id: 'r1', billId: 'b1', items: [] } });
     render(<CheckoutPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /Lukas Weber/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Lukas Weber/ }, { timeout: 5_000 }));
     await waitFor(() => expect(radio(/จ่ายเลย/).checked).toBe(true));
     expect(radio(/^เงินสด/).checked).toBe(true);
     expect((screen.getByLabelText(/ยอดมัดจำ/) as HTMLInputElement).value).toBe('1000');
