@@ -74,8 +74,8 @@ export function maskEmail(email: string): string {
 /** เวลารอของ SMTP (มิลลิวินาที) ใส่ใน URL ถ้ายังไม่ได้กำหนด · nodemailer แปลง query เป็นค่าการเชื่อมต่อ */
 export const SMTP_TIMEOUTS = { connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 8_000 } as const;
 export function smtpUrlWithTimeouts(url: string): string {
-  const [base, query = ''] = url.split('?');
-  const q = new URLSearchParams(query);
-  for (const [k, v] of Object.entries(SMTP_TIMEOUTS)) if (!q.has(k)) q.set(k, String(v));
-  return `${base}?${q.toString()}`;
+  // ใช้ตัวแยก URL (คง user/รหัส ที่ encode แล้ว · query เดิมทุกค่า · fragment) · เพิ่มเฉพาะค่าที่ยังไม่ได้ตั้ง
+  const u = new URL(url);
+  for (const [k, v] of Object.entries(SMTP_TIMEOUTS)) if (!u.searchParams.has(k)) u.searchParams.set(k, String(v));
+  return u.toString();
 }

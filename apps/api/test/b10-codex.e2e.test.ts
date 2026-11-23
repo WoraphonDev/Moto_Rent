@@ -360,6 +360,15 @@ describe('รอบสี่ (Codex @1878ae4)', () => {
     t.close();
   });
 
+  it('R5-2 URL แปลก ๆ: query ที่มี ? ในค่า · ตัวอักษรพิเศษในรหัส · fragment → ค่าเดิมไม่หาย และเวลารอมีผล', () => {
+    const odd = nodemailer.createTransport(smtpUrlWithTimeouts('smtp://u%40x:p%3Aw%2Fd@h.example:25?name=worker?blue&requireTLS=true'));
+    expect(odd.options).toMatchObject({ host: 'h.example', port: 25, auth: { user: 'u@x', pass: 'p:w/d' }, name: 'worker?blue', requireTLS: true, connectionTimeout: 5_000, socketTimeout: 8_000 });
+    odd.close();
+    const frag = nodemailer.createTransport(smtpUrlWithTimeouts('smtps://u:p@h:465?socketTimeout=3000#label'));
+    expect(frag.options).toMatchObject({ host: 'h', secure: true, connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 3_000 });
+    frag.close();
+  });
+
   it('R4-4 ยืนยันส่ง/คืนสถานะด้วยลิงก์รอบเก่าไม่มีผล · ลิงก์ล่าสุดเท่านั้น', async () => {
     const [u] = (await ownerDb.execute<{ id: string }>(sql`select id from users where username = ${`own.${s}`}`)).rows;
     await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where user_id = ${u!.id} and status in ('open', 'waiting', 'ready')`);
@@ -376,5 +385,50 @@ describe('รอบสี่ (Codex @1878ae4)', () => {
     expect(st).toMatchObject({ status: 'ready', sent: null });
     expect(await ack(h2)).toBe(true);
     await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where id = ${r!.id}`);
+  });
+
+  it('R5-1/R5-3 ออกลิงก์ใหม่พร้อมกับการยืนยัน/คืนสถานะของลิงก์เก่า (สองการเชื่อมต่อ) → ไม่ deadlock · ลิงก์ใหม่ไม่ถูกนับว่าส่งแล้ว', async () => {
+    const issuer = createDb(process.env.DATABASE_OWNER_URL!, 1);
+    try {
+      const [u] = (await ownerDb.execute<{ id: string }>(sql`select id from users where username = ${`own.${s}`}`)).rows;
+      for (const op of ['ack', 'revert'] as const) {
+        await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where user_id = ${u!.id} and status in ('open', 'waiting', 'ready')`);
+        const [r] = (await ownerDb.execute<{ id: string }>(sql`insert into recovery_requests (user_id, status, mode, wait_until, link_issued_at) values (${u!.id}, 'ready', 'reset_2fa', now() - interval '1 hour', now() - interval '6 minutes') returning id`)).rows;
+        const h1 = randomUUID().replace(/-/g, '').repeat(2);
+        const h2 = randomUUID().replace(/-/g, '').repeat(2);
+        await ownerDb.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h1}, ${r!.id}, now() + interval '20 hours')`);
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((res) => (release = res));
+        let locked: () => void = () => undefined;
+        const haveLock = new Promise<void>((res) => (locked = res));
+        // ผู้ออกลิงก์ใหม่: ล็อกคำขอ (เหมือน recovery_mature) → รอ → เปลี่ยนลิงก์ → commit
+        const issuing = issuer.transaction(async (tx) => {
+          await tx.execute(sql`select id from recovery_requests where id = ${r!.id} for update`);
+          locked();
+          await gate;
+          await tx.execute(sql`update email_tokens set used_at = now() where request_id = ${r!.id} and purpose = 'recovery_ready' and used_at is null`);
+          await tx.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h2}, ${r!.id}, now() + interval '24 hours')`);
+          await tx.execute(sql`update recovery_requests set link_issued_at = now(), link_sent_at = null where id = ${r!.id}`);
+        });
+        await haveLock;
+        // คำสั่งของรอบเก่าเริ่มตอนลิงก์ h1 ยังใช้ได้ แล้วต้องรอล็อกคำขอ
+        // query ของ drizzle เริ่มทำงานเมื่อมีคน then → ห่อ Promise.resolve ให้เริ่มทันที (ไม่ใช่ตอน await)
+        const stale = Promise.resolve(
+          ownerDb.execute<{ ok: boolean }>(
+            op === 'ack' ? sql`select auth.recovery_link_sent(${r!.id}, ${h1}) as ok` : sql`select auth.recovery_mature_revert(${r!.id}, ${h1}) as ok`,
+          ),
+        );
+        stale.catch(() => undefined);
+        await new Promise((res) => setTimeout(res, 200));
+        release();
+        await issuing;
+        expect((await stale).rows[0]!.ok).toBe(false);
+        const st = (await ownerDb.execute<{ status: string; sent: Date | null }>(sql`select status, link_sent_at as sent from recovery_requests where id = ${r!.id}`)).rows[0]!;
+        expect(st).toMatchObject({ status: 'ready', sent: null });
+        await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where id = ${r!.id}`);
+      }
+    } finally {
+      await issuer.$client.end();
+    }
   });
 });
