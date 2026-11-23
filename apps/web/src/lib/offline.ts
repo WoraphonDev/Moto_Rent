@@ -110,11 +110,16 @@ export async function enqueueUpload(fields: Record<string, string>, blob: Blob, 
 
 export async function listQueued(): Promise<QueuedRequest[]> {
   try {
-    const all = await tx<QueuedRequest[]>('readonly', (s) => s.getAll() as IDBRequest<QueuedRequest[]>);
-    return all.sort((a, b) => a.createdAt - b.createdAt);
+    return await listQueuedStrict();
   } catch {
     return [];
   }
+}
+
+/** เหมือน listQueued แต่อ่านไม่ได้ = โยน error (ใช้ตอนต้องรู้แน่ว่ากล่องว่าง เช่น ก่อนรับเงิน · B1 Codex รอบ 4 ข้อ 2) */
+export async function listQueuedStrict(): Promise<QueuedRequest[]> {
+  const all = await tx<QueuedRequest[]>('readonly', (s) => s.getAll() as IDBRequest<QueuedRequest[]>);
+  return all.sort((a, b) => a.createdAt - b.createdAt);
 }
 
 export async function removeQueued(id: string): Promise<void> {
@@ -253,11 +258,21 @@ export function getUnresolved(kind: Unresolved['kind'], targetId: string): Unres
   }
 }
 
-/** ลืมรายการค้าง · ระบุเจ้าของ (คนที่กด) ได้ · คำตอบที่มาช้าหลังเปลี่ยนคนจะไม่ลบของคนปัจจุบัน (Codex รอบ 3 ข้อ 2) */
-export function clearUnresolved(kind: Unresolved['kind'], targetId: string, o: OutboxOwner | null = owner): void {
+/** ลืมรายการค้าง · ระบุเจ้าของ (คนที่กด) และรหัสของรายการที่จบได้ · ไม่ลบของคนอื่น/ของรายการใหม่กว่า (Codex รอบ 3 ข้อ 2, รอบ 4 ข้อ 1) */
+export function clearUnresolved(kind: Unresolved['kind'], targetId: string, o: OutboxOwner | null = owner, onlyIds?: string[]): void {
   if (!o) return;
   try {
-    window.localStorage.removeItem(unresolvedKey(o, kind, targetId));
+    const key = unresolvedKey(o, kind, targetId);
+    // ล้างเฉพาะเมื่อรายการในเครื่องคือรายการที่จบ · อีกแท็บอาจบันทึกรายการใหม่ทับไว้แล้ว (Codex รอบ 4 ข้อ 1)
+    if (onlyIds) {
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        const ids = (JSON.parse(raw) as Unresolved).ids ?? [];
+        const same = ids.length === onlyIds.length && ids.every((x) => onlyIds.some((y) => y.toLowerCase() === x.toLowerCase()));
+        if (!same) return;
+      }
+    }
+    window.localStorage.removeItem(key);
   } catch {
     /* ลบไม่ได้: ครั้งหน้าจะขึ้นให้ตรวจผลอีกครั้ง (ปลอดภัย ไม่ซ้ำ) */
   }

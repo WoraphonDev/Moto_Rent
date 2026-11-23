@@ -9,7 +9,7 @@ const post = vi.fn();
 const get = vi.fn();
 const queued = vi.fn();
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: vi.fn() } }));
-vi.mock('@/lib/offline', async (orig) => ({ ...(await orig<object>()), listQueued: () => queued() }));
+vi.mock('@/lib/offline', async (orig) => ({ ...(await orig<object>()), listQueued: () => queued(), listQueuedStrict: () => queued() }));
 
 const { setOutboxOwner } = await import('../src/lib/offline');
 const { PayCard } = await import('../src/app/(app)/bills/[id]/pay-card');

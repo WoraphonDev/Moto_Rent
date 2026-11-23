@@ -82,10 +82,16 @@ export function ExtendCard({
   });
   const [days, setDays] = useState(1);
   const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState<Attempt | null>(() =>
+  const [attempt, setAttemptState] = useState<Attempt | null>(() =>
     initial?.ids[0] ? { requestId: initial.ids[0], days: initial.days ?? 1, dueBefore: initial.dueBefore ?? rental.dueAt, createdAt: initial.createdAt, byName: initial.byName } : null,
   );
   const [phase, setPhase] = useState<Phase>(() => (initial?.ids[0] ? 'remembered' : 'entry'));
+  /** คำขอที่หน้านี้ถืออยู่ (อ่านได้ทันที ไม่ติด render เก่า) · ใช้ล้างแบบเทียบรหัส */
+  const attemptRef = useRef<Attempt | null>(attempt);
+  const setAttempt = (a: Attempt | null) => {
+    attemptRef.current = a;
+    setAttemptState(a);
+  };
   const [checked, setChecked] = useState<string | null>(null);
   const [other, setOther] = useState<ExtensionInfo | null>(null);
   const [voidedNote, setVoidedNote] = useState<string | null>(null);
@@ -102,9 +108,8 @@ export function ExtendCard({
   const perDay = rental.items.reduce((s, i) => s + i.pricePerDay * i.quantity, 0);
 
   async function forget() {
-    const o = ownerRef.current;
-    if (o) clearUnresolved('extension', rental.id, o);
-    else clearUnresolved('extension', rental.id);
+    // ล้างแบบเทียบรหัส · อีกแท็บอาจบันทึกคำขอใหม่ไว้แล้ว (Codex รอบ 4 ข้อ 1)
+    clearUnresolved('extension', rental.id, ownerRef.current ?? undefined, attemptRef.current ? [attemptRef.current.requestId] : []);
     setAttempt(null);
     setOther(null);
     setChecked(null);

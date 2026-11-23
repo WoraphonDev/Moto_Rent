@@ -1,11 +1,11 @@
 // B1 หลัง Codex review ข้อ 1+2 · รับเงินที่ไม่รู้ผล (mock V1B1PayFix ที่ Zo อนุมัติ 2026-11-23)
 // - เครื่องจำรายการไว้แม้ออกจากหน้า/รีเฟรช · ฟอร์มปิดจนกว่าระบบยืนยันรหัส หรือปิดรหัส
 // - รอส่งถูกปฏิเสธ = แดง ไม่ใช่ "รับเงินแล้ว" · ส่งแล้วแต่โหลดบิลไม่ได้ = รอยืนยัน ฟอร์มยังปิด
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, type Bill } from '../src/lib/api';
-import { UnresolvedStorageError, type Unresolved } from '../src/lib/offline';
+import { OUTBOX_EVENT, UnresolvedStorageError, type Unresolved } from '../src/lib/offline';
 
 const post = vi.fn();
 const get = vi.fn();
@@ -19,6 +19,7 @@ vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (
 vi.mock('@/lib/offline', async (orig) => ({
   ...(await orig<object>()),
   listQueued: () => queued(),
+  listQueuedStrict: () => queued(),
   getUnresolved: (...a: unknown[]) => stored(...a),
   saveUnresolved: (...a: unknown[]) => save(...a),
   clearUnresolved: (...a: unknown[]) => clear(...a),
@@ -66,7 +67,7 @@ describe('Codex ข้อ 1 · จำรายการที่ไม่รู�
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'payment', targetId: bill.id, ids: sent }), { userId: 'A', orgId: 'o1' });
     expect(save.mock.invocationCallOrder[0]!).toBeLessThan(post.mock.invocationCallOrder[0]!);
     // สำเร็จแน่นอน → ลืมรายการ
-    await waitFor(() => expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything()));
+    await waitFor(() => expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything(), expect.anything()));
   });
 
   it('เปิดบิลใหม่ที่มีรายการไม่รู้ผล → ซ่อนฟอร์ม · บอกรายการ + ตรวจยอดล่าสุด → ยังไม่มี → ส่งอีกครั้ง/ไม่รับรายการนี้แล้ว', async () => {
@@ -98,7 +99,7 @@ describe('Codex ข้อ 1 · จำรายการที่ไม่รู�
     await u.click(screen.getByRole('button', { name: 'ยืนยัน ไม่รับรายการนี้' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith(`/v1/bills/${bill.id}/payments/void`, { clientIds: [cid] }));
     expect(await screen.findByText(/ไม่รับรายการ เงินสด ฿300 แล้ว/)).toBeTruthy();
-    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything());
+    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything(), expect.anything());
     // Codex รอบ 2 ข้อ 8: หน้าบิลรับยอดล่าสุดจากระบบ
     expect(onDone).toHaveBeenCalledWith(bill, 'refresh');
     expect(payBtn()).toBeTruthy();
@@ -123,7 +124,7 @@ describe('Codex ข้อ 1 · จำรายการที่ไม่รู�
     post.mockResolvedValueOnce({ data: { status: 'applied', bill: paid } });
     await u.click(screen.getByRole('button', { name: 'ยืนยัน ไม่รับรายการนี้' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(paid, 'already'));
-    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything());
+    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything(), expect.anything());
   });
 });
 
@@ -147,7 +148,7 @@ describe('Codex ข้อ 2 · รอส่งที่ถูกปฏิเส�
     get.mockResolvedValueOnce({ data: { ...bill, status: 'paid', balance: 0 } });
     await u.click(screen.getByRole('button', { name: 'รับทราบ · เอารายการนี้ออก' }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith('q1'));
-    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything());
+    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything(), expect.anything());
   });
 
   it('ส่งถึงแล้ว (หายจากกล่องรอส่ง) แต่โหลดบิลไม่ได้ → รอยืนยัน ฟอร์มยังปิด · ตรวจยอดล่าสุดพบรหัส = synced', async () => {
@@ -163,7 +164,7 @@ describe('Codex ข้อ 2 · รอส่งที่ถูกปฏิเส�
     get.mockResolvedValueOnce({ data: fresh });
     await u.click(screen.getByRole('button', { name: 'ตรวจยอดล่าสุด' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(fresh, 'synced'));
-    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything());
+    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything(), expect.anything());
   });
 
   it('หายจากกล่องรอส่งแต่บิลไม่มีรหัสนี้ (เช่น กล่องถูกล้าง) → ไม่บอกว่าสำเร็จ · ให้ส่งอีกครั้ง/ไม่รับ', async () => {
@@ -232,7 +233,7 @@ describe('Codex รอบ 2', () => {
     });
     await u.click((await screen.findByRole('button', { name: /^รับ ฿/ })) as HTMLElement);
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ balance: 40_000 }), 'synced'));
-    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything());
+    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything(), expect.anything());
   });
 });
 
@@ -257,7 +258,7 @@ describe('Codex รอบ 3', () => {
     await waitFor(() => expect(post).toHaveBeenCalled());
     ownerNow = { userId: 'B', orgId: 'o1' };
     resolve({ data: { ...bill, balance: 0, status: 'paid' } });
-    await waitFor(() => expect(clear).toHaveBeenCalledWith('payment', bill.id, { userId: 'A', orgId: 'o1' }));
+    await waitFor(() => expect(clear).toHaveBeenCalledWith('payment', bill.id, { userId: 'A', orgId: 'o1' }, expect.anything()));
   });
 
   it('ข้อ 3: อ่านที่เก็บในเครื่องไม่ได้ → ไม่ส่งรับเงิน · บอกเหตุผล', async () => {
@@ -288,7 +289,7 @@ describe('Codex รอบ 3', () => {
     await u.click(screen.getByRole('button', { name: 'ยืนยัน ไม่รับรายการนี้' }));
     expect(await screen.findByText(/บางรายการถึงระบบแล้ว · ที่เหลือปิดรหัสแล้ว/)).toBeTruthy();
     expect(onDone).toHaveBeenCalledWith(bill, 'refresh');
-    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything());
+    expect(clear).toHaveBeenCalledWith('payment', bill.id, expect.anything(), expect.anything());
   });
 
   it('ข้อ 6: บันทึกว่าอยู่ในกล่องรอส่งไม่สำเร็จ + กล่องส่งเสร็จแล้ว → ยังตรวจกับบิลเอง ไม่ค้าง "รอส่ง"', async () => {
@@ -305,5 +306,46 @@ describe('Codex รอบ 3', () => {
     render(<PayCard bill={bill} onDone={onDone} onError={vi.fn()} />);
     await u.click((await screen.findByRole('button', { name: /^รับ ฿/ })) as HTMLElement);
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ balance: 0 }), 'synced'));
+  });
+});
+
+describe('Codex รอบ 4', () => {
+  it('ข้อ 2: อ่านกล่องรอส่งไม่ได้ → ไม่สร้างรายการใหม่ · บอกเหตุผล', async () => {
+    const u = userEvent.setup();
+    const onError = vi.fn();
+    queued.mockRejectedValue(new Error('idb'));
+    render(<PayCard bill={bill} onDone={vi.fn()} onError={onError} />);
+    await u.click((await screen.findByRole('button', { name: /^รับ ฿/ })) as HTMLElement);
+    await waitFor(() => expect(onError).toHaveBeenCalled());
+    expect(String(onError.mock.calls[0]![0])).toMatch(/บันทึกรายการค้างในเครื่องนี้ไม่ได้|อ่านกล่องรอส่ง/);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('ข้อ 3: รอส่งรุ่นเก่า (ไม่มีบันทึก) + บันทึกไม่ได้ + กล่องส่งเสร็จ → ตรวจกับบิลด้วยรายการในหน้า ไม่ค้าง', async () => {
+    const onDone = vi.fn();
+    save.mockImplementation(() => {
+      throw new UnresolvedStorageError('storage');
+    });
+    const item = { id: 'q0', path: payPath, body: { payments: [{ method: 'cash', amount: 70_000, clientId: cid }] }, label: 'รับเงิน', createdAt: 0, attempts: 0 };
+    queued.mockResolvedValue([item]);
+    render(<PayCard bill={bill} onDone={onDone} onError={vi.fn()} />);
+    expect(await screen.findByText('รอส่ง · ยังไม่ยืนยันกับระบบ')).toBeTruthy();
+    queued.mockResolvedValue([]);
+    const fresh = { ...bill, balance: 0, payments: [{ id: 'p', method: 'cash', amount: 70_000, clientId: cid }] };
+    get.mockResolvedValue({ data: fresh });
+    await act(async () => {
+      window.dispatchEvent(new Event(OUTBOX_EVENT));
+    });
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(fresh, 'synced'));
+  });
+
+  it('ข้อ 1: ล้างบันทึกพร้อมรหัสของรายการที่จบ (ล้างแบบเทียบรหัส)', async () => {
+    const u = userEvent.setup();
+    post.mockResolvedValueOnce({ data: { ...bill, balance: 0, status: 'paid' } });
+    render(<PayCard bill={bill} onDone={vi.fn()} onError={vi.fn()} />);
+    await u.click((await screen.findByRole('button', { name: /^รับ ฿/ })) as HTMLElement);
+    await waitFor(() => expect(clear).toHaveBeenCalled());
+    const sent = (post.mock.calls[0]![1] as { payments: Array<{ clientId: string }> }).payments.map((p) => p.clientId);
+    expect(clear.mock.calls.at(-1)![3]).toEqual(sent);
   });
 });

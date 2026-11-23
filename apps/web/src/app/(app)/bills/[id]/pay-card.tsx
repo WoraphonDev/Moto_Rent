@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, isUncertainOutcome, type Bill, type PaymentMethod } from '@/lib/api';
 import { baht, METHOD_LABEL, parseBaht, timeText } from '@/lib/format';
-import { messageFor, UNRESOLVED_STORAGE_BLOCKED } from '@/lib/messages';
-import { clearUnresolved, getUnresolved, listQueued, OUTBOX_EVENT, outboxOwner, removeQueued, saveUnresolved, type OutboxOwner, type QueuedRequest, type Unresolved } from '@/lib/offline';
+import { messageFor, OUTBOX_UNREADABLE_BLOCKED, UNRESOLVED_STORAGE_BLOCKED } from '@/lib/messages';
+import { clearUnresolved, getUnresolved, listQueuedStrict, OUTBOX_EVENT, outboxOwner, removeQueued, saveUnresolved, type OutboxOwner, type QueuedRequest, type Unresolved } from '@/lib/offline';
 import styles from './bill.module.css';
 
 const METHODS: PaymentMethod[] = ['cash', 'promptpay', 'transfer', 'card'];
@@ -59,7 +59,15 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
   const [rows, setRows] = useState<PayRow[]>([{ method: 'cash', amount: String(bill.balance / 100) }]);
   const [received, setReceived] = useState('');
   const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState<Attempt | null>(() => (initial.rec ? fromRecord(initial.rec) : null));
+  const [attempt, setAttemptState] = useState<Attempt | null>(() => (initial.rec ? fromRecord(initial.rec) : null));
+  /** รายการที่หน้านี้ถืออยู่ (อ่านได้ทันที) · ใช้ตรวจกับบิลแม้บันทึกในเครื่องไม่ได้ และล้างแบบเทียบรหัส (Codex รอบ 4) */
+  const attemptRef = useRef<Attempt | null>(attempt);
+  const setAttempt = useCallback((a: Attempt | null) => {
+    attemptRef.current = a;
+    setAttemptState(a);
+  }, []);
+  /** อ่านกล่องรอส่งไม่ได้ (IndexedDB พัง) = ไม่รู้ว่ามีรับเงินรอส่งไหม → ไม่รับเงินใหม่ (Codex รอบ 4 ข้อ 2) */
+  const outboxUnknown = useRef(false);
   const [phase, setPhaseState] = useState<Phase>(() => (initial.rec ? 'remembered' : 'entry'));
   const [checkError, setCheckError] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
@@ -90,11 +98,10 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
   }
 
   const forget = useCallback(() => {
-    const o = ownerRef.current;
-    if (o) clearUnresolved('payment', bill.id, o);
-    else clearUnresolved('payment', bill.id);
+    const ids = (attemptRef.current?.payments ?? []).map((p) => p.clientId);
+    clearUnresolved('payment', bill.id, ownerRef.current ?? undefined, ids);
     setAttempt(null);
-  }, [bill.id]);
+  }, [bill.id, setAttempt]);
 
   /** รายการรอส่งหายจากกล่องแล้ว → บิลต้องยืนยันรหัสก่อน จึงบอกว่าถึงแล้ว */
   const confirmSent = useCallback(
@@ -117,7 +124,14 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
   // รายการของบิลนี้ในกล่องรอส่ง: รอส่ง / ถูกปฏิเสธ / ส่งถึงแล้ว → แสดงแทนฟอร์ม (กันรับเงินซ้ำ)
   const sync = useCallback(async () => {
     const seq = ++syncSeq.current;
-    const items = (await listQueued().catch(() => [])).filter((i) => i.path === path);
+    let items: QueuedRequest[];
+    try {
+      items = (await listQueuedStrict()).filter((i) => i.path === path);
+      outboxUnknown.current = false;
+    } catch {
+      outboxUnknown.current = true;
+      return;
+    }
     if (seq !== syncSeq.current) return;
     let rec: Unresolved | null = null;
     try {
@@ -173,7 +187,11 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
       const a = fromRecord(rec);
       setAttempt(a);
       await confirmSent(a, seq);
+      return;
     }
+    // รอส่งรุ่นเก่าที่บันทึกในเครื่องไม่ได้ · กล่องว่างแล้ว → ตรวจกับบิลด้วยรายการที่หน้านี้ถืออยู่ (Codex รอบ 4 ข้อ 3)
+    const held = attemptRef.current;
+    if (phaseRef.current === 'queued' && held && held.payments.length) await confirmSent(held, seq);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, bill.id, confirmSent, setPhase]);
 
@@ -256,6 +274,8 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
     try {
       // รอตรวจกล่องรอส่งครั้งแรกให้เสร็จก่อน · มีรายการค้างของบิลนี้ = ไม่สร้างรายการใหม่
       if (firstSync.current) await firstSync.current;
+      if (outboxUnknown.current) await sync();
+      if (outboxUnknown.current) return onError(OUTBOX_UNREADABLE_BLOCKED);
       if (phaseRef.current !== 'entry') return;
       let existing: Unresolved | null;
       try {

@@ -63,7 +63,7 @@ describe('Codex ข้อ 1 · จำคำขอข้ามการออก�
     const sent = (post.mock.calls[0]![1] as { requestId: string }).requestId;
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'extension', targetId: rental.id, ids: [sent], days: 1, dueBefore: rental.dueAt }));
     expect(save.mock.invocationCallOrder[0]!).toBeLessThan(post.mock.invocationCallOrder[0]!);
-    await waitFor(() => expect(clear).toHaveBeenCalledWith('extension', rental.id));
+    await waitFor(() => expect(clear).toHaveBeenCalledWith('extension', rental.id, undefined, expect.anything()));
   });
 
   it('เปิดสัญญาใหม่ที่มีคำขอไม่รู้ผล → ซ่อนปุ่มต่อเวลา · บอกคำขอ + ตรวจผล', async () => {
@@ -88,7 +88,7 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(extended, 1));
     expect(get).toHaveBeenCalledWith(statusPath);
     expect(post).not.toHaveBeenCalled();
-    expect(clear).toHaveBeenCalledWith('extension', rental.id);
+    expect(clear).toHaveBeenCalledWith('extension', rental.id, undefined, expect.anything());
   });
 
   it('อีกเครื่องต่อไปแล้ว (วันคืนเปลี่ยน แต่ไม่ใช่รหัสนี้) → ไม่นับว่าสำเร็จ · บอกใคร/กี่วัน · ไม่ต่อเพิ่ม = ปิดรหัส', async () => {
@@ -109,7 +109,7 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
     await u.click(screen.getByRole('button', { name: 'ไม่ต่อเพิ่ม (ยกเลิกคำขอนี้)' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith(`/v1/rentals/${rental.id}/extend/void`, { requestId: rid }));
     expect(await screen.findByText('ยกเลิกคำขอต่อเวลาแล้ว')).toBeTruthy();
-    expect(clear).toHaveBeenCalledWith('extension', rental.id);
+    expect(clear).toHaveBeenCalledWith('extension', rental.id, undefined, expect.anything());
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /ยืนยันต่อ/ })).toBeTruthy();
   });
@@ -140,7 +140,7 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
     post.mockResolvedValueOnce({ data: { status: 'applied', rental: extended } });
     await u.click(screen.getByRole('button', { name: 'ไม่ต่อแล้ว (ยกเลิกคำขอนี้)' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(extended, 1));
-    expect(clear).toHaveBeenCalledWith('extension', rental.id);
+    expect(clear).toHaveBeenCalledWith('extension', rental.id, undefined, expect.anything());
   });
 
   it('ระบบบอกว่ารหัสนี้ถูกปิดแล้ว (voided) → ลืมคำขอ · ปุ่มต่อเวลากลับมา', async () => {
@@ -150,7 +150,7 @@ describe('Codex ข้อ 3 · ตรวจผลด้วยรหัสคำ�
     get.mockResolvedValueOnce({ data: { status: 'voided', extension: null, recent: [], rental } });
     await u.click(await screen.findByRole('button', { name: 'ตรวจผล' }));
     expect(await screen.findByText('ยกเลิกคำขอต่อเวลาแล้ว')).toBeTruthy();
-    expect(clear).toHaveBeenCalledWith('extension', rental.id);
+    expect(clear).toHaveBeenCalledWith('extension', rental.id, undefined, expect.anything());
     // ต่อเวลาใหม่ได้จริง (รหัสใหม่) หลังปิดคำขอเดิม
     post.mockResolvedValueOnce({ data: extended });
     await u.click(screen.getByRole('button', { name: /ยืนยันต่อ/ }));

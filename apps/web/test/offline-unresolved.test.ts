@@ -83,3 +83,14 @@ describe('Codex รอบ 3', () => {
     expect(getUnresolved('payment', bill)).toBeNull();
   });
 });
+
+describe('Codex รอบ 4', () => {
+  it('ข้อ 1: ล้างเฉพาะเมื่อรหัสในเครื่องตรงกับรายการที่จบ · แท็บเก่าไม่ลบรายการใหม่ของอีกแท็บ', () => {
+    setOutboxOwner('userA', 'org1');
+    saveUnresolved(recB); // แท็บ A บันทึกรายการใหม่ Y (ids b) ทับ X (ids a) ที่จบไปแล้ว
+    clearUnresolved('payment', bill, undefined, ['a']); // แท็บ B เพิ่งยืนยัน X
+    expect(getUnresolved('payment', bill)?.ids).toEqual(['b']);
+    clearUnresolved('payment', bill, undefined, ['b']);
+    expect(getUnresolved('payment', bill)).toBeNull();
+  });
+});
