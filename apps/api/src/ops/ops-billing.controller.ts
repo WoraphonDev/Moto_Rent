@@ -228,31 +228,51 @@ export class OpsBillingController {
 
   // ---------- helpers ----------
 
+  /**
+   * ตรวจก่อนออกบิล: คำนวณทุกร้านด้วยคำสั่งชุดเดียว (ไม่วนถามทีละร้าน) · กฎรวมยอดยังเป็น draftInvoice (core) เหมือนเดิม
+   * 1) ร้าน + ช่วงเดือนตามเขตเวลาของแต่ละร้าน 2) บิลที่ออกแล้วของเดือนนี้ 3) usage ที่ยังไม่เข้าบิลทุกร้าน 4) ปรับยอดที่ค้างทุกร้าน
+   */
   private async compute(db: Db | Tx, period: string): Promise<ShopPreview[]> {
+    const p01 = `${period}-01`;
     const shops = (
-      await db.execute<{ org_id: string; name: string; timezone: string; status: string }>(sql`select org_id, name, timezone, status from platform.shop_list()`)
+      await db.execute<{ org_id: string; name: string; timezone: string; start: Date; end: Date; eligible_at: Date }>(sql`
+        select s.org_id, s.name, s.timezone,
+               (${p01}::timestamp at time zone s.timezone) as start,
+               ((${p01}::date + interval '1 month')::timestamp at time zone s.timezone) as end,
+               ((${p01}::date + interval '1 month')::timestamp at time zone s.timezone) + make_interval(hours => ${INVOICE_WAIT_HOURS}) as eligible_at
+          from platform.shop_list() s`)
     ).rows;
-    const existing = await db.select().from(platformInvoices).where(eq(platformInvoices.period, period));
+    const existing = new Map((await db.select().from(platformInvoices).where(eq(platformInvoices.period, period))).map((x) => [x.orgId, x]));
+    const usageByOrg = new Map<string, UsageForBilling[]>();
+    for (const r of (
+      await db.execute<{ event_id: string; org_id: string; kind: 'release' | 'reversal'; amount: string; effective_at: Date }>(
+        sql`select event_id, org_id, kind, amount, effective_at from platform.usage_unbilled(null)`,
+      )
+    ).rows) {
+      const list = usageByOrg.get(r.org_id) ?? [];
+      list.push({ eventId: r.event_id, kind: r.kind, amount: Number(r.amount), effectiveAt: new Date(r.effective_at) });
+      usageByOrg.set(r.org_id, list);
+    }
+    const pendingByOrg = new Map<string, Array<{ id: string; amount: number; reason: string; reference: string | null }>>();
+    for (const p of await db
+      .select({ id: platformPendingAdjustments.id, orgId: platformPendingAdjustments.orgId, amount: platformPendingAdjustments.amount, reason: platformPendingAdjustments.reason, reference: platformPendingAdjustments.reference })
+      .from(platformPendingAdjustments)
+      .where(isNull(platformPendingAdjustments.appliedInvoiceId))
+      .orderBy(asc(platformPendingAdjustments.createdAt))) {
+      const list = pendingByOrg.get(p.orgId) ?? [];
+      list.push({ id: p.id, amount: p.amount, reason: p.reason, reference: p.reference });
+      pendingByOrg.set(p.orgId, list);
+    }
     const out: ShopPreview[] = [];
     for (const s of shops) {
-      const inv = existing.find((x) => x.orgId === s.org_id) ?? null;
-      const [b] = (
-        await db.execute<{ start: Date; end: Date; eligible_at: Date }>(sql`
-          select (${`${period}-01`}::timestamp at time zone ${s.timezone}) as start,
-                 ((${`${period}-01`}::date + interval '1 month')::timestamp at time zone ${s.timezone}) as end,
-                 ((${`${period}-01`}::date + interval '1 month')::timestamp at time zone ${s.timezone}) + make_interval(hours => ${INVOICE_WAIT_HOURS}) as eligible_at`)
-      ).rows;
-      const eligibleAt = new Date(b!.eligible_at);
+      const inv = existing.get(s.org_id) ?? null;
+      const eligibleAt = new Date(s.eligible_at);
       if (inv) {
         out.push({ orgId: s.org_id, name: s.name, timezone: s.timezone, eligible: true, eligibleAt: eligibleAt.toISOString(), invoice: { id: inv.id, number: inv.number, total: inv.total, status: inv.status }, releases: 0, reversals: 0, late: 0, pendingAdjustments: 0, total: inv.total, carryForward: 0, eventIds: [] });
         continue;
       }
-      const { events, start, end } = await this.shopEvents(db, s.org_id, period, s.timezone);
-      const pending = await db
-        .select({ id: platformPendingAdjustments.id, amount: platformPendingAdjustments.amount, reason: platformPendingAdjustments.reason, reference: platformPendingAdjustments.reference })
-        .from(platformPendingAdjustments)
-        .where(and(eq(platformPendingAdjustments.orgId, s.org_id), isNull(platformPendingAdjustments.appliedInvoiceId)));
-      const d = draftInvoice(events, start, end, pending);
+      const pending = pendingByOrg.get(s.org_id) ?? [];
+      const d = draftInvoice(usageByOrg.get(s.org_id) ?? [], new Date(s.start), new Date(s.end), pending);
       const count = (k: string) => d.lines.find((l) => l.kind === k)?.quantity ?? 0;
       out.push({
         orgId: s.org_id,
