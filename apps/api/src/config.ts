@@ -43,6 +43,12 @@ const schema = z.object({
   DATABASE_PLATFORM_URL: z.string().url().optional(),
   /** Q5 ค่าตั้งของแพลตฟอร์ม: ชื่อผู้ให้บริการบนใบแจ้งค่าบริการ/ใบรับเงิน · ไม่ตั้ง = แสดงว่ายังไม่ได้ตั้ง */
   PLATFORM_PROVIDER_NAME: z.string().trim().min(1).max(120).optional(),
+  /** Q5 เลข PromptPay ที่รับค่าบริการ (เบอร์มือถือ 10 หลัก / เลข 13 หลัก / e-Wallet 15 หลัก) · ไม่ตั้ง = ไม่แสดง QR */
+  PLATFORM_PROMPTPAY_ID: z
+    .string()
+    .trim()
+    .regex(/^[0-9 -]{10,20}$/)
+    .optional(),
   /** อายุ session ทีมงาน (ชั่วโมง) · ไม่ใช้งานเกิน OPS_IDLE_MINUTES = หมด */
   OPS_SESSION_HOURS: z.coerce.number().int().positive().default(8),
   OPS_IDLE_MINUTES: z.coerce.number().int().positive().default(30),

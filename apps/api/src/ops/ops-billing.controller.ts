@@ -310,10 +310,27 @@ export class OpsBillingController {
         select l.at, l.action, op.display_name as by, l.detail from platform.audit_log l left join platform.operators op on op.id = l.operator_id
          where l.entity_type = 'invoice' and l.entity_id = ${id} and l.action <> 'invoice.view' order by l.id`)
     ).rows;
+    const matches = (
+      await db.execute<{ id: string; amount: string; matched_at: Date; by: string; reversed_at: Date | null; reverse_reason: string | null; reference: string | null; received_at: Date }>(sql`
+        select m.id, m.amount, m.matched_at, op.display_name as by, m.reversed_at, m.reverse_reason, e.reference, e.received_at
+          from platform.payment_matches m join platform.operators op on op.id = m.matched_by join platform.bank_entries e on e.id = m.bank_entry_id
+         where m.invoice_id = ${id} order by m.matched_at`)
+    ).rows;
     return {
       id: inv.id,
       orgId: inv.orgId,
       shop: shop?.name ?? null,
+      /** B6 การยืนยันเงินเข้า (รวมที่ยกเลิกแล้ว) */
+      payments: matches.map((m) => ({
+        id: m.id,
+        amount: Number(m.amount),
+        matchedAt: m.matched_at,
+        by: m.by,
+        receivedAt: m.received_at,
+        reference: m.reference ? `···${m.reference.slice(-4)}` : null,
+        reversedAt: m.reversed_at,
+        reverseReason: m.reverse_reason,
+      })),
       period: inv.period,
       label: periodLabel(inv.period),
       number: inv.number,

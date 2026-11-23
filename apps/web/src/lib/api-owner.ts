@@ -101,4 +101,14 @@ export interface PlatformInvoice extends Omit<PlatformInvoiceRow, 'releases'> {
   provider: string | null;
   lines: Array<{ id: string; kind: string; description: string; quantity: number; amount: number; reason: string | null; reference: string | null }>;
   usageCount: number;
+  /** B6 สถานะรับชำระ */
+  payment: {
+    confirmed: number;
+    remaining: number;
+    overdueDays: number;
+    pendingReport: { id: string; amount: number; at: string } | null;
+    lastRejected: { amount: number; at: string; reason: string | null } | null;
+    confirmations: Array<{ amount: number; at: string; status: 'active' | 'reversed'; reason: string | null }>;
+    promptPay: { payload: string; id: string; reference: string; amount: number } | null;
+  };
 }

@@ -8,6 +8,7 @@ import { opsAudit } from './audit.js';
 import { hasRole, Ops, OpsRoles, type OpsCtx } from './context.js';
 import { OperatorGuard } from './ops.guard.js';
 import { requirePlatformDb } from './platform-db.js';
+import { paymentKpis } from './payment-kpis.js';
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function uuidParam(id: string): string {
@@ -105,6 +106,8 @@ export class OpsShopsController {
         count: rows.reduce((n, r) => n + Number(r.releases_month), 0),
         amount: rows.reduce((n, r) => n + Number(r.amount_month), 0),
       },
+      // B6: บิลที่มีการแจ้งโอนรอตรวจ · บิลเลยกำหนด 15 วันหลังออก (Q7)
+      invoices: await paymentKpis(db),
       at: new Date(),
     };
     await opsAudit(db, o, { action: 'overview.view' });

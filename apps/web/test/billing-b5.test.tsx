@@ -103,6 +103,7 @@ const invoice = {
   usage: [],
   pendingAdjustments: [],
   history: [{ at: '2026-11-03T02:00:00Z', action: 'invoice.issued', by: 'ผู้ดูแล', detail: null }],
+  payments: [],
 };
 
 describe('PLT-08', () => {

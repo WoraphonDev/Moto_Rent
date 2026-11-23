@@ -769,6 +769,9 @@ input[type='checkbox']:checked:active {
   }
 }
 @media print {
+  .no-print {
+    display: none !important;
+  }
   .page-enter,
   [data-entering] * {
     animation: none !important;

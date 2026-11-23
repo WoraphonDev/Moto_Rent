@@ -253,3 +253,90 @@ export const platformPendingAdjustments = platform.table(
     check('platform_pending_adjustments_amount_check', sql`${t.amount} <> 0`),
   ],
 );
+
+// ---------------- B6 · รับชำระค่าบริการ (Q5/Q7 อนุมัติ 2026-11-23) ----------------
+// การแจ้งโอน/สลิป = ข้อมูลประกอบ · บิลเป็น "ชำระแล้ว" เมื่อทีมงานจับคู่กับรายการเงินเข้าจาก statement ธนาคารเท่านั้น
+// รับชำระบางส่วนได้ · ผู้ปรับยอดบิลยืนยันเงินบิลเดียวกันไม่ได้ · รายการธนาคารหนึ่งรายการจับคู่ได้ครั้งเดียว
+
+/** ร้านแจ้งว่าโอนแล้ว · status: pending = รอตรวจ · rejected = ไม่พบเงิน (มีเหตุผล) · matched = ตรวจแล้ว */
+export const platformPaymentReports = platform.table(
+  'payment_reports',
+  {
+    id: id(),
+    invoiceId: uuid()
+      .notNull()
+      .references(() => platformInvoices.id),
+    orgId: uuid()
+      .notNull()
+      .references(() => orgs.id),
+    /** id จากเครื่อง · ส่งซ้ำได้ผลเดิม */
+    clientId: uuid().notNull(),
+    amount: bigint({ mode: 'number' }).notNull(),
+    transferredAt: timestamp({ withTimezone: true }).notNull(),
+    bankRef: text(),
+    slipKey: text(),
+    slipType: text(),
+    reportedBy: uuid().notNull(),
+    status: text().notNull().default('pending'),
+    rejectReason: text(),
+    decidedBy: uuid().references(() => operators.id),
+    decidedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('payment_reports_client_key').on(t.orgId, t.clientId),
+    uniqueIndex('payment_reports_one_pending').on(t.invoiceId).where(sql`${t.status} = 'pending'`),
+    index('payment_reports_invoice_idx').on(t.invoiceId),
+    check('payment_reports_status_check', sql`${t.status} in ('pending', 'rejected', 'matched')`),
+    check('payment_reports_amount_check', sql`${t.amount} > 0`),
+  ],
+);
+
+/** รายการเงินเข้าจริงที่ทีมงานกรอกจาก statement ธนาคาร */
+export const platformBankEntries = platform.table(
+  'bank_entries',
+  {
+    id: id(),
+    receivedAt: timestamp({ withTimezone: true }).notNull(),
+    amount: bigint({ mode: 'number' }).notNull(),
+    reference: text(),
+    account: text().notNull(),
+    createdBy: uuid()
+      .notNull()
+      .references(() => operators.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('bank_entries_unique').on(t.account, sql`coalesce(${t.reference}, '')`, t.receivedAt, t.amount),
+    check('bank_entries_amount_check', sql`${t.amount} > 0`),
+  ],
+);
+
+/** จับคู่เงินเข้ากับบิล · ยกเลิกการยืนยันได้ (มีเหตุผล · ไม่ลบประวัติ) */
+export const platformPaymentMatches = platform.table(
+  'payment_matches',
+  {
+    id: id(),
+    bankEntryId: uuid()
+      .notNull()
+      .references(() => platformBankEntries.id),
+    invoiceId: uuid()
+      .notNull()
+      .references(() => platformInvoices.id),
+    reportId: uuid().references(() => platformPaymentReports.id),
+    amount: bigint({ mode: 'number' }).notNull(),
+    matchedBy: uuid()
+      .notNull()
+      .references(() => operators.id),
+    matchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    reversedAt: timestamp({ withTimezone: true }),
+    reversedBy: uuid().references(() => operators.id),
+    reverseReason: text(),
+  },
+  (t) => [
+    uniqueIndex('payment_matches_entry_active').on(t.bankEntryId).where(sql`${t.reversedAt} is null`),
+    index('payment_matches_invoice_idx').on(t.invoiceId),
+    check('payment_matches_amount_check', sql`${t.amount} > 0`),
+    check('payment_matches_reverse_check', sql`(${t.reversedAt} is null) = (${t.reversedBy} is null) and (${t.reversedAt} is null or char_length(btrim(coalesce(${t.reverseReason}, ''))) >= 3)`),
+  ],
+);

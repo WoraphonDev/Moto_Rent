@@ -19,6 +19,8 @@ export default function OpsInvoicePage() {
   const [showAll, setShowAll] = useState(false);
   const d = inv.data;
   const canAdjust = hasOpsRole(me, 'admin', 'billing');
+  const canConfirm = hasOpsRole(me, 'admin', 'payments');
+  const [reversing, setReversing] = useState<string | null>(null);
 
   return (
     <>
@@ -96,6 +98,29 @@ export default function OpsInvoicePage() {
               ))}
             </section>
           )}
+          {d.payments.length > 0 && (
+            <section className="card card-body">
+              <h2 style={{ fontSize: 15 }}>การยืนยันเงินเข้า</h2>
+              {d.payments.map((p) => (
+                <div key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '4px 0' }}>
+                  <span style={{ flex: 1, minWidth: 220 }}>
+                    {baht(p.amount)} บาท · เงินเข้า {thaiDateTime(p.receivedAt)}
+                    {p.reference ? ` · ref ${p.reference}` : ''} · ยืนยันโดย {p.by}
+                    {p.reversedAt && (
+                      <span className="badge badge-neutral" style={{ marginLeft: 6 }}>
+                        ยกเลิกแล้ว · {p.reverseReason}
+                      </span>
+                    )}
+                  </span>
+                  {!p.reversedAt && canConfirm && (
+                    <button className="btn btn-sm" onClick={() => setReversing(p.id)}>
+                      ยกเลิกการยืนยัน
+                    </button>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
           <section className="card card-body">
             <h2 style={{ fontSize: 15 }}>ประวัติสถานะ</h2>
             {d.history.map((h, i) => (
@@ -146,6 +171,17 @@ export default function OpsInvoicePage() {
               </div>
             )}
           </section>
+          {reversing && (
+            <ReverseDialog
+              matchId={reversing}
+              onClose={() => setReversing(null)}
+              onDone={() => {
+                setReversing(null);
+                setNotice('ยกเลิกการยืนยันแล้ว · บิลกลับเป็นรอชำระ · ประวัติเดิมยังอยู่');
+                void inv.reload();
+              }}
+            />
+          )}
           {adjusting && (
             <AdjustDialog
               inv={d}
@@ -257,6 +293,56 @@ function AdjustDialog({ inv, onClose, onDone }: { inv: OpsInvoice; onClose: () =
               ยกเลิก
             </button>
           </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function ReverseDialog({ matchId, onClose, onDone }: { matchId: string; onClose: () => void; onDone: () => void }) {
+  const fail = useOpsFail();
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-label="ยกเลิกการยืนยันเงินเข้า">
+        <div className="dialog-head">
+          <h2 style={{ fontSize: 17 }}>ยกเลิกการยืนยันเงินเข้า</h2>
+          <button className="icon-btn" aria-label="ปิด" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <form
+          className="dialog-body"
+          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (reason.trim().length < 3) return setErr('ใส่เหตุผล');
+            setBusy(true);
+            try {
+              await api.post(`/v1/ops/payment-matches/${matchId}/reverse`, { reason: reason.trim() });
+              onDone();
+            } catch (e2) {
+              setErr(fail(e2));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <p style={{ margin: 0 }}>บิลกลับเป็นรอชำระ · การแจ้งโอนที่จับคู่ไว้กลับเป็นรอตรวจ · ประวัติเดิมยังอยู่</p>
+          <div className="field">
+            <label htmlFor="rv-reason">เหตุผล</label>
+            <input id="rv-reason" className="input" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={!!err} aria-describedby={err ? 'rv-err' : undefined} />
+            {err && (
+              <span id="rv-err" className="field-error">
+                {err}
+              </span>
+            )}
+          </div>
+          <button className="btn btn-danger" disabled={busy}>
+            {busy ? 'กำลังบันทึก…' : 'ยกเลิกการยืนยัน'}
+          </button>
         </form>
       </div>
     </div>

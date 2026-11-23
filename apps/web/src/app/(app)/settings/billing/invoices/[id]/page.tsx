@@ -8,6 +8,7 @@ import { Notice, PageHeader, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { PlatformInvoice } from '@/lib/api-owner';
 import { baht, dateText } from '@/lib/format';
+import { PaySection } from './pay-section';
 
 const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const monthLong = (ym: string) => {
@@ -86,11 +87,7 @@ export default function PlatformInvoicePage() {
           ออก {dateText(d.issuedAt)} · ครบกำหนด {dateText(d.dueAt)} · ผู้ออก: {d.provider ?? 'ทีมผู้ให้บริการ (ยังไม่ได้ตั้งชื่อบนเอกสาร)'} · ยอดมาจากรายการ {d.usageCount} รายการที่ตรึงไว้ตอนออกบิล ร้านแก้ไม่ได้ · ต่อเวลาไม่คิดค่าบริการ
         </p>
       </section>
-      {d.status === 'issued' && (
-        <div className="alert alert-info" role="status">
-          ช่องทางจ่ายด้วย PromptPay และปุ่มแจ้งโอนจะเปิดเร็ว ๆ นี้ · ยอดค้างไม่ทำให้ร้านใช้งานไม่ได้
-        </div>
-      )}
+      <PaySection inv={d} onChange={(next) => inv.setData(next)} />
     </div>
   );
 }

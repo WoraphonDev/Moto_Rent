@@ -260,6 +260,20 @@
       "when": 1795426176907,
       "tag": "0036_platform_invoices_security",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795426991852,
+      "tag": "0037_platform_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795426992500,
+      "tag": "0038_platform_payments_security",
+      "breakpoints": true
     }
   ]
 }

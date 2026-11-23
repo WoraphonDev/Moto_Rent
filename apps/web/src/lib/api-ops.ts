@@ -39,6 +39,7 @@ export interface OpsOverview {
   shops: { active: number; suspended: number; closed: number; total: number };
   notReady: { count: number; sample: Array<{ orgId: string; name: string; readiness: number }> };
   releasesMonth: { count: number; amount: number };
+  invoices: { awaitingCheck: number; overdue: number };
   at: string;
 }
 
@@ -149,6 +150,12 @@ export const OPS_ACTION_LABEL: Record<string, string> = {
   'invoice.issued': 'ออกบิล',
   'invoice.view': 'เปิดดูบิล',
   'invoice.adjust': 'ปรับยอดบิล',
+  'payments.queue_view': 'เปิดดูคิวตรวจรับชำระ',
+  'receivables.view': 'เปิดดูยอดค้าง',
+  'payment.slip_view': 'เปิดดูสลิป',
+  'payment.confirmed': 'ยืนยันเงินเข้า',
+  'payment.report_rejected': 'ปฏิเสธการแจ้งโอน',
+  'payment.reversed': 'ยกเลิกการยืนยันเงิน',
 };
 
 const OPS_MESSAGES: Record<string, string> = {
@@ -169,6 +176,12 @@ const OPS_MESSAGES: Record<string, string> = {
   confirm_mismatch: 'พิมพ์ชื่อเดือนไม่ตรง',
   preview_stale: 'มีรายการเข้ามาหลังเปิดหน้านี้ · กด "ตรวจใหม่" ก่อนออกบิล',
   adjustment_exceeds_total: 'ลดยอดเกินยอดบิล · ลดได้ไม่เกินยอดรวมของบิลนี้',
+  separation_of_duty: 'คุณเป็นผู้ปรับยอดบิลนี้ · ให้ผู้ตรวจรับชำระคนอื่นยืนยันเงินเข้า',
+  bank_entry_matched: 'รายการธนาคารนี้ถูกจับคู่ไปแล้ว · ไม่บันทึกซ้ำ',
+  match_exceeds_remaining: 'ยอดเงินเข้ามากกว่ายอดคงเหลือของบิล',
+  invoice_not_payable: 'บิลนี้ชำระครบแล้วหรือไม่มียอดต้องจ่าย',
+  report_not_pending: 'การแจ้งนี้มีผลตรวจไปแล้ว · โหลดหน้าใหม่',
+  already_reversed: 'ยกเลิกการยืนยันนี้ไปแล้ว',
   totp_already_enabled: 'บัญชีนี้ตั้ง 2 ชั้นแล้ว · เข้าระบบใหม่',
   totp_setup_not_started: 'เริ่มตั้ง 2 ชั้นใหม่อีกครั้ง',
   username_format: 'ชื่อผู้ใช้ 3–32 ตัว ใช้ a-z 0-9 . _ - ขึ้นต้นด้วยตัวอักษรหรือตัวเลข',
@@ -261,4 +274,29 @@ export interface OpsInvoice {
   usage: Array<{ eventId: string; kind: 'release' | 'reversal'; amount: number; occurredAt: string; assetCode: string | null; late: boolean }>;
   pendingAdjustments: Array<{ id: string; amount: number; reason: string; reference: string | null; appliedInvoiceId: string | null; createdAt: string }>;
   history: Array<{ at: string; action: string; by: string | null; detail: Record<string, unknown> | null }>;
+  payments: Array<{ id: string; amount: number; matchedAt: string; by: string; receivedAt: string; reference: string | null; reversedAt: string | null; reverseReason: string | null }>;
+}
+
+// ---------------- B6 · รับชำระ ----------------
+export interface OpsOpenInvoice {
+  id: string;
+  orgId: string;
+  shop: string | null;
+  number: string;
+  period: string;
+  total: number;
+  confirmed: number;
+  remaining: number;
+  dueAt: string;
+  reported: boolean;
+}
+export interface OpsPaymentQueue {
+  reported: Array<{ reportId: string; invoice: OpsOpenInvoice; amount: number; transferredAt: string; bankRef: string | null; hasSlip: boolean; reportedAt: string }>;
+  notReported: OpsOpenInvoice[];
+}
+export type ArBucket = 'not_due' | 'd1_15' | 'd16_30' | 'd30_plus';
+export const AR_BUCKET_LABEL: Record<ArBucket, string> = { not_due: 'ยังไม่ถึงกำหนด', d1_15: 'เลย 1–15 วัน', d16_30: 'เลย 16–30 วัน', d30_plus: 'เลย 30 วัน' };
+export interface OpsReceivables {
+  buckets: Record<ArBucket, { count: number; amount: number }>;
+  rows: Array<OpsOpenInvoice & { bucket: ArBucket; overdueDays: number }>;
 }

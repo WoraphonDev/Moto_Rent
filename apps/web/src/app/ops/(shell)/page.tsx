@@ -58,6 +58,16 @@ export default function OpsOverviewPage() {
             </span>
             <span className={styles.kpiDef}>นิยาม: ปล่อยรถ − ยกเลิกภายใน 15 นาที ทุกร้าน ตามเขตเวลาของแต่ละร้าน</span>
           </Link>
+          <Link href="/ops/payments" className={`card ${styles.kpi}`}>
+            <span className={styles.kpiLabel}>บิลรอตรวจเงิน</span>
+            <span className={styles.kpiValue}>{data.invoices.awaitingCheck}</span>
+            <span className={styles.kpiDef}>นิยาม: บิลที่มีการแจ้งโอนแต่ยังไม่ยืนยันกับบัญชีธนาคาร</span>
+          </Link>
+          <Link href="/ops/receivables" className={`card ${styles.kpi}`}>
+            <span className={styles.kpiLabel}>บิลเลยกำหนด</span>
+            <span className={styles.kpiValue}>{data.invoices.overdue}</span>
+            <span className={styles.kpiDef}>นิยาม: บิลรอชำระที่เลย 15 วันหลังออกบิล (Q7)</span>
+          </Link>
         </div>
       )}
       <p className={styles.note}>ทีมงานเห็นเฉพาะข้อมูลระดับร้าน ไม่เห็นลูกค้า สัญญา บิลค่าเช่า หรือพาสปอร์ต · ทุกการเปิดดูถูกบันทึกในประวัติการกระทำ</p>
