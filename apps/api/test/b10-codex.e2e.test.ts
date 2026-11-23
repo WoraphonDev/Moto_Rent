@@ -77,6 +77,52 @@ async function waitForLockWait(watcher: Db, pid: number) {
   }
   throw new Error(`connection ${pid} never waited on a lock: the race was not exercised`);
 }
+type RaceTx = Parameters<Parameters<Db['transaction']>[0]>[0];
+const withTimeout = <T>(p: Promise<T>, ms: number, what: string) =>
+  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`${what} timed out after ${ms} ms`)), ms))]);
+/**
+ * แข่งกันจริงสองการเชื่อมต่อ (ไม่ใช้ pool ร่วมกับเทสต์อื่น):
+ * holder ทำ before ในธุรกรรมแล้วถือล็อกค้าง → contender เริ่ม (ธุรกรรมของตัวเอง) → ยืนยันว่า contender รอล็อกจริง
+ * → ปล่อย holder ทำ after แล้ว commit → คืนผลของ contender
+ * ทุกทางออก (รวมตอนล้ม) ปล่อย gate · รอทั้งสองฝั่งจบ · แล้วค่อยปิด pool · ทุกการรอมีเพดาน (lock_timeout + timeout)
+ */
+async function lockRace<T>(before: (tx: RaceTx) => Promise<unknown>, after: (tx: RaceTx) => Promise<unknown>, contender: (tx: RaceTx) => Promise<T>): Promise<T> {
+  const url = process.env.DATABASE_OWNER_URL!;
+  const holderDb = createDb(url, 1);
+  const contDb = createDb(url, 1);
+  const watcher = createDb(url, 1);
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((res) => (release = res));
+  let held: () => void = () => undefined;
+  const holding = new Promise<void>((res) => (held = res));
+  const holderTx = holderDb.transaction(async (tx) => {
+    await tx.execute(sql`set local lock_timeout = '10s'`);
+    await before(tx);
+    held();
+    await withTimeout(gate, 15_000, 'race gate');
+    await after(tx);
+  });
+  holderTx.catch(() => undefined);
+  let contP: Promise<T> | null = null;
+  try {
+    // holder ล้มก่อนถือล็อก = ล้มทันที (ไม่ค้างรอ)
+    await withTimeout(Promise.race([holding, holderTx.then(() => Promise.reject(new Error('holder finished without holding')))]), 5_000, 'holder handshake');
+    const pid = (await contDb.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)).rows[0]!.pid;
+    contP = contDb.transaction(async (tx) => {
+      await tx.execute(sql`set local lock_timeout = '10s'`);
+      return contender(tx);
+    });
+    contP.catch(() => undefined);
+    await waitForLockWait(watcher, pid);
+    release();
+    await holderTx;
+    return await withTimeout(contP, 15_000, 'contender');
+  } finally {
+    release();
+    await Promise.allSettled([holderTx, contP ?? Promise.resolve()]);
+    await Promise.allSettled([holderDb.$client.end(), contDb.$client.end(), watcher.$client.end()]);
+  }
+}
 const tokenIn = (text: string, path: string) => new RegExp(`${path}/([A-Za-z0-9_-]{20,})`).exec(text)?.[1] ?? null;
 const confirmPay = (a: Agent, amount: number) =>
   a.post(`/v1/ops/invoices/${invId}/confirm-payment`).set(json).send({ receivedAt: new Date().toISOString(), account: 'PromptPay x5678', amount, reference: randomUUID().slice(0, 8) });
@@ -397,100 +443,65 @@ describe('รอบสี่ (Codex @1878ae4)', () => {
   });
 
   it.each(['ack', 'revert'] as const)('R5-1/R5-3 ออกลิงก์ใหม่พร้อมกับ %s ของลิงก์เก่า (สองการเชื่อมต่อ) → ไม่ deadlock · ลิงก์ใหม่ไม่ถูกนับว่าส่งแล้ว', async (op) => {
-    const issuer = createDb(process.env.DATABASE_OWNER_URL!, 1);
-    const watcher = createDb(process.env.DATABASE_OWNER_URL!, 1);
-    try {
-      const [u] = (await ownerDb.execute<{ id: string }>(sql`select id from users where username = ${`own.${s}`}`)).rows;
-      {
-        await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where user_id = ${u!.id} and status in ('open', 'waiting', 'ready')`);
-        const [r] = (await ownerDb.execute<{ id: string }>(sql`insert into recovery_requests (user_id, status, mode, wait_until, link_issued_at) values (${u!.id}, 'ready', 'reset_2fa', now() - interval '1 hour', now() - interval '6 minutes') returning id`)).rows;
-        const h1 = randomUUID().replace(/-/g, '').repeat(2);
-        const h2 = randomUUID().replace(/-/g, '').repeat(2);
-        await ownerDb.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h1}, ${r!.id}, now() + interval '20 hours')`);
-        let release: () => void = () => undefined;
-        const gate = new Promise<void>((res) => (release = res));
-        let locked: () => void = () => undefined;
-        const haveLock = new Promise<void>((res) => (locked = res));
-        // ผู้ออกลิงก์ใหม่: ล็อกคำขอ (เหมือน recovery_mature) → รอ → เปลี่ยนลิงก์ → commit
-        const issuing = issuer.transaction(async (tx) => {
-          await tx.execute(sql`select id from recovery_requests where id = ${r!.id} for update`);
-          locked();
-          await gate;
-          await tx.execute(sql`update email_tokens set used_at = now() where request_id = ${r!.id} and purpose = 'recovery_ready' and used_at is null`);
-          await tx.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h2}, ${r!.id}, now() + interval '24 hours')`);
-          await tx.execute(sql`update recovery_requests set link_issued_at = now(), link_sent_at = null where id = ${r!.id}`);
-        });
-        await haveLock;
-        const pid = (await ownerDb.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)).rows[0]!.pid;
-        // คำสั่งของรอบเก่าเริ่มตอนลิงก์ h1 ยังใช้ได้ แล้วต้องรอล็อกคำขอ
-        // query ของ drizzle เริ่มทำงานเมื่อมีคน then → ห่อ Promise.resolve ให้เริ่มทันที (ไม่ใช่ตอน await)
-        const stale = Promise.resolve(
-          ownerDb.execute<{ ok: boolean }>(
-            op === 'ack' ? sql`select auth.recovery_link_sent(${r!.id}, ${h1}) as ok` : sql`select auth.recovery_mature_revert(${r!.id}, ${h1}) as ok`,
-          ),
-        );
-        stale.catch(() => undefined);
-        // ยืนยันว่าคำสั่งเก่ากำลังรอล็อกจริงใน PostgreSQL ก่อนปล่อยผู้ออกลิงก์ใหม่ (ไม่ใช่แค่หน่วงเวลา)
-        await waitForLockWait(watcher, pid);
-        release();
-        await issuing;
-        expect((await stale).rows[0]!.ok).toBe(false);
-        const st = (await ownerDb.execute<{ status: string; sent: Date | null }>(sql`select status, link_sent_at as sent from recovery_requests where id = ${r!.id}`)).rows[0]!;
-        expect(st).toMatchObject({ status: 'ready', sent: null });
-        await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where id = ${r!.id}`);
-      }
-    } finally {
-      await issuer.$client.end();
-      await watcher.$client.end();
+    const [u] = (await ownerDb.execute<{ id: string }>(sql`select id from users where username = ${`own.${s}`}`)).rows;
+    await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where user_id = ${u!.id} and status in ('open', 'waiting', 'ready')`);
+    const [r] = (await ownerDb.execute<{ id: string }>(sql`insert into recovery_requests (user_id, status, mode, wait_until, link_issued_at) values (${u!.id}, 'ready', 'reset_2fa', now() - interval '1 hour', now() - interval '6 minutes') returning id`)).rows;
+    const h1 = randomUUID().replace(/-/g, '').repeat(2);
+    const h2 = randomUUID().replace(/-/g, '').repeat(2);
+    await ownerDb.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h1}, ${r!.id}, now() + interval '20 hours')`);
+    // ผู้ออกลิงก์ใหม่: ล็อกคำขอ (เหมือน recovery_mature) → [คำสั่งของลิงก์เก่าเข้ามารอ] → เปลี่ยนลิงก์ → commit
+    const ok = await lockRace(
+      (tx) => tx.execute(sql`select id from recovery_requests where id = ${r!.id} for update`),
+      async (tx) => {
+        await tx.execute(sql`update email_tokens set used_at = now() where request_id = ${r!.id} and purpose = 'recovery_ready' and used_at is null`);
+        await tx.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h2}, ${r!.id}, now() + interval '24 hours')`);
+        await tx.execute(sql`update recovery_requests set link_issued_at = now(), link_sent_at = null where id = ${r!.id}`);
+      },
+      async (tx) =>
+        (await tx.execute<{ ok: boolean }>(op === 'ack' ? sql`select auth.recovery_link_sent(${r!.id}, ${h1}) as ok` : sql`select auth.recovery_mature_revert(${r!.id}, ${h1}) as ok`)).rows[0]!.ok,
+    );
+    expect(ok).toBe(false);
+    const st = (await ownerDb.execute<{ status: string; sent: Date | null }>(sql`select status, link_sent_at as sent from recovery_requests where id = ${r!.id}`)).rows[0]!;
+    expect(st).toMatchObject({ status: 'ready', sent: null });
+    await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where id = ${r!.id}`);
+  });
+
+  it.each(['revert', 'complete'] as const)('R6-1 %s ทำก่อน แล้วอีกฝั่งแข่งเข้ามา (complete กับ revert) → ล็อกคำขอก่อนทั้งคู่ · ไม่ deadlock · ผลถูก', async (first) => {
+    const [u] = (await ownerDb.execute<{ id: string }>(sql`select id from users where username = ${`cxm.${s}`}`)).rows; // บัญชีอื่น ไม่แตะเจ้าของของเทสต์อื่น
+    await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where user_id = ${u!.id} and status in ('open', 'waiting', 'ready')`);
+    const [r] = (await ownerDb.execute<{ id: string }>(sql`insert into recovery_requests (user_id, status, mode, wait_until, link_issued_at, link_sent_at, pending_secret_enc) values (${u!.id}, 'ready', 'reset_2fa', now() - interval '1 hour', now(), now(), 'sealed-x') returning id`)).rows;
+    const h = randomUUID().replace(/-/g, '').repeat(2);
+    await ownerDb.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h}, ${r!.id}, now() + interval '20 hours')`);
+    const complete = sql`select auth.recovery_complete(${h}, 'hash-x', 'sealed-x', 1, array['b1']::text[]) as uid`;
+    const revert = sql`select auth.recovery_mature_revert(${r!.id}, ${h}) as ok`;
+    // คนแรกทำรายการเสร็จในธุรกรรมแต่ยังไม่ commit (ถือล็อก) · คนที่สองต้องรอล็อก แล้วได้ผลตามที่คนแรกทำ
+    const row = await lockRace(
+      (tx) => tx.execute(first === 'revert' ? revert : complete),
+      async () => undefined,
+      async (tx) => (await tx.execute<{ uid?: string | null; ok?: boolean }>(first === 'revert' ? complete : revert)).rows[0]!,
+    );
+    const st = (await ownerDb.execute<{ status: string }>(sql`select status from recovery_requests where id = ${r!.id}`)).rows[0]!;
+    if (first === 'revert') {
+      expect(row.uid).toBeNull(); // ลิงก์ถูกคืนแล้ว ตั้งใหม่ไม่ได้
+      expect(st.status).toBe('waiting');
+    } else {
+      expect(row.ok).toBe(false); // ตั้งใหม่สำเร็จไปแล้ว คืนสถานะไม่ได้
+      expect(st.status).toBe('completed');
     }
   });
 
-  it('R6-1 ตั้งรหัสใหม่สำเร็จ (complete) พร้อมกับการคืนสถานะลิงก์ (revert) → ล็อกคำขอก่อนทั้งคู่ · ไม่ deadlock · ผลถูก', async () => {
-    const holder = createDb(process.env.DATABASE_OWNER_URL!, 1);
-    const watcher = createDb(process.env.DATABASE_OWNER_URL!, 1);
-    try {
-      const [u] = (await ownerDb.execute<{ id: string }>(sql`select id from users where username = ${`cxm.${s}`}`)).rows; // ใช้บัญชีอื่น ไม่แตะเจ้าของของเทสต์อื่น
-      const setup = async () => {
-        await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where user_id = ${u!.id} and status in ('open', 'waiting', 'ready')`);
-        const [r] = (await ownerDb.execute<{ id: string }>(sql`insert into recovery_requests (user_id, status, mode, wait_until, link_issued_at, link_sent_at, pending_secret_enc) values (${u!.id}, 'ready', 'reset_2fa', now() - interval '1 hour', now(), now(), 'sealed-x') returning id`)).rows;
-        const h = randomUUID().replace(/-/g, '').repeat(2);
-        await ownerDb.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${h}, ${r!.id}, now() + interval '20 hours')`);
-        return { req: r!.id, h };
-      };
-      const complete = (h: string) => sql`select auth.recovery_complete(${h}, 'hash-x', 'sealed-x', 1, array['b1']::text[]) as uid`;
-      const revert = (req: string, h: string) => sql`select auth.recovery_mature_revert(${req}, ${h}) as ok`;
-      for (const first of ['revert', 'complete'] as const) {
-        const { req, h } = await setup();
-        let release: () => void = () => undefined;
-        const gate = new Promise<void>((res) => (release = res));
-        let held: () => void = () => undefined;
-        const holding = new Promise<void>((res) => (held = res));
-        // คนแรกทำรายการเสร็จในธุรกรรม แต่ยังไม่ commit (ถือล็อกไว้)
-        const firstTx = holder.transaction(async (tx) => {
-          await tx.execute(first === 'revert' ? revert(req, h) : complete(h));
-          held();
-          await gate;
-        });
-        await holding;
-        const pid = (await ownerDb.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)).rows[0]!.pid;
-        const second = Promise.resolve(ownerDb.execute<{ uid?: string | null; ok?: boolean }>(first === 'revert' ? complete(h) : revert(req, h)));
-        second.catch(() => undefined);
-        await waitForLockWait(watcher, pid);
-        release();
-        await firstTx;
-        const row = (await second).rows[0]!;
-        const st = (await ownerDb.execute<{ status: string }>(sql`select status from recovery_requests where id = ${req}`)).rows[0]!;
-        if (first === 'revert') {
-          expect(row.uid).toBeNull(); // ลิงก์ถูกคืนแล้ว ตั้งใหม่ไม่ได้
-          expect(st.status).toBe('waiting');
-        } else {
-          expect(row.ok).toBe(false); // ตั้งใหม่สำเร็จไปแล้ว คืนสถานะไม่ได้
-          expect(st.status).toBe('completed');
-        }
-      }
-    } finally {
-      await holder.$client.end();
-      await watcher.$client.end();
-    }
-  });
+  it('R7-1 ตัวช่วยแข่ง: ถ้าอีกฝั่งไม่ได้รอล็อก → ล้มชัดเจนภายในเวลา ไม่ค้าง ไม่ทิ้งธุรกรรม/การเชื่อมต่อ', async () => {
+    const t0 = Date.now();
+    await expect(
+      lockRace(
+        (tx) => tx.execute(sql`select 1`),
+        async () => undefined,
+        (tx) => tx.execute(sql`select 1`),
+      ),
+    ).rejects.toThrow(/never waited on a lock/);
+    expect(Date.now() - t0).toBeLessThan(15_000);
+    const [open] = (await ownerDb.execute<{ n: number }>(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and state like 'idle in transaction%' and pid <> pg_backend_pid()`)).rows;
+    expect(open!.n).toBe(0);
+  }, 20_000);
+
 });
