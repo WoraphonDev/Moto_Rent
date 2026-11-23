@@ -71,11 +71,12 @@ export class AuditController {
       conds.push(eq(auditLog.actorUserId, q.actor));
     }
     if (q.action) {
-      // "rental" หรือ "rental.*" = ทุกเหตุการณ์ของหมวดนั้น · มีจุด = ตรงตัว
+      // "rental" หรือ "rental.*" = ทุกเหตุการณ์ของหมวดนั้น · "rental.customer_mode_*" = ขึ้นต้นด้วย · มีจุดไม่มี * = ตรงตัว
       const action = q.action.trim().slice(0, 60);
-      if (!/^[a-z_]+(\.[a-z_*]+)?$/.test(action)) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
-      const prefix = action.endsWith('.*') ? action.slice(0, -1) : action.includes('.') ? null : `${action}.`;
-      conds.push(prefix ? like(auditLog.action, `${prefix}%`) : eq(auditLog.action, action));
+      if (!/^[a-z_]+(\.[a-z_]*\*?)?$/.test(action)) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
+      const prefix = action.endsWith('*') ? action.slice(0, -1) : action.includes('.') ? null : `${action}.`;
+      // _ ใน LIKE คือ "อักษรใดก็ได้" · escape ให้ตรงตัว
+      conds.push(prefix ? like(auditLog.action, `${prefix.replace(/[\\%_]/g, '\\$&')}%`) : eq(auditLog.action, action));
     }
     if (q.risk === 'risky') conds.push(eq(auditLog.risk, 'risky'));
     return conds.length ? and(...conds) : undefined;

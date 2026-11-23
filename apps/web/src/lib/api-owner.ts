@@ -58,13 +58,13 @@ export interface OwnerNow {
   out: Array<{ id: string; customer: string; codes: string; dueAt: string; releasedAt: string; overdue: boolean; depositMethod: string; drawerSlot: string | null }>;
   overdueCount: number;
   passports: Array<{ rentalId: string; drawerSlot: string; passportName: string; passportLast4: string; customer: string; codes: string | null; dueAt: string }>;
-  cashDepositsHeld: { total: number; count: number };
+  cashDepositsHeld: { total: number; count: number; rows: Array<{ rentalId: string; amount: number; receivedAt: string; by: string; customer: string; codes: string | null }> };
   openShifts: Array<{ id: string; userName: string; openedAt: string; expectedCash: number; lines: number }>;
   expectedCashNow: number;
   mismatches: Array<{ id: string; userName: string; closedAt: string; expectedCash: number; countedCash: number; difference: number; note: string | null }>;
-  cancellationsToday: Array<{ rentalId: string; at: string; reason: string | null; by: string | null; usage: string | null }>;
+  cancellationsToday: Array<{ rentalId: string; at: string; reason: string | null; by: string | null; usage: string | null; customer: string | null; codes: string | null }>;
   unreleased: Array<{ rentalId: string; customer: string; createdAt: string; by: string }>;
-  fleet: { morning: { done: boolean; missing: string[] } | null; evening: { done: boolean; missing: string[] } | null; morningOverdue: boolean };
+  fleet: { morning: { id: string; done: boolean; missing: string[] } | null; evening: { id: string; done: boolean; missing: string[] } | null; morningOverdue: boolean };
   releasedToday: number;
 }
 

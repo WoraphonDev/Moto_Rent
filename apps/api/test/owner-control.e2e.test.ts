@@ -228,7 +228,7 @@ describe('นับรถเช้า', () => {
 
   it('หน้าเจ้าของเห็นรถหายจากการนับเช้า', async () => {
     const n = await owner.get('/v1/owner/now');
-    expect(n.body.fleet.morning).toEqual({ done: true, missing: ['C-02'] });
+    expect(n.body.fleet.morning).toMatchObject({ done: true, missing: ['C-02'] });
     expect(n.body.fleet.morningOverdue).toBe(false);
     const t = await staff.get('/v1/fleet-counts/today');
     expect(t.body.morning.missingCount).toBe(1);

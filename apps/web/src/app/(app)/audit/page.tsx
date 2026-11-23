@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useMe } from '@/components/shell';
-import { Skeleton } from '@/components/motion';
+import { Modal, Skeleton } from '@/components/motion';
+import { ShiftDetail } from '@/components/shift-detail';
 import { Empty, Notice, PageHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { AuditItem, AuditPage } from '@/lib/api-p2';
@@ -45,7 +47,7 @@ const ACTION_LABEL: Record<string, string> = {
   'asset_type.price_changed': 'เปลี่ยนราคา',
   'asset_type.service_interval_changed': 'แก้รอบเปลี่ยนน้ำมันเครื่อง',
   'asset_variant.created': 'เพิ่มไซส์',
-  'asset_variant.updated': 'แก้จำนวนไซส์',
+  'asset_variant.updated': 'แก้ชื่อไซส์',
   'stock.adjusted': 'ปรับสต็อก',
   'maintenance.recorded': 'บันทึกงานซ่อม',
   'customer.created': 'เพิ่มลูกค้า',
@@ -58,12 +60,57 @@ const ACTION_LABEL: Record<string, string> = {
   'day_close.closed': 'ปิดยอดสิ้นวัน',
   'booking.confirmed': 'ยืนยันคำขอจอง',
   'booking.rejected': 'ปฏิเสธคำขอจอง',
+  // FIX-DAY-16: เหตุการณ์ที่ยังไม่มีคำไทย
+  'rental.released': 'ปล่อยรถออก',
+  'rental.customer_mode_started': 'ยื่นเครื่องให้ลูกค้าเซ็น',
+  'rental.customer_mode_ended': 'พนักงานรับเครื่องคืนจากลูกค้า',
+  'shift.opened': 'เปิดกะเงินสด',
+  'shift.closed': 'ส่งปิดยอดกะ',
+  'shift.reopened': 'เจ้าของเปิดกะใหม่',
+  'fleet.counted': 'นับรถเสร็จ',
+  'day.closed': 'ปิดยอดสิ้นวัน',
+  'device.approval_locked': 'ใส่รหัสอนุมัติเครื่องผิดเกินกำหนด',
+  'device.owner_approved_totp': 'เจ้าของเพิ่มเครื่องด้วยรหัส 6 หลัก',
+  'auth.totp_enabled': 'เปิดยืนยันตัวตน 2 ชั้น',
+  'auth.totp_disabled': 'ปิดยืนยันตัวตน 2 ชั้น',
+  'auth.totp_verified': 'ยืนยันรหัส 6 หลัก',
+  'auth.totp_backup_regenerated': 'สร้างรหัสสำรองชุดใหม่',
+  'auth.signup_recovered': 'กู้การสมัครร้านที่ค้าง',
+  'asset.qr_rotated': 'ออก QR ใหม่',
+  'asset.cover_removed': 'เอารูปรถออก',
+  'asset_type.cover_removed': 'เอารูปหน้าปกออก',
+  'booking.picked_up': 'ลูกค้ามารับตามคำขอจอง',
+  'booking.no_show': 'ลูกค้าไม่มาตามคำขอจอง',
+  'media.purge_now': 'สั่งลบรูปเอกสารทันที',
+  'message_template.updated': 'แก้ข้อความส่งลูกค้า',
 };
+
+/** แถวที่อ้างสัญญา/บิล/กะ/ลูกค้า/รถ → ลิงก์ไปดูต้นทาง (FIX-DAY-16) */
+function entityHref(i: AuditItem): string | null {
+  if (!i.entityId) return null;
+  switch (i.entityType) {
+    case 'rental':
+      return `/rentals/${i.entityId}`;
+    case 'bill':
+      return `/bills/${i.entityId}`;
+    case 'customer':
+      return `/customers/${i.entityId}`;
+    case 'asset':
+      return `/fleet?asset=${i.entityId}`;
+    default:
+      return null;
+  }
+}
 
 const ACTION_GROUPS: Array<[string, string]> = [
   ['', 'ทุกเหตุการณ์'],
   ['bill', 'บิล / เงิน / ส่วนลด'],
   ['rental', 'สัญญาเช่า'],
+  ['rental.released', '· ปล่อยรถออก'],
+  ['rental.cancelled', '· ยกเลิกสัญญา'],
+  ['rental.customer_mode_*', '· ยื่นเครื่องให้ลูกค้าเซ็น'],
+  ['shift', 'กะเงินสด'],
+  ['fleet', 'นับรถ'],
   ['auth', 'เข้าระบบ'],
   ['device', 'เครื่อง'],
   ['member', 'พนักงาน'],
@@ -144,6 +191,7 @@ export default function AuditPage() {
   const [action, setAction] = useState('');
   const [risky, setRisky] = useState(false);
   const [items, setItems] = useState<AuditItem[]>([]);
+  const [shiftId, setShiftId] = useState<string | null>(null);
   const [actors, setActors] = useState<AuditPage['actors']>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -285,6 +333,15 @@ export default function AuditPage() {
                       <span className={styles.actionCell}>
                         {i.risk === 'risky' && <span className="badge badge-warn">รายการเสี่ยง</span>}
                         <span>{ACTION_LABEL[i.action] ?? i.action}</span>
+                        {entityHref(i) ? (
+                          <Link href={entityHref(i)!} style={{ fontSize: 12 }}>
+                            ดู →
+                          </Link>
+                        ) : i.entityType === 'cash_shift' && i.entityId ? (
+                          <button type="button" className="btn btn-sm" onClick={() => setShiftId(i.entityId)}>
+                            ดูกะ
+                          </button>
+                        ) : null}
                       </span>
                     </td>
                     <td data-label="รายละเอียด">
@@ -313,6 +370,9 @@ export default function AuditPage() {
           </div>
         )}
       </section>
+      <Modal open={!!shiftId} onClose={() => setShiftId(null)} title="รายละเอียดกะ" width={680} labelledBy="audit-shift-title">
+        {shiftId && <ShiftDetail id={shiftId} canReopen={me.role === 'owner'} />}
+      </Modal>
     </div>
   );
 }

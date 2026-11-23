@@ -47,8 +47,13 @@ export class OwnerController {
         where r.deposit_method = 'passport' and r.deposit_returned_at is null
         order by r.drawer_slot`);
 
-      const cashDeposits = await q<{ total: string; n: string }>(sql`
-        select coalesce(sum(deposit), 0) as total, count(*) as n from rentals where deposit_method = 'cash' and deposit_returned_at is null`);
+      // มัดจำเงินสดที่ร้านยังถือ · แถวรวมกัน = ยอดบนการ์ด (FIX-DAY-14)
+      const cashDeposits = await q<{ id: string; amount: string; created_at: Date; by: string; customer: string; codes: string | null }>(sql`
+        select r.id, r.deposit as amount, r.created_at, u.display_name as by, c.full_name as customer,
+               (select string_agg(a.code, ', ' order by a.code) from rental_items ri join assets a on a.id = ri.asset_id where ri.rental_id = r.id) as codes
+        from rentals r join customers c on c.id = r.customer_id join users u on u.id = r.created_by
+        where r.deposit_method = 'cash' and r.deposit_returned_at is null
+        order by r.created_at desc`);
 
       const open = await tx.select().from(cashShifts).where(isNull(cashShifts.closedAt));
       const openShifts = [];
@@ -64,9 +69,11 @@ export class OwnerController {
         where s.closed_at >= ${dayStart} - interval '6 days' and s.counted_cash <> s.expected_cash
         order by s.closed_at desc`);
 
-      const cancellations = await q<{ entity_id: string; created_at: Date; reason: string | null; actor: string | null; usage: string | null }>(sql`
-        select l.entity_id, l.created_at, l.reason, u.display_name as actor, l.after->>'usage' as usage
+      const cancellations = await q<{ entity_id: string; created_at: Date; reason: string | null; actor: string | null; usage: string | null; customer: string | null; codes: string | null }>(sql`
+        select l.entity_id, l.created_at, l.reason, u.display_name as actor, l.after->>'usage' as usage, c.full_name as customer,
+               (select string_agg(a.code, ', ' order by a.code) from rental_items ri join assets a on a.id = ri.asset_id where ri.rental_id = r.id) as codes
         from audit_log l left join users u on u.id = l.actor_user_id
+        left join rentals r on r.id::text = l.entity_id::text left join customers c on c.id = r.customer_id
         where l.action = 'rental.cancelled' and l.created_at >= ${dayStart}
         order by l.created_at desc`);
 
@@ -77,8 +84,8 @@ export class OwnerController {
         where r.status = 'active' and r.released_at is null and r.created_at < now() - make_interval(mins => ${FREE_CANCEL_MINUTES})
         order by r.created_at`);
 
-      const counts = await q<{ kind: string; completed_at: Date | null; missing_count: number | null; result: { missing?: Array<{ code: string }> } | null }>(sql`
-        select kind, completed_at, missing_count, result from fleet_counts where business_date = ${day}`);
+      const counts = await q<{ id: string; kind: string; completed_at: Date | null; missing_count: number | null; result: { missing?: Array<{ code: string }> } | null }>(sql`
+        select id, kind, completed_at, missing_count, result from fleet_counts where business_date = ${day}`);
       const [clock] = await q<{ hour: number; date: string }>(sql`select extract(hour from now() at time zone ${tz})::int as hour, ${day}::text as date`);
       const morning = counts.find((c) => c.kind === 'morning');
 
@@ -89,17 +96,21 @@ export class OwnerController {
         out: out.map((r) => ({ id: r.id, customer: r.customer, codes: r.codes, dueAt: r.due_at, releasedAt: r.released_at, overdue: r.overdue, depositMethod: r.deposit_method, drawerSlot: r.drawer_slot })),
         overdueCount: out.filter((r) => r.overdue).length,
         passports: passports.map((p) => ({ rentalId: p.id, drawerSlot: p.drawer_slot, passportName: p.passport_name, passportLast4: p.passport_no, customer: p.customer, codes: p.codes, dueAt: p.due_at })),
-        cashDepositsHeld: { total: Number(cashDeposits[0]?.total ?? 0), count: Number(cashDeposits[0]?.n ?? 0) },
+        cashDepositsHeld: {
+          total: cashDeposits.reduce((t, d) => t + Number(d.amount), 0),
+          count: cashDeposits.length,
+          rows: cashDeposits.map((d) => ({ rentalId: d.id, amount: Number(d.amount), receivedAt: d.created_at, by: d.by, customer: d.customer, codes: d.codes })),
+        },
         openShifts,
         expectedCashNow: openShifts.reduce((s, x) => s + x.expectedCash, 0),
         mismatches: mismatches.map((m) => ({ id: m.id, userName: m.user_name, closedAt: m.closed_at, expectedCash: Number(m.expected_cash), countedCash: Number(m.counted_cash), difference: Number(m.counted_cash) - Number(m.expected_cash), note: m.note })),
-        cancellationsToday: cancellations.map((c) => ({ rentalId: c.entity_id, at: c.created_at, reason: c.reason, by: c.actor, usage: c.usage })),
+        cancellationsToday: cancellations.map((c) => ({ rentalId: c.entity_id, at: c.created_at, reason: c.reason, by: c.actor, usage: c.usage, customer: c.customer, codes: c.codes })),
         unreleased: unreleased.map((u) => ({ rentalId: u.id, customer: u.customer, createdAt: u.created_at, by: u.by })),
         fleet: {
-          morning: morning ? { done: !!morning.completed_at, missing: morning.result?.missing?.map((m) => m.code) ?? [] } : null,
+          morning: morning ? { id: morning.id, done: !!morning.completed_at, missing: morning.result?.missing?.map((m) => m.code) ?? [] } : null,
           evening: (() => {
             const e = counts.find((c) => c.kind === 'evening');
-            return e ? { done: !!e.completed_at, missing: e.result?.missing?.map((m) => m.code) ?? [] } : null;
+            return e ? { id: e.id, done: !!e.completed_at, missing: e.result?.missing?.map((m) => m.code) ?? [] } : null;
           })(),
           morningOverdue: !morning?.completed_at && clock!.hour >= 9,
         },

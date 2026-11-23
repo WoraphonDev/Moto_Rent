@@ -1,0 +1,146 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { useLoad } from '@/components/ui';
+import { api } from '@/lib/api';
+import type { Shift } from '@/lib/api-owner';
+import { baht, dateTimeText, timeText } from '@/lib/format';
+import { messageFor } from '@/lib/messages';
+
+/**
+ * รายละเอียดกะ (FIX-DAY-11b · ใช้ในตาเจ้าของร้านด้วย)
+ * ทุกรายการเงินสดของกะ รวมกัน = เงินที่ควรมี · ลิงก์ไปบิล/สัญญา · เจ้าของเปิดกะที่ปิดแล้วใหม่ได้พร้อมเหตุผล
+ */
+export function ShiftDetail({ id, canReopen, onChanged }: { id: string; canReopen?: boolean; onChanged?: () => void }) {
+  const s = useLoad(() => api.get<Shift>(`/v1/shifts/${id}`).then((r) => r.data), [id]);
+  if (s.error) return <div className="alert alert-danger" role="alert">{s.error}</div>;
+  if (!s.data) return <p className="muted">กำลังโหลด…</p>;
+  const sh = s.data;
+  const sum = sh.lines.reduce((t, l) => t + l.amount, 0);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <p style={{ fontSize: 14 }}>
+        <b>กะของ{sh.userName}</b> · เปิด {dateTimeText(sh.openedAt)}
+        {sh.closedAt ? ` · ปิด ${timeText(sh.closedAt)}` : ' · เปิดอยู่'}
+      </p>
+      <div className="scroll-x">
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">เวลา</th>
+              <th scope="col">รายการ</th>
+              <th scope="col" style={{ textAlign: 'right' }}>
+                บาท
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {sh.lines.map((l, i) => (
+              <tr key={i}>
+                <td>{timeText(l.at)}</td>
+                <td>{l.billId ? <Link href={`/bills/${l.billId}`}>{l.label}</Link> : l.rentalId ? <Link href={`/rentals/${l.rentalId}`}>{l.label}</Link> : l.label}</td>
+                <td style={{ textAlign: 'right' }}>{baht(l.amount)}</td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row" colSpan={2}>
+                รวม = เงินที่ควรมี
+              </th>
+              <td style={{ textAlign: 'right', fontWeight: 700 }}>{baht(sum)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>
+        ไม่รวม PromptPay / โอน / บัตร
+      </p>
+      {sh.closedAt && (
+        <p style={{ fontSize: 14 }}>
+          นับได้ {baht(sh.countedCash ?? 0)} · ควรมี {baht(sh.expectedCash)} ·{' '}
+          <b>{sh.difference ? `${sh.difference < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(sh.difference))}` : 'ตรง'}</b>
+          {sh.note ? <span className="muted"> · เหตุผล “{sh.note}”</span> : null}
+          {sh.floatLeft !== null ? <span className="muted"> · เงินทอนที่ทิ้งไว้ {baht(sh.floatLeft)}</span> : null}
+        </p>
+      )}
+      {sh.reopenedAt && (
+        <p className="muted" style={{ fontSize: 13 }}>
+          เคยเปิดใหม่ {dateTimeText(sh.reopenedAt)} · {sh.reopenReason}
+        </p>
+      )}
+      {canReopen && sh.closedAt && (
+        <Reopen
+          id={sh.id}
+          name={sh.userName}
+          onDone={() => {
+            void s.reload();
+            onChanged?.();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Reopen({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>
+        เปิดกะใหม่
+      </button>
+    );
+  }
+  async function submit() {
+    if (reason.trim().length < 2) return setError('ใส่เหตุผล (บังคับ)');
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/v1/shifts/${id}/reopen`, { reason: reason.trim() });
+      setOpen(false);
+      onDone();
+    } catch (e) {
+      setError(messageFor(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="alert alert-warn" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+      <b>เปิดกะของ{name}ใหม่</b>
+      <span style={{ fontSize: 13 }}>
+        ผลที่จะเกิด: กะกลับเป็น “เปิดอยู่” · {name}ต้องนับและปิดใหม่ · ค่าเดิมเก็บในประวัติ แก้ไม่ได้ · บันทึกเป็นรายการเสี่ยง
+      </span>
+      <label className="field">
+        เหตุผล (บังคับ)
+        <input
+          className="input"
+          maxLength={300}
+          value={reason}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `reopen-${id}-err` : undefined}
+          onChange={(e) => {
+            setReason(e.target.value);
+            setError(null);
+          }}
+        />
+        {error && (
+          <span id={`reopen-${id}-err`} className="field-error">
+            {error}
+          </span>
+        )}
+      </label>
+      <span style={{ display: 'flex', gap: 8 }}>
+        <button type="button" className="btn btn-sm" onClick={() => setOpen(false)}>
+          ยกเลิก
+        </button>
+        <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void submit()}>
+          {busy ? 'กำลังบันทึก…' : 'เปิดกะใหม่'}
+        </button>
+      </span>
+    </div>
+  );
+}

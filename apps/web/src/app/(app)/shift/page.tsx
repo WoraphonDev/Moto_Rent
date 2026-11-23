@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMe } from '@/components/shell';
-import { PageSkeleton } from '@/components/motion';
-import { ConfirmButton, Empty, Notice, PageHeader, useLoad } from '@/components/ui';
+import { Modal, PageSkeleton } from '@/components/motion';
+import { ShiftDetail } from '@/components/shift-detail';
+import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, ApiError, isUncertainOutcome } from '@/lib/api';
 import type { CurrentShift, Shift } from '@/lib/api-owner';
-import { baht, dateTimeText, parseBaht, timeText } from '@/lib/format';
+import { baht, dateText, dateTimeText, parseBaht, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './shift.module.css';
 
@@ -23,7 +24,9 @@ export default function ShiftPage() {
   const { me } = useMe();
   const cur = useLoad(() => api.get<CurrentShift>('/v1/shifts/current').then((r) => r.data));
   const admin = me.role === 'owner' || me.role === 'manager';
-  const today = useLoad(() => (admin ? api.get<Shift[]>('/v1/shifts').then((r) => r.data) : Promise.resolve([] as Shift[])), [admin]);
+  // เจ้าของ/ผู้จัดการเลือกวันย้อนหลังได้ (FIX-DAY-11a) · ว่าง = วันนี้ (ตามเขตเวลาร้าน)
+  const [date, setDate] = useState('');
+  const today = useLoad(() => (admin ? api.get<Shift[]>(`/v1/shifts${date ? `?date=${date}` : ''}`).then((r) => r.data) : Promise.resolve([] as Shift[])), [admin, date]);
   const [notice, setNotice] = useState<NoticeT>(null);
   const [closed, setClosed] = useState<Shift | null>(null);
 
@@ -66,7 +69,20 @@ export default function ShiftPage() {
         </div>
       )}
 
-      {admin && <TodayShifts shifts={today.data ?? []} meId={me.user.id} isOwner={me.role === 'owner'} onChanged={() => { void today.reload(); void cur.reload(); }} onError={(t) => setNotice({ kind: 'danger', text: t })} />}
+      {admin && (
+        <ShiftsByDay
+          shifts={today.data ?? []}
+          error={today.error}
+          date={date}
+          onDate={setDate}
+          meId={me.user.id}
+          isOwner={me.role === 'owner'}
+          onChanged={() => {
+            void today.reload();
+            void cur.reload();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -285,59 +301,80 @@ function ClosedResult({ shift }: { shift: Shift }) {
   );
 }
 
-function TodayShifts({ shifts, meId, isOwner, onChanged, onError }: { shifts: Shift[]; meId: string; isOwner: boolean; onChanged: () => void; onError: (t: string) => void }) {
-  const [reason, setReason] = useState<Record<string, string>>({});
+/** ทุกกะของร้านตามวัน (เจ้าของ/ผู้จัดการ) · กดแถวดูทุกรายการเงินสดของกะ · เจ้าของเปิดกะใหม่ได้ใน drawer (FIX-DAY-11a/b) */
+function ShiftsByDay({
+  shifts,
+  error,
+  date,
+  onDate,
+  meId,
+  isOwner,
+  onChanged,
+}: {
+  shifts: Shift[];
+  error: string | null;
+  date: string;
+  onDate: (d: string) => void;
+  meId: string;
+  isOwner: boolean;
+  onChanged: () => void;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const label = date ? dateText(`${date}T12:00:00`) : 'วันนี้';
   return (
     <section className="card">
-      <div className="card-head">
-        <h2>กะวันนี้ทั้งร้าน</h2>
-        <span className="muted" style={{ fontSize: 12 }}>{shifts.length} กะ</span>
+      <div className="card-head" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <h2>กะวันที่ {label}</h2>
+        <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          วันที่
+          <input className="input" type="date" value={date} onChange={(e) => onDate(e.target.value)} style={{ maxWidth: 170 }} />
+        </label>
+        {date && (
+          <button type="button" className="btn btn-sm" onClick={() => onDate('')}>
+            วันนี้
+          </button>
+        )}
       </div>
+      {error && (
+        <div className="card-body">
+          <div className="alert alert-danger" role="alert">
+            {error}
+          </div>
+        </div>
+      )}
       {shifts.length === 0 ? (
         <div className="card-body">
-          <Empty>ยังไม่มีใครเปิดกะวันนี้</Empty>
+          <Empty>{date ? 'ไม่มีกะในวันนี้' : 'ยังไม่มีใครเปิดกะวันนี้'}</Empty>
         </div>
       ) : (
         <ul className={styles.shiftList}>
           {shifts.map((s) => (
             <li key={s.id}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b>{s.userName}{s.userId === meId ? ' (คุณ)' : ''}</b>
-                <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                  เปิด {timeText(s.openedAt)}
-                  {s.closedAt ? ` · ปิด ${timeText(s.closedAt)}` : ' · ยังเปิดอยู่'} · ควรมี {baht(s.expectedCash)}
-                  {s.countedCash !== null ? ` · นับได้ ${baht(s.countedCash)}` : ''}
+              <button type="button" className={styles.shiftRow} onClick={() => setOpenId(s.id)} aria-haspopup="dialog">
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <b>
+                    {s.userName}
+                    {s.userId === meId ? ' (คุณ)' : ''}
+                  </b>
+                  <span className="muted" style={{ display: 'block', fontSize: 12 }}>
+                    {timeText(s.openedAt)}–{s.closedAt ? timeText(s.closedAt) : ''} · ควรมี {baht(s.expectedCash)}
+                    {s.countedCash !== null ? ` · นับได้ ${baht(s.countedCash)}` : ''}
+                  </span>
+                  {s.note && <span className="muted" style={{ display: 'block', fontSize: 12 }}>เหตุผล: {s.note}</span>}
                 </span>
-                {s.note && <span className="muted" style={{ display: 'block', fontSize: 12 }}>เหตุผล: {s.note}</span>}
-              </div>
-              {s.closedAt ? (
-                s.difference ? <span className="badge badge-danger">{s.difference < 0 ? 'ขาด' : 'เกิน'} {baht(Math.abs(s.difference))}</span> : <span className="badge badge-ok">ตรง</span>
-              ) : (
-                <span className="badge badge-info">เปิดอยู่</span>
-              )}
-              {isOwner && s.closedAt && (
-                <span className={styles.reopen}>
-                  <input className="input" placeholder="เหตุผลเปิดใหม่" value={reason[s.id] ?? ''} onChange={(e) => setReason((r) => ({ ...r, [s.id]: e.target.value }))} />
-                  <ConfirmButton
-                    label="เปิดใหม่"
-                    className="btn btn-sm"
-                    onConfirm={async () => {
-                      const why = (reason[s.id] ?? '').trim();
-                      if (why.length < 2) return onError('ใส่เหตุผลก่อนเปิดกะใหม่');
-                      try {
-                        await api.post(`/v1/shifts/${s.id}/reopen`, { reason: why });
-                        onChanged();
-                      } catch (e) {
-                        onError(messageFor(e));
-                      }
-                    }}
-                  />
-                </span>
-              )}
+                {s.closedAt ? (
+                  s.difference ? <span className="badge badge-danger">{s.difference < 0 ? 'ขาด' : 'เกิน'} {baht(Math.abs(s.difference))}</span> : <span className="badge badge-ok">ปิดแล้ว · ตรง</span>
+                ) : (
+                  <span className="badge badge-info">{s.reopenedAt ? 'เปิดใหม่โดยเจ้าของ' : 'เปิดอยู่'}</span>
+                )}
+              </button>
             </li>
           ))}
         </ul>
       )}
+      <Modal open={!!openId} onClose={() => setOpenId(null)} title="รายละเอียดกะ" width={680} labelledBy="shift-detail-title">
+        {openId && <ShiftDetail id={openId} canReopen={isOwner} onChanged={onChanged} />}
+      </Modal>
     </section>
   );
 }

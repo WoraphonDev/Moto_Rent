@@ -99,3 +99,29 @@
   flex: none;
   min-width: 52px;
 }
+
+button.kpi {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.kpi:hover,
+a.kpi:hover {
+  border-color: var(--primary);
+}
+.alertBtn,
+.rowBtn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  color: var(--ink);
+}
+.alertBtn:focus-visible,
+.rowBtn:focus-visible {
+  outline: 2px solid var(--focus, var(--primary));
+  outline-offset: 2px;
+}
