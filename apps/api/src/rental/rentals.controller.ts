@@ -10,7 +10,7 @@ import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
-import { addLine, baht, clientTime, emit, lockAssets, lockBill, openBillFor, settingsOf, settleIfZero } from './billing.js';
+import { addLine, baht, clientTime, emit, lockAssets, lockBill, lockRequestIds, openBillFor, settingsOf, settleIfZero } from './billing.js';
 import { ensureShift } from '../owner/cash.js';
 
 const money = z.number().int().min(0).max(100_000_000);
@@ -283,7 +283,7 @@ export class RentalsController {
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         // ล็อกสัญญาก่อนตรวจรหัสคำขอ: สองคำขอรหัสเดียวกันมาพร้อมกัน คำขอหลังจะเห็นแถวของคำขอแรก
-        const locked = await this.lockForExtension(tx, id, requestId);
+        const locked = await this.lockForExtension(tx, a.orgId, id, requestId);
         if (!locked) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         if (requestId) {
           const seen = await this.extensionByRequest(tx, requestId);
@@ -368,7 +368,7 @@ export class RentalsController {
     const { requestId } = parse(extendVoidBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
-        const locked = await this.lockForExtension(tx, id, requestId);
+        const locked = await this.lockForExtension(tx, a.orgId, id, requestId);
         if (!locked) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         const seen = await this.extensionByRequest(tx, requestId);
         if (seen && seen.rentalId !== id) throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
@@ -385,11 +385,11 @@ export class RentalsController {
   }
 
   /**
-   * ล็อกก่อนดูรหัสคำขอต่อเวลา · รหัส (advisory, ทั้งร้าน) ก่อน แล้วสัญญา (FOR UPDATE) ลำดับเดียวกันทุกทาง
+   * ล็อกก่อนดูรหัสคำขอต่อเวลา · รหัส (advisory ต่อร้าน · ตัวพิมพ์เล็ก) ก่อน แล้วสัญญา (FOR UPDATE) ลำดับเดียวกันทุกทาง
    * รหัสเดียวกันกับสองสัญญาพร้อมกัน → อีกคำขอรอแล้วเห็นแถวแรก = request_id_reused (Codex ข้อ 4)
    */
-  private async lockForExtension(tx: Tx, id: string, requestId: string | undefined) {
-    if (requestId) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`extend-request:${requestId}`}, 0))`);
+  private async lockForExtension(tx: Tx, orgId: string, id: string, requestId: string | undefined) {
+    await lockRequestIds(tx, orgId, 'extension', [requestId]);
     const [locked] = await tx.select({ id: rentals.id }).from(rentals).where(eq(rentals.id, id)).for('update');
     return locked ?? null;
   }

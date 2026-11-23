@@ -118,6 +118,40 @@ describe('รับเงิน: ปิดรหัสรายการที�
     }
   });
 
+  it('Codex รอบ 2 ข้อ 4: รหัสชุดเดียวกันบางตัวถึงแล้วบางตัวไม่ (ชุดปน) → 409 request_ids_mixed ทั้งรับเงินและปิดรหัส · ไม่รับตัวที่เหลือ', async () => {
+    const r = await newRental();
+    const a = randomUUID();
+    const b = randomUUID();
+    expect((await pay(staff, r.billId, a)).status).toBe(200);
+    const mixedPay = await staff.post(`/v1/bills/${r.billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 10_000, clientId: a }, { method: 'cash', amount: 10_000, clientId: b }] });
+    expect(mixedPay.status).toBe(409);
+    expect(mixedPay.body.error).toBe('request_ids_mixed');
+    const mixedVoid = await voidPay(staff, r.billId, [a, b]);
+    expect(mixedVoid.status).toBe(409);
+    expect(mixedVoid.body.error).toBe('request_ids_mixed');
+    expect((await staff.get(`/v1/bills/${r.billId}`)).body.payments).toHaveLength(1);
+  });
+
+  it('Codex รอบ 2 ข้อ 7: รหัสเดียวกัน รับเงินบิล A กับปิดรหัสบิล B พร้อมกัน → ผลตรงกันเสมอ', async () => {
+    for (let i = 0; i < 4; i++) {
+      const ra = await newRental();
+      const rb = await newRental();
+      const clientId = randomUUID();
+      const [p, v] = await Promise.all([pay(staff, ra.billId, clientId), voidPay(staff2, rb.billId, [clientId])]);
+      const paid = (await staff.get(`/v1/bills/${ra.billId}`)).body.payments.length;
+      const voided = await count(sql`select count(*)::int as n from request_voids where request_id = ${clientId}`);
+      if (p.status === 200) {
+        expect(v.status).toBe(409);
+        expect(v.body.error).toBe('request_id_reused');
+        expect([paid, voided]).toEqual([1, 0]);
+      } else {
+        expect(p.body.error).toBe('request_voided');
+        expect(v.body.status).toBe('voided');
+        expect([paid, voided]).toEqual([0, 1]);
+      }
+    }
+  });
+
   it('ร้านอื่นปิดรหัสบิลของร้านนี้ไม่ได้ (404) · รูปแบบผิด = 400', async () => {
     const r = await newRental();
     expect((await voidPay(other, r.billId, [randomUUID()])).status).toBe(404);
@@ -210,6 +244,17 @@ describe('ต่อเวลา: ตรวจผลด้วยรหัสค�
       const r2 = await newRental();
       const requestId = randomUUID();
       const res = await Promise.all([extend(staff, r1.id, requestId), extend(staff2, r2.id, requestId)]);
+      expect(res.map((x) => x.status).sort()).toEqual([200, 409]);
+      expect(res.find((x) => x.status === 409)!.body.error).toBe('request_id_reused');
+    }
+  });
+
+  it('Codex รอบ 2 ข้อ 9: รหัสเดียวกันต่างตัวพิมพ์ (UUID ตัวใหญ่/เล็ก) กับสองสัญญาพร้อมกัน → 200 หนึ่ง + 409 request_id_reused', async () => {
+    for (let i = 0; i < 4; i++) {
+      const r1 = await newRental();
+      const r2 = await newRental();
+      const requestId = randomUUID();
+      const res = await Promise.all([extend(staff, r1.id, requestId), extend(staff2, r2.id, requestId.toUpperCase())]);
       expect(res.map((x) => x.status).sort()).toEqual([200, 409]);
       expect(res.find((x) => x.status === 409)!.body.error).toBe('request_id_reused');
     }

@@ -9,7 +9,7 @@ import { DB } from '../infra.js';
 import { ensureShift } from '../owner/cash.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
-import { addLine, billBalanceSql, billTotals, lockBill, settingsOf, settleIfZero } from './billing.js';
+import { addLine, billBalanceSql, billTotals, lockBill, lockRequestIds, settingsOf, settleIfZero } from './billing.js';
 
 const lineBody = z.object({
   kind: z.enum(['discount', 'gear', 'fuel', 'damage', 'other']),
@@ -111,15 +111,20 @@ export class BillsController {
     const input = parse(payBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
+        const clientIds = input.payments.map((p) => p.clientId).filter((x): x is string => !!x);
+        // ล็อกรหัสรายการก่อนบิล (ลำดับเดียวกับการปิดรหัส) · กันรับเงินกับปิดรหัสรหัสเดียวกันพร้อมกัน แม้คนละบิล
+        await lockRequestIds(tx, a.orgId, 'payment', clientIds);
         // ล็อกแถวบิลก่อน แล้วค่อยอ่านยอด (คำสั่งแยก) · ถ้าอ่านยอดในคำสั่งเดียวกับ FOR UPDATE
         // เครื่องที่รอล็อกจะได้ยอดก่อนอีกเครื่อง commit → รับเงินเกิน หรือบิลไม่ปิดทั้งที่ยอดเป็น 0
         const bill = await lockBill(tx, id);
         if (!bill) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
-        // ส่งซ้ำจากโหมดออฟไลน์: เคยรับรายการนี้แล้ว → คืนบิลปัจจุบันโดยไม่รับเงินซ้ำ
-        const clientIds = input.payments.map((p) => p.clientId).filter((x): x is string => !!x);
         if (clientIds.length) {
-          const seen = await tx.select({ id: payments.id }).from(payments).where(and(eq(payments.billId, id), inArray(payments.clientId, clientIds)));
-          if (seen.length) return this.detailIn(tx, id);
+          const state = await this.paymentIdsState(tx, id, clientIds);
+          // ส่งซ้ำจากโหมดออฟไลน์/คำตอบหาย: เคยรับรายการชุดนี้ครบแล้ว → คืนบิลปัจจุบันโดยไม่รับเงินซ้ำ
+          if (state === 'applied') return this.detailIn(tx, id);
+          if (state === 'elsewhere') throw new AppError(HttpStatus.CONFLICT, 'payment_duplicate');
+          // ชุดปน (บางรหัสถึงแล้ว บางรหัสไม่) ห้ามตอบว่าสำเร็จทั้งชุด (Codex รอบ 2 ข้อ 4)
+          if (state === 'mixed') throw new AppError(HttpStatus.CONFLICT, 'request_ids_mixed');
           // เครื่องปิดรหัสนี้ไปแล้ว ("ไม่รับรายการนี้แล้ว") → คำขอเดิมที่มาถึงทีหลังไม่บันทึก
           const voided = await tx
             .select({ id: requestVoids.id })
@@ -152,11 +157,14 @@ export class BillsController {
     const { clientIds } = parse(voidPaymentBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
+        await lockRequestIds(tx, a.orgId, 'payment', clientIds);
         const bill = await lockBill(tx, id);
         if (!bill) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
-        const seen = await tx.select({ billId: payments.billId }).from(payments).where(inArray(payments.clientId, clientIds));
-        if (seen.some((p) => p.billId !== id)) throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
-        if (seen.length) return { status: 'applied' as const, bill: await this.detailIn(tx, id) };
+        const state = await this.paymentIdsState(tx, id, clientIds);
+        if (state === 'elsewhere') throw new AppError(HttpStatus.CONFLICT, 'request_id_reused');
+        // ชุดปน ห้ามตอบ applied ทั้งชุด (ตัวที่ยังไม่ถึงจะไม่ถูกปิด) · Codex รอบ 2 ข้อ 4
+        if (state === 'mixed') throw new AppError(HttpStatus.CONFLICT, 'request_ids_mixed');
+        if (state === 'applied') return { status: 'applied' as const, bill: await this.detailIn(tx, id) };
         const added = await tx
           .insert(requestVoids)
           .values(clientIds.map((requestId) => ({ orgId: a.orgId, kind: 'payment', requestId, targetId: id, createdBy: a.userId })))
@@ -182,6 +190,16 @@ export class BillsController {
         return this.detailIn(tx, id);
       }),
     );
+  }
+
+  /** รหัสรายการชุดนี้อยู่ที่ไหน: ยังไม่มี · ถึงบิลนี้ครบ · ปน (บางตัว) · อยู่บิลอื่น */
+  private async paymentIdsState(tx: Tx, billId: string, clientIds: string[]): Promise<'none' | 'applied' | 'mixed' | 'elsewhere'> {
+    const seen = await tx.select({ billId: payments.billId, clientId: payments.clientId }).from(payments).where(inArray(payments.clientId, clientIds));
+    if (!seen.length) return 'none';
+    if (seen.some((p) => p.billId !== billId)) return 'elsewhere';
+    const want = new Set(clientIds.map((x) => x.toLowerCase()));
+    const got = new Set(seen.map((p) => (p.clientId ?? '').toLowerCase()));
+    return [...want].every((x) => got.has(x)) ? 'applied' : 'mixed';
   }
 
   private async detailIn(tx: Tx, id: string) {
