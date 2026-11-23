@@ -227,7 +227,7 @@ describe('#9 / #13 เปลี่ยนอีเมล: ส่งลิงก�
 });
 
 describe('รอบสอง (Codex @cbb8fc1)', () => {
-  it('R2-1 รายการยกเลิกแบบเดิม (ไม่มีบิลต้นทาง) ถูกผูกย้อนหลัง → ยกเลิกสัญญาที่สองไม่ได้เครดิตซ้ำ', async () => {
+  it('R2-1/R3-1 รายการยกเลิกแบบเดิม (ไม่รู้บิลต้นทาง) นับกับทุกบิลที่จ่ายแล้วของสัญญานั้น → ยกเลิกสัญญาที่สองไม่ได้เครดิตซ้ำ', async () => {
     const c = await customer('Legacy');
     const mk = async () => (await owner.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: c, days: 1, items: [{ variantId: ids.gearM, quantity: 1 }] })).body;
     const r1 = await mk();
@@ -235,15 +235,37 @@ describe('รอบสอง (Codex @cbb8fc1)', () => {
     await owner.post(`/v1/bills/${r1.billId}/lines`).set(json).send({ kind: 'discount', description: 'ส่วนลด', amount: 10_000, reason: 'ลูกค้าประจำ' });
     await owner.post(`/v1/bills/${r1.billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 10_000, clientId: randomUUID() }] });
     const a = await owner.post(`/v1/rentals/${r1.id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' });
-    // จำลองข้อมูลก่อน 0047: รายการยกเลิกไม่มีบิลต้นทาง
-    await ownerDb.execute(sql`update bill_lines set source_bill_id = null where bill_id = ${a.body.billId} and kind = 'cancel'`);
-    const [n] = (await ownerDb.execute<{ n: number }>(sql`select app.backfill_cancel_sources() as n`)).rows;
-    expect(Number(n!.n)).toBeGreaterThanOrEqual(1);
-    const [src] = (await ownerDb.execute<{ s: string }>(sql`select source_bill_id as s from bill_lines where bill_id = ${a.body.billId} and kind = 'cancel'`)).rows;
-    expect(src!.s).toBe(r1.billId);
+    // จำลองข้อมูลแบบเดิม (ก่อน 0047): รายการยกเลิกไม่มีบิลต้นทาง
+    await ownerDb.execute(sql`update bill_lines set source_bill_id = null, description = 'ยกเลิกสัญญา' where bill_id = ${a.body.billId} and kind = 'cancel'`);
     const b = await owner.post(`/v1/rentals/${r2.id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' });
     expect(b.status).toBe(200);
+    expect(b.body.billId).toBe(r1.billId); // ไม่ได้เครดิตเพิ่ม
     expect((await owner.get(`/v1/bills/${a.body.billId}`)).body.refundDue).toBe(10_000);
+  });
+
+  it('R3-1 แบบเดิมหลายบิลต้นทาง: เครดิตของสัญญา A ที่มาจากสองบิล ไม่เปิดช่องให้สัญญา B คืนจากบิลที่สองอีก', async () => {
+    const c = await customer('Multi');
+    const ra = (await owner.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: c, days: 1, items: [{ variantId: ids.gearM, quantity: 1 }] })).body;
+    await owner.post(`/v1/bills/${ra.billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 10_000, clientId: randomUUID() }] }); // S1 จ่ายปิด
+    const ext = await owner.post(`/v1/rentals/${ra.id}/extend`).set(json).send({ days: 1, requestId: randomUUID() });
+    expect(ext.status).toBeLessThan(300);
+    const rb = (await owner.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: c, days: 1, items: [{ variantId: ids.gearM, quantity: 1 }] })).body;
+    const s2 = rb.billId as string;
+    expect(s2).not.toBe(ra.billId);
+    const s2bill = (await owner.get(`/v1/bills/${s2}`)).body;
+    await owner.post(`/v1/bills/${s2}/lines`).set(json).send({ kind: 'discount', description: 'ส่วนลด', amount: s2bill.total - 10_000, reason: 'ลูกค้าประจำ' });
+    await owner.post(`/v1/bills/${s2}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 10_000, clientId: randomUUID() }] }); // S2 จ่ายปิด 100
+    const a = await owner.post(`/v1/rentals/${ra.id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' });
+    expect(a.status).toBe(200);
+    // แบบเดิม: รวมเป็นรายการเดียวไม่มีบิลต้นทาง
+    await ownerDb.execute(sql`update bill_lines set source_bill_id = null, description = 'ยกเลิกสัญญา' where bill_id = ${a.body.billId} and rental_id = ${ra.id} and kind = 'cancel'`);
+    const given = Number((await ownerDb.execute<{ n: string }>(sql`select coalesce(-sum(amount), 0) as n from bill_lines where bill_id = ${a.body.billId} and kind = 'cancel'`)).rows[0]!.n);
+    const b = await owner.post(`/v1/rentals/${rb.id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' });
+    expect(b.status).toBe(200);
+    const after = Number((await ownerDb.execute<{ n: string }>(sql`select coalesce(-sum(amount), 0) as n from bill_lines where bill_id = ${a.body.billId} and kind = 'cancel'`)).rows[0]!.n);
+    // เงินที่ลูกค้าจ่ายรวม 200 · เครดิตรวมต้องไม่เกิน 200
+    expect(after).toBeLessThanOrEqual(20_000);
+    expect(after).toBe(given);
   });
 
   it('R2-3 ส่งลิงก์กู้บัญชี (ครบ 72 ชม.) ไม่ได้ → คำขอกลับเป็นรอ ลิงก์ที่ออกใช้ไม่ได้ · รอบถัดไปส่งใหม่', async () => {
@@ -260,6 +282,30 @@ describe('รอบสอง (Codex @cbb8fc1)', () => {
     await app.get(NotifyService).runOnce();
     const st2 = (await ownerDb.execute<{ status: string }>(sql`select status from recovery_requests where id = ${r!.id}`)).rows[0]!;
     expect(st2.status).toBe('ready');
+    await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where id = ${r!.id}`);
+  });
+
+  it('R3-2 ออกลิงก์แล้วเครื่องดับก่อนยืนยันว่าส่ง → เกิน 5 นาทีรอบถัดไปออกลิงก์ใหม่ส่งใหม่ (ลิงก์เก่าใช้ไม่ได้)', async () => {
+    const [u] = (await ownerDb.execute<{ id: string }>(sql`select id from users where username = ${`own.${s}`}`)).rows;
+    await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where user_id = ${u!.id} and status in ('open', 'waiting', 'ready')`);
+    // สถานะหลังออกลิงก์แต่ไม่ได้บันทึกว่าส่ง (เหมือนเครื่องดับหลัง recovery_mature)
+    const [r] = (await ownerDb.execute<{ id: string }>(sql`insert into recovery_requests (user_id, status, mode, wait_until, link_issued_at) values (${u!.id}, 'ready', 'reset_2fa', now() - interval '1 hour', now() - interval '6 minutes') returning id`)).rows;
+    const oldHash = randomUUID().replace(/-/g, '').repeat(2);
+    await ownerDb.execute(sql`insert into email_tokens (user_id, purpose, email, token_hash, request_id, expires_at) values (${u!.id}, 'recovery_ready', 'x@example.test', ${oldHash}, ${r!.id}, now() + interval '20 hours')`);
+    const newest = async () => (await valkey.lindex(DEV_MAIL_KEY, 0)) ?? '';
+    const before = await newest();
+    await app.get(NotifyService).runOnce();
+    const st = (await ownerDb.execute<{ status: string; sent: Date | null }>(sql`select status, link_sent_at as sent from recovery_requests where id = ${r!.id}`)).rows[0]!;
+    expect(st.status).toBe('ready');
+    expect(st.sent).not.toBeNull();
+    const sent = await newest();
+    expect(sent).not.toBe(before);
+    expect(JSON.parse(sent).subject).toContain('ครบ 72 ชั่วโมง');
+    const old = (await ownerDb.execute<{ used: Date | null }>(sql`select used_at as used from email_tokens where token_hash = ${oldHash}`)).rows[0]!;
+    expect(old.used).not.toBeNull();
+    // ส่งแล้ว: รอบถัดไปไม่ส่งซ้ำ
+    await app.get(NotifyService).runOnce();
+    expect(await newest()).toBe(sent);
     await ownerDb.execute(sql`update recovery_requests set status = 'cancelled' where id = ${r!.id}`);
   });
 

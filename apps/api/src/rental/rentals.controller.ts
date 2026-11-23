@@ -541,18 +541,21 @@ export class RentalsController {
         ).rows;
         // ลำดับล็อกเดียวกับ app.bill_lines_guard: บิลปลายทาง (ที่เปิดอยู่) ก่อน แล้วบิลต้นทางเรียงตาม id
         // (ยกเลิกสัญญาอื่นจากบิลเดียวกันพร้อมกันต้องรอคิว · ไม่ล็อกสวนทางกัน)
-        const openTarget = billsOf.find((x) => x.status === 'open');
-        if (openTarget) await lockBill(tx, openTarget.bill_id);
+        // ปลายทาง = บิลเปิดที่มีสัญญานี้ หรือบิลเปิดของลูกค้า (ถ้ามี) · ยังไม่มี = สร้างทีหลัง (แถวใหม่ ไม่มีใครถือล็อก)
+        const openTarget =
+          billsOf.find((x) => x.status === 'open')?.bill_id ??
+          (await tx.execute<{ id: string }>(sql`select id from bills where customer_id = ${r.customerId} and status = 'open' limit 1`)).rows[0]?.id;
+        if (openTarget) await lockBill(tx, openTarget);
         for (const b of billsOf.filter((x) => x.status === 'paid')) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`bill-credit:${b.bill_id}`}, 0))`);
         const parts = (
           await tx.execute<{ bill_id: string; status: 'open' | 'paid'; amount: string; net_paid: string; given: string; given_rental: string }>(sql`
             select b.id as bill_id, b.status, sum(l.amount) as amount,
                    (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = b.id)
                    - (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = b.id) as net_paid,
-                   (select coalesce(-sum(x.amount), 0) from bill_lines x where x.source_bill_id = b.id) as given,
-                   (select coalesce(-sum(x.amount), 0) from bill_lines x where x.source_bill_id = b.id and x.rental_id = ${id}) as given_rental
+                   (select u.used_all from app.bill_credit_used(b.id, ${id}) u) as given,
+                   (select u.used_rental from app.bill_credit_used(b.id, ${id}) u) as given_rental
               from bill_lines l join bills b on b.id = l.bill_id
-             where l.rental_id = ${id} and b.status in ('open', 'paid')
+             where l.rental_id = ${id} and b.status in ('open', 'paid') and l.kind <> 'cancel'
              group by b.id, b.status`)
         ).rows;
         const openPart = parts.find((p) => p.status === 'open');

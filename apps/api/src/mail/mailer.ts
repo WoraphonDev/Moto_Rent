@@ -28,7 +28,9 @@ export class Mailer {
     @Inject(VALKEY) private readonly valkey: Redis,
   ) {
     // เวลารอแต่ละขั้นของ SMTP มีเพดาน (คำขอที่ถือธุรกรรมอยู่ไม่ค้างนาน)
-    this.transport = config.SMTP_URL ? nodemailer.createTransport(config.SMTP_URL, { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 }) : null;
+    // อาร์กิวเมนต์แรกเท่านั้นที่เป็นค่าการเชื่อมต่อ (อาร์กิวเมนต์ที่สองของ nodemailer = ค่าเริ่มต้นของข้อความ)
+    // รวมทุกขั้น ≤ 5 + 5 + 8 วิ < เส้นตาย 20 วิ → การส่งที่เลยเส้นตายจบเองในเวลาจำกัด
+    this.transport = config.SMTP_URL ? nodemailer.createTransport({ url: config.SMTP_URL, connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 8_000 }) : null;
   }
 
   /** ส่งอีเมลได้จริงไหม (production ต้องตั้ง SMTP) */

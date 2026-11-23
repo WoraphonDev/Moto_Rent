@@ -60,10 +60,14 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
 
   private async tick() {
     if (this.running || !this.db) return;
+    // จองในเครื่องก่อนรอ Valkey (คำตอบช้า = ไม่เกิดรอบซ้อนในเครื่องเดียว)
+    this.running = true;
     const token = newToken();
     const got = await this.valkey.set(LOCK_KEY, token, 'PX', this.lockMs, 'NX').catch(() => null);
-    if (got !== 'OK') return;
-    this.running = true;
+    if (got !== 'OK') {
+      this.running = false;
+      return;
+    }
     const lease: Lease = { token, lost: false };
     // ต่ออายุล็อกตลอดรอบ (ส่งอีเมล/push ช้า) · ต่อไม่ได้ = ล็อกไม่ใช่ของเราแล้ว → หยุดก่อนรายการถัดไป
     const beat = setInterval(() => {
@@ -110,6 +114,7 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
   /**
    * B8 · คำขอกู้บัญชีที่รอครบ 72 ชม. → ส่งลิงก์ตั้งรหัส + 2 ชั้นใหม่ (24 ชม.)
    * ออกลิงก์ (commit) แล้วค่อยส่ง · ไม่ถือธุรกรรมระหว่างส่งอีเมล · ส่งไม่ได้ = คืนคำขอเป็น "รอ" ลิงก์นั้นใช้ไม่ได้ รอบหน้าออกใหม่
+   * ส่งแล้วบันทึก link_sent_at · ไม่ได้บันทึก (เครื่องดับ/revert ล้ม) เกิน 5 นาที = ออกใหม่ส่งใหม่
    */
   private async matureRecoveries(db: Db, lease: Lease): Promise<number> {
     let n = 0;
@@ -127,6 +132,8 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
         this.log.warn('recovery link email not sent; request back to waiting, will retry next tick');
         break;
       }
+      // ยืนยันว่าส่งแล้ว · เครื่องดับก่อนถึงบรรทัดนี้ = ยังไม่ยืนยัน → เกิน 5 นาทีออกลิงก์ใหม่ส่งใหม่ (auth.recovery_mature)
+      await db.execute(sql`select auth.recovery_link_sent(${r.request_id})`);
       n++;
     }
     return n;

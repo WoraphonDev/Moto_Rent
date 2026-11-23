@@ -31,6 +31,9 @@ export const recoveryRequests = pgTable(
     completedAt: timestamp({ withTimezone: true }),
     cancelledAt: timestamp({ withTimezone: true }),
     cancelledVia: text(),
+    /** B10 · ลิงก์ตั้งใหม่ (ครบ 72 ชม.) ออกล่าสุดเมื่อ / ส่งอีเมลสำเร็จเมื่อ · ออกแล้วไม่ได้ส่งนานเกิน 5 นาที = ออกใหม่ส่งใหม่ */
+    linkIssuedAt: timestamp({ withTimezone: true }),
+    linkSentAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     index('recovery_requests_user_idx').on(t.userId),
