@@ -597,6 +597,8 @@ export class RentalsController {
       lines,
       total: lines.reduce((s, l) => s + l.amount, 0),
       totalText: baht(lines.reduce((s, l) => s + l.amount, 0)),
+      /** เวลาของระบบตอนตอบ · หน้าเว็บใช้นับหน้าต่างยกเลิก 15 นาที แทนนาฬิกาเครื่อง (FIX-DAY-05b) */
+      serverNow: new Date().toISOString(),
     };
   }
 }

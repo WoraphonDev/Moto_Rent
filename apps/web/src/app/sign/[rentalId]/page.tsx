@@ -47,6 +47,7 @@ export default function SignPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
+  const [closed, setClosed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -64,7 +65,9 @@ export default function SignPage() {
         setShop(me.data.org.name);
         setPhotos(m.data.filter((x) => x.kind === 'vehicle_photo' && x.stage === 'checkout'));
       } catch (e) {
-        setLoadError(e instanceof ApiError && e.status === 401 ? 'Staff must sign in on this device first.' : 'Could not load this agreement.');
+        // สัญญาจบแล้ว (คืน/ยกเลิก): ระบบไม่ล็อกเครื่องเข้าโหมดลูกค้า · บอกตรงๆ และให้พนักงานกลับได้เลย (FIX-DAY-10)
+        if (e instanceof ApiError && e.code === 'rental_closed') setClosed(true);
+        else setLoadError(e instanceof ApiError && e.status === 401 ? 'Staff must sign in on this device first.' : 'Could not load this agreement.');
       }
     })();
   }, [rentalId]);
@@ -115,6 +118,15 @@ export default function SignPage() {
       </header>
 
       {loadError && <div className={`${styles.card} ${styles.notice}`}>{loadError}</div>}
+      {closed && (
+        <section className={`${styles.card} ${styles.notice}`} aria-live="polite">
+          <p>This rental is no longer active. Please hand the device back to our staff.</p>
+          <p lang="th">สัญญานี้จบแล้ว (คืนหรือยกเลิก) · เครื่องไม่ได้อยู่ในโหมดลูกค้า</p>
+          <button type="button" className={styles.primary} onClick={() => router.replace(`/rentals/${rentalId}`)}>
+            Staff: back to rental · กลับไปที่สัญญา
+          </button>
+        </section>
+      )}
 
       {rental && done && (
         <section className={`${styles.card} ${styles.thanks}`} aria-live="polite">

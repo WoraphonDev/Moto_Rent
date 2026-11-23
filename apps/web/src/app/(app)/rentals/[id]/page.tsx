@@ -2,15 +2,17 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
-import { latestBySlot, PhotoSlots, PHOTO_SLOTS, useRentalPhotos } from '@/components/photo-slots';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { latestBySlot, PhotoSlots, PHOTO_SLOTS, REQUIRED_RELEASE_SLOTS, useRentalPhotos } from '@/components/photo-slots';
 import { useMe } from '@/components/shell';
 import { PageSkeleton, Tabs } from '@/components/motion';
-import { ConfirmButton, Notice, PageHeader, Stepper, useLoad } from '@/components/ui';
+import { ConfirmButton, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, type Rental, type ReturnPreview } from '@/lib/api';
-import { baht, dateTimeText, LINE_LABEL, overdueText, parseBaht, dateText } from '@/lib/format';
+import { baht, dateTimeText, LINE_LABEL, overdueText, parseBaht, dateText, timeText } from '@/lib/format';
 import { mediaUrl, type Media, type RentalWithSign } from '@/lib/api-p1';
 import { messageFor } from '@/lib/messages';
+import { cancelWindow, clockOffset } from '@/lib/rental-time';
+import { ExtendCard } from './extend-card';
 import styles from './rental.module.css';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
@@ -30,6 +32,13 @@ export default function RentalPage() {
   const [notice, setNotice] = useState<NoticeT>(null);
   const [tab, setTab] = useState<'contract' | 'photos' | 'bill'>('contract');
   const r = rental.data;
+  // นาฬิกาเครื่องต่างจากระบบเท่าไร (คิดตอนได้ข้อมูลสัญญา) · นับหน้าต่างยกเลิกจากเวลาของระบบ (FIX-DAY-05b)
+  const offset = useMemo(() => clockOffset(r?.serverNow), [r?.serverNow]);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setTick((n) => n + 1), 15_000);
+    return () => window.clearInterval(t);
+  }, []);
 
   // มาจากปุ่ม "รับคืน" (#return): เลื่อนลงหาฟอร์มเมื่อโหลดเสร็จ
   useEffect(() => {
@@ -48,12 +57,23 @@ export default function RentalPage() {
   const billId = r.billId;
   const active = r.status === 'active';
   const hasUnit = r.items.some((i) => i.assetId);
-  const checkoutCount = latestBySlot(photos.photos, 'checkout').size;
+  // รูปตอนปล่อยแยกตามคัน · รูปที่ไม่ระบุคันนับให้สัญญาที่มีคันเดียวเท่านั้น (ตรงกับกฎของ API) · FIX-DAY-05d
+  const units = r.items.filter((i) => i.assetId);
+  const unitPhotos = (assetId: string | null) => photos.photos.filter((p) => p.assetId === assetId || (!p.assetId && units.length === 1));
+  const unitDone = (assetId: string | null) => {
+    const have = latestBySlot(unitPhotos(assetId), 'checkout');
+    return REQUIRED_RELEASE_SLOTS.filter((x) => have.has(x)).length;
+  };
+  const photoTab =
+    units.length <= 1
+      ? `รูปรถ (${unitDone(units[0]?.assetId ?? null)}/${REQUIRED_RELEASE_SLOTS.length})`
+      : `รูปรถ (${units.filter((u) => unitDone(u.assetId) === REQUIRED_RELEASE_SLOTS.length).length}/${units.length} คันครบ)`;
   const returnCount = latestBySlot(photos.photos, 'return').size;
   const setRental = (next: Rental) => rental.setData({ ...(next as RentalWithSign) });
   const released = !!r.releasedAt;
   // ยกเลิกได้ทุกคน: ก่อนกดปล่อย หรือภายใน 15 นาทีหลังกดปล่อย (ADR 0002) · หลังจากนั้นเจ้าของเท่านั้น
-  const freeCancel = !released || Date.now() - new Date(r.releasedAt!).getTime() <= 15 * 60_000;
+  const win = cancelWindow(r.releasedAt, offset);
+  const freeCancel = win.free;
 
   return (
     <div className={styles.page}>
@@ -125,7 +145,7 @@ export default function RentalPage() {
               onChange={setTab}
               tabs={[
                 { value: 'contract', label: <>สัญญา <span className={`badge ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span></> },
-                ...(hasUnit ? [{ value: 'photos' as const, label: `รูปรถ (${checkoutCount}/${PHOTO_SLOTS.length})` }] : []),
+                ...(hasUnit ? [{ value: 'photos' as const, label: photoTab }] : []),
                 { value: 'bill', label: `บิล ${baht(r.total)}` },
               ]}
             />
@@ -191,7 +211,17 @@ export default function RentalPage() {
                     </Link>
                   </div>
                 )}
-                <PhotoSlots rentalId={r.id} stage="checkout" photos={photos.photos} onUploaded={() => void photos.reload()} readOnly />
+                {units.map((u) => (
+                  <div key={u.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <b style={{ fontSize: 14 }}>
+                      รูปตอนปล่อย · {u.code ?? u.label}{' '}
+                      <span className={`badge ${unitDone(u.assetId) === REQUIRED_RELEASE_SLOTS.length ? 'badge-ok' : 'badge-warn'}`}>
+                        ครบ {unitDone(u.assetId)}/{REQUIRED_RELEASE_SLOTS.length}
+                      </span>
+                    </b>
+                    <PhotoSlots rentalId={r.id} stage="checkout" photos={unitPhotos(u.assetId)} onUploaded={() => void photos.reload()} readOnly slots={REQUIRED_RELEASE_SLOTS} />
+                  </div>
+                ))}
                 <ExtraPhotos photos={photos.photos} />
                 <SignStatus rental={r} />
               </div>
@@ -257,6 +287,7 @@ export default function RentalPage() {
               }}
               onError={(t) => setNotice({ kind: 'danger', text: t })}
             />
+            {!freeCancel && me.role !== 'owner' && <CancelLateNotice rentalId={r.id} minutesSince={win.minutesSince ?? 0} />}
             {(freeCancel || me.role === 'owner') && (
               <details className={styles.cancelBox} open={!released || undefined}>
                 <summary>{!released ? 'ยกเลิกสัญญา (รถยังไม่ออก)' : freeCancel ? 'ยกเลิกสัญญา (ภายใน 15 นาทีหลังปล่อย)' : 'ยกเลิกสัญญา (เจ้าของ)'}</summary>
@@ -264,6 +295,7 @@ export default function RentalPage() {
                   id={r.id}
                   released={released}
                   freeCancel={freeCancel}
+                  window={win}
                   deposit={r.depositMethod !== 'none' && !r.depositReturnedAt ? depositText(r) : null}
                   onDone={(next) => {
                     setRental(next);
@@ -290,57 +322,6 @@ export default function RentalPage() {
         )}
       </div>
     </div>
-  );
-}
-
-function ExtendCard({ rental, maxDays, onDone, onError }: { rental: Rental; maxDays: number | null; onDone: (r: Rental, days: number) => void; onError: (t: string) => void }) {
-  const [days, setDays] = useState(1);
-  const [busy, setBusy] = useState(false);
-  const used = Math.round((new Date(rental.dueAt).getTime() - new Date(rental.startAt).getTime()) / 86_400_000);
-  const max = Math.max(0, (maxDays ?? 60) - used);
-  const newDue = new Date(new Date(rental.dueAt).getTime() + days * 86_400_000).toISOString();
-  const perDay = rental.items.reduce((s, i) => s + i.pricePerDay * i.quantity, 0);
-
-  async function submit() {
-    setBusy(true);
-    try {
-      const { data } = await api.post<Rental>(`/v1/rentals/${rental.id}/extend`, { days });
-      onDone(data, days);
-      setDays(1);
-    } catch (e) {
-      onError(messageFor(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="card" aria-labelledby="extend-title">
-      <div className="card-head">
-        <h2 id="extend-title">ต่อวัน</h2>
-        <span className="muted" style={{ fontSize: 13 }}>
-          เช่าไปแล้ว {used} วัน{maxDays ? ` · สูงสุด ${maxDays}` : ''}
-        </span>
-      </div>
-      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {max < 1 ? (
-          <p className="muted">ครบจำนวนวันเช่าสูงสุดของร้านแล้ว</p>
-        ) : (
-          <>
-            <Stepper label="จำนวนวันที่ต่อ" value={days} min={1} max={max} unit="วัน" onChange={setDays} />
-            <div className={styles.kv}>
-              <span className="muted">คืนใหม่</span>
-              <b>{dateTimeText(newDue)}</b>
-              <span className="muted">เพิ่มในบิล</span>
-              <b>{baht(perDay * days)}</b>
-            </div>
-            <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={submit}>
-              {busy ? 'กำลังบันทึก…' : `ยืนยันต่อ ${days} วัน`}
-            </button>
-          </>
-        )}
-      </div>
-    </section>
   );
 }
 
@@ -511,6 +492,7 @@ function CancelCard({
   id,
   released,
   freeCancel,
+  window: win,
   deposit,
   onDone,
   onError,
@@ -518,6 +500,7 @@ function CancelCard({
   id: string;
   released: boolean;
   freeCancel: boolean;
+  window: ReturnType<typeof cancelWindow>;
   deposit: string | null;
   onDone: (r: Rental) => void;
   onError: (t: string) => void;
@@ -535,6 +518,11 @@ function CancelCard({
           {released ? ' · เจ้าของได้รับแจ้งทุกครั้ง' : ''}
           {freeCancel ? ' · ไม่คิดค่าบริการระบบ' : ' · ค่าบริการระบบของคันนี้ยังคิด'}
         </p>
+        {released && freeCancel && win.until && (
+          <p style={{ fontSize: 13 }}>
+            ปล่อยไปแล้ว {win.minutesSince} นาที · ยกเลิกได้ถึง {timeText(win.until)} <span className="muted">(เวลาจากระบบ ไม่ใช่นาฬิกาเครื่อง)</span>
+          </p>
+        )}
         {deposit && <div className="alert alert-warn">คืน{deposit}ให้ลูกค้าก่อนกดยกเลิก</div>}
         <label className="field">
           เหตุผล
@@ -554,6 +542,43 @@ function CancelCard({
             }
           }}
         />
+      </div>
+    </section>
+  );
+}
+
+/** พนักงาน/ผู้จัดการ เลย 15 นาทีหลังปล่อย: บอกเหตุผลที่ไม่มีปุ่ม + ส่งลิงก์ให้เจ้าของ (FIX-DAY-05c) */
+function CancelLateNotice({ rentalId, minutesSince }: { rentalId: string; minutesSince: number }) {
+  const [copied, setCopied] = useState<'ok' | 'fail' | null>(null);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/rentals/${rentalId}`);
+      setCopied('ok');
+    } catch {
+      setCopied('fail');
+    }
+  }
+  return (
+    <section className="card" aria-labelledby="cancel-late-title">
+      <div className="card-head">
+        <h2 id="cancel-late-title">ยกเลิกสัญญา</h2>
+        <span className="badge badge-owner">เจ้าของเท่านั้น</span>
+      </div>
+      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <p style={{ fontSize: 14 }}>
+          <b>เลย 15 นาทีหลังปล่อยแล้ว · ให้เจ้าของร้านยกเลิก</b>
+          <span className="muted" style={{ display: 'block', fontSize: 13 }}>
+            ปล่อยไปแล้ว {minutesSince} นาที · เจ้าของยกเลิกได้จากเครื่องของเจ้าของ
+          </span>
+        </p>
+        <button type="button" className="btn btn-block" onClick={() => void copy()}>
+          คัดลอกลิงก์สัญญานี้ ส่งให้เจ้าของ
+        </button>
+        {copied && (
+          <span role="status" className="muted" style={{ fontSize: 13 }}>
+            {copied === 'ok' ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกไม่ได้ · เปิดเมนูแชร์ของเบราว์เซอร์แทน'}
+          </span>
+        )}
       </div>
     </section>
   );

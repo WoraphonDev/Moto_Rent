@@ -94,6 +94,8 @@ export function Shell({ children }: { children: ReactNode }) {
     setLockedState(v);
   }, []);
   const [online, setOnline] = useState(true);
+  // โหลดข้อมูลผู้ใช้ไม่ได้ (API ล่ม/เน็ตไม่มี) ตอนเปิดแอป · null = ยังโหลดอยู่หรือสำเร็จแล้ว (FIX-SHELL)
+  const [loadError, setLoadError] = useState<{ n: number; text: string } | null>(null);
   const [confirmOut, setConfirmOut] = useState<{ n: number; text: string } | null>(null);
   const sideRef = useRef<HTMLElement>(null);
   const bottomRef = useRef<HTMLElement>(null);
@@ -111,14 +113,24 @@ export function Shell({ children }: { children: ReactNode }) {
       // กล่องรอส่งออฟไลน์ผูกกับคนที่เข้าระบบ · ส่งได้เฉพาะรายการของคนนี้
       setOutboxOwner(data.user.id, data.org.id);
       setMe(data);
+      setLoadError(null);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      else setLoadError(await pendingSummary());
     }
   }, [pathname, router]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // เน็ตกลับมาระหว่างหน้าเชื่อมต่อไม่ได้ → ลองโหลดเอง
+  useEffect(() => {
+    if (!loadError) return;
+    const retry = () => void reload();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [loadError, reload]);
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -134,6 +146,17 @@ export function Shell({ children }: { children: ReactNode }) {
   // ล็อกจอ = ปิด session นี้ทันที (ทำใน LockScreen) ปลดล็อกต้องใส่รหัสใหม่ เพราะเครื่องหน้าร้านใช้ร่วมกันหลายคน
   useIdleLock(me?.settings.idleLockMinutes ?? 15, !!me && !locked, () => setLocked(true));
 
+  if (!me && loadError) {
+    return (
+      <ShellError
+        pending={loadError}
+        onRetry={() => {
+          setLoadError(null);
+          void reload();
+        }}
+      />
+    );
+  }
   if (!me) return <ShellSkeleton />;
 
   const nav = NAV.filter((n) => !n.roles || n.roles.includes(me.role));
@@ -317,6 +340,28 @@ function PageFrame({ path, children }: { path: string; children: ReactNode }) {
   return (
     <div key={path} className="page-frame page-enter" data-entering={entering || undefined}>
       {children}
+    </div>
+  );
+}
+
+/** เปิดแอปแล้วติดต่อระบบไม่ได้ · บอกว่ารายการรอส่งยังอยู่ในเครื่อง ไม่ต้องทำซ้ำ */
+function ShellError({ pending, onRetry }: { pending: { n: number; text: string }; onRetry: () => void }) {
+  return (
+    <div className={styles.loading} style={{ alignItems: 'flex-start', padding: '72px 16px' }}>
+      <section className="card" role="alert" style={{ maxWidth: 440, width: '100%', margin: '0 auto' }}>
+        <div className="card-head">
+          <h2>เชื่อมต่อระบบไม่ได้</h2>
+        </div>
+        <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <p className="muted" style={{ fontSize: 14 }}>เน็ตของเครื่องนี้อาจหลุด หรือระบบไม่ตอบชั่วคราว · ลองใหม่อีกครั้ง</p>
+          <p style={{ fontSize: 14 }}>
+            {pending.n > 0 ? `รายการที่ทำไว้ในเครื่องยังอยู่ · รอส่ง ${pending.n} รายการ (${pending.text}) · จะส่งเองเมื่อเชื่อมต่อได้ อย่าทำซ้ำ` : 'ไม่มีรายการค้างส่งในเครื่องนี้'}
+          </p>
+          <button type="button" className="btn btn-primary btn-block" onClick={onRetry}>
+            ลองใหม่
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

@@ -97,6 +97,23 @@ export default function HomePage() {
       </div>
 
       <Notice notice={today.error ? { kind: 'danger', text: today.error } : null} />
+      {(fleet.error || active.error) && (
+        <div className="alert alert-warn" role="alert" style={{ flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <span style={{ flex: 1, minWidth: 200 }}>
+            โหลด{fleet.error && active.error ? 'รายการรถและสัญญาที่ใช้อยู่' : fleet.error ? 'รายการรถ' : 'สัญญาที่ใช้อยู่'}ไม่สำเร็จ · ข้อมูลด้านล่างอาจไม่ครบหรือไม่ล่าสุด
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              void fleet.reload();
+              void active.reload();
+            }}
+          >
+            ลองใหม่
+          </button>
+        </div>
+      )}
 
       {me.role === 'owner' && <ShopSetupCard orgId={me.org.id} />}
 

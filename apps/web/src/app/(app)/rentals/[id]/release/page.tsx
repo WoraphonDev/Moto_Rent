@@ -7,7 +7,7 @@ import { useRentalPhotos } from '@/components/photo-slots';
 import { ReleaseCamera, type CameraProgress, type Unit } from '@/components/release-camera';
 import { PageSkeleton } from '@/components/motion';
 import { Notice, PageHeader } from '@/components/ui';
-import { api, ApiError, type Rental } from '@/lib/api';
+import { api, ApiError, isUncertainOutcome, type Rental } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import { enqueue } from '@/lib/offline';
 import { clearDraft, readDraft, type ReleaseDraft } from '@/lib/release-draft';
@@ -81,7 +81,9 @@ export default function ReleasePage() {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'queued_offline') return done(true);
       if (e instanceof ApiError && e.code === 'photos_missing') void photos.reload();
-      setNotice({ kind: 'danger', text: messageFor(e) });
+      // ไม่รู้ผล: การปล่อยรถส่งซ้ำได้ ระบบไม่นับค่าบริการซ้ำ · บอกให้กดอีกครั้ง ไม่ใช่ข้อความแดง
+      if (isUncertainOutcome(e)) setNotice({ kind: 'warn', text: 'ไม่แน่ใจว่าปล่อยรถสำเร็จหรือยัง · กด “ปล่อยรถ” อีกครั้งได้ ระบบไม่นับซ้ำ' });
+      else setNotice({ kind: 'danger', text: messageFor(e) });
       setBusy(false);
     }
   }

@@ -125,6 +125,14 @@ describe('FIX-DAY-05a ต่อเวลา: รหัสคำขอจาก�
   });
 });
 
+describe('FIX-DAY-05b สัญญาบอกเวลาของระบบ', () => {
+  it('GET /v1/rentals/:id มี serverNow ใกล้เวลาจริง', async () => {
+    const r = await newRental((await newAsset()).id);
+    const d = await staff.get(`/v1/rentals/${r.id}`);
+    expect(Math.abs(new Date(d.body.serverNow).getTime() - Date.now())).toBeLessThan(5_000);
+  });
+});
+
 describe('FIX-DAY-08b บิลบอก clientId ของการรับเงินแต่ละรายการ (เครื่องใช้ตรวจว่ารับไปแล้วหรือยัง)', () => {
   it('รับเงินด้วย clientId → GET บิลมี clientId นั้น · ส่งซ้ำไม่รับซ้ำ', async () => {
     const r = await newRental((await newAsset()).id, 1);

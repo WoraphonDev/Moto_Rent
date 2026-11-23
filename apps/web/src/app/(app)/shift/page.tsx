@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useMe } from '@/components/shell';
 import { PageSkeleton } from '@/components/motion';
 import { ConfirmButton, Empty, Notice, PageHeader, useLoad } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, ApiError, isUncertainOutcome } from '@/lib/api';
 import type { CurrentShift, Shift } from '@/lib/api-owner';
 import { baht, dateTimeText, parseBaht, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
@@ -38,10 +38,11 @@ export default function ShiftPage() {
 
       {closed && <ClosedResult shift={closed} />}
 
-      {!shift && !closed && (
+      {!shift && (
         <OpenShift
           suggested={cur.data.suggestedFloat ?? 0}
           onOpened={() => {
+            setClosed(null);
             setNotice({ kind: 'ok', text: 'เปิดกะแล้ว' });
             void cur.reload();
           }}
@@ -163,19 +164,54 @@ function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: S
   const diff = counted - shift.expectedCash;
   const needReason = diff !== 0;
 
+  // ส่งปิดยอดแล้วไม่รู้ผล: ถามระบบก่อน (FIX-DAY-11c) · ปิดซ้ำได้ 409 shift_closed อยู่แล้ว ไม่มีทางปิดสองครั้ง
+  const [unsure, setUnsure] = useState(false);
+  const [checked, setChecked] = useState<string | null>(null);
+
+  /** โหลดกะนี้จากระบบ · ปิดแล้ว = แสดงผลจากระบบ */
+  async function check(): Promise<boolean> {
+    setBusy(true);
+    try {
+      const { data } = await api.get<Shift>(`/v1/shifts/${shift.id}`);
+      if (data.closedAt) {
+        setUnsure(false);
+        onClosed(data);
+        return true;
+      }
+      setChecked('ผลตรวจ: กะนี้ยังไม่ปิด · กด “ส่งปิดยอด” อีกครั้งได้');
+      return false;
+    } catch (e) {
+      setChecked(`ตรวจผลไม่ได้: ${messageFor(e)}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit() {
     const fl = parseBaht(floatLeft || '0');
     if (fl === null) return onError('ใส่เงินทอนที่เหลือเป็นบาท');
     if (needReason && note.trim().length < 2) return onError('ยอดไม่ตรง ต้องเขียนเหตุผล');
     setBusy(true);
+    setChecked(null);
     try {
       const detail: Record<string, number> = {};
       for (const d of DENOMS) if (n(String(d))) detail[String(d)] = n(String(d));
       if (coinsMinor) detail.coins = coinsMinor;
       const { data } = await api.post<Shift>(`/v1/shifts/${shift.id}/close`, { countedCash: counted, countedDetail: detail, floatLeft: fl, ...(note.trim() ? { note: note.trim() } : {}) });
+      setUnsure(false);
       onClosed(data);
     } catch (e) {
-      onError(messageFor(e));
+      if (isUncertainOutcome(e)) {
+        setUnsure(true);
+      } else if (unsure && e instanceof ApiError && e.code === 'shift_closed') {
+        // ส่งซ้ำหลังไม่แน่ใจ แล้วระบบบอกว่าปิดไปแล้ว = ครั้งแรกถึงแล้ว · แสดงผลที่ระบบบันทึกไว้
+        setBusy(false);
+        if (!(await check())) onError(messageFor(e));
+        return;
+      } else {
+        onError(messageFor(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -218,6 +254,16 @@ function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: S
           เงินทอนที่เหลือไว้ให้กะถัดไป (บาท)
           <input className="input" inputMode="decimal" value={floatLeft} onChange={(e) => setFloatLeft(e.target.value)} />
         </label>
+        {unsure && (
+          <div className="alert alert-warn" role="status" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+            <b>ไม่แน่ใจว่าปิดกะสำเร็จหรือยัง</b>
+            <span>ส่งถึงระบบแล้วแต่คำตอบกลับมาไม่ครบ · กด “ตรวจผล” ก่อน · ส่งซ้ำได้ ระบบไม่ปิดกะสองครั้ง</span>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void check()}>
+              ตรวจผล
+            </button>
+            {checked && <span style={{ fontSize: 13 }}>{checked}</span>}
+          </div>
+        )}
         <button type="button" className="btn btn-primary btn-block" style={{ minHeight: 52 }} disabled={busy || (needReason && note.trim().length < 2)} onClick={() => void submit()}>
           {busy ? 'กำลังส่ง…' : 'ส่งปิดยอด'}
         </button>

@@ -15,6 +15,9 @@ export const PHOTO_SLOTS = [
   { slot: 'fuel', label: 'เข็มน้ำมัน' },
 ] as const;
 
+/** มุมที่บังคับก่อนปล่อยรถ (ตรงกับ REQUIRED_RELEASE_SLOTS ใน packages/core) · เข็มน้ำมันไม่บังคับ */
+export const REQUIRED_RELEASE_SLOTS = ['front', 'right', 'left', 'back', 'odometer'] as const;
+
 type SlotState = { progress?: number; error?: string; pending?: Blob };
 
 /** รูปรถทุกช่วงของสัญญา (ตอนปล่อย + ตอนรับคืน) · ใช้ร่วมกันหลายการ์ดในหน้าเดียว */
@@ -55,12 +58,15 @@ export function PhotoSlots({
   photos,
   onUploaded,
   readOnly,
+  slots,
 }: {
   rentalId: string;
   stage: 'checkout' | 'return';
   photos: Media[];
   onUploaded: () => void;
   readOnly?: boolean;
+  /** แสดงเฉพาะมุมเหล่านี้ (ไม่ระบุ = ทุกมุม) */
+  slots?: readonly string[];
 }) {
   const current = latestBySlot(photos, stage);
   const compare = stage === 'return' ? latestBySlot(photos, 'checkout') : null;
@@ -92,7 +98,7 @@ export function PhotoSlots({
 
   return (
     <ul className={styles.grid}>
-      {PHOTO_SLOTS.map(({ slot, label }) => {
+      {PHOTO_SLOTS.filter((x) => !slots || slots.includes(x.slot)).map(({ slot, label }) => {
         const photo = current.get(slot);
         const before = compare?.get(slot);
         const s = state[slot] ?? {};

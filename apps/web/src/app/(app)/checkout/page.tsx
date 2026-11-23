@@ -11,7 +11,7 @@ import { QrScanner } from '@/components/qr-scanner';
 import { useMe } from '@/components/shell';
 import { Empty, Notice, PageHeader, Stepper, useLoad } from '@/components/ui';
 import { useScanResolver } from '@/components/use-scan';
-import { api, ApiError, type Asset, type AssetType, type Customer, type CustomerSummary, type Rental } from '@/lib/api';
+import { api, ApiError, isUncertainOutcome, type Asset, type AssetType, type Customer, type CustomerSummary, type Rental } from '@/lib/api';
 import { baht, dateText, newId, parseBaht, STATE_LABEL, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import type { StaffBooking } from '@/lib/api-p3';
@@ -37,7 +37,8 @@ function localDate(d: Date): string {
 export default function CheckoutPage() {
   const router = useRouter();
   const { me } = useMe();
-  const maxDays = me.settings.maxRentalDays ?? 15;
+  // ร้านไม่ได้ตั้งเพดาน = ใช้เพดานเดียวกับ server (365 วัน) · FIX-DAY-02b
+  const maxDays = me.settings.maxRentalDays ?? 365;
   const draftId = useRef(newId());
 
   const [customer, setCustomer] = useState<Picked | null>(null);
@@ -52,6 +53,8 @@ export default function CheckoutPage() {
   const [cashDeposit, setCashDeposit] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'danger' | 'warn' | 'ok'; text: string } | null>(null);
+  // ส่งสัญญาแล้วไม่รู้ผล (คำตอบไม่ครบ/server ล้ม) · เลขสัญญามาจากเครื่อง ตรวจได้และส่งซ้ำไม่สร้างซ้ำ (FIX-DAY-02a)
+  const [unsure, setUnsure] = useState<{ checked: string | null } | null>(null);
   /** ปล่อยเช่าจากคำขอจอง (เฟส 3) */
   const [booking, setBooking] = useState<{ id: string; code: string } | null>(null);
   const [tab, setTab] = useState<'units' | 'gear'>('units');
@@ -152,6 +155,38 @@ export default function CheckoutPage() {
     });
   }
 
+  /** สัญญาถึงระบบแล้ว → ไปถ่ายรูปรถ (หรือปล่อยเลยถ้ามีแต่อุปกรณ์) */
+  async function proceed(data: Rental, units: Array<{ assetId: string; code: string }>, depositText: string) {
+    const next = paymentMode === 'pay_now' && data.billId ? `/bills/${data.billId}` : null;
+    if (units.length === 0) {
+      // อุปกรณ์อย่างเดียว ไม่ต้องถ่ายรูปรถ · กดปล่อยให้เลย (ส่งซ้ำได้ ไม่นับซ้ำ)
+      await api.post(`/v1/rentals/${data.id}/release`, { releasedAt: new Date().toISOString() });
+      router.push(next ?? `/rentals/${data.id}`);
+      return;
+    }
+    saveDraft(data.id, { units, customerName: customer!.fullName, deposit: depositText, next });
+    router.push(`/rentals/${data.id}/release`);
+  }
+
+  /** ตรวจว่าสัญญาเลขนี้ถึงระบบแล้วหรือยัง · ถึงแล้ว = ไปขั้นต่อไปเหมือนสำเร็จ */
+  async function checkCreated() {
+    if (!customer) return;
+    setBusy(true);
+    const unitIds = [...selected].filter((id) => available.some((a) => a.id === id));
+    const units = unitIds.map((id) => ({ assetId: id, code: available.find((a) => a.id === id)?.code ?? '' }));
+    const depositText =
+      depositMethod === 'passport' ? `พาสปอร์ต ช่อง ${drawerSlot.trim().toUpperCase()}` : depositMethod === 'cash' ? `มัดจำเงินสด ${baht(cashMinor ?? 0)}` : 'ไม่มีมัดจำ';
+    try {
+      const { data } = await api.get<Rental>(`/v1/rentals/${draftId.current}`);
+      setUnsure(null);
+      await proceed(data, units, depositText);
+    } catch (err) {
+      setBusy(false);
+      if (err instanceof ApiError && err.status === 404) setUnsure({ checked: 'ผลตรวจ: ยังไม่ถึงระบบ · กดปุ่ม “ต่อไป” อีกครั้งได้ ระบบใช้เลขสัญญาเดิม ไม่สร้างซ้ำ' });
+      else setUnsure({ checked: `ตรวจผลไม่ได้: ${messageFor(err)}` });
+    }
+  }
+
   async function submit(e?: FormEvent) {
     e?.preventDefault();
     if (!ready || !customer) return;
@@ -181,20 +216,17 @@ export default function CheckoutPage() {
         ...(depositMethod === 'cash' ? { deposit: cashMinor } : {}),
         ...(booking ? { bookingId: booking.id, channel: 'booking_page' } : {}),
       });
-      const next = paymentMode === 'pay_now' && data.billId ? `/bills/${data.billId}` : null;
-      if (units.length === 0) {
-        // อุปกรณ์อย่างเดียว ไม่ต้องถ่ายรูปรถ · กดปล่อยให้เลย
-        await api.post(`/v1/rentals/${data.id}/release`, { releasedAt: new Date().toISOString() });
-        router.push(next ?? `/rentals/${data.id}`);
-        return;
-      }
-      saveDraft(data.id, { units, customerName: customer.fullName, deposit: depositText, next });
-      router.push(`/rentals/${data.id}/release`);
+      await proceed(data, units, depositText);
     } catch (err) {
       // เน็ตหลุด: สัญญาเก็บรอส่งในเครื่องแล้ว · ถ่ายรูปต่อได้ (รูปและคำสั่งปล่อยต่อคิวตามหลังสัญญา)
       if (err instanceof ApiError && err.code === 'queued_offline') {
         saveDraft(draftId.current, { units, customerName: customer.fullName, deposit: depositText, next: null });
         router.push(`/rentals/${draftId.current}/release`);
+        return;
+      }
+      if (isUncertainOutcome(err)) {
+        setUnsure({ checked: null });
+        setBusy(false);
         return;
       }
       setNotice({ kind: 'danger', text: messageFor(err) });
@@ -237,6 +269,16 @@ export default function CheckoutPage() {
         </div>
       )}
       <Notice notice={notice} />
+      {unsure && (
+        <div className="alert alert-warn" role="status" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+          <b>ไม่แน่ใจว่าบันทึกสัญญาแล้วหรือยัง</b>
+          <span>ส่งถึงระบบแล้วแต่คำตอบกลับมาไม่ครบ · กด “ตรวจผล” ก่อน อย่าเริ่มสัญญาใหม่ให้ลูกค้าคนนี้</span>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void checkCreated()}>
+            ตรวจผล
+          </button>
+          {unsure.checked && <span style={{ fontSize: 13 }}>{unsure.checked}</span>}
+        </div>
+      )}
       {(assets.error || types.error) && <Notice notice={{ kind: 'danger', text: assets.error ?? types.error ?? '' }} />}
 
       <div className="split">

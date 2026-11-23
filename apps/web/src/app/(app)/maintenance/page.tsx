@@ -109,14 +109,17 @@ function MaintenancePage() {
   const counts = useMemo(() => ({ overdue: assets.filter((a) => a.urgency === 'overdue').length, soon: assets.filter((a) => a.urgency === 'soon').length, ok: assets.filter((a) => a.urgency === 'ok').length }), [assets]);
   const shown = filter === 'all' ? assets : assets.filter((a) => a.urgency === filter);
 
-  async function run(action: () => Promise<unknown>, ok: string) {
+  /** คืน true เมื่อบันทึกสำเร็จ (ฟอร์มล้างช่องเฉพาะตอนสำเร็จ) */
+  async function run(action: () => Promise<unknown>, ok: string): Promise<boolean> {
     setNotice(null);
     try {
       await action();
       setNotice({ kind: 'ok', text: ok });
       await Promise.all([due.reload(), records.reload(), reloadFleet()]);
+      return true;
     } catch (e) {
       setNotice({ kind: 'danger', text: messageFor(e) });
+      return false;
     }
   }
 
@@ -284,7 +287,7 @@ function MaintenancePage() {
   );
 }
 
-function DueCard({ asset: a, canAdmin, rent, onRecord, run }: { asset: DueAsset; canAdmin: boolean; rent?: AssetState; onRecord: () => void; run: (f: () => Promise<unknown>, ok: string) => Promise<void> }) {
+function DueCard({ asset: a, canAdmin, rent, onRecord, run }: { asset: DueAsset; canAdmin: boolean; rent?: AssetState; onRecord: () => void; run: (f: () => Promise<unknown>, ok: string) => Promise<unknown> }) {
   const [editing, setEditing] = useState(false);
   const [ins, setIns] = useState(a.insuranceExpiresOn ?? '');
   const [tax, setTax] = useState(a.taxExpiresOn ?? '');
@@ -375,7 +378,7 @@ function DueCard({ asset: a, canAdmin, rent, onRecord, run }: { asset: DueAsset;
   );
 }
 
-function RecordForm({ assets, assetId, setAssetId, today, run }: { assets: DueAsset[]; assetId: string; setAssetId: (v: string) => void; today: string; run: (f: () => Promise<unknown>, ok: string) => Promise<void> }) {
+function RecordForm({ assets, assetId, setAssetId, today, run }: { assets: DueAsset[]; assetId: string; setAssetId: (v: string) => void; today: string; run: (f: () => Promise<unknown>, ok: string) => Promise<boolean> }) {
   const [kind, setKind] = useState<MaintenanceKind>('oil');
   const [description, setDescription] = useState('');
   const [cost, setCost] = useState('');
@@ -383,10 +386,13 @@ function RecordForm({ assets, assetId, setAssetId, today, run }: { assets: DueAs
   const [performedOn, setPerformedOn] = useState(today);
   const [newExpiry, setNewExpiry] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // กำลังส่ง = ปุ่มกดซ้ำไม่ได้ (เดิมกดสองครั้งได้สองรายการ · FIX-DAY-13)
+  const [busy, setBusy] = useState(false);
   const asset = assets.find((a) => a.id === assetId);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setError(null);
     const c = cost.trim() === '' ? 0 : parseBaht(cost);
     if (c === null) return setError('ค่าใช้จ่ายไม่ถูกต้อง');
@@ -394,7 +400,10 @@ function RecordForm({ assets, assetId, setAssetId, today, run }: { assets: DueAs
     const body: Record<string, unknown> = { assetId, kind, description: description.trim() || KIND_LABEL[kind], cost: c, performedOn };
     if (odometer.trim()) body.odometer = Number(odometer);
     if ((kind === 'insurance' || kind === 'tax') && newExpiry) body.newExpiry = newExpiry;
-    await run(() => api.post('/v1/maintenance', body), `บันทึก${KIND_LABEL[kind]} ${asset?.code ?? ''} แล้ว`);
+    setBusy(true);
+    const ok = await run(() => api.post('/v1/maintenance', body), `บันทึก${KIND_LABEL[kind]} ${asset?.code ?? ''} แล้ว`);
+    setBusy(false);
+    if (!ok) return;
     setDescription('');
     setCost('');
     setOdometer('');
@@ -459,7 +468,9 @@ function RecordForm({ assets, assetId, setAssetId, today, run }: { assets: DueAs
           {error}
         </div>
       )}
-      <button className="btn btn-primary btn-block">บันทึก</button>
+      <button className="btn btn-primary btn-block" disabled={busy}>
+        {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+      </button>
     </form>
   );
 }

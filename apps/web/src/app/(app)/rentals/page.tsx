@@ -8,12 +8,12 @@ import { api, type RentalSummary } from '@/lib/api';
 import { dateTimeText, dueText, overdueText } from '@/lib/format';
 import styles from './rentals.module.css';
 
-type Tab = 'active' | 'returned';
+type Tab = 'active' | 'returned' | 'cancelled';
 
-/** สัญญาที่เช่าอยู่ / คืนแล้ว · ทางลัดไปรับคืน */
+/** สัญญาที่เช่าอยู่ / คืนแล้ว / ยกเลิก · ทางลัดไปรับคืน · แท็บยกเลิกให้เจ้าของไล่ดูการยกเลิกได้ (FIX-DAY-04) */
 export default function RentalsPage() {
   const [tab, setTab] = useState<Tab>('active');
-  const list = useLoad(() => api.get<RentalSummary[]>(`/v1/rentals${tab === 'returned' ? '?status=returned' : ''}`).then((r) => r.data), [tab]);
+  const list = useLoad(() => api.get<RentalSummary[]>(`/v1/rentals${tab === 'active' ? '' : `?status=${tab}`}`).then((r) => r.data), [tab]);
   const [q, setQ] = useState('');
   const all = list.data ?? [];
   const needle = q.trim().toLowerCase();
@@ -26,7 +26,7 @@ export default function RentalsPage() {
   return (
     <div className={styles.page}>
       <PageHeader
-        kicker={tab === 'active' ? `เช่าอยู่ ${all.length} · เลยกำหนด ${overdue}` : 'คืนแล้วล่าสุด'}
+        kicker={tab === 'active' ? `เช่าอยู่ ${all.length} · เลยกำหนด ${overdue}` : tab === 'returned' ? 'คืนแล้วล่าสุด' : 'ยกเลิกล่าสุด'}
         title="สัญญา / รับคืน"
         actions={
           <Link className="btn btn-primary" href="/checkout" style={{ minHeight: 48 }}>
@@ -45,6 +45,7 @@ export default function RentalsPage() {
             options={[
               { value: 'active', label: 'เช่าอยู่' },
               { value: 'returned', label: 'คืนแล้ว' },
+              { value: 'cancelled', label: 'ยกเลิก' },
             ]}
           />
           <input className={`input ${styles.search}`} type="search" placeholder="ค้นหาชื่อ ห้อง รหัสรถ" aria-label="ค้นหาสัญญา" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -56,7 +57,7 @@ export default function RentalsPage() {
             ))}
           </div>
         )}
-        {list.data && rows.length === 0 && <Empty>{needle ? 'ไม่พบสัญญาที่ค้นหา' : tab === 'active' ? 'ไม่มีสัญญาที่เช่าอยู่' : 'ยังไม่มีสัญญาที่คืนแล้ว'}</Empty>}
+        {list.data && rows.length === 0 && <Empty>{needle ? 'ไม่พบสัญญาที่ค้นหา' : tab === 'active' ? 'ไม่มีสัญญาที่เช่าอยู่' : tab === 'returned' ? 'ยังไม่มีสัญญาที่คืนแล้ว' : 'ยังไม่มีสัญญาที่ยกเลิก'}</Empty>}
         <ul className={`${styles.list} motion-list`} key={tab}>
           {visible.map((r) => (
             <li key={r.id} className={styles.row} data-overdue={r.overdue}>
@@ -73,6 +74,8 @@ export default function RentalsPage() {
                     ) : (
                       <span className="badge badge-info">{dueText(r.dueAt)}</span>
                     )
+                  ) : r.status === 'cancelled' ? (
+                    <span className="badge badge-neutral">ยกเลิก · เริ่ม {dateTimeText(r.startAt)}</span>
                   ) : (
                     <span className="badge badge-ok">คืนแล้ว {r.returnedAt ? dateTimeText(r.returnedAt) : ''}</span>
                   )}

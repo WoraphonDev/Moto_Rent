@@ -9,6 +9,7 @@ import { ConfirmButton, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, ApiError, type Bill, type PaymentMethod } from '@/lib/api';
 import { baht, dateTimeText, LINE_LABEL, METHOD_LABEL, parseBaht, dateText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
+import { listQueued, OUTBOX_EVENT } from '@/lib/offline';
 import styles from './bill.module.css';
 import { PayCard } from './pay-card';
 
@@ -30,6 +31,21 @@ export default function BillPage() {
   const bill = useLoad(() => api.get<Bill>(`/v1/bills/${encodeURIComponent(id)}`).then((r) => r.data), [id]);
   const [notice, setNotice] = useState<NoticeT>(null);
   const b = bill.data;
+  // มาจากหน้าปล่อยรถตอนเน็ตหลุด (?released=offline) · แสดงจนกว่าคำสั่งปล่อยรถในเครื่องจะส่งถึงระบบ (FIX-DAY-03)
+  const [releaseQueued, setReleaseQueued] = useState<'waiting' | 'sent' | null>(null);
+  useEffect(() => {
+    const flag = new URLSearchParams(window.location.search).get('released');
+    if (flag === '1') setNotice({ kind: 'ok', text: 'ปล่อยรถแล้ว · รูปครบทุกมุม' });
+    if (flag !== 'offline') return;
+    const sync = async () => {
+      const items = await listQueued().catch(() => []);
+      const waiting = items.some((i) => !i.failed && /\/release$/.test(i.path));
+      setReleaseQueued(waiting ? 'waiting' : 'sent');
+    };
+    void sync();
+    window.addEventListener(OUTBOX_EVENT, sync);
+    return () => window.removeEventListener(OUTBOX_EVENT, sync);
+  }, []);
 
   if (bill.error) return <Notice notice={{ kind: 'danger', text: bill.error }} />;
   if (!b) return <PageSkeleton />;
@@ -54,6 +70,18 @@ export default function BillPage() {
         actions={statusBadge}
       />
       <Notice notice={notice} />
+      {releaseQueued === 'waiting' && (
+        <div className="alert alert-warn" role="status">
+          <span>
+            <b>ปล่อยรถรอส่ง · ยังไม่ยืนยันกับระบบ</b> · บันทึกการปล่อยรถไว้ในเครื่องแล้ว จะส่งเองเมื่อเน็ตกลับมา · ดูรายการรอส่งที่แถบด้านบน
+          </span>
+        </div>
+      )}
+      {releaseQueued === 'sent' && (
+        <div className="alert alert-ok" role="status">
+          ส่งการปล่อยรถถึงระบบแล้ว
+        </div>
+      )}
 
       {b.status === 'paid' && <PaidCard bill={b} />}
       {b.status === 'void' && (

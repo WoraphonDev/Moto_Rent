@@ -243,6 +243,8 @@ export interface Rental {
   items: RentalItem[];
   lines: Array<{ id: string; billId: string; kind: LineKind; description: string; amount: number; reason: string | null; createdAt: string }>;
   total: number;
+  /** เวลาของระบบตอนตอบ (ใช้แทนนาฬิกาเครื่องเมื่อนับหน้าต่างยกเลิก 15 นาที) */
+  serverNow?: string;
 }
 
 export interface ReturnPreview {
