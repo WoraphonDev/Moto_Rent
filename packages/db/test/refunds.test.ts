@@ -49,7 +49,7 @@ async function overpaidBill(sh: Shop): Promise<string> {
 }
 const refund = (sh: Shop, who: string, bill: string, amount: number) =>
   withTenant(db, { userId: who, orgId: sh.orgId }, (tx) =>
-    tx.execute(sql`insert into refunds (org_id, bill_id, method, amount, reason, refunded_by, client_id)
+    tx.execute<{ id: string }>(sql`insert into refunds (org_id, bill_id, method, amount, reason, refunded_by, client_id)
       values (${sh.orgId}, ${bill}, 'cash', ${amount}, 'ลูกค้ายกเลิก', ${who}, ${randomUUID()}) returning id`),
   );
 

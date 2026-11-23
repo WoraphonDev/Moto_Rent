@@ -143,7 +143,8 @@ describe('เวลาจากเครื่อง (ปล่อยเช่�
     expect(r.status).toBe(201);
     const rows = await auditRows(sql`entity_id = ${r.body.id} and action = 'rental.created'`);
     expect(rows[0]?.risk).toBe('risky');
-    const now = await rent(staff, [{ variantId: ids.gearM, quantity: 1 }], { startAt: new Date().toISOString() });
+    // จ่ายเลย: แยกเรื่องเวลาออกจากกฎ Q2 (คนนอก + ไม่มัดจำ + จ่ายทีหลัง = รายการเสี่ยง · อนุมัติ 2026-11-23)
+    const now = await rent(staff, [{ variantId: ids.gearM, quantity: 1 }], { startAt: new Date().toISOString(), paymentMode: 'pay_now' });
     expect((await auditRows(sql`entity_id = ${now.body.id} and action = 'rental.created'`))[0]?.risk).toBe('normal');
     await releaseRental(staff, r.body.id);
     const bad = await staff.post(`/v1/rentals/${r.body.id}/return`).set(json).send({ returnedAt: mins(30) });
