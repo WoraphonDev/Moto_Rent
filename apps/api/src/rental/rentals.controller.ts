@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { cancelCharge, dueAt as computeDue, lateFee, missingSlots, rentalDaysCharge, USAGE_FEE_PER_RELEASE } from '@rental/core';
+import { USAGE_FEE_PER_RELEASE, cancelCharge, dueAt as computeDue, isRiskyTerms, lateFee, missingSlots, rentalDaysCharge } from '@rental/core';
 import { assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, rentalExtensions, rentalItems, rentals, requestVoids, usageEvents, users, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -35,6 +35,8 @@ const checkoutBody = z.object({
     })
     .optional(),
   notes: z.string().trim().max(500).optional(),
+  /** Q2: เหตุผลเมื่อปล่อยคนนอกแบบไม่มัดจำ + จ่ายทีหลัง (ไม่บังคับ · ขึ้นหน้าตาเจ้าของ) */
+  termsReason: z.string().trim().max(300).optional(),
   /** มาจากคำขอจอง (เฟส 3) · รถที่คำขอนี้กันไว้ปล่อยได้ และคำขอเปลี่ยนเป็น "รับรถแล้ว" */
   bookingId: z.string().uuid().optional(),
   items: z
@@ -169,6 +171,7 @@ export class RentalsController {
         for (const l of lines) {
           await addLine(tx, a, { billId, rentalId: input.id, kind: l.isGear ? 'gear' : 'rental', description: `${l.label} · ${input.days} วัน`, amount: l.amount });
         }
+        const riskyTerms = isRiskyTerms(customer, { paymentMode: input.paymentMode, depositMethod: input.depositMethod });
         await audit(tx, a, {
           action: 'rental.created',
           entityType: 'rental',
@@ -180,9 +183,13 @@ export class RentalsController {
             items: lines.map((l) => l.label),
             total: lines.reduce((s, l) => s + l.amount, 0),
             deposit: { method: input.depositMethod, amount: input.deposit ?? null, drawerSlot: input.passport?.drawerSlot ?? null },
+            paymentMode: input.paymentMode,
+            ...(riskyTerms ? { riskyTerms: true } : {}),
           },
+          // Q2: คนนอก + ไม่มัดจำ + จ่ายทีหลัง = รายการเสี่ยง (เหตุผลจากพนักงาน ถ้ามี)
+          reason: riskyTerms ? (input.termsReason ?? null) : null,
           // เวลาเริ่มเช่าต่างจากเวลาเซิร์ฟเวอร์มาก = ลงย้อนหลัง/ล่วงหน้า · เจ้าของควรเห็น
-          risk: timeSkew ? 'risky' : 'normal',
+          risk: timeSkew || riskyTerms ? 'risky' : 'normal',
         });
         if (booking) {
           await tx.update(bookingItems).set({ active: false }).where(eq(bookingItems.bookingId, booking.id));

@@ -55,6 +55,19 @@ export class OwnerController {
         where r.deposit_method = 'cash' and r.deposit_returned_at is null
         order by r.created_at desc`);
 
+      // Q2 · คนนอกโรงแรม ไม่มัดจำ จ่ายทีหลัง ที่บิลยังไม่จ่ายครบ ("ต้องดู") · หายเองเมื่อบิลปิด
+      const riskyTerms = await q<{ id: string; customer: string; codes: string | null; released_at: Date | null; created_at: Date; by: string; reason: string | null; balance: string }>(sql`
+        select r.id, c.full_name as customer, r.released_at, r.created_at, u.display_name as by,
+               (select string_agg(a.code, ', ' order by a.code) from rental_items ri join assets a on a.id = ri.asset_id where ri.rental_id = r.id) as codes,
+               (select l.reason from audit_log l where l.entity_type = 'rental' and l.entity_id = r.id::text and l.action = 'rental.created' order by l.id desc limit 1) as reason,
+               (select sum(bl.amount) from bill_lines bl where bl.bill_id = b.id) - (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = b.id)
+                 + (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = b.id) as balance
+        from rentals r join customers c on c.id = r.customer_id join users u on u.id = r.created_by
+        join bills b on b.status = 'open' and exists (select 1 from bill_lines bl where bl.bill_id = b.id and bl.rental_id = r.id)
+        where r.status <> 'cancelled' and r.deposit_method = 'none' and r.payment_mode = 'at_checkout'
+          and coalesce(btrim(c.hotel_room), '') = ''
+        order by r.created_at desc`);
+
       const open = await tx.select().from(cashShifts).where(isNull(cashShifts.closedAt));
       const openShifts = [];
       for (const s of open) {
@@ -107,6 +120,9 @@ export class OwnerController {
         mismatches: mismatches.map((m) => ({ id: m.id, userName: m.user_name, closedAt: m.closed_at, expectedCash: Number(m.expected_cash), countedCash: Number(m.counted_cash), difference: Number(m.counted_cash) - Number(m.expected_cash), note: m.note })),
         cancellationsToday: cancellations.map((c) => ({ rentalId: c.entity_id, at: c.created_at, reason: c.reason, by: c.actor, usage: c.usage, customer: c.customer, codes: c.codes })),
         unreleased: unreleased.map((u) => ({ rentalId: u.id, customer: u.customer, createdAt: u.created_at, by: u.by })),
+        riskyTerms: riskyTerms
+          .filter((r) => Number(r.balance) > 0)
+          .map((r) => ({ rentalId: r.id, customer: r.customer, codes: r.codes, releasedAt: r.released_at, createdAt: r.created_at, by: r.by, reason: r.reason, balance: Number(r.balance) })),
         fleet: {
           morning: morning ? { id: morning.id, done: !!morning.completed_at, missing: morning.result?.missing?.map((m) => m.code) ?? [] } : null,
           evening: (() => {
