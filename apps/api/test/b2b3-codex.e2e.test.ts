@@ -126,7 +126,45 @@ describe('Codex 4 · ประเภทที่เก็บเข้ากร�
   it('เก็บเข้ากรุ + เพิ่มรถพร้อมกัน 10 รอบ → ไม่มีประเภทที่เก็บแล้วแต่มีรถใช้งาน', async () => {
     for (let i = 0; i < 10; i++) {
       const t = (await owner.post('/v1/asset-types').set(json).send({ name: `Race ${i}`, tracking: 'unit', codePrefix: `R${i}-`, pricePerDay: 10_000 })).body;
-      await Promise.all([owner.patch(`/v1/asset-types/${t.id}`).set(json).send({ archived: true }), owner.post('/v1/assets').set(json).send({ assetTypeId: t.id })]);
+      const [arch, add] = await Promise.all([owner.patch(`/v1/asset-types/${t.id}`).set(json).send({ archived: true }), owner.post('/v1/assets').set(json).send({ assetTypeId: t.id })]);
+      // คู่ผลที่ถูกต้องเท่านั้น: เก็บได้ + เพิ่มไม่ได้ (type_archived) หรือ เพิ่มได้ + เก็บไม่ได้ (type_has_units) · ไม่ยอม 500 (Codex รอบ 2 nit)
+      const pair = `${arch.status}:${arch.body.error ?? ''}|${add.status}:${add.body.error ?? ''}`;
+      expect(['200:|409:type_archived', '409:type_has_units|201:']).toContain(pair);
+      const [row] = await q<{ archived: boolean; units: number }>(sql`select archived_at is not null as archived,
+        (select count(*)::int from assets where asset_type_id = ${t.id} and status <> 'retired') as units from asset_types where id = ${t.id}`);
+      expect(row!.archived && row!.units > 0).toBe(false);
+    }
+  });
+});
+
+describe('Codex รอบ 2 ข้อ 1 · สั่งเก็บซ้ำกับประเภทที่เก็บแล้วต้องนับรถทุกครั้ง', () => {
+  it('ประเภทที่เก็บแล้วแต่มีรถใช้งาน (สภาพที่เกิดจากจังหวะ restore+เพิ่มรถระหว่างคำขอเก็บที่ส่งซ้ำ) → สั่งเก็บอีกครั้ง = 409 type_has_units', async () => {
+    const t = (await owner.post('/v1/asset-types').set(json).send({ name: 'Retry', tracking: 'unit', codePrefix: 'RT-', pricePerDay: 10_000 })).body;
+    expect((await owner.patch(`/v1/asset-types/${t.id}`).set(json).send({ archived: true })).status).toBe(200);
+    // จำลองผลของจังหวะ: มีรถใช้งานในประเภทที่ถูกเก็บ (ใส่ตรงในฐานด้วยสิทธิ์เจ้าของ)
+    await q(sql`insert into assets (org_id, asset_type_id, code) values (${orgId}, ${t.id}, 'RT-01')`);
+    const again = await owner.patch(`/v1/asset-types/${t.id}`).set(json).send({ archived: true });
+    expect(again.status).toBe(409);
+    expect(again.body).toEqual({ error: 'type_has_units', units: 1 });
+  });
+});
+
+describe('Codex รอบ 2 · เก็บ/นำกลับ/เพิ่มรถ/เปิดรถกลับ/เก็บซ้ำ พร้อมกัน', () => {
+  it('10 รอบ: ทุกคำตอบเป็นผลที่ถูกต้อง (ไม่มี 500) · สถานะสุดท้ายไม่มีประเภทที่เก็บแล้วแต่มีรถใช้งาน', async () => {
+    for (let i = 0; i < 10; i++) {
+      const t = (await owner.post('/v1/asset-types').set(json).send({ name: `Mix ${i}`, tracking: 'unit', codePrefix: `M${i}-`, pricePerDay: 10_000 })).body;
+      const old = (await owner.post('/v1/assets').set(json).send({ assetTypeId: t.id })).body;
+      await owner.patch(`/v1/assets/${old.id}`).set(json).send({ status: 'retired' });
+      await owner.patch(`/v1/asset-types/${t.id}`).set(json).send({ archived: true });
+      const rs = await Promise.all([
+        owner.patch(`/v1/asset-types/${t.id}`).set(json).send({ archived: true }),
+        owner.patch(`/v1/asset-types/${t.id}`).set(json).send({ archived: false }),
+        owner.post('/v1/assets').set(json).send({ assetTypeId: t.id }),
+        owner.patch(`/v1/assets/${old.id}`).set(json).send({ status: 'available' }),
+        owner.patch(`/v1/asset-types/${t.id}`).set(json).send({ archived: true }),
+      ]);
+      for (const r of rs) expect([200, 201, 409]).toContain(r.status);
+      for (const r of rs.filter((x) => x.status === 409)) expect(['type_archived', 'type_has_units']).toContain(r.body.error);
       const [row] = await q<{ archived: boolean; units: number }>(sql`select archived_at is not null as archived,
         (select count(*)::int from assets where asset_type_id = ${t.id} and status <> 'retired') as units from asset_types where id = ${t.id}`);
       expect(row!.archived && row!.units > 0).toBe(false);

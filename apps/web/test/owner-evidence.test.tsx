@@ -123,4 +123,21 @@ describe('FIX-DAY-14', () => {
     fireEvent.click(await screen.findByRole('button', { name: /นับรถเย็น/ }));
     expect(await within(dialog()).findByText(/แสดงเฉพาะคันที่ไม่เจอตอนจบรอบ/)).toBeTruthy();
   });
+
+  it('Codex รอบ 2: เปิด drawer เงินสดอยู่ แล้วกะนั้นปิด (รีเฟรช) → บอกว่ากะปิดแล้ว ไม่แสดงรายการเก่าเป็นเงินที่ควรมี · ไม่โหลดกะเก่ามาแทน', async () => {
+    let current = now;
+    get.mockImplementation(async (url: string) => {
+      if (url === '/v1/owner/now') return { data: current };
+      if (url === '/v1/auth/2fa') return { data: { enabled: true } };
+      throw new Error(url);
+    });
+    render(<OwnerPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /เงินสดที่ควรมี/ }));
+    expect(await within(dialog()).findByText('รับเงิน · Emma Schmidt')).toBeTruthy();
+    current = { ...now, openShifts: [], expectedCashNow: 0 };
+    fireEvent.click(screen.getByRole('button', { name: 'รีเฟรช', hidden: true }));
+    expect(await within(dialog()).findByText(/กะนี้ปิดไปแล้ว/)).toBeTruthy();
+    expect(within(dialog()).queryByText(/รวม = เงินที่ควรมี/)).toBeNull();
+    expect(get).not.toHaveBeenCalledWith('/v1/shifts/s1');
+  });
 });

@@ -131,19 +131,21 @@ export class AssetsController {
     if (!Object.keys(input).length) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
+        const { archived, coverMediaId, ...rest } = input;
+        // เก็บเข้ากรุ/นำกลับ: ล็อก exclusive ต่อประเภท "ก่อน" อ่านสถานะ · เก็บ/นำกลับ/เพิ่มรถ/ปล่อยเช่า ของประเภทเดียวกันทำทีละคำขอ
+        // (Codex B2/B3 รอบ 2 ข้อ 1: คำขอเก็บที่ส่งซ้ำเคยข้ามการล็อกและการนับ เพราะอ่านเห็นว่าเก็บแล้ว)
+        if (archived !== undefined) await lockTypeExclusive(tx, id);
         const [before] = await tx.select().from(assetTypes).where(eq(assetTypes.id, id));
         if (!before) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
-        const { archived, coverMediaId, ...rest } = input;
         // เก็บเข้ากรุ = ไม่แสดงตอนปล่อยเช่า · รถรายคันที่ยังใช้งานจะยังขึ้นในรายการรถ จึงต้องปลดระวางก่อน (FIX-SET-03b)
-        if (archived && !before.archivedAt) {
-          // exclusive: รอการเพิ่มรถ/ปล่อยเช่าที่กำลังทำอยู่ของประเภทนี้ให้จบก่อน แล้วค่อยนับ
-          await lockTypeExclusive(tx, id);
+        // นับทุกครั้งที่สั่งเก็บ แม้ประเภทจะเก็บอยู่แล้ว
+        if (archived) {
           const [{ n }] = (await tx.select({ n: sql<number>`count(*)::int` }).from(assets).where(and(eq(assets.assetTypeId, id), sql`${assets.status} <> 'retired'`))) as [{ n: number }];
           if (n > 0) throw new AppError(HttpStatus.CONFLICT, 'type_has_units', { units: n });
         }
         const [row] = await tx
           .update(assetTypes)
-          .set({ ...rest, ...(coverMediaId === null ? { coverMediaId: null } : {}), ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }) })
+          .set({ ...rest, ...(coverMediaId === null ? { coverMediaId: null } : {}), ...(archived === undefined ? {} : { archivedAt: archived ? (before.archivedAt ?? new Date()) : null }) })
           .where(eq(assetTypes.id, id))
           .returning();
         if (coverMediaId === null && before.coverMediaId) {

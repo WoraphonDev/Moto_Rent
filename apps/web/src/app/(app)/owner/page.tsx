@@ -16,7 +16,10 @@ const REFRESH_MS = 60_000;
 /** drawer "ที่มาของตัวเลข" (FIX-DAY-14) · ทุกตัวเลขบนหน้ากดดูแถวที่รวมกันเท่าตัวเลขนั้นได้ */
 type Evidence =
   | { kind: 'out' | 'passports' | 'deposits' | 'cash' | 'mismatch' | 'cancel' }
+  /** กะที่ปิดแล้ว (ยอดไม่ตรง/ประวัติ) · โหลดตาม id */
   | { kind: 'shift'; id: string }
+  /** กะที่เปิดอยู่ (จากการ์ดเงินสด) · อ่านจาก openShifts ของคำตอบล่าสุดเสมอ · ปิดไปแล้ว = บอก ไม่ใช้รายการเก่า */
+  | { kind: 'openShift'; id: string }
   | { kind: 'fleet'; id: string; label: string };
 
 /**
@@ -66,7 +69,7 @@ export default function OwnerPage() {
           label="เงินสดที่ควรมี (กะที่เปิด)"
           value={baht(n.expectedCashNow)}
           sub={n.openShifts.length === 1 ? `กะของ${n.openShifts[0]!.userName} · เปิด ${timeText(n.openShifts[0]!.openedAt)}` : `${n.openShifts.length} กะเปิดอยู่`}
-          onClick={() => setEv(n.openShifts.length === 1 ? { kind: 'shift', id: n.openShifts[0]!.id } : { kind: 'cash' })}
+          onClick={() => setEv(n.openShifts.length === 1 ? { kind: 'openShift', id: n.openShifts[0]!.id } : { kind: 'cash' })}
         />
         <Kpi label="ยอดไม่ตรง 7 วัน" value={`${n.mismatches.length} กะ`} sub={n.mismatches.length ? `รวม ${baht(n.mismatches.reduce((t, m) => t + m.difference, 0))}` : 'ตรงทุกกะ'} onClick={() => setEv({ kind: 'mismatch' })} />
         <Kpi label="ยกเลิกวันนี้" value={String(n.cancellationsToday.length)} sub={n.cancellationsToday.length ? 'กดดูเหตุผล' : 'ไม่มี'} onClick={() => setEv({ kind: 'cancel' })} />
@@ -177,7 +180,7 @@ export default function OwnerPage() {
             <ul className={styles.rows}>
               {n.openShifts.map((s) => (
                 <li key={s.id}>
-                  <button type="button" className={styles.rowBtn} onClick={() => setEv({ kind: 'shift', id: s.id })}>
+                  <button type="button" className={styles.rowBtn} onClick={() => setEv({ kind: 'openShift', id: s.id })}>
                     <span style={{ flex: 1 }}>
                       <b>{s.userName}</b>
                       <span className="muted" style={{ display: 'block', fontSize: 12 }}>
@@ -247,6 +250,7 @@ function evTitle(ev: Evidence): string {
     case 'cancel':
       return 'ยกเลิกวันนี้';
     case 'shift':
+    case 'openShift':
       return 'รายการเงินสดของกะ';
     case 'fleet':
       return ev.label;
@@ -314,28 +318,44 @@ function Rows({ head, rows, total }: { head: string[]; rows: ReactNode[][]; tota
 }
 
 function EvidenceBody({ ev, n, canReopen, open, onChanged }: { ev: Evidence; n: OwnerNow; canReopen: boolean; open: (e: Evidence) => void; onChanged: () => void }) {
-  if (ev.kind === 'shift') {
-    // กะที่เปิดอยู่: ใช้รายการจากคำตอบเดียวกับการ์ด (รีเฟรชทุกนาทีพร้อมกัน) · กะที่ปิดแล้ว (ยอดไม่ตรง) ค่าคงที่ โหลดตาม id
-    const open = n.openShifts.find((s) => s.id === ev.id);
-    const data: Shift | undefined = open
-      ? {
-          id: open.id,
-          userId: open.userId,
-          userName: open.userName,
-          openedAt: open.openedAt,
-          openingFloat: open.openingFloat,
-          closedAt: null,
-          expectedCash: open.expectedCash,
-          countedCash: null,
-          difference: null,
-          countedDetail: null,
-          note: null,
-          floatLeft: null,
-          reopenedAt: null,
-          reopenReason: null,
-          lines: open.lines,
-        }
-      : undefined;
+  if (ev.kind === 'shift') return <ShiftDetail id={ev.id} canReopen={canReopen} onChanged={onChanged} />;
+  if (ev.kind === 'openShift') {
+    // ใช้รายการจากคำตอบเดียวกับการ์ด (รีเฟรชพร้อมกัน) · Codex B2/B3 ข้อ 6 + รอบ 2
+    const cur = n.openShifts.find((s) => s.id === ev.id);
+    if (!cur) {
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="alert alert-warn" role="status">
+            กะนี้ปิดไปแล้วหลังเปิดหน้านี้ · ตัวเลขเงินสดที่ควรมีบนการ์ดอัปเดตแล้ว ({baht(n.expectedCashNow)} · {n.openShifts.length} กะเปิดอยู่)
+          </div>
+          <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-sm" onClick={() => open({ kind: 'cash' })}>
+              ดูกะที่เปิดอยู่ตอนนี้
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => open({ kind: 'shift', id: ev.id })}>
+              ดูรายการของกะนี้ (ปิดแล้ว)
+            </button>
+          </span>
+        </div>
+      );
+    }
+    const data: Shift = {
+      id: cur.id,
+      userId: cur.userId,
+      userName: cur.userName,
+      openedAt: cur.openedAt,
+      openingFloat: cur.openingFloat,
+      closedAt: null,
+      expectedCash: cur.expectedCash,
+      countedCash: null,
+      difference: null,
+      countedDetail: null,
+      note: null,
+      floatLeft: null,
+      reopenedAt: null,
+      reopenReason: null,
+      lines: cur.lines,
+    };
     return <ShiftDetail id={ev.id} data={data} canReopen={canReopen} onChanged={onChanged} />;
   }
   if (ev.kind === 'fleet') return <FleetEvidence id={ev.id} />;
@@ -381,7 +401,7 @@ function EvidenceBody({ ev, n, canReopen, open, onChanged }: { ev: Evidence; n: 
       <Rows
         head={['กะ', 'เปิด', 'ควรมี']}
         rows={n.openShifts.map((s) => [
-          <button key="b" type="button" className="btn btn-sm" onClick={() => open({ kind: 'shift', id: s.id })}>
+          <button key="b" type="button" className="btn btn-sm" onClick={() => open({ kind: 'openShift', id: s.id })}>
             {s.userName}
           </button>,
           timeText(s.openedAt),
