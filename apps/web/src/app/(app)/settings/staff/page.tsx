@@ -4,11 +4,13 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { initials, useMe } from '@/components/shell';
 import { TwoFactorCard, useTotpPrompt } from '@/components/totp';
 import { PageHeader } from '@/components/ui';
-import { api, type Device, type Member, type PendingInvitation } from '@/lib/api';
+import { api, ApiError, type Device, type Member, type PendingInvitation } from '@/lib/api';
 import { dateTimeOf, messageFor, ROLE_LABEL } from '@/lib/messages';
+import { normalizePhone, phoneProblem, usernameProblem } from '@/lib/signup';
+import Link from 'next/link';
 import styles from './staff.module.css';
 
-interface Link {
+interface InviteLink {
   title: string;
   url: string;
   phone?: string;
@@ -18,27 +20,51 @@ interface Link {
 /** พนักงานและเครื่อง (mock 2.05 / 2.W6) */
 export default function StaffPage() {
   const { me } = useMe();
+  // ด่านบทบาท: พนักงานเปิด URL ตรง ๆ ไม่ต้องยิง API ที่ได้ 403 วนทุก 10 วินาที (FIX-SET-06a)
+  if (me.role === 'staff') return <StaffOnlyNotice name={me.user.displayName} />;
+  return <StaffAdmin />;
+}
+
+function StaffOnlyNotice({ name }: { name: string }) {
+  return (
+    <section className="card" role="alert" style={{ maxWidth: 520 }}>
+      <div className="card-head">
+        <h2>หน้านี้สำหรับเจ้าของและผู้จัดการ</h2>
+      </div>
+      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <p style={{ fontSize: 14 }}>บัญชีของคุณ ({name} · {ROLE_LABEL.staff}) ดูพนักงานและเครื่องไม่ได้ · ถ้าลืมรหัสหรือเปลี่ยนเครื่อง ให้ขอเจ้าของร้าน</p>
+        <Link className="btn" href="/" style={{ alignSelf: 'flex-start' }}>
+          กลับหน้าหลัก
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function StaffAdmin() {
+  const { me } = useMe();
   const isOwner = me.role === 'owner';
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<PendingInvitation[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
-  const [link, setLink] = useState<Link | null>(null);
+  const [link, setLink] = useState<InviteLink | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
   // งานสำคัญถามรหัส 6 หลัก (ถ้ายังไม่ได้ยืนยันใน 15 นาที)
   const { guard, dialog } = useTotpPrompt();
 
+  // โหลดแยกกัน: อันหนึ่งล้ม อีกอันยังแสดงข้อมูลล่าสุด (FIX-SET-06b)
+  const [loadError, setLoadError] = useState<{ members: string | null; devices: string | null }>({ members: null, devices: null });
   const load = useCallback(async () => {
-    try {
-      const [m, d] = await Promise.all([
-        api.get<{ members: Member[]; pendingInvitations: PendingInvitation[] }>('/v1/members'),
-        api.get<Device[]>('/v1/devices'),
-      ]);
-      setMembers(m.data.members);
-      setInvites(m.data.pendingInvitations);
-      setDevices(d.data);
-    } catch (e) {
-      setNotice({ kind: 'danger', text: messageFor(e) });
+    const [m, d] = await Promise.allSettled([
+      api.get<{ members: Member[]; pendingInvitations: PendingInvitation[] }>('/v1/members'),
+      api.get<Device[]>('/v1/devices'),
+    ]);
+    if (m.status === 'fulfilled') {
+      setMembers(m.value.data.members);
+      setInvites(m.value.data.pendingInvitations);
     }
+    if (d.status === 'fulfilled') setDevices(d.value.data);
+    setLoadError({ members: m.status === 'rejected' ? messageFor(m.reason) : null, devices: d.status === 'rejected' ? messageFor(d.reason) : null });
   }, []);
 
   useEffect(() => {
@@ -77,6 +103,21 @@ export default function StaffPage() {
         </div>
       )}
 
+      {(loadError.members || loadError.devices) && (
+        <div className="alert alert-warn" role="alert" style={{ flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <span style={{ flex: 1, minWidth: 200 }}>
+            {loadError.members && loadError.devices
+              ? `โหลดรายชื่อพนักงานและรายการเครื่องไม่สำเร็จ · ${loadError.devices}`
+              : loadError.devices
+                ? 'โหลดรายการเครื่องไม่สำเร็จ · รายชื่อพนักงานด้านล่างยังเป็นข้อมูลล่าสุด'
+                : 'โหลดรายชื่อพนักงานไม่สำเร็จ · รายการเครื่องด้านล่างยังเป็นข้อมูลล่าสุด'}
+          </span>
+          <button type="button" className="btn btn-sm" onClick={() => void load()}>
+            ลองใหม่
+          </button>
+        </div>
+      )}
+
       {isOwner && <TwoFactorCard guard={guard} />}
       {dialog}
 
@@ -88,7 +129,12 @@ export default function StaffPage() {
               key={d.id}
               device={d}
               canApprove={isOwner}
-              onApprove={(code) => run(() => guard(() => api.post(`/v1/devices/${d.id}/approve`, { code })), `อนุมัติ ${d.name} แล้ว`)}
+              onApprove={async (code) => {
+                // error ของรหัสแสดงที่การ์ดเครื่อง (จำนวนครั้งที่เหลือ) · โยนต่อให้การ์ดจัดการ
+                await guard(() => api.post(`/v1/devices/${d.id}/approve`, { code }));
+                setNotice({ kind: 'ok', text: `อนุมัติ ${d.name} แล้ว` });
+                await load();
+              }}
             />
           ))}
         </section>
@@ -255,14 +301,34 @@ export default function StaffPage() {
 
 function ApproveDevice({ device, canApprove, onApprove }: { device: Device; canApprove: boolean; onApprove: (code: string) => Promise<void> }) {
   const [code, setCode] = useState('');
+  const [error, setError] = useState<{ text: string; locked: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const errId = `code-${device.id}-err`;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await onApprove(code);
+      setCode('');
+    } catch (err) {
+      // เดาผิดได้จำกัด (FIX-SET-06e): บอกครั้งที่เหลือ · ครบแล้วคำขอถูกยกเลิก เครื่องนั้นต้องเข้าสู่ระบบใหม่
+      if (err instanceof ApiError && err.code === 'approval_code_mismatch' && typeof err.data.remainingAttempts === 'number') {
+        setError({ text: `รหัสไม่ตรงกับเครื่องนี้ เหลือ ${err.data.remainingAttempts} ครั้ง · ครบแล้ว${device.requestedBy}ต้องขอรหัสใหม่จากหน้าเข้าระบบ`, locked: false });
+      } else if (err instanceof ApiError && err.code === 'approval_attempts_exceeded') {
+        setError({ text: `ใส่ผิดเกินกำหนด · คำขอนี้ถูกยกเลิก ให้${device.requestedBy}กด “เข้าสู่ระบบ” ใหม่เพื่อได้รหัสใหม่ · บันทึกในประวัติแล้ว`, locked: true });
+        setCode('');
+      } else {
+        setError({ text: messageFor(err), locked: false });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <form
-      className={styles.approve}
-      onSubmit={(e) => {
-        e.preventDefault();
-        void onApprove(code).then(() => setCode(''));
-      }}
-    >
+    <form className={styles.approve} onSubmit={(e) => void submit(e)}>
       <div style={{ minWidth: 0 }}>
         <h2 style={{ fontSize: 18 }}>{device.name}</h2>
         <span className="now-sub">ขอโดย {device.requestedBy} · {dateTimeOf(device.createdAt)}</span>
@@ -277,20 +343,27 @@ function ApproveDevice({ device, canApprove, onApprove }: { device: Device; canA
             maxLength={4}
             autoCapitalize="characters"
             value={code}
+            aria-invalid={error && !error.locked ? true : undefined}
+            aria-describedby={error ? errId : undefined}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
           />
-          <button className="btn" disabled={code.length !== 4} style={{ background: 'var(--bg)', color: 'var(--primary)', borderColor: 'var(--bg)' }}>
+          <button className="btn" disabled={code.length !== 4 || busy} style={{ background: 'var(--bg)', color: 'var(--primary)', borderColor: 'var(--bg)' }}>
             อนุมัติ
           </button>
         </span>
       ) : (
         <span className="now-sub">รอเจ้าของร้านอนุมัติ</span>
       )}
+      {error && (
+        <span id={errId} role="alert" className="now-sub" style={{ flexBasis: '100%', fontWeight: 600 }}>
+          {error.text}
+        </span>
+      )}
     </form>
   );
 }
 
-function InviteForm({ onCreated, guard }: { onCreated: (l: Link) => void; guard: <T>(fn: () => Promise<T>) => Promise<T> }) {
+function InviteForm({ onCreated, guard }: { onCreated: (l: InviteLink) => void; guard: <T>(fn: () => Promise<T>) => Promise<T> }) {
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
@@ -298,12 +371,21 @@ function InviteForm({ onCreated, guard }: { onCreated: (l: Link) => void; guard:
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // กฎเดียวกับ server/หน้าสมัคร · แจ้งตรงช่อง (FIX-SET-06c)
+  const [fieldErr, setFieldErr] = useState<{ username?: string; phone?: string }>({});
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const fe = { username: usernameProblem(username) ?? undefined, phone: phoneProblem(phone) ?? undefined };
+    setFieldErr(fe);
+    if (fe.username || fe.phone) {
+      document.getElementById(fe.username ? 'invite-username' : 'invite-phone')?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const cleanPhone = phone.replace(/[\s-]/g, '');
+      const cleanPhone = normalizePhone(phone);
       const { data } = await guard(() =>
         api.post<{ url: string; expiresAt: string }>('/v1/invitations', {
           displayName: displayName.trim(),
@@ -334,19 +416,45 @@ function InviteForm({ onCreated, guard }: { onCreated: (l: Link) => void; guard:
         <label className="field">
           ชื่อผู้ใช้
           <input
+            id="invite-username"
             className="input"
             required
             autoCapitalize="none"
-            pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,31}"
-            title="ภาษาอังกฤษหรือตัวเลข 3–32 ตัว ใช้ . _ - ได้"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            aria-invalid={fieldErr.username ? true : undefined}
+            aria-describedby={fieldErr.username ? 'invite-username-err' : undefined}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              setFieldErr((f) => ({ ...f, username: undefined }));
+            }}
           />
+          {fieldErr.username && (
+            <small id="invite-username-err" className="field-error">
+              {fieldErr.username}
+            </small>
+          )}
         </label>
       </div>
       <label className="field">
         WhatsApp / เบอร์โทร <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ)</span>
-        <input className="input" inputMode="tel" placeholder="+66812345678" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <input
+          id="invite-phone"
+          className="input"
+          inputMode="tel"
+          placeholder="+66812345678"
+          value={phone}
+          aria-invalid={fieldErr.phone ? true : undefined}
+          aria-describedby={fieldErr.phone ? 'invite-phone-err' : undefined}
+          onChange={(e) => {
+            setPhone(e.target.value);
+            setFieldErr((f) => ({ ...f, phone: undefined }));
+          }}
+        />
+        {fieldErr.phone && (
+          <small id="invite-phone-err" className="field-error">
+            {fieldErr.phone}
+          </small>
+        )}
       </label>
       <fieldset className={styles.roles}>
         <legend className="sr-only">สิทธิ์</legend>
@@ -364,7 +472,7 @@ function InviteForm({ onCreated, guard }: { onCreated: (l: Link) => void; guard:
   );
 }
 
-function LinkCard({ link, onClose }: { link: Link; onClose: () => void }) {
+function LinkCard({ link, onClose }: { link: InviteLink; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const text = `${link.title}\nเปิดลิงก์นี้เพื่อตั้งรหัสผ่าน (ใช้ได้ครั้งเดียว หมดอายุ ${dateTimeOf(link.expiresAt)})\n${link.url}`;
   const wa = `https://wa.me/${(link.phone ?? '').replace(/^\+/, '')}?text=${encodeURIComponent(text)}`;

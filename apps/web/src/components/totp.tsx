@@ -231,6 +231,29 @@ export function TwoFactorCard({ guard }: { guard: <T>(fn: () => Promise<T>) => P
     }
   }
 
+  // โหลดสถานะไม่ได้: บอกตรง ๆ ไม่ซ่อนการ์ดเงียบ ๆ (FIX-SET-06d)
+  if (!status && error) {
+    return (
+      <section className={`card ${styles.card}`} aria-labelledby="tfa-title">
+        <div className={styles.head}>
+          <h2 id="tfa-title">ยืนยันตัวตน 2 ชั้น · เจ้าของร้าน</h2>
+        </div>
+        <div className="alert alert-warn" role="alert" style={{ flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <span style={{ flex: 1 }}>โหลดสถานะ 2 ชั้นไม่ได้ · {error}</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              setError(null);
+              void load();
+            }}
+          >
+            ลองใหม่
+          </button>
+        </div>
+      </section>
+    );
+  }
   if (!status) return null;
   const setupActive = phase.kind === 'setup';
   const codesShown = phase.kind === 'codes';

@@ -2,14 +2,16 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPi
 import { devices, invitations, memberships, sessions, users, withTenant, type Db } from '@rental/db';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Request } from 'express';
+import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { CONFIG, type Config } from '../config.js';
 import { audit } from '../common/audit.js';
 import { AppError, parse, pgError } from '../common/http.js';
 import { RateLimiter } from '../common/rate-limit.js';
-import { DB } from '../infra.js';
+import { DB, VALKEY } from '../infra.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
-import { hashPassword, newToken, tokenHash } from '../auth/crypto.js';
+import { approvalCode, hashPassword, newToken, tokenHash } from '../auth/crypto.js';
+import { APPROVE_MAX_ATTEMPTS, approveAttemptsKey, approveLockKey } from '../auth/device-approval.js';
 import { passwordProblems, passwordSchema } from '../auth/password-policy.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { TotpService } from '../auth/totp.service.js';
@@ -37,6 +39,7 @@ const approveBody = z.object({ code: z.string().trim().toUpperCase().length(4) }
 export class MembersController {
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(VALKEY) private readonly valkey: Redis,
     @Inject(CONFIG) private readonly config: Config,
     private readonly limiter: RateLimiter,
     private readonly totp: TotpService,
@@ -61,6 +64,8 @@ export class MembersController {
   @Roles('owner')
   async resetLink(@Auth() a: AuthCtx, @Param('userId', ParseUUIDPipe) userId: string) {
     await this.totp.requireRecent(a);
+    // ลิงก์ตั้งรหัสใหม่ต่อคน: ไม่เกิน 5 ครั้งต่อชั่วโมง (FIX-SET-06e)
+    await this.limiter.hit('reset-link', userId, 5, 3600);
     const member = await withTenant(this.db, a, async (tx) => {
       const [m] = await tx
         .select({ username: users.username, displayName: users.displayName, phone: users.phone, role: memberships.role })
@@ -234,13 +239,28 @@ export class MembersController {
   async approve(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     const { code } = parse(approveBody, body);
     await this.totp.requireRecent(a);
-    await withTenant(this.db, a, async (tx) => {
+    const matched = await withTenant(this.db, a, async (tx) => {
       const [d] = await tx.select({ status: devices.status, code: devices.approvalCode }).from(devices).where(eq(devices.id, id));
       if (!d || d.status !== 'pending') throw new AppError(HttpStatus.NOT_FOUND, 'device_not_pending');
-      if (d.code !== code) throw new AppError(HttpStatus.BAD_REQUEST, 'approval_code_mismatch');
+      if (d.code !== code) return false;
       await tx.update(devices).set({ status: 'approved', approvedBy: a.userId, approvedAt: new Date() }).where(eq(devices.id, id));
       await audit(tx, a, { action: 'device.approved', entityType: 'device', entityId: id });
+      return true;
     });
+    if (matched) {
+      await this.valkey.del(approveAttemptsKey(id));
+      return;
+    }
+    // เดาผิด: นับต่อคำขอ (FIX-SET-06e) · ครบ 5 ครั้ง = ยกเลิกคำขอนี้ (สุ่มรหัสใหม่ที่ไม่มีใครเห็น) ให้เครื่องนั้นเข้าสู่ระบบใหม่
+    const [, incr] = (await this.valkey.multi().set(approveAttemptsKey(id), 0, 'EX', 3600, 'NX').incr(approveAttemptsKey(id)).exec()) ?? [];
+    const n = Number(incr?.[1] ?? 0);
+    if (n < APPROVE_MAX_ATTEMPTS) throw new AppError(HttpStatus.BAD_REQUEST, 'approval_code_mismatch', { remainingAttempts: APPROVE_MAX_ATTEMPTS - n });
+    await withTenant(this.db, a, async (tx) => {
+      await tx.update(devices).set({ approvalCode: approvalCode() }).where(and(eq(devices.id, id), eq(devices.status, 'pending')));
+      await audit(tx, a, { action: 'device.approval_locked', entityType: 'device', entityId: id, after: { attempts: n }, risk: 'risky' });
+    });
+    await this.valkey.multi().del(approveAttemptsKey(id)).set(approveLockKey(id), '1', 'EX', 3600).exec();
+    throw new AppError(HttpStatus.CONFLICT, 'approval_attempts_exceeded');
   }
 
   @Post('devices/:id/revoke')

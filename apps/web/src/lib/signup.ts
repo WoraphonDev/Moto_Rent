@@ -32,6 +32,17 @@ const MSG = {
   passwordCommon: 'รหัสเดาง่ายเกินไป เช่น 1234… หรือ pass… ตั้งใหม่ให้เดายากขึ้น',
 } as const;
 
+/** กฎชื่อผู้ใช้เดียวกับ server (สมัครร้าน + เชิญพนักงาน) · คืนข้อความไทย หรือ null ถ้าถูก */
+export function usernameProblem(v: string): string | null {
+  return USERNAME_RE.test(v.trim()) ? null : MSG.username;
+}
+
+/** เบอร์ไม่บังคับ · ใส่มาแล้วต้องตรงรูปแบบเดียวกับ server */
+export function phoneProblem(v: string): string | null {
+  const p = normalizePhone(v);
+  return !p || PHONE_RE.test(p) ? null : MSG.phone;
+}
+
 /** เบอร์ที่คนพิมพ์มักมีช่องว่าง/ขีด · ตัดออกก่อนส่ง */
 export function normalizePhone(v: string): string {
   return v.replace(/[\s()-]/g, '');

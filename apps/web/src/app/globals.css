@@ -774,3 +774,10 @@ input[type='checkbox']:checked:active {
     animation: none !important;
   }
 }
+
+/* ข้อความผิดใต้ช่อง (แบบเดียวกับ NRulesFieldError ที่อนุมัติแล้ว) · ใช้ร่วมทุกฟอร์ม */
+.field-error {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--danger-text);
+}

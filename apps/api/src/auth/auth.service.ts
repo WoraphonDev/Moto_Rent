@@ -10,6 +10,7 @@ import { DB, VALKEY } from '../infra.js';
 import type { Role } from './context.js';
 import { TotpService, type TotpInput } from './totp.service.js';
 import { approvalCode, hashPassword, newToken, tokenHash, verifyPassword } from './crypto.js';
+import { approveLockKey } from './device-approval.js';
 
 export interface OrgChoice {
   orgId: string;
@@ -146,6 +147,8 @@ export class AuthService {
       return { status: 'totp_required', pendingToken, expiresInSeconds: PENDING_TTL_SECONDS };
     }
     if (device.status === 'pending') {
+      // เข้าสู่ระบบใหม่หลังเจ้าของเดารหัสผิดครบเพดาน = เริ่มคำขอใหม่ด้วยรหัสที่สุ่มไว้แล้ว (FIX-SET-06e)
+      await this.valkey.del(approveLockKey(device.id));
       const pendingToken = newToken();
       await this.valkey.set(
         `pending:${tokenHash(pendingToken)}`,
@@ -178,6 +181,11 @@ export class AuthService {
     if (!state.device || !state.member || state.member.status !== 'active' || state.device.status === 'revoked') {
       await this.valkey.del(key);
       throw new AppError(HttpStatus.FORBIDDEN, 'device_revoked');
+    }
+    if (state.device.status === 'pending' && (await this.valkey.exists(approveLockKey(p.deviceId)))) {
+      // เจ้าของใส่รหัสผิดครบเพดาน · คำขอนี้ถูกยกเลิก ต้องเข้าสู่ระบบใหม่เพื่อได้รหัสใหม่
+      await this.valkey.del(key);
+      return { status: 'expired' };
     }
     if (state.device.status === 'pending') {
       const ttl = await this.valkey.ttl(key);
