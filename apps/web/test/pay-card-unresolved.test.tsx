@@ -44,6 +44,8 @@ beforeEach(() => {
   for (const f of [post, get, queued, stored, save, clear, remove]) f.mockReset();
   mem = null;
   ownerNow = { userId: 'A', orgId: 'o1' };
+  // ค่าเริ่มต้นเหมือนของจริง: api.get คืน promise เสมอ (บิลเดิม)
+  get.mockResolvedValue({ data: bill });
   queued.mockResolvedValue([]);
   stored.mockImplementation(() => mem);
   save.mockImplementation((r: Unresolved) => {
@@ -416,5 +418,66 @@ describe('Codex รอบ 6 (P1)', () => {
       late({ data: paidY });
     });
     expect(mem?.ids).toEqual(z);
+  });
+});
+
+describe('Codex รอบ 7 (P1)', () => {
+  it('กดรับทราบ X ขณะกล่องรอส่งเปลี่ยนเป็นรายการ Y → ล้างด้วยรหัสของ X เท่านั้น · บันทึก Y อยู่ครบ', async () => {
+    const u = userEvent.setup();
+    const xid = '77777777-7777-4777-8777-777777777777';
+    setStored(rec); // Y = cid
+    const failedX = { id: 'qx', path: payPath, body: { payments: [{ method: 'cash', amount: 50_000, clientId: xid }] }, label: 'รับเงิน', createdAt: 0, attempts: 1, failed: { status: 409, code: 'request_voided' } };
+    queued.mockResolvedValue([failedX]);
+    get.mockResolvedValue({ data: bill });
+    let removed: (v: unknown) => void = () => undefined;
+    remove.mockReturnValueOnce(new Promise((r) => (removed = r)));
+    render(<PayCard bill={bill} onDone={vi.fn()} onError={vi.fn()} />);
+    await u.click(await screen.findByRole('button', { name: 'รับทราบ · เอารายการนี้ออก' }));
+    // ระหว่างลบ X: Y เน็ตหลุดเข้ากล่อง · event ทำให้หน้าเปลี่ยนไปถือ Y
+    queued.mockResolvedValue([failedX, { id: 'qy', path: payPath, body: { payments: rec.payments }, label: 'รับเงิน', createdAt: 1, attempts: 0 }]);
+    await act(async () => {
+      window.dispatchEvent(new Event(OUTBOX_EVENT));
+    });
+    await act(async () => {
+      removed(undefined);
+    });
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('qx'));
+    expect(mem?.ids).toEqual([cid]);
+    // หน้ายังแสดง Y ที่รอส่ง ไม่เปิดฟอร์ม
+    expect(await screen.findByText('รอส่ง · ยังไม่ยืนยันกับระบบ')).toBeTruthy();
+    expect(payBtn()).toBeNull();
+  });
+
+  it('ก่อนส่งรับเงินใหม่ อ่านกล่องรอส่งอีกครั้ง · มีรายการของบิลนี้ (ไม่มี event) → ไม่ส่ง แสดงรอส่ง', async () => {
+    const u = userEvent.setup();
+    render(<PayCard bill={bill} onDone={vi.fn()} onError={vi.fn()} />);
+    const btn = (await screen.findByRole('button', { name: /^รับ ฿/ })) as HTMLElement;
+    await new Promise((r) => setTimeout(r, 20)); // ตรวจกล่องครั้งแรกจบแล้ว (ว่าง)
+    queued.mockResolvedValue([{ id: 'qy', path: payPath, body: { payments: rec.payments }, label: 'รับเงิน', createdAt: 1, attempts: 0 }]);
+    await u.click(btn);
+    expect(await screen.findByText('รอส่ง · ยังไม่ยืนยันกับระบบ')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe('Codex รอบ 8 (P2)', () => {
+  it('กดรับทราบ X ขณะอ่านกล่องได้ X ตัวเดิมกลับมา (คนละ object รหัสเดียวกัน) → ไม่ค้างการ์ดแดง', async () => {
+    const u = userEvent.setup();
+    const failedX = { id: 'qx', path: payPath, body: { payments: rec.payments }, label: 'รับเงิน', createdAt: 0, attempts: 1, failed: { status: 409, code: 'request_voided' } };
+    queued.mockResolvedValue([failedX]);
+    let removed: (v: unknown) => void = () => undefined;
+    remove.mockReturnValueOnce(new Promise((r) => (removed = r)));
+    render(<PayCard bill={bill} onDone={vi.fn()} onError={vi.fn()} />);
+    await u.click(await screen.findByRole('button', { name: 'รับทราบ · เอารายการนี้ออก' }));
+    // อ่านกล่องซ้ำระหว่างลบ → ได้ X ตัวเดิม (สร้าง object ใหม่)
+    await act(async () => {
+      window.dispatchEvent(new Event(OUTBOX_EVENT));
+    });
+    queued.mockResolvedValue([]);
+    await act(async () => {
+      removed(undefined);
+    });
+    await waitFor(() => expect(screen.queryByText('ระบบไม่รับเงินรายการที่รอส่ง')).toBeNull());
+    expect(await screen.findByRole('button', { name: /^รับ ฿/ })).toBeTruthy();
   });
 });
