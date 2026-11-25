@@ -637,6 +637,20 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
               รับเงินสดมา (บาท) <span className="muted" style={{ fontWeight: 400 }}>(ไว้คิดเงินทอน)</span>
               <input className="input" inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={String(cash / 100)} />
             </label>
+            {/* ปุ่มเงินสดด่วน (mock bills): พอดี · แบงก์ที่มักได้รับ */}
+            <div className={styles.quickCash} role="group" aria-label="รับเงินสดด่วน">
+              <button type="button" className="btn btn-sm" onClick={() => setReceived(String(cash / 100))}>
+                พอดี
+              </button>
+              {[100_000, 150_000, 200_000, 500_000]
+                .filter((v) => v > cash)
+                .slice(0, 3)
+                .map((v) => (
+                  <button key={v} type="button" className="btn btn-sm" onClick={() => setReceived(String(v / 100))}>
+                    {baht(v)}
+                  </button>
+                ))}
+            </div>
             {change !== null && (
               <div className={styles.kv}>
                 <span className="muted">{change >= 0 ? 'เงินทอน' : 'ยังขาด'}</span>

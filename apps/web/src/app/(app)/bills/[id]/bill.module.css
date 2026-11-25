@@ -206,3 +206,14 @@
   background: var(--sunk);
   box-shadow: inset 0 0 0 1px var(--line);
 }
+
+.quickCash {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* เงินทอนตัวใหญ่ (mock bills) */
+.changeBox b {
+  font-size: 22px;
+  font-weight: 800;
+}
