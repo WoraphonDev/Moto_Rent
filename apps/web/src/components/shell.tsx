@@ -218,7 +218,7 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** เมนูชื่อผู้ใช้บนแถบบน: ขอความช่วยเหลือ · ล็อกจอ · ออก (mock: เหลือปุ่มบนแถบแค่แจ้งเตือนกับชื่อ) */
+/** เมนูชื่อผู้ใช้บนแถบบน: ขอความช่วยเหลือ · ล็อกจอ · ออก (mock: เหลือปุ่มบนแถบแค่แจ้งเตือนกับชื่อ) · ปุ่มเปิด/ปิดธรรมดา (disclosure) ใช้ Tab ไล่ได้ */
 function UserMenu({ me, onLock, onLogout }: { me: Me; onLock: () => void; onLogout: () => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -248,7 +248,6 @@ function UserMenu({ me, onLock, onLogout }: { me: Me; onLock: () => void; onLogo
       <button
         type="button"
         className={styles.userBtn}
-        aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={id}
         aria-label={`${me.user.displayName} · ${ROLE_LABEL[me.role]} · เมนูผู้ใช้`}
@@ -259,17 +258,16 @@ function UserMenu({ me, onLock, onLogout }: { me: Me; onLock: () => void; onLogo
         <small className={styles.caret} aria-hidden="true">▾</small>
       </button>
       {open && (
-        <div className={styles.menu} role="menu" id={id}>
+        <div className={styles.menu} id={id}>
           <div className={styles.menuHead}>
             <b>{me.user.displayName}</b>
             <span>{ROLE_LABEL[me.role]} · {me.org.name}</span>
           </div>
-          <Link role="menuitem" href="/help" className={styles.menuItem}>
+          <Link href="/help" className={styles.menuItem}>
             {ICONS.help}
             ขอความช่วยเหลือ
           </Link>
           <button
-            role="menuitem"
             type="button"
             className={styles.menuItem}
             onClick={() => {
@@ -281,7 +279,6 @@ function UserMenu({ me, onLock, onLogout }: { me: Me; onLock: () => void; onLogo
             ล็อกจอ
           </button>
           <button
-            role="menuitem"
             type="button"
             className={styles.menuItem}
             onClick={() => {

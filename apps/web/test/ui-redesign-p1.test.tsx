@@ -93,13 +93,16 @@ describe('เปลือกแอป · เมนูไอคอนตามส
     render(<Shell>เนื้อหา</Shell>);
     await screen.findByText('เนื้อหา');
     expect(screen.queryByRole('button', { name: 'ล็อกจอ' })).toBeNull();
-    await u.click(screen.getByRole('button', { name: /นิด · พนักงาน · เมนูผู้ใช้/ }));
-    const menu = screen.getByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: 'ขอความช่วยเหลือ' }).getAttribute('href')).toBe('/help');
-    expect(within(menu).getByRole('menuitem', { name: 'ล็อกจอ' })).toBeTruthy();
-    expect(within(menu).getByRole('menuitem', { name: 'ออกจากระบบ' })).toBeTruthy();
+    const btn = screen.getByRole('button', { name: /นิด · พนักงาน · เมนูผู้ใช้/ });
+    await u.click(btn);
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    const menu = document.getElementById(btn.getAttribute('aria-controls')!)!;
+    expect(within(menu).getByRole('link', { name: 'ขอความช่วยเหลือ' }).getAttribute('href')).toBe('/help');
+    expect(within(menu).getByRole('button', { name: 'ล็อกจอ' })).toBeTruthy();
+    expect(within(menu).getByRole('button', { name: 'ออกจากระบบ' })).toBeTruthy();
     await u.keyboard('{Escape}');
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'ล็อกจอ' })).toBeNull();
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('มือถือ: ปุ่มล่าง 5 ปุ่ม หน้าหลัก · ปล่อยเช่า · รถ · บิล · เมนู', async () => {
@@ -138,10 +141,8 @@ describe('สิทธิ์ของหน้าตั้งค่า เท่
       '/settings/billing',
       '/settings/poster',
     ]);
-    const m = settingsFor('manager').map((s) => s.href);
-    expect(m).not.toContain('/settings/shop');
-    expect(m).not.toContain('/settings/account');
-    expect(m).toContain('/settings/staff');
+    // ผู้จัดการ = ตาม mock settings: ประเภทและราคา · พนักงานและเครื่อง · ข้อความ WhatsApp · การแจ้งเตือน · ค่าบริการระบบ
+    expect(settingsFor('manager').map((s) => s.href)).toEqual(['/settings/assets', '/settings/staff', '/settings/messages', '/settings/notifications', '/settings/billing']);
     expect(settingsFor('staff')).toEqual([]);
   });
 

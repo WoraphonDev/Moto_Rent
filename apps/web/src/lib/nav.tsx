@@ -89,7 +89,7 @@ export const BOTTOM_NAV: Array<{ href: string; label: string; icon: ReactNode; p
 /**
  * หน้าย่อยของ "ตั้งค่า" (mock settings แบบ 1 · 5 กลุ่ม)
  * ช่วง 1 ใช้เนื้อหาหน้าเดิม · หน้าใหม่ 3 หน้า (เหตุผลจ่ายภายหลัง · ที่พักคู่ค้า · เกณฑ์ความเสี่ยง) มาในช่วง 5
- * roles = สิทธิ์เดิมของแต่ละหน้า ห้ามขยาย
+ * roles = ตาม mock settings (ผู้จัดการ: ประเภทและราคา · พนักงานและเครื่อง · ข้อความ WhatsApp · การแจ้งเตือน · ค่าบริการระบบ) · ห้ามขยาย
  */
 export interface SettingsItem {
   href: string;
@@ -118,7 +118,7 @@ export const SETTINGS_NAV: SettingsItem[] = [
   { href: '/settings/messages', label: 'ข้อความ WhatsApp', hint: 'ข้อความสำเร็จรูปถึงลูกค้า', roles: ['owner', 'manager'], group: 'cust' },
   { href: '/settings/notifications', label: 'การแจ้งเตือน', hint: 'เรื่องที่แจ้งเจ้าของ', roles: ['owner', 'manager'], group: 'sys' },
   { href: '/settings/billing', label: 'ค่าบริการระบบ', hint: 'บิลรายเดือน · ชำระเงิน', roles: ['owner', 'manager'], group: 'sys' },
-  { href: '/settings/poster', label: 'โปสเตอร์ QR หน้าจอง', hint: 'หน้าจองออนไลน์ยังไม่เปิด', roles: ['owner', 'manager'], group: 'later' },
+  { href: '/settings/poster', label: 'โปสเตอร์ QR หน้าจอง', hint: 'หน้าจองออนไลน์ยังไม่เปิด', roles: ['owner'], group: 'later', ownerOnly: true },
 ];
 
 export function navFor(role: Role): NavItem[] {
