@@ -642,7 +642,8 @@ export class RentalsController {
   ): Promise<{ accommodationId: string | null; name: string | null; room: string | null; checkoutDate: string | null; partner: PartnerStay | null; legacy: boolean }> {
     const s = input.stay;
     if (!s) {
-      if (!isHotelGuest(customer)) return { accommodationId: null, name: null, room: null, checkoutDate: null, partner: null, legacy: true };
+      // ไม่มีห้อง = ไม่ใช่คู่ค้า (กฎเดิม) · แต่วันเช็คเอาท์ที่กรอกไว้ยังใช้เตือนเก็บเงิน (หน้าเดิมกรอกได้โดยไม่มีห้อง)
+      if (!isHotelGuest(customer)) return { accommodationId: null, name: null, room: null, checkoutDate: customer.checkoutDate, partner: null, legacy: true };
       const id = (await tx.execute<{ id: string }>(sql`select app.legacy_hotel_accommodation() as id`)).rows[0]!.id;
       const [acc] = await tx.select().from(accommodations).where(eq(accommodations.id, id));
       const room = customer.hotelRoom!.trim();

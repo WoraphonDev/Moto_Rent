@@ -170,6 +170,17 @@ describe('Codex 2a/2b รอบ 2', () => {
     await owner.patch(`/v1/accommodations/${legacyId}`).set(json).send({ active: true });
   });
 
+  it('เครื่องรุ่นเก่า: ลูกค้ามีวันเช็คเอาท์แต่ไม่มีห้อง → วันเช็คเอาท์ติดสัญญา (ยังขึ้นเตือนค้างจ่าย) · ไม่ใช่คู่ค้า (Codex รอบ 4)', async () => {
+    const today = (await staff.get('/v1/today')).body.date as string;
+    const c = await newCustomer({ checkoutDate: today });
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none' }, c);
+    const d = (await staff.get(`/v1/rentals/${r.body.id}`)).body;
+    expect(d).toMatchObject({ stayCheckoutDate: today, stayAccommodationId: null, stayPayLater: null });
+    const unpaid = (await staff.get('/v1/today')).body.unpaidCheckouts as Array<{ billId: string }>;
+    expect(unpaid.some((u) => u.billId === r.body.billId)).toBe(true);
+    expect(await riskyIds()).toContain(r.body.id);
+  });
+
   it('เจ้าของเปลี่ยนชื่อ + ปิดสิทธิ์ที่พักข้อมูลเดิม → เครื่องรุ่นเก่าใช้ที่พักเดิมตามที่เจ้าของตั้ง (ไม่สร้างใหม่ที่มีสิทธิ์เต็ม)', async () => {
     const c = await newCustomer({ hotelRoom: '420' });
     const first = await rent({ paymentMode: 'at_checkout', depositMethod: 'none' }, c);
