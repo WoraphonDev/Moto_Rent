@@ -126,7 +126,7 @@ export default function QrPage() {
               {t.book}
             </Link>
           ) : (
-            <p className="muted">{t.visit}</p>
+            <p className="muted">{list.length ? t.visit : t.visitOnly}</p>
           )}
         </section>
         <Link href={`/login?next=${encodeURIComponent(`/q/${token}`)}`} className={styles.staff}>
