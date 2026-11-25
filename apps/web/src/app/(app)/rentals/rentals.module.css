@@ -95,3 +95,56 @@
     min-height: 48px;
   }
 }
+
+/* ---------- หน้าตาใหม่ (mock rentals แบบ 1): รายการซ้าย รายละเอียดขวา ---------- */
+.md {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.masterCol {
+  position: sticky;
+  top: 64px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  min-width: 0;
+}
+.detailCol {
+  min-width: 0;
+}
+/* รายละเอียดในคอลัมน์ขวา: ฟอร์มรับคืน/ต่อวันเรียงลงมา ไม่แบ่งซ้ายขวาซ้อน */
+.detailCol :global(.split) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.detailCol :global(.split > .split-side) {
+  position: static;
+}
+.listCard {
+  min-width: 0;
+}
+.listHead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+.row[aria-current='true'] {
+  background: var(--primary-soft);
+}
+@media (max-width: 1000px) {
+  .md {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .masterCol {
+    position: static;
+    max-height: none;
+  }
+  .md:not([data-index]) .masterCol {
+    display: none;
+  }
+  .md[data-index] .detailCol {
+    display: none;
+  }
+}

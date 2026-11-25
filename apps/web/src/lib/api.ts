@@ -271,7 +271,14 @@ export interface Rental {
   /** กดปล่อยรถออกจริง (รูปครบแล้ว) · null = รถยังไม่ออก */
   releasedAt: string | null;
   overdue: boolean;
-  customer: { id: string; fullName: string; hotelRoom: string | null; phone: string | null; checkoutDate: string | null };
+  customer: { id: string; fullName: string; hotelRoom: string | null; phone: string | null; checkoutDate: string | null; kind?: CustomerKind; kindConfirmed?: boolean };
+  /** ที่พักของสัญญา (ช่วง 2a) · เหตุผลจ่ายภายหลัง (ช่วง 2b) */
+  stayName?: string | null;
+  stayRoom?: string | null;
+  stayCheckoutDate?: string | null;
+  stayPayLater?: boolean | null;
+  stayNoDeposit?: boolean | null;
+  payLaterReasonLabel?: string | null;
   items: RentalItem[];
   lines: Array<{ id: string; billId: string; kind: LineKind; description: string; amount: number; reason: string | null; createdAt: string }>;
   total: number;

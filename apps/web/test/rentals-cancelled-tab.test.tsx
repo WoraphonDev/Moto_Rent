@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const get = vi.fn();
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), post: vi.fn(), patch: vi.fn() } }));
-const { default: RentalsPage } = await import('../src/app/(app)/rentals/page');
+vi.mock('next/navigation', () => ({ usePathname: () => '/rentals', useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+// หน้าตาใหม่: รายการสัญญาเป็นคอลัมน์ซ้ายของหน้าสัญญา (layout) ใช้คอมโพเนนต์ RentalsList
+const { RentalsList: RentalsPage } = await import('../src/app/(app)/rentals/rentals-list');
 afterEach(cleanup);
 
 describe('FIX-DAY-04', () => {

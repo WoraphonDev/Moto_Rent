@@ -97,6 +97,29 @@ export default function RentalPage() {
       />
       <Notice notice={notice} />
 
+      {/* แถบ 4 ข้อ (mock rentals): คืน · ของ · มัดจำ · จ่าย */}
+      <div className={styles.strip} aria-label="สรุปสัญญา">
+        <div data-tone={active && r.overdue ? 'danger' : undefined}>
+          <span>คืน</span>
+          <b>{r.status === 'returned' && r.returnedAt ? `คืนแล้ว ${dateTimeText(r.returnedAt)}` : r.status === 'cancelled' ? 'ยกเลิกแล้ว' : r.overdue ? overdueText(r.dueAt) : dateTimeText(r.dueAt)}</b>
+        </div>
+        <div>
+          <span>ของ</span>
+          <b>{r.items.map((i) => i.code ?? i.label).join(', ')}</b>
+        </div>
+        <div>
+          <span>มัดจำ</span>
+          <b>{r.depositMethod === 'none' ? 'ไม่มี' : `${depositText(r)}${r.depositReturnedAt ? ' · คืนแล้ว' : ''}`}</b>
+        </div>
+        <div>
+          <span>จ่าย</span>
+          <b>
+            {r.paymentMode === 'pay_now' ? 'จ่ายเลย' : 'จ่ายภายหลัง'} · {baht(r.total)}
+          </b>
+          {r.payLaterReasonLabel && <small>{r.payLaterReasonLabel}</small>}
+        </div>
+      </div>
+
       {active && r.overdue && (
         <section className="now" aria-label="ตอนนี้">
           <span className="now-label">ตอนนี้ · {overdueText(r.dueAt)}</span>
@@ -156,9 +179,12 @@ export default function RentalPage() {
               <div className="motion-swap">
             <dl className={`card-body ${styles.facts}`}>
               <dt>ลูกค้า</dt>
+              <dd>{r.customer.fullName}</dd>
+              <dt>ที่พัก</dt>
               <dd>
-                {r.customer.fullName}
+                {r.stayName ?? (r.customer.hotelRoom ? 'โรงแรม' : 'ไม่ระบุ')}
                 {r.customer.hotelRoom ? ` · ห้อง ${r.customer.hotelRoom}` : ''}
+                {r.stayPayLater || r.stayNoDeposit ? <span className="badge badge-ok" style={{ marginLeft: 6 }}>ที่พักคู่ค้า</span> : null}
               </dd>
               <dt>เริ่ม</dt>
               <dd>{dateTimeText(r.startAt)}</dd>
@@ -174,7 +200,7 @@ export default function RentalPage() {
               )}
               {r.customer.checkoutDate && (
                 <>
-                  <dt>เช็คเอาท์โรงแรม</dt>
+                  <dt>เช็คเอาท์</dt>
                   <dd>{dateText(r.customer.checkoutDate)}</dd>
                 </>
               )}
@@ -281,6 +307,8 @@ export default function RentalPage() {
               onError={(t) => setNotice({ kind: 'danger', text: t })}
             />
             )}
+            <details className={styles.manage}>
+              <summary>⋯ จัดการสัญญา (ต่อวัน · ยกเลิก)</summary>
             <ExtendCard
               rental={r}
               maxDays={me.settings.maxRentalDays}
@@ -310,6 +338,7 @@ export default function RentalPage() {
                 />
               </details>
             )}
+            </details>
           </aside>
         )}
 
