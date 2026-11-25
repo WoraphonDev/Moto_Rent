@@ -70,7 +70,7 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
   // เปลี่ยนเขตเวลาต้องยืนยันก่อน (FIX-SET-02e)
   const [confirmTz, setConfirmTz] = useState(false);
   const [busy, setBusy] = useState(false);
-  const dirty = countDirty(v, init);
+  const dirty = countDirty({ ...v, name: v.name.trim() }, init);
   const orgChanged = v.name.trim() !== org.name || v.tz !== org.timezone;
   const settingsPatch = {
     contactWhatsapp: cleanPhone(v.wa),

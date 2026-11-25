@@ -51,7 +51,14 @@ export function channels(info: QrPublic, lang: Lang): Channel[] {
   const out: Channel[] = [];
   if (line) {
     const oa = line.startsWith('@');
-    out.push({ key: 'line', label: 'LINE', href: oa ? `https://line.me/R/oaMessage/${encodeURIComponent(line)}/${q('?')}` : `https://line.me/ti/p/~${encodeURIComponent(line)}`, prefilled: oa && !!text });
+    out.push({ key: 'line', label: 'LINE', href:
+        oa && text
+          ? `https://line.me/R/oaMessage/${encodeURIComponent(line)}/${q('?')}`
+          : oa
+            ? `https://line.me/R/ti/p/${encodeURIComponent(line)}`
+            : `https://line.me/ti/p/~${encodeURIComponent(line)}`,
+      prefilled: oa && !!text,
+    });
   }
   if (wa.length >= 8) out.push({ key: 'wa', label: 'WhatsApp', href: `https://wa.me/${wa}${q('?text=')}`, prefilled: !!text });
   if (tel.length >= 8) out.push({ key: 'tel', label: `${Q[lang].call} ${info.contactPhone ?? info.contactWhatsapp}`, href: `tel:${tel}`, prefilled: false });

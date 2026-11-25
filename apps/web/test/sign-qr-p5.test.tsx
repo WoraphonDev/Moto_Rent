@@ -89,5 +89,10 @@ describe('หน้า QR ติดรถ', () => {
     expect(decodeURIComponent(channels(info, 'th')[1]!.href)).toContain('เรื่องรถ C04');
     expect(channels(info, 'en')[1]!.href).toContain('oaMessage');
     expect(channels({ ...info, contactLine: null, contactMessenger: null, contactInstagram: null }, 'th').map((c) => c.key)).toEqual(['wa', 'tel']);
+    // ไม่มีรหัสรถ (สัญญามีแต่อุปกรณ์) = ไม่ใส่ข้อความเปิด · LINE OA เปิดหน้าบัญชี
+    const noCode = channels({ ...info, code: '' }, 'th');
+    expect(noCode.find((c) => c.key === 'wa')!.href).toBe('https://wa.me/66812345678');
+    expect(noCode.find((c) => c.key === 'line')!.href).toBe('https://line.me/R/ti/p/%40kohtao');
+    expect(noCode.every((c) => !c.prefilled)).toBe(true);
   });
 });

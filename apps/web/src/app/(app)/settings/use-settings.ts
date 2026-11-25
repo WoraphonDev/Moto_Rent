@@ -34,6 +34,10 @@ export function useShopSettings() {
     }
   };
   /** โหลดค่าใหม่เงียบๆ (ไม่เริ่มฟอร์มใหม่ · ค่าที่พิมพ์อยู่ยังอยู่) */
-  const refresh = () => data.reload();
+  const refresh = async () => {
+    await data.reload();
+    // ชื่อร้าน/เขตเวลาบนแถบบนและการนับ "วันนี้" ใช้ข้อมูลผู้ใช้ · โหลดตามด้วย
+    await reloadMe();
+  };
   return { me, isOwner: me.role === 'owner', data, notice, setNotice, run, version, refresh };
 }
