@@ -133,11 +133,16 @@ describe('สิทธิ์ของหน้าตั้งค่า เท่
   it('เจ้าของเห็นทุกหน้า · ผู้จัดการไม่เห็นข้อมูลร้านและกฎ/บัญชีของฉัน · พนักงานไม่เห็นเลย', () => {
     expect(settingsFor('owner').map((s) => s.href)).toEqual([
       '/settings/shop',
+      '/settings/rules',
+      '/settings/pay-later',
+      '/settings/stays',
+      '/settings/risk',
       '/settings/assets',
       '/settings/staff',
       '/settings/account',
       '/settings/messages',
       '/settings/notifications',
+      '/settings/security',
       '/settings/billing',
       '/settings/poster',
     ]);

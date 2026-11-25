@@ -111,12 +111,18 @@ export const SETTINGS_GROUP_LABEL: Record<SettingsItem['group'], string> = {
 };
 
 export const SETTINGS_NAV: SettingsItem[] = [
-  { href: '/settings/shop', label: 'ข้อมูลร้านและกฎ', hint: 'ชื่อร้าน · เวลา · ค่าคืนช้า · มัดจำ · ส่วนลด', roles: ['owner'], group: 'shop', ownerOnly: true },
+  // ช่วง 5 (mock settings แบบ 1): 5 กลุ่ม · 3 หน้าใหม่เจ้าของเท่านั้น · ไม่เพิ่มหน้าให้ผู้จัดการ
+  { href: '/settings/shop', label: 'ข้อมูลร้าน', hint: 'ชื่อร้าน · เวลาเปิด · ช่องทางติดต่อ', roles: ['owner'], group: 'shop', ownerOnly: true },
+  { href: '/settings/rules', label: 'กฎเช่าและเงิน', hint: 'ค่าคืนช้า · มัดจำ · ส่วนลด · เงินสดในลิ้นชัก', roles: ['owner'], group: 'shop', ownerOnly: true },
+  { href: '/settings/pay-later', label: 'เหตุผลจ่ายภายหลัง', hint: 'ตัวเลือกตอนปล่อยเช่า', roles: ['owner'], group: 'shop', ownerOnly: true },
+  { href: '/settings/stays', label: 'ที่พักคู่ค้า', hint: 'จ่ายภายหลังได้ · ไม่ต้องมัดจำ', roles: ['owner'], group: 'shop', ownerOnly: true },
+  { href: '/settings/risk', label: 'เกณฑ์ความเสี่ยง', hint: '19 เรื่อง · ระดับกลาง/สูง', roles: ['owner'], group: 'shop', ownerOnly: true },
   { href: '/settings/assets', label: 'ประเภทและราคา', hint: 'ประเภทรถ/ของ · ราคาต่อวัน', roles: ['owner', 'manager'], group: 'veh' },
   { href: '/settings/staff', label: 'พนักงานและเครื่อง', hint: 'เชิญ · สิทธิ์ · อนุมัติเครื่อง', roles: ['owner', 'manager'], group: 'ppl' },
   { href: '/settings/account', label: 'บัญชีของฉัน', hint: 'รหัสผ่าน · 2 ชั้น · อีเมล', roles: ['owner'], group: 'ppl', ownerOnly: true },
   { href: '/settings/messages', label: 'ข้อความ WhatsApp', hint: 'ข้อความสำเร็จรูปถึงลูกค้า', roles: ['owner', 'manager'], group: 'cust' },
   { href: '/settings/notifications', label: 'การแจ้งเตือน', hint: 'เรื่องที่แจ้งเจ้าของ', roles: ['owner', 'manager'], group: 'sys' },
+  { href: '/settings/security', label: 'เอกสารและความปลอดภัย', hint: 'ลบรูปเอกสาร · ล็อกหน้าจอ', roles: ['owner'], group: 'sys', ownerOnly: true },
   { href: '/settings/billing', label: 'ค่าบริการระบบ', hint: 'บิลรายเดือน · ชำระเงิน', roles: ['owner', 'manager'], group: 'sys' },
   { href: '/settings/poster', label: 'โปสเตอร์ QR หน้าจอง', hint: 'หน้าจองออนไลน์ยังไม่เปิด', roles: ['owner'], group: 'later', ownerOnly: true },
 ];

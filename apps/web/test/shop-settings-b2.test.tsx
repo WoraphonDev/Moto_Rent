@@ -1,6 +1,6 @@
 // B2 · SET-02 กฎและข้อมูลร้าน: ความปลอดภัยแจ้งตรงช่อง (02a) · บันทึกได้บางส่วนบอกชัด + กำลังบันทึก (02b)
 // ตัวอย่างค่าปรับใช้ราคาประเภทแรกของร้าน (02c) · สวิตช์หน้าจอง/Marketplace อยู่ใต้ "ฟีเจอร์ที่ยังไม่เปิด" (02d) · เปลี่ยนเขตเวลาต้องยืนยัน (02e)
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/lib/api';
 
@@ -8,7 +8,10 @@ const get = vi.fn();
 const patch = vi.fn();
 vi.mock('@/components/shell', () => ({ useMe: () => ({ me: { role: 'owner' }, reload: vi.fn() }) }));
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), patch: (...a: unknown[]) => patch(...a), post: vi.fn() } }));
+// ช่วง 5: หน้าเดิมแยกเป็น ข้อมูลร้าน (/settings/shop) · กฎเช่าและเงิน (/settings/rules) · เอกสารและความปลอดภัย (/settings/security)
 const { default: ShopSettingsPage } = await import('../src/app/(app)/settings/shop/page');
+const { default: RulesSettingsPage } = await import('../src/app/(app)/settings/rules/page');
+const { default: SecuritySettingsPage } = await import('../src/app/(app)/settings/security/page');
 
 const settings = (over: Record<string, unknown> = {}) => ({
   orgId: 'o1', lateGraceMinutes: 30, lateHalfDayUntilMinutes: 240, maxRentalDays: 15, depositNonGuest: null, staffDiscountCap: 10_000,
@@ -29,7 +32,7 @@ afterEach(cleanup);
 
 describe('SET-02', () => {
   it('02a เก็บเอกสาร 0 วัน / ล็อกจอ 500 นาที → แจ้งตรงช่อง · ไม่บันทึก', async () => {
-    render(<ShopSettingsPage />);
+    render(<SecuritySettingsPage />);
     const ret = (await screen.findByLabelText(/ลบรูปเอกสารหลังคืนรถ/)) as HTMLInputElement;
     const idle = screen.getByLabelText(/ล็อกหน้าจอเมื่อไม่ได้แตะ/) as HTMLInputElement;
     fireEvent.change(ret, { target: { value: '0' } });
@@ -44,6 +47,8 @@ describe('SET-02', () => {
   it('02b ข้อมูลร้าน: ชื่อบันทึกแล้วแต่เบอร์ล้ม → บอกว่าบันทึกได้บางส่วน', async () => {
     render(<ShopSettingsPage />);
     const wa = (await screen.findByLabelText('WhatsApp ร้าน')) as HTMLInputElement;
+    // ช่วง 5: บันทึกเฉพาะส่วนที่แก้ · แก้ทั้งชื่อร้านและเบอร์ = สองคำสั่ง
+    fireEvent.change(screen.getByLabelText('ชื่อร้าน'), { target: { value: 'ร้านตัวอย่างใหม่' } });
     fireEvent.change(wa, { target: { value: '+66812345678' } });
     patch.mockImplementation(async (url: string) => {
       if (url === '/v1/settings') throw new ApiError(0, 'network_error');
@@ -51,13 +56,13 @@ describe('SET-02', () => {
     });
     fireEvent.submit(wa.closest('form')!);
     expect(await screen.findByText(/บันทึกได้บางส่วน/)).toBeTruthy();
-    expect(screen.getByText(/ชื่อร้านและเขตเวลาบันทึกแล้ว · เบอร์ติดต่อยังไม่ได้บันทึก/)).toBeTruthy();
+    expect(screen.getByText(/ชื่อร้านและเขตเวลาบันทึกแล้ว · เวลาเปิดร้าน\/ช่องทางติดต่อยังไม่ได้บันทึก/)).toBeTruthy();
   });
 
   it('02b ระหว่างบันทึก ปุ่มเป็น "กำลังบันทึก…" และกดซ้ำไม่ได้', async () => {
     let done!: () => void;
     patch.mockImplementation(() => new Promise((r) => (done = () => r({ data: {} }))));
-    render(<ShopSettingsPage />);
+    render(<SecuritySettingsPage />);
     const ret = (await screen.findByLabelText(/ลบรูปเอกสารหลังคืนรถ/)) as HTMLInputElement;
     fireEvent.submit(ret.closest('form')!);
     const btn = (await screen.findByRole('button', { name: 'กำลังบันทึก…' })) as HTMLButtonElement;
@@ -67,7 +72,7 @@ describe('SET-02', () => {
   });
 
   it('02c ตัวอย่างค่าปรับใช้ราคาประเภทแรกของร้าน', async () => {
-    render(<ShopSettingsPage />);
+    render(<RulesSettingsPage />);
     expect(await screen.findByText('ตัวอย่าง (ATV ฿700/วัน)')).toBeTruthy();
   });
 
@@ -92,7 +97,7 @@ describe('SET-02', () => {
     fireEvent.submit(tz.closest('form')!);
     expect(await screen.findByText(/เปลี่ยนเขตเวลาจะย้ายขอบ “วันนี้”/)).toBeTruthy();
     expect(patch).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'ยกเลิก' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ยกเลิก' }));
     expect(patch).not.toHaveBeenCalled();
     fireEvent.submit(tz.closest('form')!);
     fireEvent.click(await screen.findByRole('button', { name: 'ยืนยันเปลี่ยน' }));

@@ -61,6 +61,15 @@ export interface OrgSettings {
   /** ช่องทางติดต่อร้าน (หน้าสแกน QR ติดรถ) · null = ไม่แสดง */
   contactWhatsapp?: string | null;
   contactPhone?: string | null;
+  /** ช่วง 2c · 'HH:MM' · null = ไม่ได้ตั้ง */
+  openTime?: string | null;
+  closeTime?: string | null;
+  /** เพดานเงินสดในลิ้นชัก (สตางค์) · null = ไม่ได้ตั้ง */
+  cashDrawerCap?: number | null;
+  expiryWarnDays?: number;
+  contactLine?: string | null;
+  contactMessenger?: string | null;
+  contactInstagram?: string | null;
 }
 
 export interface SettingsResponse {

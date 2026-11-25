@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useEffect, useState, type ReactNode } from 'react';
 import { messageFor } from '@/lib/messages';
 import styles from './ui.module.css';
 
@@ -77,11 +77,17 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
   const [error, setError] = useState<string | null>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, deps);
+  // คำตอบของคำขอเก่าที่มาช้ากว่าคำขอใหม่ = ทิ้ง (เช่น สลับเดือน/ตัวกรองเร็วๆ)
+  const seq = useRef(0);
   const reload = useCallback(async () => {
+    const mine = ++seq.current;
     try {
-      setData(await run());
+      const v = await run();
+      if (mine !== seq.current) return;
+      setData(v);
       setError(null);
     } catch (e) {
+      if (mine !== seq.current) return;
       setError(messageFor(e));
     }
   }, [run]);

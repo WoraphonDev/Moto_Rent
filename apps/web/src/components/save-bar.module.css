@@ -1,0 +1,37 @@
+/* แถบกรมท่าติดล่าง (ไม่ไล่เฉด) · มือถืออยู่เหนือเมนูล่าง */
+.bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 10px 12px 10px 16px;
+  border-radius: var(--radius-card);
+  background: var(--navy);
+  color: #fff;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+}
+.count {
+  flex: 1;
+  font-weight: 700;
+  font-size: 14px;
+}
+.ghost {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.6);
+  color: #fff;
+}
+.ghost:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.bar :focus-visible {
+  outline-color: var(--accent);
+}
+@media (max-width: 900px) {
+  .bar {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}

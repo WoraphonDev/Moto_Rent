@@ -7,7 +7,8 @@ const patch = vi.fn();
 vi.mock('@/components/shell', () => ({ useMe: () => ({ me: { role: 'owner' }, reload: vi.fn() }) }));
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), patch: (...a: unknown[]) => patch(...a), post: vi.fn() } }));
 
-const { default: ShopSettingsPage } = await import('../src/app/(app)/settings/shop/page');
+// ช่วง 5: กฎเวลาอยู่หน้า "กฎเช่าและเงิน" (/settings/rules) แยกจากข้อมูลร้าน
+const { default: ShopSettingsPage } = await import('../src/app/(app)/settings/rules/page');
 
 const settings = {
   orgId: 'o1',

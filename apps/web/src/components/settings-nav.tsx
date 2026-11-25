@@ -18,7 +18,7 @@ export function settingsGroups(role: Role): Array<{ key: SettingsItem['group']; 
 }
 
 /** เมนูย่อยของตั้งค่า (mock settings แบบ 1): คอม = แถบซ้ายของหน้า · มือถือ = รายการในหน้า /settings */
-export function SettingsMenu({ role, variant }: { role: Role; variant: 'side' | 'list' }) {
+export function SettingsMenu({ role, variant, values }: { role: Role; variant: 'side' | 'list'; /** ค่าปัจจุบันย่อๆ ใต้ชื่อเมนู (แทนคำอธิบาย) */ values?: Record<string, string> }) {
   const pathname = usePathname();
   const groups = settingsGroups(role);
   const main = groups.filter((g) => g.key !== 'later');
@@ -27,7 +27,7 @@ export function SettingsMenu({ role, variant }: { role: Role; variant: 'side' | 
     <Link key={s.href} href={s.href} className={styles.item} aria-current={isActivePath(pathname, s.href) ? 'page' : undefined}>
       <span className={styles.t}>
         {s.label}
-        <small>{s.hint}</small>
+        <small>{values?.[s.href] ?? s.hint}</small>
       </span>
       {s.ownerOnly && <span className={styles.own}>เจ้าของ</span>}
       {variant === 'list' && <span className={styles.chev} aria-hidden="true">›</span>}
