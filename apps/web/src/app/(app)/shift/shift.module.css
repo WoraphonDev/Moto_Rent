@@ -9,6 +9,42 @@
   gap: 16px;
   align-items: start;
 }
+/* ปิดยอดแบบ 2: นับก่อน · "ควรมีในลิ้นชัก" พับไว้ใต้ฟอร์ม */
+.countFirst {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+}
+.expected > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.expected > summary::-webkit-details-marker {
+  display: none;
+}
+.expected > summary::before {
+  content: '▸';
+  color: var(--muted);
+}
+.expected[open] > summary::before {
+  content: '▾';
+}
+.expected[open] > summary {
+  margin-bottom: 8px;
+}
+.expected > summary b {
+  font-variant-numeric: tabular-nums;
+}
 .tableWrap {
   overflow-x: auto;
 }
@@ -45,13 +81,92 @@
 }
 .den {
   display: grid;
-  grid-template-columns: 72px 1fr 96px;
+  grid-template-columns: 64px minmax(0, 1fr) 96px;
   gap: 8px;
   align-items: center;
   font-size: 14px;
 }
 .den input {
   text-align: right;
+}
+.stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 6px;
+}
+.stepper input {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.stepper button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--primary);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.stepper button:hover {
+  background: var(--primary-soft);
+}
+/* แถบล่างติด: นับได้ · ควรมี · ต่าง + ปุ่มส่ง */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px -16px -14px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+.barNums {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.barNums > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+}
+.barNums small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.barNums b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.barNums > .diff small {
+  color: inherit;
+}
+/* มือถือ: แถบติดเหนือเมนูล่าง (60px) */
+@media (max-width: 900px) {
+  .bar {
+    bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 560px) {
+  .bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .bar :global(.btn) {
+    width: 100%;
+  }
 }
 .sum {
   display: flex;
@@ -62,12 +177,7 @@
   font-size: 16px;
 }
 .diff {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  border-radius: var(--radius-card);
-  padding: 12px 14px;
+  border-radius: var(--radius-control);
 }
 .diff[data-tone='ok'] {
   background: var(--ok-soft);

@@ -72,8 +72,7 @@ export default function ShiftPage() {
       )}
 
       {shift && (
-        <div className={styles.grid}>
-          <Ledger shift={shift} />
+        <div className={styles.countFirst}>
           <CloseForm
             shift={shift}
             onClosed={(s) => {
@@ -84,6 +83,12 @@ export default function ShiftPage() {
             }}
             onError={(t) => setNotice({ kind: 'danger', text: t })}
           />
+          <details className={styles.expected}>
+            <summary>
+              ควรมีในลิ้นชัก <b>{baht(shift.expectedCash)}</b> <span className="muted">· ดูรายการ {shift.lines.length}</span>
+            </summary>
+            <Ledger shift={shift} />
+          </details>
         </div>
       )}
 
@@ -261,7 +266,15 @@ function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: S
         {DENOMS.map((d) => (
           <div key={d} className={styles.den}>
             <b>{d.toLocaleString('en-US')}</b>
-            <input className="input" inputMode="numeric" aria-label={`แบงก์ ${d} จำนวนใบ`} value={counts[String(d)] ?? ''} placeholder="0" onChange={(e) => setCounts((c) => ({ ...c, [String(d)]: e.target.value.replace(/\D/g, '') }))} />
+            <span className={styles.stepper}>
+              <button type="button" aria-label={`ลดแบงก์ ${d}`} onClick={() => setCounts((c) => ({ ...c, [String(d)]: String(Math.max(0, n(String(d)) - 1)) }))}>
+                −
+              </button>
+              <input className="input" inputMode="numeric" aria-label={`แบงก์ ${d} จำนวนใบ`} value={counts[String(d)] ?? ''} placeholder="0" onChange={(e) => setCounts((c) => ({ ...c, [String(d)]: e.target.value.replace(/\D/g, '') }))} />
+              <button type="button" aria-label={`เพิ่มแบงก์ ${d}`} onClick={() => setCounts((c) => ({ ...c, [String(d)]: String(n(String(d)) + 1) }))}>
+                +
+              </button>
+            </span>
             <span className={styles.r}>{baht(d * 100 * n(String(d)))}</span>
           </div>
         ))}
@@ -273,10 +286,6 @@ function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: S
         <div className={styles.sum}>
           <span>นับได้</span>
           <span>{baht(counted)}</span>
-        </div>
-        <div className={styles.diff} data-tone={diff === 0 ? 'ok' : 'bad'} role="status">
-          <b>{diff === 0 ? 'ตรง' : `${diff < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(diff))}`}</b>
-          <span style={{ fontSize: 12 }}>ควรมี {baht(shift.expectedCash)}</span>
         </div>
         {needReason && (
           <label className="field">
@@ -298,10 +307,27 @@ function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: S
             {checked && <span style={{ fontSize: 13 }}>{checked}</span>}
           </div>
         )}
-        <button type="button" className="btn btn-primary btn-block" style={{ minHeight: 52 }} disabled={busy || (needReason && note.trim().length < 2)} onClick={() => void submit()}>
-          {busy ? 'กำลังส่ง…' : 'ส่งปิดยอด'}
-        </button>
         <p className="muted" style={{ fontSize: 12 }}>เจ้าของเห็นทันที · ส่งแล้วแก้ไม่ได้ ต้องให้เจ้าของเปิดใหม่</p>
+        {/* แถบล่างติด (mock shift แบบ 2): นับได้ · ควรมี · ต่าง เห็นทันทีตอนนับ */}
+        <div className={styles.bar}>
+          <div className={styles.barNums}>
+            <span>
+              <small>นับได้</small>
+              <b>{baht(counted)}</b>
+            </span>
+            <span>
+              <small>ควรมี</small>
+              <b>{baht(shift.expectedCash)}</b>
+            </span>
+            <span className={styles.diff} data-tone={diff === 0 ? 'ok' : 'bad'} role="status">
+              <small>ต่าง</small>
+              <b>{diff === 0 ? 'ตรง' : `${diff < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(diff))}`}</b>
+            </span>
+          </div>
+          <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} disabled={busy || (needReason && note.trim().length < 2)} onClick={() => void submit()}>
+            {busy ? 'กำลังส่ง…' : 'ส่งปิดยอด'}
+          </button>
+        </div>
       </div>
     </section>
   );
