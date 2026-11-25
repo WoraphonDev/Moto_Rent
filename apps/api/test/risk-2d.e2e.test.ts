@@ -280,7 +280,7 @@ describe('ตรวจแล้ว', () => {
     // ส่งรายการที่เห็นบนหน้า: รายการที่ไม่ได้แสดงตอนกด ยังนับว่าใหม่
     const shown = Object.fromEntries((await rule('tax')).items.map((i) => [i.key, 0]));
     await add(plus(3));
-    await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'tax', month, shown });
+    expect((await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'tax', month, shown })).status).toBe(200);
     expect((await rule('tax')).review).toMatchObject({ stale: true });
     // เกินจำนวนที่รับได้ = 400 (หน้าเว็บไม่ต้องส่ง)
     const many = Object.fromEntries(Array.from({ length: 1_501 }, (_, i) => [`k${i}`, 0]));
