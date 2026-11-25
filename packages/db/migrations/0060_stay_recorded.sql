@@ -1,0 +1,1 @@
+ALTER TABLE "rentals" ADD COLUMN "stay_recorded" boolean DEFAULT false NOT NULL;

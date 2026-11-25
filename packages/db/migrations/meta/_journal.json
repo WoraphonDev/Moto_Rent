@@ -421,6 +421,20 @@
       "when": 1795625450663,
       "tag": "0059_definer_search_path",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795625745904,
+      "tag": "0060_stay_recorded",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795625746643,
+      "tag": "0061_stay_recorded_security",
+      "breakpoints": true
     }
   ]
 }

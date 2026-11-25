@@ -175,6 +175,7 @@ export class RentalsController {
           stayName: stay.name,
           stayRoom: stay.room,
           stayCheckoutDate: stay.checkoutDate,
+          stayRecorded: true,
           payLaterReasonId: reason.id,
           payLaterReasonText: reason.text,
           notes: input.notes,

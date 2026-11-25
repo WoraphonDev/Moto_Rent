@@ -148,6 +148,7 @@ describe('ที่พักติดสัญญา', () => {
     await rejects(as(a, 'owner', (tx) => tx.execute(sql`update rentals set stay_pay_later = false, stay_no_deposit = false where id = ${r}`)), /stay_frozen/);
     await rejects(as(a, 'owner', (tx) => tx.execute(sql`update rentals set stay_accommodation_id = null, stay_pay_later = null, stay_no_deposit = null where id = ${r}`)), /stay_frozen/);
     await rejects(as(a, 'owner', (tx) => tx.execute(sql`update rentals set pay_later_reason_id = null where id = ${r}`)), /stay_frozen/);
+    await rejects(as(a, 'owner', (tx) => tx.execute(sql`update rentals set stay_recorded = true where id = ${r}`)), /stay_frozen/);
     await as(a, 'staff', (tx) => tx.execute(sql`update rentals set stay_room = '113' where id = ${r}`));
     expect((await stayOf(a, r)).stay_room).toBe('113');
   });
@@ -163,6 +164,21 @@ describe('ที่พักติดสัญญา', () => {
     const r = await rentWith(a, { reasonText: 'x' });
     const seen = await as(b, 'owner', (tx) => tx.execute(sql`select stay_room from rentals where id = ${r}`));
     expect(seen.rows).toHaveLength(0);
+  });
+});
+
+describe('ค่าเทียบหาลูกค้าซ้ำ คำนวณที่ฐานข้อมูลทุกช่องทาง (Codex 2a/2b รอบ 1)', () => {
+  it('เพิ่มลูกค้าตรงๆ (เช่น จากหน้าจอง) ได้ phone_norm/doc_no_norm เท่ากับ core · แก้เบอร์แล้วคิดใหม่ · ส่งค่าเทียบเองไม่มีผล', async () => {
+    const c = await as(a, 'staff', (tx) =>
+      one<{ id: string; phone_norm: string; doc_no_norm: string }>(
+        tx.execute(sql`insert into customers (org_id, full_name, phone, doc_no, phone_norm) values (${a.orgId}, 'จากหน้าจอง', '081-234-5678', ' c01-234 567 ', 'ปลอม') returning id, phone_norm, doc_no_norm`),
+      ),
+    );
+    expect(c).toMatchObject({ phone_norm: '66812345678', doc_no_norm: 'C01234567' });
+    const u = await as(a, 'staff', (tx) => one<{ phone_norm: string | null }>(tx.execute(sql`update customers set phone = '0049 151 2345678' where id = ${c.id} returning phone_norm`)));
+    expect(u.phone_norm).toBe('491512345678');
+    const short = await as(a, 'staff', (tx) => one<{ phone_norm: string | null }>(tx.execute(sql`update customers set phone = '1234' where id = ${c.id} returning phone_norm`)));
+    expect(short.phone_norm).toBeNull();
   });
 });
 

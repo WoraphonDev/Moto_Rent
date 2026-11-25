@@ -239,6 +239,8 @@ export const rentals = pgTable(
     stayCheckoutDate: date({ mode: 'string' }),
     stayPayLater: boolean(),
     stayNoDeposit: boolean(),
+    /** สัญญานี้บันทึกที่พักแล้ว (ระบุหรือไม่ระบุก็ตาม) · false = สัญญาก่อนช่วง 2a ใช้ห้อง/เช็คเอาท์ของลูกค้าแบบเดิม */
+    stayRecorded: boolean().notNull().default(false),
     /** เหตุผลจ่ายภายหลัง (ช่วง 2b) · จากรายการ หรือ "อื่นๆ" กรอกเอง */
     payLaterReasonId: uuid().references((): AnyPgColumn => payLaterReasons.id),
     payLaterReasonText: text(),

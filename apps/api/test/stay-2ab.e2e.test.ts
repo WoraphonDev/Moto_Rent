@@ -108,6 +108,34 @@ describe('เงื่อนไขเช่าและรายการเส�
   });
 });
 
+describe('Codex 2a/2b รอบ 1', () => {
+  it('ส่งที่พักมาแบบว่าง = ไม่ระบุที่พัก · ห้อง/เช็คเอาท์เก่าของลูกค้าไม่ปนมา และไม่ขึ้นเช็คเอาท์วันนี้', async () => {
+    const today = (await staff.get('/v1/today')).body.date as string;
+    const c = await newCustomer({ hotelRoom: '305', checkoutDate: today });
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: {} }, c);
+    const d = (await staff.get(`/v1/rentals/${r.body.id}`)).body;
+    expect(d.customer).toMatchObject({ hotelRoom: null, checkoutDate: null });
+    expect(d.stayRecorded).toBe(true);
+    const unpaid = (await staff.get('/v1/today')).body.unpaidCheckouts as Array<{ billId: string }>;
+    expect(unpaid.some((u) => u.billId === r.body.billId)).toBe(false);
+  });
+
+  it('บิลเดียวมีสัญญาที่คืนแล้ว (เช็คเอาท์สัปดาห์หน้า) + สัญญาที่เปิด (เช็คเอาท์วันนี้) → ใช้ของสัญญาที่เปิด', async () => {
+    const today = (await staff.get('/v1/today')).body.date as string;
+    const next = new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+    const c = await newCustomer();
+    const stay = await addStay(`Two Rentals ${s}`, true, true);
+    const r1 = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: { accommodationId: stay, room: '1', checkoutDate: next } }, c);
+    expect((await staff.post(`/v1/rentals/${r1.body.id}/release`).set(json).send({})).status).toBeLessThan(300);
+    const ret = await staff.post(`/v1/rentals/${r1.body.id}/return`).set(json).send({});
+    expect(ret.status).toBeLessThan(300);
+    const r2 = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: { accommodationId: stay, room: '2', checkoutDate: today } }, c);
+    expect(r2.body.billId).toBe(r1.body.billId);
+    const unpaid = (await staff.get('/v1/today')).body.unpaidCheckouts as Array<{ billId: string; hotelRoom: string | null }>;
+    expect(unpaid.find((u) => u.billId === r2.body.billId)).toMatchObject({ hotelRoom: '2' });
+  });
+});
+
 describe('เหตุผลจ่ายภายหลัง', () => {
   it('ร้านใหม่มีเหตุผลตั้งต้น · เลือกจากรายการแล้วติดสัญญา', async () => {
     const reasons = (await staff.get('/v1/pay-later-reasons')).body as Array<{ id: string; label: string; partnerDefault: boolean }>;

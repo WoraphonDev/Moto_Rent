@@ -172,13 +172,9 @@ export class CustomersController {
   }
 }
 
-/** ค่าที่ระบบคิดเอง: ค่าเทียบหาลูกค้าซ้ำ · ส่งกลุ่มมา = ยืนยันกลุ่มแล้ว */
-function derived(input: { kind?: string; docNo?: string | null; phone?: string | null }) {
-  return {
-    ...(input.kind !== undefined ? { kindConfirmed: true } : {}),
-    ...(input.docNo !== undefined ? { docNoNorm: normalizeDocNo(input.docNo) } : {}),
-    ...(input.phone !== undefined ? { phoneNorm: normalizePhone(input.phone) } : {}),
-  };
+/** ส่งกลุ่มมา = พนักงานยืนยันกลุ่มแล้ว · ค่าเทียบหาลูกค้าซ้ำฐานข้อมูลคำนวณเอง (trigger customers_norm · ทุกช่องทาง) */
+function derived(input: { kind?: string }) {
+  return input.kind !== undefined ? { kindConfirmed: true } : {};
 }
 
 /** ลูกค้าที่ส่งให้หน้าเว็บ: เลขเอกสารแค่ 4 ตัวท้าย (ข้อมูลส่วนบุคคล) */
