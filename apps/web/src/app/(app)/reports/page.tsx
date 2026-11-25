@@ -73,7 +73,7 @@ export default function ReportsPage() {
     { id: 'customers', question: 'ลูกค้ามาจากไหน', value: r ? `${r.totals.rentals} สัญญา` : '…', sub: r ? `แขกที่พัก ${r.channels.hotelGuests} · นอก ${r.channels.nonHotel}` : '' },
     { id: 'cost', question: 'จ่ายไปกับอะไร', value: r ? baht(r.totals.maintenanceCost) : '…', sub: 'ค่าซ่อมในช่วงนี้' },
     ...(isOwner
-      ? [{ id: 'risk' as const, question: 'มีอะไรน่าห่วง?', value: risk.data ? `${risk.data.summary.high} เรื่องสูง` : '…', sub: risk.data ? `กลาง ${risk.data.summary.medium} เรื่อง · เดือนนี้` : '', tone: risk.data?.summary.high ? ('bad' as const) : undefined }]
+      ? [{ id: 'risk' as const, question: 'มีอะไรน่าห่วง?', value: risk.data ? `${risk.data.summary.high} เรื่องสูง` : '…', sub: risk.data ? `กลาง ${risk.data.summary.medium} เรื่อง · ${riskMonth === months[0] ? 'เดือนนี้' : new Date(`${riskMonth}-01T00:00:00`).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' })}` : '', tone: risk.data?.summary.high ? ('bad' as const) : undefined }]
       : []),
   ];
   const best = r && r.assets.length ? r.assets.reduce((b, x) => (x.profit > b.profit ? x : b), r.assets[0]!) : null;
@@ -94,9 +94,22 @@ export default function ReportsPage() {
         }
       />
 
-      <div className={styles.qCards} role="tablist" aria-label="คำถามของรายงาน">
+      <div
+        className={styles.qCards}
+        role="tablist"
+        aria-label="คำถามของรายงาน"
+        onKeyDown={(e) => {
+          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+          e.preventDefault();
+          const ids = cards.map((c) => c.id);
+          const i = ids.indexOf(q);
+          const next = e.key === 'Home' ? ids[0]! : e.key === 'End' ? ids[ids.length - 1]! : ids[(i + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length]!;
+          setQ(next);
+          (e.currentTarget.querySelector(`#q-${next}`) as HTMLElement | null)?.focus();
+        }}
+      >
         {cards.map((c) => (
-          <button key={c.id} id={`q-${c.id}`} type="button" role="tab" aria-selected={q === c.id} aria-controls="q-panel" className={styles.qCard} data-tone={c.tone} onClick={() => setQ(c.id)}>
+          <button key={c.id} id={`q-${c.id}`} type="button" role="tab" aria-selected={q === c.id} tabIndex={q === c.id ? 0 : -1} aria-controls="q-panel" className={styles.qCard} data-tone={c.tone} onClick={() => setQ(c.id)}>
             <span>{c.question}</span>
             <b>{c.value}</b>
             <small>{c.sub}</small>

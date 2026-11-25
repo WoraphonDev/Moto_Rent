@@ -194,10 +194,13 @@ function MaintenancePage() {
           <a
             className="btn btn-primary"
             href="#record"
-            onClick={() => {
+            onClick={(e) => {
+              e.preventDefault();
               setTab('queue');
               setSelected(null);
               setFormAsset('');
+              // แท็บค่าซ่อมรายเดือนยังไม่มีฟอร์ม · รอวาดแท็บคิวงานก่อนแล้วค่อยเลื่อนลง
+              setTimeout(() => document.getElementById('record')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
             }}
           >
             + บันทึกงานซ่อม
@@ -285,7 +288,7 @@ function MaintenancePage() {
                 </>
               )}
               <RecordForm
-                key={`${formAsset}|${pick?.id ?? ''}`}
+                key={pick?.id ?? 'none'}
                 assets={assets}
                 assetId={formAsset}
                 setAssetId={setFormAsset}

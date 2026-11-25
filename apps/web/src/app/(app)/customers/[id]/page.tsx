@@ -111,7 +111,7 @@ export default function CustomerDetailPage() {
       {/* ตอนนี้ */}
       <section className={`card ${styles.now}`} aria-labelledby="now-h">
         <h2 id="now-h">ตอนนี้</h2>
-        {active.length === 0 && !x.openBill ? (
+        {active.length === 0 && !(x.openBill && x.openBill.balance > 0) ? (
           <p className="muted">ไม่มีสัญญาค้าง · ไม่มียอดค้าง</p>
         ) : (
           <ul className={styles.nowList}>

@@ -39,6 +39,8 @@ export class AuditController {
       const rows = await this.query(tx, cursor === null ? where : and(where, lt(auditLog.id, cursor)), PAGE + 1);
       const more = rows.length > PAGE;
       const page = more ? rows.slice(0, PAGE) : rows;
+      // หน้าถัดไป/เส้นเวลาของเรื่องเดียว ไม่ต้องคำนวณรายชื่อและจำนวนเสี่ยงซ้ำ
+      if (cursor !== null || q.entityId) return { items: page, nextCursor: more ? String(page[page.length - 1]!.id) : null, actors: [], riskyCount: null };
       // รายชื่อคนที่เคยทำรายการ (ใช้ทำตัวกรอง) · RLS ให้เห็นเฉพาะคนในร้าน
       const actors = await tx
         .selectDistinct({ id: users.id, displayName: users.displayName })

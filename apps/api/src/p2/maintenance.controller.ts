@@ -130,7 +130,7 @@ export class MaintenanceController {
                  (select jsonb_object_agg(k.kind, k.s) from (
                     select r2.kind, sum(r2.cost)::bigint as s from maintenance_records r2
                     where r2.performed_on >= mo.start and r2.performed_on < mo.end group by r2.kind) k) as by_kind,
-                 (select coalesce(sum(l.amount), 0) from bill_lines l
+                 (select coalesce(sum(l.amount), 0) from bill_lines l join bills b on b.id = l.bill_id and b.status <> 'void'
                     where l.kind = 'damage' and l.created_at >= (mo.start::timestamp at time zone ${tz}) and l.created_at < (mo.end::timestamp at time zone ${tz})) as damage
           from months mo left join maintenance_records r on r.performed_on >= mo.start and r.performed_on < mo.end
           group by mo.month, mo.start, mo.end

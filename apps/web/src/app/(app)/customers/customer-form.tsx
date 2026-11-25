@@ -12,7 +12,8 @@ import styles from './customers.module.css';
  */
 export interface CustomerValues {
   fullName: string;
-  kind: CustomerKind;
+  /** '' = ยังไม่เลือก (ไม่ส่ง · ลูกค้ายังเป็น "ยังไม่ระบุ" ให้ถามตอนปล่อยเช่า) */
+  kind: CustomerKind | '';
   docNo: string;
   nationality: string;
   phone: string;
@@ -22,13 +23,14 @@ export interface CustomerValues {
   notes: string;
 }
 
-export const emptyCustomer: CustomerValues = { fullName: '', kind: 'foreign', docNo: '', nationality: '', phone: '', lineId: '', province: '', email: '', notes: '' };
+export const emptyCustomer: CustomerValues = { fullName: '', kind: '', docNo: '', nationality: '', phone: '', lineId: '', province: '', email: '', notes: '' };
 
 const CLEARABLE = ['nationality', 'phone', 'lineId', 'province', 'email', 'notes'] as const;
 
 /** เพิ่มใหม่: ส่งเฉพาะช่องที่มีค่า · แก้ไข (forEdit): ช่องว่าง = ล้างค่าเดิม ยกเว้นเลขเอกสาร (ว่าง = ไม่เปลี่ยน) */
 export function toPayload(v: CustomerValues, forEdit = false): Record<string, string> {
-  const out: Record<string, string> = { fullName: v.fullName.trim(), kind: v.kind };
+  const out: Record<string, string> = { fullName: v.fullName.trim() };
+  if (v.kind) out.kind = v.kind;
   for (const k of CLEARABLE) {
     const val = v[k].trim();
     if (val || forEdit) out[k] = val;

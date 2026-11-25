@@ -300,8 +300,10 @@ export default function AuditPage() {
         setItems((prev) => (more ? [...prev, ...data.items] : data.items));
         if (!more) setShown(STEP);
         setCursor(data.nextCursor);
-        setActors(data.actors);
-        setRiskyCount(data.riskyCount ?? null);
+        if (!more) {
+          setActors(data.actors);
+          setRiskyCount(data.riskyCount ?? null);
+        }
       } catch (e) {
         setError(messageFor(e));
       } finally {
@@ -473,7 +475,10 @@ function AuditDetail({ item: i, onBack, onShift, onPick }: { item: AuditItem; on
   useEffect(() => {
     let alive = true;
     setTimeline(null);
-    if (!i.entityId || !/^[a-z_]+$/.test(i.entityType)) return;
+    if (!i.entityId || !/^[a-z_]+$/.test(i.entityType)) {
+      setTimeline([]);
+      return;
+    }
     api
       .get<AuditPage>(`/v1/audit?entityType=${encodeURIComponent(i.entityType)}&entityId=${encodeURIComponent(i.entityId)}`)
       .then((r) => alive && setTimeline([...r.data.items].reverse()))

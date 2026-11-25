@@ -104,7 +104,7 @@ export default function OwnerPage() {
 
   // ลำดับใน popup: ‹ › ไล่ภายในการ์ด แล้วข้ามไปการ์ดถัดไป
   const groups: Array<{ title: string; items: Evidence[] }> = [
-    { title: 'รถอยู่กับลูกค้า', items: [{ kind: 'out', only: 'normal' }, { kind: 'out', only: 'overdue' }] },
+    { title: 'รถอยู่กับลูกค้า', items: [{ kind: 'out' }, { kind: 'out', only: 'normal' }, { kind: 'out', only: 'overdue' }] },
     { title: 'เงินเข้าวันนี้', items: [{ kind: 'income' }, ...CHANNELS.map((m): Evidence => ({ kind: 'income', method: m }))] },
     { title: 'เงินสดในลิ้นชัก', items: [{ kind: 'cash' }, ...n.openShifts.map((s): Evidence => ({ kind: 'openShift', id: s.id }))] },
     { title: 'พาสปอร์ตและมัดจำ', items: [{ kind: 'passports' }, { kind: 'deposits' }] },

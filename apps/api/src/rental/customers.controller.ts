@@ -80,7 +80,8 @@ export class CustomersController {
           select r.start_at, max(coalesce(r.returned_at, r.due_at)) over (order by r.start_at, r.id rows between unbounded preceding and 1 preceding) as prev_end
           from rentals r where r.customer_id = ${customers.id} and r.status <> 'cancelled') t
         where t.prev_end is null or t.start_at - t.prev_end > make_interval(days => ${TRIP_GAP_DAYS}))`;
-      const lastStay = sql<string | null>`(select nullif(concat_ws(' · ', r.stay_name, case when r.stay_room is not null then 'ห้อง ' || r.stay_room end), '')
+      // ห้องของสัญญาเก่าก่อนมีที่พักติดสัญญา (2a) ใช้ห้องของลูกค้า · กติกาเดียวกับ stayRoomSql
+      const lastStay = sql<string | null>`(select nullif(concat_ws(' · ', r.stay_name, (select 'ห้อง ' || x from coalesce(r.stay_room, case when not r.stay_recorded then ${customers.hotelRoom} end) x where x is not null)), '')
         from rentals r where r.customer_id = ${customers.id} and r.status <> 'cancelled' order by r.start_at desc limit 1)`;
       const balance = sql<number>`coalesce(${billBalanceSql}, 0)`;
       const filter =
@@ -185,7 +186,7 @@ export class CustomersController {
         .innerJoin(customers, eq(customers.id, rentals.customerId))
         .where(eq(rentals.customerId, id))
         .orderBy(desc(rentals.startAt))
-        .limit(50);
+        .limit(200);
       const [openBill] = await tx
         .select({ id: bills.id, balance: sql<number>`${billBalanceSql}`.mapWith(Number) })
         .from(bills)

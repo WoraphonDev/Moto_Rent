@@ -49,6 +49,18 @@ describe('คิวงาน', () => {
   });
 });
 
+describe('ฟอร์มบันทึกงานซ่อม (ผู้ตรวจช่วง 4 ข้อ 1)', () => {
+  it('กรอกก่อนแล้วค่อยเลือกรถ = ช่องที่กรอกไม่หาย', async () => {
+    render(<MaintenancePage />);
+    await screen.findByRole('region', { name: 'คิวงานซ่อม' });
+    fireEvent.change(screen.getByLabelText('งาน'), { target: { value: 'tire' } });
+    fireEvent.change(screen.getByLabelText('รายละเอียด'), { target: { value: 'ยางหลัง' } });
+    fireEvent.change(document.getElementById('record-asset')!, { target: { value: 'a4' } });
+    expect((screen.getByLabelText('งาน') as HTMLSelectElement).value).toBe('tire');
+    expect((screen.getByLabelText('รายละเอียด') as HTMLInputElement).value).toBe('ยางหลัง');
+  });
+});
+
 describe('ค่าซ่อมรายเดือน', () => {
   it('4 ตัวเลข · แยกประเภท (%) · คันสูงสุด · ส่งออก CSV', async () => {
     render(<MaintenancePage />);

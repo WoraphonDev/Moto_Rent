@@ -29,11 +29,12 @@ describe('ประวัติ: เรื่องเดียวกัน + �
     expect((await staff.post('/v1/rentals').set(json).send({ id, customerId: c, days: 1, items: [{ variantId: v, quantity: 1 }] })).status).toBe(201);
     expect((await owner.post(`/v1/rentals/${id}/cancel`).set(json).send({ reason: 'ลูกค้าเปลี่ยนใจ' })).status).toBe(200);
 
-    const r = (await owner.get(`/v1/audit?entityType=rental&entityId=${id}`)).body as { items: Array<{ entityId: string; action: string }>; riskyCount: number };
+    const r = (await owner.get(`/v1/audit?entityType=rental&entityId=${id}`)).body as { items: Array<{ entityId: string; action: string }>; riskyCount: number | null };
     expect(r.items.length).toBeGreaterThanOrEqual(2);
     expect(r.items.every((i) => i.entityId === id)).toBe(true);
     expect(r.items.map((i) => i.action)).toEqual(expect.arrayContaining(['rental.created', 'rental.cancelled']));
-    expect(typeof r.riskyCount).toBe('number');
+    // เส้นเวลาของเรื่องเดียวไม่คำนวณจำนวนเสี่ยง (ผู้ตรวจช่วง 4)
+    expect(r.riskyCount).toBeNull();
     const all = (await owner.get('/v1/audit')).body as { riskyCount: number };
     const risky = (await owner.get('/v1/audit?risk=risky')).body as { riskyCount: number };
     expect(risky.riskyCount).toBe(all.riskyCount);

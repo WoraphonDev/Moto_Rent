@@ -9,6 +9,7 @@ vi.mock('@/components/shell', () => ({ useMe: () => ({ me: { role: 'owner' } }) 
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), post: vi.fn(), patch: (...a: unknown[]) => patch(...a) } }));
 const { CustomersList } = await import('../src/app/(app)/customers/customers-list');
 const { default: Profile } = await import('../src/app/(app)/customers/[id]/page');
+const { toPayload, emptyCustomer } = await import('../src/app/(app)/customers/customer-form');
 
 const T = '2026-11-20T03:00:00.000Z';
 const row = { id: 'c1', fullName: 'Lukas Becker', nationality: 'DE', phone: '+4912345678', hotelRoom: null, checkoutDate: null, doNotRent: false, openBillId: 'b1', balance: 50_000, kind: 'foreign', activeCount: 1, overdue: true, checkoutToday: true, trips: 3, lastStay: 'Mango Bay · ห้อง 112' };
@@ -73,5 +74,12 @@ describe('โปรไฟล์ลูกค้า', () => {
     expect(body).not.toHaveProperty('kind');
     expect(body).not.toHaveProperty('docNo');
     expect(body).toMatchObject({ fullName: 'Lukas Becker', nationality: 'DE' });
+  });
+});
+
+describe('ลูกค้าใหม่ (ผู้ตรวจช่วง 4 ข้อ 2)', () => {
+  it('ไม่ได้เลือกไทย/ต่างชาติ = ไม่ส่ง kind (ยังไม่ระบุ ให้ถามตอนปล่อยเช่า) · เลือกแล้วส่ง', () => {
+    expect(toPayload({ ...emptyCustomer, fullName: 'สมชาย' })).toEqual({ fullName: 'สมชาย' });
+    expect(toPayload({ ...emptyCustomer, fullName: 'สมชาย', kind: 'thai' })).toEqual({ fullName: 'สมชาย', kind: 'thai' });
   });
 });

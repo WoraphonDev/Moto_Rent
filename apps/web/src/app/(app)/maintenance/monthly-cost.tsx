@@ -50,10 +50,12 @@ export function MonthlyCost() {
   useEffect(() => {
     if (!month && data.data?.months[0]) setMonth(data.data.months[0].month);
   }, [data.data, month]);
-  const records = useLoad(
-    () => (month ? api.get<MaintenanceRecord[]>(`/v1/maintenance?from=${month}-01&to=${lastDay(month)}`).then((r) => r.data) : Promise.resolve([] as MaintenanceRecord[])),
+  // คำตอบติดเดือนไว้ · กดเปลี่ยนเดือนเร็วๆ แล้วคำตอบเก่ามาทีหลัง = ไม่ใช้ (ไม่ให้รายการเดือนหนึ่งขึ้นใต้หัวอีกเดือน)
+  const loaded = useLoad(
+    () => (month ? api.get<MaintenanceRecord[]>(`/v1/maintenance?from=${month}-01&to=${lastDay(month)}`).then((r) => ({ month, rows: r.data })) : Promise.resolve(null)),
     [month],
   );
+  const records = { error: loaded.error, data: loaded.data && loaded.data.month === month ? loaded.data.rows : null };
 
   if (data.error) return <Notice notice={{ kind: 'danger', text: data.error }} />;
   if (!data.data || !month) return <Skeleton h={240} />;
@@ -193,7 +195,7 @@ export function MonthlyCost() {
         <section className="card">
           <div className="card-head">
             <h2>รายการทั้งหมด</h2>
-            <button type="button" className="btn btn-sm" disabled={!rows.length} onClick={exportCsv}>
+            <button type="button" className="btn btn-sm" disabled={!records.data || !rows.length} onClick={exportCsv}>
               ส่งออก CSV
             </button>
           </div>
