@@ -56,7 +56,7 @@
   background: var(--primary);
   border-color: var(--primary);
   color: var(--primary-on);
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-line);
 }
 .gearGrid {
   display: grid;

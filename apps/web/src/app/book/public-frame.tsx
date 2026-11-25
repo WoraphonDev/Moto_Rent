@@ -1,5 +1,3 @@
-import '@fontsource/anuphan/latin-400.css';
-import '@fontsource/anuphan/thai-400.css';
 import type { ReactNode } from 'react';
 import styles from './public.module.css';
 

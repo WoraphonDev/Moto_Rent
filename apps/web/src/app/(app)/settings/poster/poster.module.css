@@ -3,7 +3,7 @@
   flex-direction: column;
   gap: 16px;
 }
-/* โปสเตอร์ A5 (148 × 210 มม.) · หน้าลูกค้า = MIX: Anuphan ทั้งแผ่น พื้นครีม */
+/* โปสเตอร์ A5 (148 × 210 มม.) · หน้าลูกค้า · ฟอนต์ Prompt */
 .poster {
   width: 100%;
   max-width: 420px;
@@ -17,7 +17,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  font-family: 'Anuphan', system-ui, sans-serif;
+  font-family: var(--font-head);
   color: var(--ink);
 }
 .brand {

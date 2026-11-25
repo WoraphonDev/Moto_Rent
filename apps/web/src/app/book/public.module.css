@@ -1,9 +1,9 @@
-/* หน้าของลูกค้า (เฟส 3): MIX มากขึ้น · Anuphan ทั้งหน้า · พื้นครีม · มุมโค้ง 14 · ภาษาอังกฤษ */
+/* หน้าของลูกค้า (เฟส 3) · ฟอนต์ Prompt · ภาษาอังกฤษ */
 .shell {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Anuphan', 'IBM Plex Sans Thai', system-ui, sans-serif;
+  font-family: var(--font-head);
 }
 .shell :global(h1),
 .shell :global(h2),

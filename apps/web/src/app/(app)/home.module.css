@@ -80,7 +80,7 @@
   min-width: 0;
 }
 .tile[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-line);
 }
 .tileLabel {
   font-size: 13px;

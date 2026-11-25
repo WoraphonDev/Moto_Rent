@@ -47,7 +47,7 @@
 }
 .row[aria-pressed='true'] {
   background: var(--sunk);
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent-line);
 }
 .rowMain {
   flex: 1 1 200px;

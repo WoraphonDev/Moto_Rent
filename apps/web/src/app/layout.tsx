@@ -1,9 +1,14 @@
-import '@fontsource/ibm-plex-sans-thai/thai-400.css';
-import '@fontsource/ibm-plex-sans-thai/thai-600.css';
-import '@fontsource/ibm-plex-sans-thai/latin-400.css';
-import '@fontsource/ibm-plex-sans-thai/latin-600.css';
-import '@fontsource/anuphan/thai-600.css';
-import '@fontsource/anuphan/latin-600.css';
+// ฟอนต์ Prompt ทั้งแอปและหน้าลูกค้า (เจ้าของเลือก 25 พ.ย. 2569) · ไฟล์ฟอนต์อยู่ในแอปเอง ไม่ดึงจากภายนอกตอนเปิดหน้า
+import '@fontsource/prompt/thai-400.css';
+import '@fontsource/prompt/latin-400.css';
+import '@fontsource/prompt/thai-500.css';
+import '@fontsource/prompt/latin-500.css';
+import '@fontsource/prompt/thai-600.css';
+import '@fontsource/prompt/latin-600.css';
+import '@fontsource/prompt/thai-700.css';
+import '@fontsource/prompt/latin-700.css';
+import '@fontsource/prompt/thai-800.css';
+import '@fontsource/prompt/latin-800.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';

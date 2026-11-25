@@ -34,7 +34,7 @@
   color: var(--primary-on);
 }
 .kpi[data-main] span {
-  color: var(--primary-soft);
+  color: #fff;
 }
 .alerts {
   list-style: none;

@@ -63,6 +63,11 @@
   background: var(--accent);
 }
 
+/* บนแถบกรมท่า กรอบโฟกัสฟ้ามองไม่เห็น (2:1) → เหลือง (5.8:1) */
+.top :focus-visible {
+  outline-color: var(--accent);
+}
+
 /* ปุ่มบนแถบ (แจ้งเตือน) */
 .topBtn,
 .iconBtn {
