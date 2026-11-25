@@ -142,15 +142,77 @@ const FIELD_LABEL: Record<string, string> = {
   timezone: 'เขตเวลา',
   odometer: 'ไมล์',
   nextServiceOdometer: 'รอบน้ำมันถัดไป',
+  lateFee: 'ค่าคืนช้า',
+  suggestedLateFee: 'ค่าคืนช้าที่ระบบคิด',
+  amount: 'ยอด',
+  method: 'ช่องทาง',
+  reason: 'เหตุผล',
+  description: 'รายการ',
+  payLater: 'จ่ายภายหลังได้',
+  noDeposit: 'ไม่ต้องมัดจำ',
+  enabled: 'เปิดใช้',
+  month: 'เดือน',
+  rentalId: 'สัญญา',
+  customerId: 'ลูกค้า',
+  code: 'รหัส',
+  plate: 'ทะเบียน',
+  color: 'สี',
+  model: 'รุ่น',
+  marks: 'จุดสังเกต',
+  notes: 'หมายเหตุ',
+  kind: 'ประเภท',
+  days: 'จำนวนวัน',
+  doNotRent: 'ไม่ให้เช่า',
+  openTime: 'เวลาเปิดร้าน',
+  closeTime: 'เวลาปิดร้าน',
+  cashDrawerCap: 'เพดานเงินสดในลิ้นชัก',
+  expiryWarnDays: 'เตือนเอกสารล่วงหน้า (วัน)',
+  insuranceExpiresOn: 'พ.ร.บ. หมด',
+  taxExpiresOn: 'ภาษีหมด',
+  role: 'บทบาท',
 };
 
+const VALUE_LABEL: Record<string, string> = { cash: 'เงินสด', promptpay: 'PromptPay', transfer: 'โอน', card: 'บัตร', passport: 'พาสปอร์ต', none: 'ไม่มี', available: 'พร้อมใช้', maintenance: 'ส่งซ่อม', retired: 'ปลดระวาง', owner: 'เจ้าของ', manager: 'ผู้จัดการ', staff: 'พนักงาน', thai: 'คนไทย', foreign: 'ต่างชาติ' };
+
+/** ค่าเป็นภาษาคน: เงิน = ฿ · เวลา · ใช่/ไม่ · รหัสที่รู้จักเป็นคำไทย · ก้อนข้อมูล = คีย์: ค่า */
 function fmt(key: string, v: unknown): string {
-  if (v === null || v === undefined) return '—';
+  if (v === null || v === undefined || v === '') return '—';
+  if (typeof v === 'boolean') return v ? 'ใช่' : 'ไม่';
   if (typeof v === 'number' && MONEY_KEYS.test(key)) return baht(v);
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return dateTimeText(v);
-  if (typeof v === 'object') return JSON.stringify(v);
+  if (typeof v === 'string' && VALUE_LABEL[v]) return VALUE_LABEL[v];
+  if (Array.isArray(v)) return v.map((x) => fmt(key, x)).join(', ');
+  if (typeof v === 'object')
+    return Object.entries(v as Record<string, unknown>)
+      .slice(0, 6)
+      .map(([k, x]) => `${FIELD_LABEL[k] ?? k} ${fmt(k, x)}`)
+      .join(' · ');
   return String(v);
 }
+
+/** ทำไมรายการนี้ถูกนับว่าเสี่ยง (ตามเหตุการณ์) */
+const RISK_REASON: Record<string, string> = {
+  'rental.cancelled': 'ยกเลิกสัญญา · ตรวจว่ารถออกไปแล้วหรือยัง',
+  'rental.returned': 'แก้ค่าคืนช้าตอนรับคืน',
+  'bill.discount': 'ให้ส่วนลด',
+  'bill.voided': 'ยกเลิกบิล',
+  'customer.unflagged': 'เอาธง “ไม่ให้เช่า” ออก',
+  'shift.reopened': 'เปิดกะที่ปิดยอดแล้ว',
+  'settings.updated': 'แก้กฎเงินของร้าน',
+  'asset_type.price_changed': 'เปลี่ยนราคา',
+  'accommodation.updated': 'เปลี่ยนสิทธิ์ที่พักคู่ค้า',
+  'risk.threshold_updated': 'ปิดหรือแก้เกณฑ์ความเสี่ยง',
+  'device.owner_self_approved': 'เจ้าของอนุมัติเครื่องตัวเอง',
+  'auth.totp_disabled': 'ปิดยืนยันตัวตน 2 ชั้น',
+  'media.purge_now': 'สั่งลบรูปเอกสารทันที',
+};
+function riskReason(i: AuditItem): string {
+  const b = i.before ?? {};
+  const a = i.after ?? {};
+  if (typeof b.lateFee === 'number' && typeof a.lateFee === 'number' && a.lateFee < b.lateFee) return `ลดค่าคืนช้าจาก ${baht(b.lateFee)} เหลือ ${baht(a.lateFee)}`;
+  return RISK_REASON[i.action] ?? 'ระบบทำเครื่องหมายว่าเสี่ยง';
+}
+const label = (i: AuditItem) => ACTION_LABEL[i.action] ?? i.action;
 
 /** สรุปค่าเดิม → ค่าใหม่ แบบสั้น (เฉพาะช่องที่มีทั้งสองฝั่งหรือมีฝั่งใหม่) */
 function Diff({ item }: { item: AuditItem }) {
@@ -178,25 +240,41 @@ function Diff({ item }: { item: AuditItem }) {
   );
 }
 
-// มือถือแถวกลายเป็นการ์ดสูง จึงแสดงทีละ 10 (หน้านี้ render ฝั่งเครื่องเท่านั้น หลัง Shell รู้ว่าใครเข้าระบบ)
-const STEP = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches ? 10 : 20;
+const STEP = 30;
+type Period = 'all' | 'today' | '7d' | 'month' | 'custom';
+function ymd(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function periodRange(p: Period): [string, string] {
+  const now = new Date();
+  if (p === 'today') return [ymd(now), ymd(now)];
+  if (p === '7d') return [ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)), ymd(now)];
+  if (p === 'month') return [ymd(new Date(now.getFullYear(), now.getMonth(), 1)), ymd(now)];
+  return ['', ''];
+}
+const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
-/** ประวัติการใช้งาน (mock 2.04 / 2.W5) · ลบหรือแก้ไม่ได้ (บังคับที่ฐานข้อมูล) */
+/**
+ * ประวัติการใช้งาน แบบ 2 (mock audit): รายการซ้ายแบ่งตามวัน · รายละเอียดขวา (ค่าเดิม→ใหม่เป็นภาษาคน · เหตุผลที่เสี่ยง · เรื่องเดียวกันก่อน–หลัง)
+ * ลบหรือแก้ไม่ได้ (บังคับที่ฐานข้อมูล) · เจ้าของและผู้จัดการเท่านั้น
+ */
 export default function AuditPage() {
   const { me } = useMe();
   const allowed = me.role === 'owner' || me.role === 'manager';
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [period, setPeriod] = useState<Period>('all');
+  const [[from, to], setRange] = useState<[string, string]>(['', '']);
   const [actor, setActor] = useState('');
   const [action, setAction] = useState('');
   const [risky, setRisky] = useState(false);
+  const [q, setQ] = useState('');
   const [items, setItems] = useState<AuditItem[]>([]);
+  const [riskyCount, setRiskyCount] = useState<number | null>(null);
+  const [sel, setSel] = useState<AuditItem | null>(null);
   const [shiftId, setShiftId] = useState<string | null>(null);
   const [actors, setActors] = useState<AuditPage['actors']>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  // แสดงทีละ 20 แถว (หน้าเดิมยาว 5,000px) · หมดที่โหลดไว้แล้วค่อยขอหน้าถัดไปจากเซิร์ฟเวอร์
   const [shown, setShown] = useState(STEP);
 
   const query = useCallback(
@@ -218,11 +296,12 @@ export default function AuditPage() {
       setLoading(true);
       setError(null);
       try {
-        const { data } = await api.get<AuditPage>(`/v1/audit?${query(more ? cursor : null)}`);
+        const { data } = await api.get<AuditPage & { riskyCount?: number }>(`/v1/audit?${query(more ? cursor : null)}`);
         setItems((prev) => (more ? [...prev, ...data.items] : data.items));
         if (!more) setShown(STEP);
         setCursor(data.nextCursor);
         setActors(data.actors);
+        setRiskyCount(data.riskyCount ?? null);
       } catch (e) {
         setError(messageFor(e));
       } finally {
@@ -247,6 +326,17 @@ export default function AuditPage() {
     );
   }
 
+  // ค้นในรายการที่โหลดแล้ว (ชื่อ เหตุการณ์ เหตุผล ค่า)
+  const needle = q.trim().toLowerCase();
+  const visible = (needle ? items.filter((i) => [i.actorName, label(i), i.reason, JSON.stringify(i.before ?? {}), JSON.stringify(i.after ?? {}), i.entityId].some((x) => x?.toLowerCase().includes(needle))) : items).slice(0, shown);
+  const days: Array<{ day: string; rows: AuditItem[] }> = [];
+  for (const i of visible) {
+    const d = ymd(new Date(i.createdAt));
+    const last = days[days.length - 1];
+    if (last && last.day === d) last.rows.push(i);
+    else days.push({ day: d, rows: [i] });
+  }
+
   return (
     <div className={styles.page}>
       <PageHeader
@@ -259,117 +349,112 @@ export default function AuditPage() {
         }
       />
 
-      <form className={`card ${styles.filters}`} onSubmit={(e) => e.preventDefault()} aria-label="ตัวกรอง">
-        <label className="field">
-          ตั้งแต่
-          <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="field">
-          ถึง
-          <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
-        <label className="field">
-          ใครทำ
-          <select className="input" value={actor} onChange={(e) => setActor(e.target.value)}>
-            <option value="">ทุกคน</option>
-            {actors.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          เหตุการณ์
-          <select className="input" value={action} onChange={(e) => setAction(e.target.value)}>
-            {ACTION_GROUPS.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={`check ${styles.riskCheck}`}>
-          <input type="checkbox" checked={risky} onChange={(e) => setRisky(e.target.checked)} />
-          เฉพาะรายการเสี่ยง
-        </label>
+      <form className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="ตัวกรอง">
+        <select
+          className="input"
+          aria-label="ช่วงเวลา"
+          value={period}
+          onChange={(e) => {
+            const p = e.target.value as Period;
+            setPeriod(p);
+            if (p !== 'custom') setRange(periodRange(p));
+          }}
+        >
+          <option value="all">ทุกช่วงเวลา</option>
+          <option value="today">วันนี้</option>
+          <option value="7d">7 วัน</option>
+          <option value="month">เดือนนี้</option>
+          <option value="custom">กำหนดเอง</option>
+        </select>
+        {period === 'custom' && (
+          <>
+            <input className="input" type="date" aria-label="ตั้งแต่" value={from} onChange={(e) => setRange([e.target.value, to])} />
+            <input className="input" type="date" aria-label="ถึง" value={to} onChange={(e) => setRange([from, e.target.value])} />
+          </>
+        )}
+        <select className="input" aria-label="ใครทำ" value={actor} onChange={(e) => setActor(e.target.value)}>
+          <option value="">ทุกคน</option>
+          {actors.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.displayName}
+            </option>
+          ))}
+        </select>
+        <select className="input" aria-label="เรื่อง" value={action} onChange={(e) => setAction(e.target.value)}>
+          {ACTION_GROUPS.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <input className={`input ${styles.search}`} type="search" aria-label="ค้นในรายการ" placeholder="ค้นชื่อ เหตุผล ค่า" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="button" className={`btn ${styles.riskBtn}`} aria-pressed={risky} onClick={() => setRisky((v) => !v)}>
+          เฉพาะรายการเสี่ยง{riskyCount !== null ? ` ${riskyCount}` : ''}
+        </button>
       </form>
 
       <Notice notice={error ? { kind: 'danger', text: error } : null} />
 
-      <section className="card">
-        {items.length === 0 && loading && (
-          <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <Skeleton key={i} h={40} />
-            ))}
-          </div>
-        )}
-        {items.length === 0 && !loading ? (
-          <Empty>ไม่มีรายการตามตัวกรองนี้</Empty>
-        ) : items.length === 0 ? null : (
-          <div className="scroll-x">
-            <table className="table table-stack">
-              <thead>
-                <tr>
-                  <th scope="col">เวลา</th>
-                  <th scope="col">ใคร · เครื่อง</th>
-                  <th scope="col">เหตุการณ์</th>
-                  <th scope="col">ค่าเดิม → ค่าใหม่</th>
-                  <th scope="col">เหตุผล</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.slice(0, shown).map((i) => (
-                  <tr key={i.id} className={i.risk === 'risky' ? styles.risky : undefined}>
-                    <td data-label="เวลา" className={styles.nowrap}>
-                      {dateTimeText(i.createdAt)}
-                    </td>
-                    <td data-label="ใคร">
-                      <b>{i.actorName ?? 'ระบบ'}</b>
-                      {i.deviceName && <div className="muted" style={{ fontSize: 12 }}>{i.deviceName}</div>}
-                    </td>
-                    <td data-label="เหตุการณ์">
-                      <span className={styles.actionCell}>
-                        {i.risk === 'risky' && <span className="badge badge-warn">รายการเสี่ยง</span>}
-                        <span>{ACTION_LABEL[i.action] ?? i.action}</span>
-                        {entityHref(i) ? (
-                          <Link href={entityHref(i)!} style={{ fontSize: 12 }}>
-                            ดู →
-                          </Link>
-                        ) : i.entityType === 'cash_shift' && i.entityId ? (
-                          <button type="button" className="btn btn-sm" onClick={() => setShiftId(i.entityId)}>
-                            ดูกะ
-                          </button>
-                        ) : null}
-                      </span>
-                    </td>
-                    <td data-label="รายละเอียด">
-                      <Diff item={i} />
-                    </td>
-                    <td data-label="เหตุผล">{i.reason ?? <span className="muted">—</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {(shown < items.length || cursor) && (
-          <div className="card-body" style={{ display: 'flex', justifyContent: 'center' }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={loading}
-              onClick={() => {
-                if (shown >= items.length && cursor) void load(true);
-                setShown((n) => n + STEP);
-              }}
-            >
-              {loading ? 'กำลังดึงรายการ…' : `แสดงอีก ${STEP} รายการ`}
-            </button>
-          </div>
-        )}
-      </section>
+      <div className={styles.md} data-sel={sel ? '' : undefined}>
+        <section className={`card ${styles.listCol}`} aria-label="รายการ">
+          {items.length === 0 && loading && (
+            <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <Skeleton key={i} h={40} />
+              ))}
+            </div>
+          )}
+          {visible.length === 0 && !loading ? (
+            <Empty>ไม่มีรายการตามตัวกรองนี้</Empty>
+          ) : (
+            days.map((d) => (
+              <div key={d.day}>
+                <h3 className={styles.day}>{dayLabel(d.rows[0]!.createdAt)}</h3>
+                <ul className={styles.rows}>
+                  {d.rows.map((i) => (
+                    <li key={i.id}>
+                      <button type="button" className={styles.row} data-risky={i.risk === 'risky' || undefined} aria-current={sel?.id === i.id || undefined} onClick={() => setSel(i)}>
+                        <span className={styles.time}>{new Date(i.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className={styles.sentence}>
+                          <b>{i.actorName ?? 'ระบบ'}</b> <span>{label(i)}</span>
+                          {i.reason && <small>“{i.reason}”</small>}
+                        </span>
+                        {i.risk === 'risky' && <span className="badge badge-warn">เสี่ยง</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+          {(shown < items.length || cursor) && (
+            <div className="card-body" style={{ display: 'flex', justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={loading}
+                onClick={() => {
+                  if (shown >= items.length && cursor) void load(true);
+                  setShown((n) => n + STEP);
+                }}
+              >
+                {loading ? 'กำลังดึงรายการ…' : `แสดงอีก ${STEP} รายการ`}
+              </button>
+            </div>
+          )}
+        </section>
+
+        <div className={styles.detailCol}>
+          {sel ? (
+            <AuditDetail item={sel} onBack={() => setSel(null)} onShift={setShiftId} onPick={setSel} />
+          ) : (
+            <section className="card">
+              <Empty>เลือกรายการทางซ้ายเพื่อดูรายละเอียด · ค่าเดิม→ค่าใหม่ · เรื่องเดียวกันก่อน–หลัง</Empty>
+            </section>
+          )}
+        </div>
+      </div>
+
       <Modal open={!!shiftId} onClose={() => setShiftId(null)} title="รายละเอียดกะ" width={680} labelledBy="audit-shift-title">
         {shiftId && (
           <div className="dialog-body">
@@ -378,5 +463,90 @@ export default function AuditPage() {
         )}
       </Modal>
     </div>
+  );
+}
+
+/** รายละเอียดรายการ + เส้นเวลาเรื่องเดียวกัน */
+function AuditDetail({ item: i, onBack, onShift, onPick }: { item: AuditItem; onBack: () => void; onShift: (id: string) => void; onPick: (i: AuditItem) => void }) {
+  const href = entityHref(i);
+  const [timeline, setTimeline] = useState<AuditItem[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setTimeline(null);
+    if (!i.entityId || !/^[a-z_]+$/.test(i.entityType)) return;
+    api
+      .get<AuditPage>(`/v1/audit?entityType=${encodeURIComponent(i.entityType)}&entityId=${encodeURIComponent(i.entityId)}`)
+      .then((r) => alive && setTimeline([...r.data.items].reverse()))
+      .catch(() => alive && setTimeline([]));
+    return () => {
+      alive = false;
+    };
+  }, [i.entityType, i.entityId]);
+
+  return (
+    <section className={`card ${styles.detail}`} aria-labelledby="audit-detail-title">
+      <button type="button" className={`btn btn-sm ${styles.back}`} onClick={onBack}>
+        ← รายการ
+      </button>
+      <h2 id="audit-detail-title">
+        {i.actorName ?? 'ระบบ'} · {label(i)}
+      </h2>
+      {i.risk === 'risky' && (
+        <div className="alert alert-warn" role="note">
+          <b>รายการเสี่ยง</b> · {riskReason(i)}
+        </div>
+      )}
+      <dl className={styles.facts}>
+        <dt>เวลา</dt>
+        <dd>{dateTimeText(i.createdAt)}</dd>
+        <dt>ใคร</dt>
+        <dd>{i.actorName ?? 'ระบบ'}</dd>
+        <dt>เครื่อง</dt>
+        <dd>{i.deviceName ?? '—'}</dd>
+        <dt>เปลี่ยนอะไร</dt>
+        <dd>
+          <Diff item={i} />
+        </dd>
+        <dt>เหตุผล</dt>
+        <dd>{i.reason ?? '—'}</dd>
+      </dl>
+      <div className={styles.acts}>
+        {href && (
+          <Link className="btn btn-sm" href={href}>
+            เปิด{i.entityType === 'rental' ? 'สัญญา' : i.entityType === 'bill' ? 'บิล' : i.entityType === 'customer' ? 'ลูกค้า' : 'รถ'} ›
+          </Link>
+        )}
+        {i.entityType === 'cash_shift' && i.entityId && (
+          <button type="button" className="btn btn-sm" onClick={() => onShift(i.entityId!)}>
+            ดูกะ
+          </button>
+        )}
+      </div>
+      {i.entityId && (
+        <div>
+          <h3 className={styles.tlHead}>เรื่องนี้ก่อน–หลัง</h3>
+          {timeline === null ? (
+            <Skeleton h={60} />
+          ) : timeline.length <= 1 ? (
+            <p className="muted" style={{ fontSize: 13 }}>
+              ไม่มีรายการอื่นของเรื่องนี้
+            </p>
+          ) : (
+            <ol className={styles.timeline}>
+              {timeline.map((t) => (
+                <li key={t.id} data-current={t.id === i.id || undefined} data-risky={t.risk === 'risky' || undefined}>
+                  <button type="button" onClick={() => onPick(t)} aria-current={t.id === i.id || undefined}>
+                    <span>{label(t)}</span>
+                    <small>
+                      {dateTimeText(t.createdAt)} · {t.actorName ?? 'ระบบ'}
+                    </small>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

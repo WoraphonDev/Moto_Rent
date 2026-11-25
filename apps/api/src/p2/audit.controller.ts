@@ -1,6 +1,6 @@
 import { Controller, Get, HttpStatus, Inject, Query, Res, UseGuards } from '@nestjs/common';
 import { auditLog, devices, users, withTenant, type Db, type Tx } from '@rental/db';
-import { and, desc, eq, gte, like, lt } from 'drizzle-orm';
+import { and, desc, eq, gte, like, lt, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 import { AppError } from '../common/http.js';
 import { DB } from '../infra.js';
@@ -18,6 +18,9 @@ interface Filters {
   actor?: string;
   action?: string;
   risk?: string;
+  /** เรื่องเดียวกัน (เส้นเวลา "ก่อน–หลัง" · ช่วง 4) · ต้องส่งคู่กัน */
+  entityType?: string;
+  entityId?: string;
 }
 
 /** ประวัติการใช้งาน (mock 2.04 / 2.W5) · อ่านได้เฉพาะเจ้าของ/ผู้จัดการ (RLS บังคับซ้ำ) */
@@ -42,7 +45,13 @@ export class AuditController {
         .from(auditLog)
         .innerJoin(users, eq(users.id, auditLog.actorUserId))
         .orderBy(users.displayName);
-      return { items: page, nextCursor: more ? String(page[page.length - 1]!.id) : null, actors };
+      // จำนวนรายการเสี่ยงตามตัวกรองเดียวกัน (ไม่นับตัวกรอง "เฉพาะเสี่ยง") · ใช้บนปุ่ม
+      const riskWhere = await this.where(tx, a, { ...q, risk: undefined });
+      const [rc] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(auditLog)
+        .where(riskWhere ? and(riskWhere, eq(auditLog.risk, 'risky')) : eq(auditLog.risk, 'risky'));
+      return { items: page, nextCursor: more ? String(page[page.length - 1]!.id) : null, actors, riskyCount: rc?.n ?? 0 };
     });
   }
 
@@ -79,6 +88,10 @@ export class AuditController {
       conds.push(prefix ? like(auditLog.action, `${prefix.replace(/[\\%_]/g, '\\$&')}%`) : eq(auditLog.action, action));
     }
     if (q.risk === 'risky') conds.push(eq(auditLog.risk, 'risky'));
+    if (q.entityType !== undefined || q.entityId !== undefined) {
+      if (!q.entityType || !q.entityId || !/^[a-z_]{1,40}$/.test(q.entityType) || q.entityId.length > 100) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
+      conds.push(eq(auditLog.entityType, q.entityType), eq(auditLog.entityId, q.entityId));
+    }
     return conds.length ? and(...conds) : undefined;
   }
 

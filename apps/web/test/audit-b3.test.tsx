@@ -24,13 +24,17 @@ describe('FIX-DAY-16', () => {
       };
     });
     render(<AuditPage />);
-    const released = await screen.findByText('ปล่อยรถออก');
-    expect(screen.getByText('ส่งปิดยอดกะ')).toBeTruthy();
-    expect(screen.getByText('นับรถเสร็จ')).toBeTruthy();
-    expect(screen.getByText('ยื่นเครื่องให้ลูกค้าเซ็น')).toBeTruthy();
-    expect(within(released.closest('td')!).getByRole('link').getAttribute('href')).toBe('/rentals/r1');
-    expect(within(screen.getByText('รับเงิน').closest('td')!).getByRole('link').getAttribute('href')).toBe('/bills/b1');
-    fireEvent.click(screen.getByRole('button', { name: 'ดูกะ' }));
+    // หน้าตาใหม่ช่วง 4: รายการซ้าย (คำไทย) · กดรายการ → รายละเอียดขวามีลิงก์ไปต้นทาง/ปุ่มดูกะ
+    await screen.findByText('ปล่อยรถออก');
+    const list = screen.getByRole('region', { name: 'รายการ' });
+    for (const t of ['ปล่อยรถออก', 'ส่งปิดยอดกะ', 'นับรถเสร็จ', 'ยื่นเครื่องให้ลูกค้าเซ็น', 'รับเงิน']) expect(within(list).getByText(t)).toBeTruthy();
+    const detail = () => screen.getByRole('region', { name: /นิด ·/ });
+    fireEvent.click(within(list).getByRole('button', { name: /ปล่อยรถออก/ }));
+    expect(within(detail()).getByRole('link', { name: 'เปิดสัญญา ›' }).getAttribute('href')).toBe('/rentals/r1');
+    fireEvent.click(within(list).getByRole('button', { name: /รับเงิน/ }));
+    expect(within(detail()).getByRole('link', { name: 'เปิดบิล ›' }).getAttribute('href')).toBe('/bills/b1');
+    fireEvent.click(within(list).getByRole('button', { name: /ส่งปิดยอดกะ/ }));
+    fireEvent.click(within(detail()).getByRole('button', { name: 'ดูกะ' }));
     expect(await screen.findByText(/รวม = เงินที่ควรมี/)).toBeTruthy();
     const groups = Array.from(document.querySelectorAll('option')).map((o) => o.textContent);
     expect(groups).toContain('กะเงินสด');
