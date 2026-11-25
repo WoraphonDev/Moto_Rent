@@ -178,7 +178,7 @@
   color: #fff;
 }
 .day[aria-pressed='true'] small {
-  color: #d7e7e4;
+  color: #fff;
 }
 .inRange {
   background: var(--primary-soft);

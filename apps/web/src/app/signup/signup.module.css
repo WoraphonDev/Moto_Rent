@@ -28,7 +28,7 @@
 }
 .pitchSub {
   margin-top: 8px;
-  color: #d7e7e4;
+  color: #fff;
 }
 .points {
   margin: 0;
@@ -36,7 +36,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #d7e7e4;
+  color: #fff;
   max-width: 440px;
 }
 .formSide {

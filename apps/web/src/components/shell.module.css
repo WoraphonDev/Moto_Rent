@@ -64,8 +64,15 @@
 }
 
 /* บนแถบกรมท่า กรอบโฟกัสฟ้ามองไม่เห็น (2:1) → เหลือง (5.8:1) */
-.top :focus-visible {
+.top > * > :focus-visible,
+.top > :focus-visible,
+.userMenu > .userBtn:focus-visible {
   outline-color: var(--accent);
+}
+/* ในเมนูชื่อ/แผงแจ้งเตือนที่เปิดลงมา (พื้นขาว) กลับเป็นฟ้า */
+.menu :focus-visible,
+.top [role='dialog'] :focus-visible {
+  outline-color: var(--primary);
 }
 
 /* ปุ่มบนแถบ (แจ้งเตือน) */
