@@ -220,6 +220,8 @@ export class AssetsController {
           coverMediaId: sql<string | null>`coalesce(${assets.coverMediaId}, ${assetTypes.coverMediaId})`,
           ownCover: sql<boolean>`${assets.coverMediaId} is not null`,
           qrToken: assets.qrToken,
+          notes: assets.notes,
+          marks: assets.marks,
           rentalId: rentals.id,
           dueAt: rentals.dueAt,
           customerName: customers.fullName,

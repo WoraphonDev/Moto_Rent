@@ -1,55 +1,120 @@
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
-  gap: 12px;
+/* รถและของ แบบ 2 (mock fleet · เลือก 25 พ.ย. 2569): กระดานรถ + แผงขวา */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
-.gear {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
+.search {
+  flex: 1;
+  min-width: 180px;
+  max-width: 320px;
 }
-.gearCard {
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.layout[data-panel] {
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+}
+.main {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--card);
-  text-align: left;
-  cursor: pointer;
+  gap: 14px;
   min-width: 0;
 }
-.gearMeta {
+.group + .group {
+  margin-top: 14px;
+}
+.group h3 {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 0 4px;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
 }
-.gearMeta b {
-  font-family: var(--font-head);
+.group h3 span {
+  color: var(--muted);
+  font-weight: 400;
 }
-.bar {
-  display: block;
-  height: 8px;
-  margin: 0 4px;
-  border-radius: 4px;
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.legend i[data-s='available'] {
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--ok-line);
+}
+.legend i[data-s='rented'] {
+  background: var(--info-soft);
+  box-shadow: inset 0 0 0 1px var(--info-text);
+}
+.legend i[data-s='overdue'] {
+  background: var(--danger-soft);
+  box-shadow: inset 0 0 0 1px var(--danger-text);
+}
+.legend i[data-s='maintenance'] {
   background: var(--sunk);
-  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--ink-soft);
 }
-.bar > span {
-  display: block;
-  height: 100%;
-  background: var(--primary);
-  border-radius: 4px;
+
+/* อุปกรณ์นับจำนวน: แถวละ 1 อย่าง · ชื่อ ราคา ไซส์ว่าง/ทั้งหมด */
+.gearRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gearRows li + li {
+  border-top: 1px solid var(--line-subtle);
+}
+.gearRow {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) 90px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.gearRow:hover {
+  background: var(--primary-soft);
+}
+.gearRow:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 0 4px 4px;
 }
+
 .formGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -69,9 +134,17 @@
   background: var(--sunk);
 }
 @media (max-width: 760px) {
-  .cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  }
+  .search {
+    max-width: none;
+  }
+  .gearRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .gearRow .chips {
+    grid-column: 1 / -1;
   }
   .editGrid {
     grid-template-columns: minmax(0, 1fr);

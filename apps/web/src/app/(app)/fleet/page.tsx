@@ -2,19 +2,20 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useMemo, useState, type FormEvent } from 'react';
-import { AssetCard } from '@/components/asset-card';
-import { AssetPopup, GearPopup } from '@/components/asset-popup';
-import { AssetImage, visualKind } from '@/components/asset-visual';
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { AssetPanel, AssetPopup, GearPopup } from '@/components/asset-popup';
+import { visualKind } from '@/components/asset-visual';
 import { CoverUpload } from '@/components/cover-upload';
 import { Modal, PageSkeleton, Segmented } from '@/components/motion';
 import { QrScanner } from '@/components/qr-scanner';
 import { useMe } from '@/components/shell';
 import { ConfirmButton, Empty, LoadFailed, Notice, PageHeader, useLoad } from '@/components/ui';
 import { useScanResolver } from '@/components/use-scan';
+import { VehicleTile } from '@/components/vehicle-chip';
 import { api, type Asset, type AssetState, type AssetType } from '@/lib/api';
-import { baht, dueText, overdueText } from '@/lib/format';
+import { baht, overdueText, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
+import { vehicleModel } from '@/lib/vehicle';
 import styles from './fleet.module.css';
 import { useFleetQuery } from './use-fleet-query';
 
@@ -51,6 +52,8 @@ function FleetPage() {
   const [gearId, setGearId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(params.get('edit'));
   const [scanning, setScanning] = useState(false);
+  const [q, setQ] = useState('');
+  const wide = useWide();
 
   const list = useMemo(() => assets.data ?? [], [assets.data]);
   const resolve = useScanResolver(list);
@@ -61,8 +64,18 @@ function FleetPage() {
     for (const a of list) c[a.state]++;
     return c;
   }, [list]);
-  const shown = filter === 'all' ? list : list.filter((a) => a.state === filter);
-  const groups = unitTypes.map((t) => ({ type: t, items: shown.filter((a) => a.assetTypeId === t.id) })).filter((g) => g.items.length > 0);
+  const needle = q.trim().toLowerCase().replace(/[-\s]/g, '');
+  const match = (a: Asset) => !needle || [a.code, a.plate, a.color, a.model, a.typeName].some((x) => x && x.toLowerCase().replace(/[-\s]/g, '').includes(needle));
+  const shown = (filter === 'all' ? list : list.filter((a) => a.state === filter)).filter(match);
+  // กระดานจัดตามรุ่น (ในแต่ละประเภท) แบบเดียวกับหน้าหลัก
+  const groups = unitTypes.flatMap((t) => {
+    const byModel = new Map<string, Asset[]>();
+    for (const a of shown.filter((x) => x.assetTypeId === t.id)) {
+      const m = vehicleModel(a);
+      byModel.set(m, [...(byModel.get(m) ?? []), a]);
+    }
+    return [...byModel].map(([model, items]) => ({ key: `${t.id}:${model}`, type: t, model, items }));
+  });
   const shownIds = groups.flatMap((g) => g.items.map((a) => a.id));
 
   // ลิงก์จาก popup (?edit / ?asset) · ทั้งเปิดหน้าใหม่และกดจากหน้าเดิม · ล้าง query หลังเปิด
@@ -124,102 +137,106 @@ function FleetPage() {
 
       <Notice notice={notice ?? (assets.error ? { kind: 'danger', text: assets.error } : null)} />
 
-      <Segmented label="กรองตามสถานะ" value={filter} onChange={setFilter} options={FILTERS.map(([value, label]) => ({ value, label, count: counts[value] }))} />
+      <div className={styles.tools}>
+        <Segmented label="กรองตามสถานะ" value={filter} onChange={setFilter} options={FILTERS.map(([value, label]) => ({ value, label, count: counts[value] }))} />
+        <input className={`input ${styles.search}`} type="search" aria-label="ค้นรหัส ทะเบียน หรือสี" placeholder="ค้นรหัส ทะเบียน สี" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
 
-      {groups.length === 0 && (
-        <section className="card">
-          <Empty>
-            {list.length === 0 ? (
-              <>
-                ยังไม่มีรถ/ของรายชิ้น{canEdit ? <> · ตั้งประเภทก่อนที่ <Link href="/settings/assets">ประเภทของให้เช่า</Link></> : ''}
-              </>
-            ) : (
-              'ไม่มีรายการในสถานะนี้'
-            )}
-          </Empty>
-        </section>
-      )}
+      <div className={styles.layout} data-panel={(wide && !!openId) || undefined}>
+        <div className={styles.main}>
+          {groups.length === 0 && (
+            <section className="card">
+              <Empty>
+                {list.length === 0 ? (
+                  <>
+                    ยังไม่มีรถ/ของรายชิ้น{canEdit ? <> · ตั้งประเภทก่อนที่ <Link href="/settings/assets">ประเภทของให้เช่า</Link></> : ''}
+                  </>
+                ) : q.trim() ? (
+                  'ไม่พบรถที่ค้น'
+                ) : (
+                  'ไม่มีรายการในสถานะนี้'
+                )}
+              </Empty>
+            </section>
+          )}
 
-      {groups.map(({ type, items }) => (
-        <section key={type.id} className="card motion-swap">
-          <div className="card-head">
-            <h2>
-              {type.name} <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>· {items.length} ชิ้น · {baht(type.pricePerDay)}/วัน</span>
-            </h2>
-          </div>
-          <div className="card-body">
-            <div className={`${styles.cards} motion-list`}>
-              {items.map((a) => (
-                <AssetCard
-                  key={a.id}
-                  asset={a}
-                  onSelect={() => {
-                    setFromScan(false);
-                    setOpenId(a.id);
-                  }}
-                  sub={
-                    a.rentalId ? (
-                      <>
-                        {a.customerName}
-                        {a.dueAt ? ` · ${a.state === 'overdue' ? overdueText(a.dueAt) : dueText(a.dueAt)}` : ''}
-                      </>
-                    ) : undefined
-                  }
-                />
+          {groups.length > 0 && (
+            <section className="card card-body motion-swap">
+              {groups.map(({ key, type, model, items }) => (
+                <div key={key} className={styles.group}>
+                  <h3>
+                    {model}
+                    <span>
+                      {items.length} คัน · ว่าง {items.filter((a) => a.state === 'available').length} · {baht(type.pricePerDay)}/วัน
+                    </span>
+                  </h3>
+                  <div className={styles.tiles}>
+                    {items.map((a) => (
+                      <VehicleTile
+                        key={a.id}
+                        v={a}
+                        state={a.state}
+                        pressed={openId === a.id}
+                        label={tileLabel(a)}
+                        onOpen={(id) => {
+                          setFromScan(false);
+                          setOpenId(id);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
               ))}
-            </div>
-          </div>
-        </section>
-      ))}
+              <div className={styles.legend} aria-hidden="true">
+                <span><i data-s="available" />ว่าง</span>
+                <span><i data-s="rented" />เช่าอยู่</span>
+                <span><i data-s="overdue" />เลยกำหนด</span>
+                <span><i data-s="maintenance" />ซ่อม</span>
+              </div>
+            </section>
+          )}
 
-      {qtyTypes.length > 0 && (
-        <section className="card">
-          <div className="card-head">
-            <h2>อุปกรณ์นับจำนวน</h2>
-            <span className="muted" style={{ fontSize: 13 }}>
-              ปล่อยเช่าแล้วตัดสต็อกเอง · รับคืนแล้วคืนสต็อกเอง
-            </span>
-          </div>
-          <div className="card-body">
-            <div className={`${styles.gear} motion-list`}>
-              {qtyTypes.map((t) => {
-                const total = t.variants.reduce((s, v) => s + v.quantity, 0);
-                const free = t.variants.reduce((s, v) => s + v.available, 0);
-                return (
-                  <button key={t.id} type="button" className={`${styles.gearCard} motion-lift`} onClick={() => setGearId(t.id)} aria-label={`ดูรายละเอียด ${t.name}`}>
-                    <AssetImage mediaId={t.coverMediaId} kind="gear" alt={t.name} />
-                    <span className={styles.gearMeta}>
+          {qtyTypes.length > 0 && (
+            <section className="card">
+              <div className="card-head">
+                <h2>อุปกรณ์นับจำนวน</h2>
+                <span className="muted" style={{ fontSize: 13 }}>
+                  ปล่อยเช่าแล้วตัดสต็อกเอง · รับคืนแล้วคืนสต็อกเอง
+                </span>
+              </div>
+              <ul className={styles.gearRows}>
+                {qtyTypes.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" className={styles.gearRow} onClick={() => setGearId(t.id)} aria-label={`ดูรายละเอียด ${t.name}`}>
                       <b>{t.name}</b>
-                      <span className="muted" style={{ fontSize: 12 }}>
+                      <span className="muted" style={{ fontSize: 12.5 }}>
                         {baht(t.pricePerDay)}/วัน
                       </span>
-                    </span>
-                    <span className={styles.bar}>
-                      <span className="motion-bar" style={{ width: `${total ? (free / total) * 100 : 0}%` }} />
-                    </span>
-                    <span className={styles.chips}>
-                      {t.variants.map((v) => (
-                        <span key={v.id} className={`badge ${v.available > 0 ? 'badge-neutral' : 'badge-danger'}`}>
-                          {v.label} {v.available}/{v.quantity}
-                        </span>
-                      ))}
-                      {t.variants.length === 0 && <span className="muted">ยังไม่มีไซส์</span>}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
+                      <span className={styles.chips}>
+                        {t.variants.map((v) => (
+                          <span key={v.id} className={`badge ${v.available > 0 ? 'badge-neutral' : 'badge-danger'}`}>
+                            {v.label} {v.available}/{v.quantity}
+                          </span>
+                        ))}
+                        {t.variants.length === 0 && <span className="muted">ยังไม่มีไซส์</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
 
-      <AssetPopup
-        assetId={openId}
-        ids={shownIds.includes(openId ?? '') ? shownIds : undefined}
-        onNavigate={setOpenId}
-        onClose={() => setOpenId(null)}
-        fromScan={fromScan}
-      />
+        {/* จอกว้าง: รายละเอียดอยู่แผงขวา (ไม่ต้องเปิดหน้าต่างซ้อน) · จอแคบ: popup */}
+        {wide && (
+          <AssetPanel assetId={openId} ids={shownIds.includes(openId ?? '') ? shownIds : undefined} onNavigate={setOpenId} onClose={() => setOpenId(null)} fromScan={fromScan} />
+        )}
+      </div>
+
+      {!wide && (
+        <AssetPopup assetId={openId} ids={shownIds.includes(openId ?? '') ? shownIds : undefined} onNavigate={setOpenId} onClose={() => setOpenId(null)} fromScan={fromScan} />
+      )}
       <GearPopup typeId={gearId} onClose={() => setGearId(null)} />
 
       <Modal open={adding} onClose={() => setAdding(false)} title="เพิ่มรถ/ของรายชิ้น" width={640} labelledBy="add-asset-title">
@@ -262,6 +279,29 @@ function FleetPage() {
       />
     </>
   );
+}
+
+/** บรรทัดเล็กใต้รหัสบนไทล์: เช่าอยู่ = ชื่อลูกค้า · เวลาคืน */
+function tileLabel(a: Asset) {
+  if (a.state === 'maintenance') return 'ซ่อม';
+  if (!a.rentalId) return 'ว่าง';
+  const who = a.customerName?.split(' ')[0] ?? '';
+  if (a.state === 'overdue' && a.dueAt) return `${who} · ${overdueText(a.dueAt)}`;
+  return `${who}${a.dueAt ? ` · คืน ${timeText(a.dueAt)}` : ''}`;
+}
+
+/** จอกว้างพอวางแผงขวา (เกิน 1100px) · ไม่มี matchMedia (เทสต์) = จอแคบ */
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const m = window.matchMedia('(min-width: 1101px)');
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener?.('change', on);
+    return () => m.removeEventListener?.('change', on);
+  }, []);
+  return wide;
 }
 
 function AddAsset({ types, onDone }: { types: AssetType[]; onDone: (text: string, id?: string) => Promise<void> }) {
@@ -352,6 +392,7 @@ function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; t
   const [color, setColor] = useState(asset.color ?? '');
   const [odometer, setOdometer] = useState(asset.odometer === null ? '' : String(asset.odometer));
   const [notes, setNotes] = useState(asset.notes ?? '');
+  const [marks, setMarks] = useState(asset.marks ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -363,7 +404,7 @@ function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; t
       const odo = odometer.trim() ? Number(odometer.replace(/[,\s]/g, '')) : undefined;
       if (odo !== undefined && (!Number.isInteger(odo) || odo < 0)) throw new Error('odometer');
       await api.patch(`/v1/assets/${asset.id}`, {
-        ...(limited ? {} : { model: model.trim(), plate: plate.trim(), color: color.trim() }),
+        ...(limited ? {} : { model: model.trim(), plate: plate.trim(), color: color.trim(), marks: marks.trim() }),
         notes: notes.trim(),
         ...(odo !== undefined ? { odometer: odo } : {}),
       });
@@ -443,6 +484,12 @@ function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; t
             <input className="input" inputMode="numeric" value={odometer} onChange={(e) => setOdometer(e.target.value)} />
           </label>
         </div>
+        {!limited && (
+          <label className="field">
+            จุดสังเกต (ไว้แยกคันที่หน้าตาเหมือนกัน)
+            <input className="input" maxLength={200} value={marks} onChange={(e) => setMarks(e.target.value)} placeholder="เช่น สติกเกอร์ฉลามที่บังโคลนหลัง" />
+          </label>
+        )}
         <label className="field">
           หมายเหตุ (พนักงานเห็นใน popup)
           <textarea className="input" rows={3} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="เช่น หมวกกันน็อก 2 ใบอยู่ใต้เบาะ" />

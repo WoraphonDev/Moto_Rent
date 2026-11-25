@@ -27,16 +27,7 @@ const STATE: Record<AssetDetail['state'], { label: string; cls: string }> = {
  * - ids: รายการรถที่เลื่อนดูต่อได้ด้วย ‹ › (เช่น รถว่างทั้งหมดในหน้าปล่อยเช่า)
  * - onPick: ปุ่ม "เลือกคันนี้" (หน้าปล่อยเช่า) · actions: ปุ่มของหน้านั้นเอง (เช่น "เจอแล้ว") · ไม่ใส่ทั้งคู่ = ปุ่มตามสถานะ
  */
-export function AssetPopup({
-  assetId,
-  ids,
-  onNavigate,
-  onClose,
-  onPick,
-  picked,
-  fromScan,
-  actions,
-}: {
+type AssetViewProps = {
   assetId: string | null;
   ids?: string[];
   onNavigate?: (id: string) => void;
@@ -45,7 +36,46 @@ export function AssetPopup({
   picked?: boolean;
   fromScan?: boolean;
   actions?: (d: AssetDetail) => ReactNode;
-}) {
+};
+
+/** popup รายละเอียดรถ (กลางจอ) */
+export function AssetPopup(p: AssetViewProps) {
+  const v = useAssetView(p);
+  return (
+    <Modal open={!!p.assetId} onClose={p.onClose} width={760} labelledBy="asset-popup-title" title={v.title} headExtra={v.headExtra}>
+      {v.body}
+    </Modal>
+  );
+}
+
+/** แผงรายละเอียดรถในหน้า (หน้ารถและของบนจอกว้าง · mock แบบ 2 กระดาน + แผงขวา) · ไม่มีรถที่เลือก = ไม่แสดง */
+export function AssetPanel(p: AssetViewProps) {
+  const v = useAssetView({ ...p, compact: true });
+  if (!p.assetId) return null;
+  return (
+    <section className={`card ${styles.panel}`} aria-labelledby="asset-panel-title">
+      <div className={styles.panelHead}>
+        <h2 id="asset-panel-title">{v.title}</h2>
+        {v.headExtra}
+        <button type="button" className="icon-btn" aria-label="ปิดรายละเอียด" onClick={p.onClose}>
+          ×
+        </button>
+      </div>
+      {v.body}
+    </section>
+  );
+}
+
+function useAssetView({
+  assetId,
+  ids,
+  onNavigate,
+  onPick,
+  picked,
+  fromScan,
+  actions,
+  compact,
+}: AssetViewProps & { compact?: boolean }) {
   const { me } = useMe();
   const [d, setD] = useState<AssetDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -114,31 +144,24 @@ export function AssetPopup({
       );
   }
 
-  return (
-    <Modal
-      open={!!assetId}
-      onClose={onClose}
-      width={760}
-      labelledBy="asset-popup-title"
-      title={
-        a ? (
-          <span className={styles.title}>
-            <span>{a.code}</span>
-            <small>
-              <ColorDot color={a.color} size={11} />
-              {model}
-              {a.color ? ` · ${a.color}` : ''}
-            </small>
-          </span>
-        ) : (
-          'กำลังโหลด…'
-        )
-      }
-      headExtra={st && <span className={`badge ${st.cls}`}>{st.label}</span>}
-    >
+  const title = a ? (
+    <span className={styles.title}>
+      <span>{a.code}</span>
+      <small>
+        <ColorDot color={a.color} size={11} />
+        {model}
+        {a.color ? ` · ${a.color}` : ''}
+      </small>
+    </span>
+  ) : (
+    'กำลังโหลด…'
+  );
+  const headExtra = st && <span className={`badge ${st.cls}`}>{st.label}</span>;
+  const body = (
+    <>
       {error && <div className="alert alert-danger" style={{ margin: 16 }}>{error}</div>}
       {!d && !error && (
-        <div className={styles.grid}>
+        <div className={styles.grid} data-compact={compact || undefined}>
           <Skeleton h={260} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[0, 1, 2, 3, 4].map((i) => (
@@ -148,7 +171,7 @@ export function AssetPopup({
         </div>
       )}
       {d && a && (
-        <div className={`${styles.grid} motion-swap`} key={a.id}>
+        <div className={`${styles.grid} motion-swap`} data-compact={compact || undefined} key={a.id}>
           <div className={styles.gallery}>
             {fromScan && <span className="badge badge-info" style={{ alignSelf: 'flex-start' }}>สแกนจาก QR ที่รถ</span>}
             <AssetImage mediaId={big} kind={kind} color={a.color} alt={`${a.code} ${a.typeName}`} ratio={16 / 11} caption={photo ? 'สภาพตอนคืนล่าสุด' : a.coverMediaId ? (a.ownCover ? 'รูปคันนี้' : 'รูปหน้าปกของประเภท') : undefined} />
@@ -306,8 +329,9 @@ export function AssetPopup({
           {primary && <span className={styles.primary}>{primary}</span>}
         </div>
       )}
-    </Modal>
+    </>
   );
+  return { title, headExtra, body };
 }
 
 /** popup อุปกรณ์นับจำนวน (mock 9.W3) · onPick(variantId) = ใส่ในรายการปล่อยเช่า */

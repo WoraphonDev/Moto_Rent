@@ -157,6 +157,8 @@ export interface Asset {
   /** รหัสใน QR ที่ติดรถ */
   qrToken?: string;
   notes?: string | null;
+  /** จุดสังเกต (รอย/สติกเกอร์) ไว้แยกคันที่หน้าตาเหมือนกัน */
+  marks?: string | null;
 }
 
 export interface CustomerSummary {
