@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { bills, customers, rentals, withTenant, type Db } from '@rental/db';
-import { desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
@@ -8,8 +8,13 @@ import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
-import { maskDocNo, normalizeDocNo, normalizePhone } from '@rental/core';
+import { groupTrips, maskDocNo, normalizeDocNo, normalizePhone, TRIP_GAP_DAYS } from '@rental/core';
+import { localToday, orgTimezone } from '../p2/common.js';
+import { stayCheckoutSql, stayRoomSql } from './stay-sql.js';
 import { billBalanceSql } from './billing.js';
+
+const LIST_FILTERS = ['active', 'owing', 'checkout_today', 'blocked'] as const;
+type ListFilter = (typeof LIST_FILTERS)[number];
 
 const customerBody = z.object({
   fullName: z.string().trim().min(1).max(100),
@@ -55,12 +60,32 @@ const customerPatch = z.object({
 export class CustomersController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** ค้นจากชื่อ ห้อง หรือเบอร์ · ไม่ใส่คำค้น = ลูกค้าล่าสุด */
+  /**
+   * ค้นจากชื่อ ห้อง หรือเบอร์ · ไม่ใส่คำค้น = ลูกค้าล่าสุด
+   * f = ตัวกรองด่วน (หน้าตาใหม่ช่วง 4): active เช่าอยู่ · owing ค้างเงิน · checkout_today เช็คเอาท์วันนี้ · blocked ไม่ให้เช่า
+   * ทุกแถวมีป้าย: เช่าอยู่กี่สัญญา · เลยกำหนด · เช็คเอาท์วันนี้ · จำนวนทริป (กลับมาเช่า) · ที่พักล่าสุด
+   */
   @Get()
-  async search(@Auth() a: AuthCtx, @Query('q') q?: string) {
+  async search(@Auth() a: AuthCtx, @Query('q') q?: string, @Query('f') f?: string) {
     const term = (q ?? '').trim().slice(0, 60);
-    return withTenant(this.db, a, (tx) =>
-      tx
+    if (f !== undefined && !LIST_FILTERS.includes(f as ListFilter)) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
+    return withTenant(this.db, a, async (tx) => {
+      const today = await localToday(tx, await orgTimezone(tx, a.orgId));
+      const active = sql<number>`(select count(*)::int from rentals r where r.customer_id = ${customers.id} and r.status = 'active' and r.released_at is not null)`;
+      const overdue = sql<boolean>`exists (select 1 from rentals r where r.customer_id = ${customers.id} and r.status = 'active' and r.released_at is not null and r.due_at < now())`;
+      const checkoutToday = sql<boolean>`exists (select 1 from rentals r where r.customer_id = ${customers.id} and r.status = 'active'
+        and coalesce(r.stay_checkout_date, case when not r.stay_recorded then ${customers.checkoutDate} end) = ${today}::date)`;
+      // ทริป = สัญญาที่เริ่มห่างจากจบสัญญาก่อนหน้า (ค่ามากสุดที่ผ่านมา) เกิน 7 วัน · กติกาเดียวกับ core groupTrips
+      const trips = sql<number>`(select count(*)::int from (
+          select r.start_at, max(coalesce(r.returned_at, r.due_at)) over (order by r.start_at, r.id rows between unbounded preceding and 1 preceding) as prev_end
+          from rentals r where r.customer_id = ${customers.id} and r.status <> 'cancelled') t
+        where t.prev_end is null or t.start_at - t.prev_end > make_interval(days => ${TRIP_GAP_DAYS}))`;
+      const lastStay = sql<string | null>`(select nullif(concat_ws(' · ', r.stay_name, case when r.stay_room is not null then 'ห้อง ' || r.stay_room end), '')
+        from rentals r where r.customer_id = ${customers.id} and r.status <> 'cancelled' order by r.start_at desc limit 1)`;
+      const balance = sql<number>`coalesce(${billBalanceSql}, 0)`;
+      const filter =
+        f === 'active' ? sql`${active} > 0` : f === 'owing' ? sql`${balance} > 0` : f === 'checkout_today' ? checkoutToday : f === 'blocked' ? sql`${customers.doNotRent}` : undefined;
+      const rows = await tx
         .select({
           id: customers.id,
           fullName: customers.fullName,
@@ -73,12 +98,19 @@ export class CustomersController {
           kindConfirmed: customers.kindConfirmed,
           docNoNorm: customers.docNoNorm,
           openBillId: bills.id,
-          balance: sql<number>`coalesce(${billBalanceSql}, 0)`.mapWith(Number),
+          balance: balance.mapWith(Number),
+          activeCount: active.mapWith(Number),
+          overdue: overdue.mapWith(Boolean),
+          checkoutToday: checkoutToday.mapWith(Boolean),
+          trips: trips.mapWith(Number),
+          lastStay,
         })
         .from(customers)
         .leftJoin(bills, sql`${bills.customerId} = ${customers.id} and ${bills.status} = 'open'`)
         .where(
-          term
+          and(
+            filter,
+            term
             ? or(
                 ilike(customers.fullName, `%${escapeLike(term)}%`),
                 eq(customers.hotelRoom, term),
@@ -87,11 +119,12 @@ export class CustomersController {
                 ...(normalizePhone(term) ? [eq(customers.phoneNorm, normalizePhone(term)!)] : []),
               )
             : undefined,
+          ),
         )
         .orderBy(desc(customers.createdAt))
-        .limit(30)
-        .then((rows) => rows.map(({ docNoNorm, ...r }) => ({ ...r, docNoMasked: maskDocNo(docNoNorm) }))),
-    );
+        .limit(f ? 100 : 30);
+      return rows.map(({ docNoNorm, ...r }) => ({ ...r, docNoMasked: maskDocNo(docNoNorm) }));
+    });
   }
 
   /**
@@ -134,8 +167,22 @@ export class CustomersController {
       const [c] = await tx.select().from(customers).where(eq(customers.id, id));
       if (!c) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
       const history = await tx
-        .select({ id: rentals.id, status: rentals.status, startAt: rentals.startAt, dueAt: rentals.dueAt, returnedAt: rentals.returnedAt })
+        .select({
+          id: rentals.id,
+          status: rentals.status,
+          startAt: rentals.startAt,
+          dueAt: rentals.dueAt,
+          returnedAt: rentals.returnedAt,
+          releasedAt: rentals.releasedAt,
+          stayName: rentals.stayName,
+          stayRoom: stayRoomSql,
+          stayCheckout: stayCheckoutSql,
+          codes: sql<string | null>`(select string_agg(coalesce(ri.code, ri.label), ', ' order by coalesce(ri.code, ri.label)) from (
+              select a2.code, v.label from rental_items x left join assets a2 on a2.id = x.asset_id left join asset_variants v on v.id = x.variant_id where x.rental_id = ${rentals.id}) ri)`,
+          amount: sql<number>`(select coalesce(sum(l.amount), 0) from bill_lines l where l.rental_id = ${rentals.id})`.mapWith(Number),
+        })
         .from(rentals)
+        .innerJoin(customers, eq(customers.id, rentals.customerId))
         .where(eq(rentals.customerId, id))
         .orderBy(desc(rentals.startAt))
         .limit(50);
@@ -143,7 +190,33 @@ export class CustomersController {
         .select({ id: bills.id, balance: sql<number>`${billBalanceSql}`.mapWith(Number) })
         .from(bills)
         .where(sql`${bills.customerId} = ${id} and ${bills.status} = 'open'`);
-      return { ...publicCustomer(c), rentals: history, openBill: openBill ?? null };
+      // สถิติ 4 ช่อง + ทริป (สัญญาที่ไม่ยกเลิก) · ใช้จ่ายรวม = รับเงิน − คืนเงิน ทุกบิลของลูกค้า
+      const [spent] = (
+        await tx.execute<{ spent: string }>(sql`
+          select (select coalesce(sum(p.amount), 0) from payments p join bills b on b.id = p.bill_id where b.customer_id = ${id})
+               - (select coalesce(sum(f.amount), 0) from refunds f join bills b on b.id = f.bill_id where b.customer_id = ${id}) as spent`)
+      ).rows;
+      const now = Date.now();
+      const rows = history.map((r) => {
+        const end = r.returnedAt ?? r.dueAt;
+        const days = Math.max(1, Math.ceil((end.getTime() - r.startAt.getTime()) / 86_400_000));
+        return { ...r, days, overdue: r.status === 'active' && !!r.releasedAt && r.dueAt.getTime() < now };
+      });
+      const kept = rows.filter((r) => r.status !== 'cancelled');
+      const trips = groupTrips(kept.map((r) => ({ id: r.id, startAt: r.startAt, endAt: r.returnedAt ?? r.dueAt })))
+        .reverse()
+        .map((tr) => {
+          const rs = kept.filter((r) => tr.rentalIds.includes(r.id));
+          const stays = [...new Set(rs.map((r) => [r.stayName, r.stayRoom ? `ห้อง ${r.stayRoom}` : null].filter(Boolean).join(' · ')).filter(Boolean))];
+          return { startAt: tr.startAt, endAt: tr.endAt, rentalIds: tr.rentalIds, stays, amount: rs.reduce((s, r) => s + r.amount, 0) };
+        });
+      return {
+        ...publicCustomer(c),
+        rentals: rows,
+        openBill: openBill ?? null,
+        trips,
+        stats: { trips: trips.length, rentals: kept.length, days: kept.reduce((s, r) => s + r.days, 0), spent: Number(spent?.spent ?? 0) },
+      };
     });
   }
 
