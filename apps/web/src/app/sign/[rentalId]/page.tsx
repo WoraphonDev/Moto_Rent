@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerE
 import { api, ApiError, type Me } from '@/lib/api';
 import { mediaUrl, uploadForm, type Media, type RentalWithSign } from '@/lib/api-p1';
 import { baht } from '@/lib/format';
+import { channels } from '../../q/[token]/channels';
 import { PrivacyNote } from './privacy-note';
 import styles from './sign.module.css';
 
@@ -63,7 +64,7 @@ const T = {
     payLater: 'Pay later',
     payBefore: (d: string) => `before you check out (${d})`,
     deposit: 'Deposit held by the shop',
-    passport: (slot: string | null) => `Passport${slot ? ` · drawer ${slot}` : ''}`,
+    passport: 'Passport · kept at the shop',
     cash: (v: string) => `Cash ${v}`,
     none: 'No deposit',
     total: 'Total so far',
@@ -106,7 +107,7 @@ const T = {
     payLater: 'จ่ายภายหลัง',
     payBefore: (d: string) => `ก่อนเช็คเอาท์ (${d})`,
     deposit: 'มัดจำที่ร้านถือไว้',
-    passport: (slot: string | null) => `พาสปอร์ต${slot ? ` · ช่อง ${slot}` : ''}`,
+    passport: 'พาสปอร์ต · ร้านเก็บไว้ให้',
     cash: (v: string) => `เงินสด ${v}`,
     none: 'ไม่มีมัดจำ',
     total: 'ยอดตอนนี้',
@@ -185,6 +186,16 @@ export default function SignPage() {
   const [closed, setClosed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const t = T[lang];
+  // เปลี่ยนขั้น = ย้ายโฟกัสไปหัวข้อของขั้น (โปรแกรมอ่านจอรู้ว่าเปลี่ยนหน้า)
+  const stepHead = useRef<HTMLHeadingElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    stepHead.current?.focus();
+  }, [step]);
 
   useEffect(() => {
     (async () => {
@@ -252,11 +263,24 @@ export default function SignPage() {
   const shop = me?.org.name ?? '';
   const perDay = rental ? rental.items.reduce((sum, i) => sum + i.pricePerDay * i.quantity, 0) : 0;
   const vehicles = rental?.items.filter((i) => i.assetId) ?? [];
-  const contacts = [
-    s?.contactLine ? { k: 'LINE', href: `https://line.me/R/ti/p/${encodeURIComponent(s.contactLine.startsWith('@') ? s.contactLine : `~${s.contactLine}`)}` } : null,
-    s?.contactPhone ? { k: lang === 'th' ? 'โทร' : 'Call', href: `tel:${s.contactPhone}` } : null,
-    s?.contactWhatsapp ? { k: 'WhatsApp', href: `https://wa.me/${s.contactWhatsapp.replace(/\D/g, '')}` } : null,
-  ].filter((x): x is { k: string; href: string } => !!x);
+  // ช่องทางชุดเดียวกับหน้า QR ติดรถ · ข้อความมีรหัสรถคันแรก
+  const contacts = channels(
+    {
+      shopName: shop,
+      shopSlug: '',
+      code: vehicles[0]?.code ?? '',
+      typeId: '',
+      typePublicName: '',
+      contactWhatsapp: s?.contactWhatsapp ?? null,
+      contactPhone: s?.contactPhone ?? null,
+      contactLine: s?.contactLine ?? null,
+      contactMessenger: s?.contactMessenger ?? null,
+      contactInstagram: s?.contactInstagram ?? null,
+      bookingEnabled: false,
+      hasCover: false,
+    },
+    lang,
+  ).map((c) => ({ k: c.key === 'tel' ? (lang === 'th' ? 'โทร' : 'Call') : c.label, href: c.href }));
   const stepOk = step === 0 || (step === 1 && checks.every(Boolean)) || (step === 2 && ready);
 
   return (
@@ -306,6 +330,9 @@ export default function SignPage() {
 
       {rental && !done && !rental.signedAt && rental.status === 'active' && (
         <form className={styles.flow} onSubmit={submit}>
+          <h2 ref={stepHead} tabIndex={-1} className="sr-only">
+            {`${step + 1}/3 · ${t.steps[step]}`}
+          </h2>
           <ol className={styles.steps} aria-label={lang === 'th' ? 'ขั้นตอน' : 'Steps'}>
             {t.steps.map((label, i) => (
               <li key={label} data-state={i < step ? 'done' : i === step ? 'now' : 'next'} aria-current={i === step ? 'step' : undefined}>
@@ -360,12 +387,11 @@ export default function SignPage() {
                   )}
                   <dt>{t.payment}</dt>
                   <dd>
-                    {rental.paymentMode === 'pay_now'
-                      ? t.payNow
-                      : `${t.payLater}${rental.stayCheckoutDate ? ` · ${t.payBefore(dayText(rental.stayCheckoutDate, lang))}` : ''}${rental.payLaterReasonLabel ? ` · ${rental.payLaterReasonLabel}` : ''}`}
+                    {/* ไม่แสดงเหตุผลจ่ายภายหลัง (พนักงานพิมพ์เองได้ · เป็นเรื่องภายในร้าน) */}
+                    {rental.paymentMode === 'pay_now' ? t.payNow : `${t.payLater}${rental.stayCheckoutDate ? ` · ${t.payBefore(dayText(rental.stayCheckoutDate, lang))}` : ''}`}
                   </dd>
                   <dt>{t.deposit}</dt>
-                  <dd>{rental.depositMethod === 'passport' ? t.passport(rental.drawerSlot) : rental.depositMethod === 'cash' ? t.cash(baht(rental.deposit ?? 0)) : t.none}</dd>
+                  <dd>{rental.depositMethod === 'passport' ? t.passport : rental.depositMethod === 'cash' ? t.cash(baht(rental.deposit ?? 0)) : t.none}</dd>
                   <dt>{t.total}</dt>
                   <dd>
                     <b>{baht(rental.total)}</b>
@@ -373,10 +399,10 @@ export default function SignPage() {
                 </dl>
               </section>
 
-              {photos.length > 0 && (
+              {(photos.length > 0 || vehicles.some((i) => i.marks)) && (
                 <section className={styles.card} aria-labelledby="photos-title">
                   <h2 id="photos-title">{t.photosTitle}</h2>
-                  <p className={styles.muted}>{t.photosHint}</p>
+                  {photos.length > 0 && <p className={styles.muted}>{t.photosHint}</p>}
                   {vehicles.some((i) => i.marks) && (
                     <p className={styles.marks}>
                       {t.marks}:{' '}
@@ -426,7 +452,7 @@ export default function SignPage() {
                 {t.name}
                 <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoComplete="name" required />
               </label>
-              <SignaturePad canvasRef={canvasRef} onInk={setHasInk} help={t.padHelp} clear={t.clear} />
+              <SignaturePad canvasRef={canvasRef} onInk={setHasInk} help={t.padHelp} clear={t.clear} label={lang === 'th' ? 'กรอบเซ็นชื่อ ใช้นิ้วหรือปากกาเซ็นในกรอบ' : 'Signature box. Draw your signature with your finger or a stylus.'} />
               {error && (
                 <div className={styles.error} role="alert">
                   {error}
@@ -470,7 +496,7 @@ export default function SignPage() {
 }
 
 /** ช่องเซ็นด้วยนิ้ว/ปากกา (pointer events) · ปรับความคมตามความละเอียดจอ */
-function SignaturePad({ canvasRef, onInk, help, clear }: { canvasRef: React.RefObject<HTMLCanvasElement | null>; onInk: (v: boolean) => void; help: string; clear: string }) {
+function SignaturePad({ canvasRef, onInk, help, clear, label }: { canvasRef: React.RefObject<HTMLCanvasElement | null>; onInk: (v: boolean) => void; help: string; clear: string; label: string }) {
   const drawing = useRef(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -516,7 +542,7 @@ function SignaturePad({ canvasRef, onInk, help, clear }: { canvasRef: React.RefO
         ref={canvasRef}
         className={styles.pad}
         role="img"
-        aria-label="Signature box. Draw your signature with your finger or a stylus."
+        aria-label={label}
         aria-describedby="pad-help"
         onPointerDown={(e) => {
           const ctx = e.currentTarget.getContext('2d');

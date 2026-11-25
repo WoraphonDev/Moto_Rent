@@ -177,7 +177,20 @@ export class AuthController {
         .select({ id: orgs.id, name: orgs.name, slug: orgs.slug, timezone: orgs.timezone, currency: orgs.currency, locale: orgs.locale })
         .from(orgs)
         .where(eq(orgs.id, a.orgId));
-      const [settings] = await tx.select().from(orgSettings).where(eq(orgSettings.orgId, a.orgId));
+      const [full] = await tx.select().from(orgSettings).where(eq(orgSettings.orgId, a.orgId));
+      // โหมดลูกค้าเซ็นสัญญา: ส่งเฉพาะที่หน้าเซ็นใช้ (กฎคืนช้า + ช่องทางติดต่อร้าน) · ไม่ส่งเพดานส่วนลด/เงินสดในลิ้นชัก ฯลฯ ให้เครื่องที่ลูกค้าถือ
+      const settings =
+        a.customerModeRentalId && full
+          ? {
+              lateGraceMinutes: full.lateGraceMinutes,
+              lateHalfDayUntilMinutes: full.lateHalfDayUntilMinutes,
+              contactWhatsapp: full.contactWhatsapp,
+              contactPhone: full.contactPhone,
+              contactLine: full.contactLine,
+              contactMessenger: full.contactMessenger,
+              contactInstagram: full.contactInstagram,
+            }
+          : full;
       return { user, org, role: a.role, deviceId: a.deviceId, customerModeRentalId: a.customerModeRentalId, settings };
     });
   }

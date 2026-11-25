@@ -41,10 +41,26 @@ describe('หน้าเซ็นสัญญา 3 ขั้น', () => {
     expect(await screen.findByText('คืนรถภายใน')).toBeTruthy();
     expect(screen.getByText(/คืนช้าไม่เกิน 30 นาที ไม่คิด · ไม่เกิน 4 ชม. คิดครึ่งวัน \(฿125\) · เกินกว่านั้นคิดเต็มวัน \(฿250\)/)).toBeTruthy();
     expect(screen.getByText(/Mango Bay · ห้อง 112 · เช็คเอาท์/)).toBeTruthy();
-    expect(screen.getByText(/จ่ายภายหลัง · ก่อนเช็คเอาท์ .* · แขกที่พักคู่ค้า/)).toBeTruthy();
+    expect(screen.getByText(/จ่ายภายหลัง · ก่อนเช็คเอาท์/)).toBeTruthy();
+    // ผู้ตรวจช่วง 5: เหตุผลจ่ายภายหลัง (พนักงานพิมพ์เองได้) ไม่แสดงให้ลูกค้า
+    expect(screen.queryByText(/แขกที่พักคู่ค้า/)).toBeNull();
     expect(screen.getByText('เงินสด ฿1,000')).toBeTruthy();
     expect(screen.getByText(/จุดสังเกตเดิม: C04 รอยขีดบังโคลนหลัง/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'LINE' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'โทร' })).toBeTruthy();
+  });
+
+  it('มัดจำพาสปอร์ตไม่บอกช่องในลิ้นชัก (ข้อมูลภายในร้าน)', async () => {
+    get.mockImplementation(async (u: string) => {
+      if (u === '/v1/rentals/r1') return { data: { ...rental('thai'), depositMethod: 'passport', drawerSlot: 'A3' } };
+      if (u === '/v1/auth/me') return { data: me };
+      return { data: [] };
+    });
+    render(<SignPage />);
+    expect(await screen.findByText('พาสปอร์ต · ร้านเก็บไว้ให้')).toBeTruthy();
+    expect(screen.queryByText(/A3/)).toBeNull();
+    // ไม่มีรูปตอนปล่อยก็ยังเห็นจุดสังเกตเดิม
+    expect(screen.getByText(/จุดสังเกตเดิม: C04/)).toBeTruthy();
   });
 
   it('สลับเป็น EN · ขั้น 2 ต้องติ๊กครบก่อนไปขั้น 3', async () => {

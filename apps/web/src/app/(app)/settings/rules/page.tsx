@@ -27,7 +27,7 @@ const baht0 = (v: number | null | undefined) => (v === null || v === undefined ?
 
 /** ตั้งค่า · กฎเช่าและเงิน (ช่วง 5) · ค่าคืนช้า มัดจำ ส่วนลด เพดานเงินสดในลิ้นชัก เตือนเอกสารรถ · เจ้าของเท่านั้น */
 export default function RulesSettingsPage() {
-  const { isOwner, data, notice, run } = useShopSettings();
+  const { isOwner, data, notice, run, version } = useShopSettings();
   if (!isOwner) {
     return (
       <div className={f.page}>
@@ -44,7 +44,7 @@ export default function RulesSettingsPage() {
       {!d && !data.error && <Skeleton h={320} />}
       {d && (
         <>
-          <RulesForm key={JSON.stringify(d.settings)} s={d.settings} run={run} />
+          <RulesForm key={version} s={d.settings} run={run} />
           <StaffLimits staff={d.staff} cap={d.settings.staffDiscountCap} run={run} />
         </>
       )}

@@ -42,6 +42,7 @@ export default function StaysSettingsPage() {
   const edit = (a: Accommodation, patch: Partial<Draft>) => setDrafts((x) => ({ ...x, [a.id]: { ...value(a), ...patch } }));
 
   async function save() {
+    if (!changed.length) return;
     if (changed.some((a) => !value(a).name.trim())) return setNotice({ kind: 'danger', text: 'ชื่อที่พักต้องไม่ว่าง' });
     setBusy(true);
     setNotice(null);
@@ -124,18 +125,24 @@ export default function StaysSettingsPage() {
           })}
         </ul>
       </form>
-      <section className={`card ${f.form}`}>
+      <form
+        className={`card ${f.form}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void create();
+        }}
+      >
         <h2 className={f.h2}>เพิ่มที่พัก</h2>
         <div className={f.list}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <input className={`input ${f.grow}`} aria-label="ชื่อที่พักใหม่" maxLength={80} placeholder="เช่น Sairee Cottage" value={add.name} onChange={(e) => setAdd((x) => ({ ...x, name: e.target.value }))} />
             {flags(add, (p) => setAdd((x) => ({ ...x, ...p })), 'ที่พักใหม่')}
-            <button type="button" className="btn" disabled={!add.name.trim()} onClick={() => void create()}>
+            <button className="btn" disabled={!add.name.trim()}>
               + เพิ่ม
             </button>
           </div>
         </div>
-      </section>
+      </form>
       <SaveBar dirty={changed.length} busy={busy} formId="stays-form" onReset={() => setDrafts({})} />
     </div>
   );

@@ -21,7 +21,7 @@ const TIMEZONES = ['Asia/Bangkok', 'Asia/Ho_Chi_Minh', 'Asia/Jakarta', 'Asia/Mak
  * กฎเงิน → /settings/rules · เอกสารและความปลอดภัย → /settings/security
  */
 export default function ShopSettingsPage() {
-  const { isOwner, data, notice, run } = useShopSettings();
+  const { isOwner, data, notice, run, version } = useShopSettings();
   if (!isOwner) {
     return (
       <div className={styles.page}>
@@ -38,7 +38,7 @@ export default function ShopSettingsPage() {
       {!d && !data.error && <Skeleton h={320} />}
       {d && (
         <>
-          <ShopForm key={JSON.stringify([d.org, d.settings.contactWhatsapp, d.settings.contactPhone, d.settings.openTime, d.settings.closeTime, d.settings.contactLine, d.settings.contactMessenger, d.settings.contactInstagram])} org={d.org} settings={d.settings} run={run} />
+          <ShopForm key={version} org={d.org} settings={d.settings} run={run} />
           <NotYetFeatures enabled={d.settings.publicBookingEnabled} slug={d.org.slug} run={run} />
         </>
       )}
@@ -98,15 +98,23 @@ function ShopForm({ org, settings, run }: { org: SettingsResponse['org']; settin
     setBusy(true);
     try {
       const hasSettings = Object.keys(changedSettings).length > 0;
+      // ส่งทั้งสองส่วนก่อน แล้วค่อยโหลดใหม่ครั้งเดียว (โหลดกลางทางจะเริ่มฟอร์มใหม่ ข้อความบันทึกได้บางส่วนและค่าที่พิมพ์หาย)
       if (orgChanged) {
-        const ok = await run(() => api.patch('/v1/orgs/current', { name: v.name.trim(), timezone: v.tz }), hasSettings ? null : 'บันทึกข้อมูลร้านแล้ว');
-        if (!ok || !hasSettings) return;
         try {
-          await api.patch('/v1/settings', changedSettings);
-          await run(async () => undefined, 'บันทึกข้อมูลร้านแล้ว');
+          await api.patch('/v1/orgs/current', { name: v.name.trim(), timezone: v.tz });
         } catch (e) {
-          setPartial(`ชื่อร้านและเขตเวลาบันทึกแล้ว · เวลาเปิดร้าน/ช่องทางติดต่อยังไม่ได้บันทึก (${messageFor(e)}) · ลองบันทึกอีกครั้ง`);
+          setErr(messageFor(e));
+          return;
         }
+        if (hasSettings) {
+          try {
+            await api.patch('/v1/settings', changedSettings);
+          } catch (e) {
+            setPartial(`ชื่อร้านและเขตเวลาบันทึกแล้ว · เวลาเปิดร้าน/ช่องทางติดต่อยังไม่ได้บันทึก (${messageFor(e)}) · ลองบันทึกอีกครั้ง`);
+            return;
+          }
+        }
+        await run(async () => undefined, 'บันทึกข้อมูลร้านแล้ว');
         return;
       }
       if (hasSettings) await run(() => api.patch('/v1/settings', changedSettings), 'บันทึกข้อมูลร้านแล้ว');
@@ -127,6 +135,10 @@ function ShopForm({ org, settings, run }: { org: SettingsResponse['org']; settin
           if (!phoneOk(v.wa) || !phoneOk(v.tel)) return setErr('เบอร์ใส่ตัวเลข 8–15 หลัก ขึ้นต้นด้วย + ได้ เช่น +66812345678');
           if (!v.openTime !== !v.closeTime) return setErr('ใส่เวลาเปิดและเวลาปิดให้ครบทั้งคู่ หรือเว้นว่างทั้งคู่');
           if (v.openTime && v.openTime === v.closeTime) return setErr('เวลาเปิดกับเวลาปิดต้องไม่เท่ากัน');
+          // รูปแบบเดียวกับ API (ไม่ส่งไปให้ล้มแบบไม่รู้ช่อง)
+          if (v.line.trim() && !/^@?[A-Za-z0-9._-]{2,40}$/.test(v.line.trim())) return setErr('LINE ID ใช้ตัวอักษรอังกฤษ ตัวเลข . _ - (ขึ้นต้นด้วย @ ได้)');
+          if (v.messenger.trim() && !/^[A-Za-z0-9.]{3,60}$/.test(v.messenger.trim())) return setErr('Messenger ใส่ชื่อผู้ใช้ของเพจ (ตัวอักษรอังกฤษ ตัวเลข .) ไม่ใส่ช่องว่าง');
+          if (v.instagram.trim() && !/^@?[A-Za-z0-9._]{1,30}$/.test(v.instagram.trim())) return setErr('Instagram ใส่ชื่อบัญชี (ตัวอักษรอังกฤษ ตัวเลข . _)');
           setErr(null);
           if (v.tz !== org.timezone) return setConfirmTz(true);
           void save();

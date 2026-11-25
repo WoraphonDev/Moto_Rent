@@ -39,14 +39,16 @@ export default function PayLaterSettingsPage() {
     return d && (d.label.trim() !== r.label || d.hidden !== r.hidden || d.partnerDefault !== r.partnerDefault);
   });
   const edit = (r: PayLaterReason, patch: Partial<Draft>) => setDrafts((x) => ({ ...x, [r.id]: { ...value(r), ...patch } }));
-  const setDefault = (r: PayLaterReason) =>
+  /** r = null → ไม่มีค่าเริ่มต้น */
+  const setDefault = (r: PayLaterReason | null) =>
     setDrafts((x) => {
       const next = { ...x };
-      for (const o of rows) next[o.id] = { ...(x[o.id] ?? { label: o.label, hidden: o.hidden, partnerDefault: o.partnerDefault }), partnerDefault: o.id === r.id };
+      for (const o of rows) next[o.id] = { ...(x[o.id] ?? { label: o.label, hidden: o.hidden, partnerDefault: o.partnerDefault }), partnerDefault: !!r && o.id === r.id };
       return next;
     });
 
   async function save() {
+    if (!changed.length) return;
     if (changed.some((r) => !value(r).label.trim())) return setNotice({ kind: 'danger', text: 'เหตุผลต้องไม่ว่าง' });
     setBusy(true);
     setNotice(null);
@@ -109,27 +111,42 @@ export default function PayLaterSettingsPage() {
               <li key={r.id}>
                 <input className={`input ${f.grow}`} aria-label={`เหตุผล ${r.label}`} maxLength={80} value={d.label} onChange={(e) => edit(r, { label: e.target.value })} />
                 <label className={f.check}>
-                  <input type="radio" name="partnerDefault" checked={d.partnerDefault} onChange={() => setDefault(r)} />
+                  <input type="radio" name="partnerDefault" checked={d.partnerDefault} disabled={d.hidden} onChange={() => setDefault(r)} />
                   ค่าเริ่มต้นคู่ค้า
                 </label>
                 <label className={f.check}>
-                  <input type="checkbox" checked={d.hidden} onChange={(e) => edit(r, { hidden: e.target.checked })} />
+                  {/* ซ่อนข้อที่เป็นค่าเริ่มต้น = เอาค่าเริ่มต้นออกด้วย (ข้อที่ซ่อนเลือกไม่ได้) */}
+                  <input type="checkbox" checked={d.hidden} onChange={(e) => edit(r, { hidden: e.target.checked, ...(e.target.checked ? { partnerDefault: false } : {}) })} />
                   ซ่อน
                 </label>
               </li>
             );
           })}
+          {rows.length > 0 && (
+            <li>
+              <label className={f.check}>
+                <input type="radio" name="partnerDefault" checked={!rows.some((r) => value(r).partnerDefault)} onChange={() => setDefault(null)} />
+                ไม่มีค่าเริ่มต้นสำหรับคู่ค้า (พนักงานเลือกเอง)
+              </label>
+            </li>
+          )}
         </ul>
       </form>
-      <section className={`card ${f.form}`}>
+      <form
+        className={`card ${f.form}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+      >
         <h2 className={f.h2}>เพิ่มเหตุผล</h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input className={`input ${f.grow}`} aria-label="เหตุผลใหม่" maxLength={80} placeholder="เช่น ลูกค้าประจำ จ่ายตอนคืน" value={adding} onChange={(e) => setAdding(e.target.value)} />
-          <button type="button" className="btn" disabled={!adding.trim()} onClick={() => void add()}>
+          <button className="btn" disabled={!adding.trim()}>
             + เพิ่ม
           </button>
         </div>
-      </section>
+      </form>
       <SaveBar dirty={changed.length} busy={busy} formId="paylater-form" onReset={() => setDrafts({})} />
     </div>
   );

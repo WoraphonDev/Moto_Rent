@@ -31,6 +31,8 @@ const UNIT: Record<Unit, string> = { baht: 'บาท', count: 'ครั้ง'
 /** ค่าบนจอ: เงินเป็นบาท (เก็บเป็นสตางค์) */
 const shown = (u: Unit, v: number) => String(u === 'baht' ? v / 100 : v);
 const stored = (u: Unit, s: string) => {
+  // ว่าง = ไม่ถูกต้อง (Number('') เป็น 0 จะกลายเป็นเกณฑ์ที่ขึ้นทุกครั้ง)
+  if (!s.trim()) return null;
   const n = Number(s.replace(/,/g, ''));
   if (!Number.isFinite(n) || n < 0) return null;
   return u === 'baht' ? Math.round(n * 100) : Number.isInteger(n) ? n : null;
@@ -68,6 +70,7 @@ export default function RiskSettingsPage() {
   const s = shop.data?.settings;
 
   async function save() {
+    if (!changed.length) return;
     setBusy(true);
     setNotice(null);
     const failed: string[] = [];
@@ -86,6 +89,8 @@ export default function RiskSettingsPage() {
         params[p.key] = v;
       }
       if (Object.keys(params).length) body.params = params;
+      // มีช่องผิด = ไม่ส่งเรื่องนี้เลย (ไม่บันทึกครึ่งๆ) ให้แก้แล้วกดบันทึกใหม่
+      if (failed.some((f) => f.startsWith(`${r.title}:`))) continue;
       if (!Object.keys(body).length) continue;
       try {
         await api.put(`/v1/risk/rules/${r.id}`, body);

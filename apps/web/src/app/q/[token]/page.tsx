@@ -114,6 +114,7 @@ export default function QrPage() {
                 ))}
               </div>
               {list.some((c) => c.key === 'line' && !c.prefilled) && <p className="muted" style={{ fontSize: 13 }}>{t.typeCode(info.code)}</p>}
+              {list.some((c) => c.key === 'ig') && <p className="muted" style={{ fontSize: 13 }}>{t.typeCodeIg(info.code)}</p>}
             </>
           ) : (
             <p className="muted">{t.noContact}</p>

@@ -110,6 +110,29 @@ describe('หน้าใหม่ (เจ้าของเท่านั้�
     await waitFor(() => expect(put).toHaveBeenCalledWith('/v1/risk/rules/cash_short', { enabled: false, params: { highAmount: 30_000 } }));
   });
 
+  it('เกณฑ์: ลบตัวเลขจนว่าง = ไม่บันทึก (ไม่กลายเป็น 0) · บอกชื่อเรื่อง', async () => {
+    render(<RiskPage />);
+    fireEvent.change(await screen.findByLabelText('ขาดเกิน (กลาง) (บาท)'), { target: { value: '' } });
+    fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));
+    expect(await screen.findByText(/ปิดกะยอดไม่ตรง: ขาดเกิน \(กลาง\) ไม่ถูกต้อง/)).toBeTruthy();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('เหตุผล: เลือก "ไม่มีค่าเริ่มต้น" → ปิดค่าเริ่มต้นของข้อเดิม', async () => {
+    render(<PayLaterPage />);
+    fireEvent.click(await screen.findByRole('radio', { name: /ไม่มีค่าเริ่มต้นสำหรับคู่ค้า/ }));
+    fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/v1/pay-later-reasons/p1', { partnerDefault: false }));
+  });
+
+  it('ข้อมูลร้าน: Messenger มีช่องว่าง = แจ้งก่อนส่ง', async () => {
+    render(<ShopPage />);
+    fireEvent.change(await screen.findByLabelText('Messenger'), { target: { value: 'Koh Tao Rent' } });
+    fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));
+    expect(await screen.findByText(/Messenger ใส่ชื่อผู้ใช้ของเพจ/)).toBeTruthy();
+    expect(patch).not.toHaveBeenCalled();
+  });
+
   it('ผู้จัดการเปิดหน้าใหม่ = บอกว่าเจ้าของเท่านั้น · ไม่เรียก API', async () => {
     role = 'manager';
     for (const P of [StaysPage, PayLaterPage, RiskPage]) {

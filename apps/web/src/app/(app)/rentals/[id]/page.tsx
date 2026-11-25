@@ -661,7 +661,7 @@ function SignStatus({ rental }: { rental: RentalWithSign }) {
   return (
     <div className={styles.signRow}>
       <span className="muted" style={{ flex: 1 }}>
-        ลูกค้ายังไม่ได้เซ็นสัญญา · ยื่นเครื่องให้ลูกค้าอ่านเงื่อนไขและเซ็น (ภาษาอังกฤษ)
+        ลูกค้ายังไม่ได้เซ็นสัญญา · ยื่นเครื่องให้ลูกค้าอ่านเงื่อนไขและเซ็น (ไทย/อังกฤษ)
       </span>
       <Link className="btn btn-primary" href={`/sign/${rental.id}`}>
         ให้ลูกค้าเซ็น

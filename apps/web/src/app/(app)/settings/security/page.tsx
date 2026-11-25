@@ -12,7 +12,7 @@ import { useShopSettings, type Run } from '../use-settings';
 
 /** ตั้งค่า · เอกสารและความปลอดภัย (ช่วง 5 · ย้ายออกจากกฎร้าน) · เจ้าของเท่านั้น */
 export default function SecuritySettingsPage() {
-  const { isOwner, data, notice, run } = useShopSettings();
+  const { isOwner, data, notice, run, version } = useShopSettings();
   if (!isOwner) {
     return (
       <div className={f.page}>
@@ -27,7 +27,7 @@ export default function SecuritySettingsPage() {
       <PageHeader kicker="ตั้งค่า · เจ้าของเท่านั้น · ทุกการเปลี่ยนแปลงเข้าประวัติการใช้งาน" title="เอกสารและความปลอดภัย" />
       <Notice notice={notice ?? (data.error ? { kind: 'danger', text: data.error } : null)} />
       {!d && !data.error && <Skeleton h={220} />}
-      {d && <SecurityForm key={`${d.settings.docRetentionDays}-${d.settings.idleLockMinutes}`} s={d.settings} run={run} />}
+      {d && <SecurityForm key={version} s={d.settings} run={run} />}
     </div>
   );
 }
