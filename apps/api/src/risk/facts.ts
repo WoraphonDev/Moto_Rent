@@ -37,6 +37,15 @@ type Row = Record<string, unknown>;
 const num = (v: unknown) => (v === null || v === undefined ? undefined : Number(v));
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 
+/** คีย์ของรายการ (ใช้เทียบกับชุดที่เห็นตอนกดตรวจ) · ต้นทาง + ชนิด + เวลา: เลื่อนวัน/ย้ายเกณฑ์ = คีย์ใหม่ */
+export function riskItemKey(it: RiskItem): string {
+  return `${it.ref?.kind ?? '-'}:${it.ref?.id ?? '-'}:${it.tag ?? ''}:${it.at}`;
+}
+
+/** แปลงข้อความเป็น uuid แบบไม่ล้ม (ไม่ใช่ uuid = null) · ให้เทียบกับคีย์หลักแบบ uuid ได้ */
+const asUuid = (col: ReturnType<typeof sql>) =>
+  sql`(case when ${col} ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (${col})::uuid end)`;
+
 async function rows(tx: Tx, q: ReturnType<typeof sql>): Promise<Row[]> {
   return (await tx.execute<Row>(q)).rows;
 }
@@ -119,7 +128,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
     // ยกเลิกสัญญาที่ปล่อยรถออกไปแล้ว (จากประวัติการยกเลิก)
     case 'cancel_after': {
       const x = await rows(tx, sql`
-        select r.id, l.actor_user_id, l.created_at, l.reason, r.released_at from audit_log l join rentals r on r.id::text = l.entity_id
+        select r.id, l.actor_user_id, l.created_at, l.reason, r.released_at from audit_log l join rentals r on r.id = ${asUuid(sql`l.entity_id`)}
         where l.action = 'rental.cancelled' and l.created_at >= ${S} and l.created_at < ${E} and r.released_at is not null
         order by l.created_at desc`);
       return x.map((v) => ({ at: iso(v.created_at), actorId: (v.actor_user_id as string) ?? null, ref: { kind: 'rental', id: v.id as string }, text: `ยกเลิกหลังปล่อยรถ${v.reason ? ` · "${v.reason}"` : ''}` }));
@@ -188,7 +197,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
           join bills bi on bi.id = bl.bill_id and bi.status = 'open'
           where rt.status <> 'cancelled' group by bl.bill_id)
         select b.bill_id, b.checkout, cu.full_name,
-               greatest((b.checkout::timestamp at time zone ${r.tz}), (select max(l.created_at) from bill_lines l where l.bill_id = b.bill_id)) as seen_at,
+               greatest((b.checkout::timestamp at time zone ${r.tz}), (select max(l.created_at) from bill_lines l where l.bill_id = b.bill_id and l.amount > 0)) as seen_at,
                (select coalesce(sum(l.amount), 0) from bill_lines l where l.bill_id = b.bill_id)
                  - (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = b.bill_id)
                  + (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = b.bill_id) as balance
@@ -239,10 +248,10 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
       // คำขอเดิมที่ส่งซ้ำ (rentalId เดียวกัน) = การพยายามครั้งเดียว
       const attempts = await rows(tx, sql`
         select * from (
-          select distinct on (coalesce(l.after->>'rentalId', l.id::text)) l.entity_id, l.actor_user_id, l.created_at, c.full_name
-          from audit_log l left join customers c on c.id::text = l.entity_id
+          select distinct on (coalesce(l.after->>'rentalId', l.id::text), l.entity_id) l.entity_id, l.actor_user_id, l.created_at, c.full_name
+          from audit_log l left join customers c on c.id = ${asUuid(sql`l.entity_id`)}
           where l.action = 'rental.blocked_customer' and l.created_at >= ${S} and l.created_at < ${E}
-          order by coalesce(l.after->>'rentalId', l.id::text), l.created_at) a
+          order by coalesce(l.after->>'rentalId', l.id::text), l.entity_id, l.created_at) a
         order by a.created_at desc`);
       const released = await rows(tx, sql`
         select r.id, r.released_by, r.released_at, c.full_name from rentals r join customers c on c.id = r.customer_id
@@ -278,9 +287,9 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
     case 'docs': {
       const x = await rows(tx, sql`
         select l.id, l.actor_user_id, l.created_at, l.after->>'customerId' as customer_id, l.after->>'slot' as slot, c.full_name
-        from audit_log l left join customers c on c.id::text = l.after->>'customerId'
+        from audit_log l left join customers c on c.id = ${asUuid(sql`l.after->>'customerId'`)}
         where l.action = 'document.viewed' and l.created_at >= ${S} and l.created_at < ${E}
-          and not exists (select 1 from rentals r where r.customer_id = nullif(l.after->>'customerId', '')::uuid and r.status <> 'cancelled'
+          and not exists (select 1 from rentals r where r.customer_id = ${asUuid(sql`l.after->>'customerId'`)} and r.status <> 'cancelled'
                             and r.start_at - interval '1 day' <= l.created_at and coalesce(r.returned_at, now()) >= l.created_at)
         order by l.created_at desc`);
       return x.map((v) => ({ at: iso(v.created_at), actorId: (v.actor_user_id as string) ?? null, ref: v.customer_id ? { kind: 'customer', id: v.customer_id as string } : null, text: `${v.full_name ?? 'ลูกค้า'} · ${v.slot ?? 'เอกสาร'}` }));

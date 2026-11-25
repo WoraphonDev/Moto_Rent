@@ -10,7 +10,7 @@ import { DB } from '../infra.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { localToday, orgTimezone } from '../p2/common.js';
-import { riskItems, type RiskItem, type RiskRange } from './facts.js';
+import { riskItemKey, riskItems, type RiskItem, type RiskRange } from './facts.js';
 
 const monthQ = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const ruleBody = z.object({ enabled: z.boolean().optional(), params: z.record(z.string(), z.unknown()).optional() });
@@ -79,25 +79,9 @@ export class RiskController {
       const month = monthIn ?? today.slice(0, 7);
       if (month > today.slice(0, 7)) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
       const prevMonth = shiftMonth(month, -1);
-      const [st] = await tx.select().from(orgSettings).where(eq(orgSettings.orgId, a.orgId));
-      const base = {
-        tz,
-        today,
-        cashDrawerCap: st?.cashDrawerCap ?? null,
-        openTime: st?.openTime ?? null,
-        closeTime: st?.closeTime ?? null,
-        expiryWarnDays: st?.expiryWarnDays ?? 30,
-        staffDiscountCap: st?.staffDiscountCap ?? 0,
-      };
-      const range = async (m: string): Promise<RiskRange> => {
-        const [x] = (
-          await tx.execute<{ start: string; end: string }>(sql`
-            select (${`${m}-01`}::date::timestamp at time zone ${tz}) as start, ((${`${m}-01`}::date + interval '1 month')::timestamp at time zone ${tz}) as end`)
-        ).rows;
-        return { ...base, start: new Date(x!.start).toISOString(), end: new Date(x!.end).toISOString(), current: m === today.slice(0, 7) };
-      };
-      const cur = await range(month);
-      const prev = await range(prevMonth);
+      const base = await this.base(tx, a, tz, today);
+      const cur = await this.range(tx, base, month);
+      const prev = await this.range(tx, base, prevMonth);
       const saved = await this.savedSettings(tx);
       const reviews = await tx.select().from(riskReviews).where(eq(riskReviews.month, `${month}-01`));
 
@@ -105,7 +89,7 @@ export class RiskController {
       const perActor = new Map<string, Record<string, number>>();
       for (const rule of RISK_RULES) {
         const view = this.ruleView(rule, saved.get(rule.id));
-        const unavailable = rule.needs === 'cashDrawerCap' ? base.cashDrawerCap === null : rule.needs === 'openHours' ? !base.openTime || !base.closeTime : false;
+        const unavailable = unavailableFor(rule, base);
         if (!view.enabled || unavailable) {
           out.push({ ...view, unavailable: unavailable ? rule.needs : null, level: 'normal', count: 0, total: 0, prevCount: 0, prevTotal: 0, prevLevel: 'normal', items: [], review: null });
           continue;
@@ -119,11 +103,16 @@ export class RiskController {
           perActor.set(it.actorId, row);
         }
         const rv = reviews.find((x) => x.ruleId === rule.id);
-        // รายการใหม่ = เริ่มเข้าเกณฑ์หลังกดตรวจ (seenAt) เช่น เลยกำหนดครบ 24 ชม. · บิลถึงวันเช็คเอาท์
-        const newest = items.reduce<string | null>((m, it) => {
-          const s = it.seenAt ?? it.at;
-          return !m || s > m ? s : m;
-        }, null);
+        // ต้องดูอีกครั้ง = มีรายการที่ไม่อยู่ในชุดที่เห็นตอนกดตรวจ หรือยอดเพิ่มขึ้น
+        // (แถวเก่าก่อนมีชุดที่เห็น: เทียบเวลาเริ่มเข้าเกณฑ์ seenAt กับเวลากดตรวจ)
+        const stale = rv
+          ? rv.seen
+            ? items.some((it) => {
+                const k = riskItemKey(it);
+                return !(k in rv.seen!) || (it.amount ?? 0) > rv.seen![k]!;
+              })
+            : items.some((it) => (it.seenAt ?? it.at) > rv.reviewedAt.toISOString())
+          : false;
         out.push({
           ...view,
           unavailable: null,
@@ -135,7 +124,7 @@ export class RiskController {
           prevTotal: sumAmount(prevItems),
           items,
           // ตรวจแล้ว · มีรายการใหม่หลังกดตรวจ = ต้องดูอีกครั้ง
-          review: rv ? { reviewedAt: rv.reviewedAt, reviewedBy: rv.reviewedBy, stale: !!newest && newest > rv.reviewedAt.toISOString() } : null,
+          review: rv ? { reviewedAt: rv.reviewedAt, reviewedBy: rv.reviewedBy, stale } : null,
         });
       }
 
@@ -174,19 +163,50 @@ export class RiskController {
     if (!riskRule(input.ruleId)) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
-        const today = await localToday(tx, await orgTimezone(tx, a.orgId));
+        const tz = await orgTimezone(tx, a.orgId);
+        const today = await localToday(tx, tz);
         if (input.month > today.slice(0, 7)) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
         const month = `${input.month}-01`;
+        // ชุดรายการที่เจ้าของเห็นตอนกดตรวจ · รายการที่เข้าเกณฑ์ทีหลัง (เพิ่มรถ เลื่อนวัน ขยายวันเตือน) = คีย์ใหม่
+        const rule = riskRule(input.ruleId)!;
+        const base = await this.base(tx, a, tz, today);
+        const view = this.ruleView(rule, (await this.savedSettings(tx)).get(rule.id));
+        const seen: Record<string, number> = {};
+        if (view.enabled && !unavailableFor(rule, base)) {
+          for (const it of await riskItems(tx, rule.id, await this.range(tx, base, input.month))) seen[riskItemKey(it)] = it.amount ?? 0;
+        }
         // เวลาจากนาฬิกาฐานข้อมูล (นาฬิกาเดียวกับเวลาของรายการ) · ใช้เทียบว่ามีรายการใหม่หลังกดตรวจไหม
         const [row] = await tx
           .insert(riskReviews)
-          .values({ orgId: a.orgId, ruleId: input.ruleId, month, reviewedBy: a.userId, reviewedAt: sql`clock_timestamp()` })
-          .onConflictDoUpdate({ target: [riskReviews.orgId, riskReviews.ruleId, riskReviews.month], set: { reviewedBy: a.userId, reviewedAt: sql`clock_timestamp()` } })
+          .values({ orgId: a.orgId, ruleId: input.ruleId, month, reviewedBy: a.userId, reviewedAt: sql`clock_timestamp()`, seen })
+          .onConflictDoUpdate({ target: [riskReviews.orgId, riskReviews.ruleId, riskReviews.month], set: { reviewedBy: a.userId, reviewedAt: sql`clock_timestamp()`, seen } })
           .returning();
         await audit(tx, a, { action: 'risk.reviewed', entityType: 'risk_rule', entityId: input.ruleId, after: { month: input.month } });
         return { ruleId: input.ruleId, month: input.month, reviewedAt: row!.reviewedAt, reviewedBy: a.userId };
       }),
     );
+  }
+
+  private async base(tx: Tx, a: AuthCtx, tz: string, today: string) {
+    const [st] = await tx.select().from(orgSettings).where(eq(orgSettings.orgId, a.orgId));
+    return {
+      tz,
+      today,
+      cashDrawerCap: st?.cashDrawerCap ?? null,
+      openTime: st?.openTime ?? null,
+      closeTime: st?.closeTime ?? null,
+      expiryWarnDays: st?.expiryWarnDays ?? 30,
+      staffDiscountCap: st?.staffDiscountCap ?? 0,
+    };
+  }
+
+  /** ช่วงเวลาจริงของเดือน (ตามเวลาร้าน) */
+  private async range(tx: Tx, base: Omit<RiskRange, 'start' | 'end' | 'current'>, m: string): Promise<RiskRange> {
+    const [x] = (
+      await tx.execute<{ start: string; end: string }>(sql`
+        select (${`${m}-01`}::date::timestamp at time zone ${base.tz}) as start, ((${`${m}-01`}::date + interval '1 month')::timestamp at time zone ${base.tz}) as end`)
+    ).rows;
+    return { ...base, start: new Date(x!.start).toISOString(), end: new Date(x!.end).toISOString(), current: m === base.today.slice(0, 7) };
   }
 
   private async savedSettings(tx: Tx) {
@@ -209,6 +229,13 @@ export class RiskController {
       highText: riskThresholdText(rule, params, 'high'),
     };
   }
+}
+
+/** เรื่องนี้คิดไม่ได้เพราะร้านยังไม่ตั้งค่า (เวลาเปิด=ปิด ถือว่าไม่ได้ตั้ง) */
+function unavailableFor(rule: RiskRule, base: { cashDrawerCap: number | null; openTime: string | null; closeTime: string | null }) {
+  if (rule.needs === 'cashDrawerCap') return base.cashDrawerCap === null;
+  if (rule.needs === 'openHours') return !base.openTime || !base.closeTime || base.openTime === base.closeTime;
+  return false;
 }
 
 function shiftMonth(m: string, by: number): string {

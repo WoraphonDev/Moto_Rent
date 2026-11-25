@@ -35,6 +35,8 @@ export const riskReviews = pgTable(
       .notNull()
       .references(() => users.id),
     reviewedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** รายการที่เห็นตอนกดตรวจ { คีย์รายการ: ยอด } · มีคีย์ใหม่หรือยอดเพิ่ม = ต้องดูอีกครั้ง (null = แถวเก่า ใช้เทียบเวลา) */
+    seen: jsonb().$type<Record<string, number>>(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.ruleId, t.month] }), check('risk_reviews_month_first', sql`extract(day from ${t.month}) = 1`)],
 );

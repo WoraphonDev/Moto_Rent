@@ -512,6 +512,13 @@
       "when": 1795632174565,
       "tag": "0072_push_due_disabled_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1795632745809,
+      "tag": "0073_risk_review_seen",
+      "breakpoints": true
     }
   ]
 }

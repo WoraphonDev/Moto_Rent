@@ -57,7 +57,7 @@ export class TodayController {
         .where(and(eq(bills.status, 'open'), sql`${billCheckoutSql}::date <= ${localToday}`, sql`${billBalanceSql} > 0`));
 
       // เงินเข้าวันนี้สุทธิ (หักคืนเงิน · Q9) · ชุดเดียวกับภาพรวมร้าน (ช่วง 2e) · รูปแบบเดิม [{method,total}] เฉพาะช่องทางที่มีรายการ
-      const income = await moneyByChannel(tx, startOfDay, endOfDay);
+      const income = await moneyByChannel(tx, startOfDay, endOfDay, { names: false });
       const money = income.channels.filter((c) => c.count > 0 || c.total !== 0).map((c) => ({ method: c.method, total: c.total }));
 
       return {

@@ -211,6 +211,16 @@ describe('รายงานจากข้อมูลจริง', () => {
     expect((await rule('flagged')).items.some((i) => i.tag === 'released')).toBe(false);
   });
 
+  it('ลูกค้าติดธง: ร่างเดียวกันเปลี่ยนเป็นลูกค้าติดธงอีกคน = นับ 2 ครั้ง (ผู้ตรวจ 2d รอบ 2 ข้อ 3)', async () => {
+    const before = (await rule('flagged')).count;
+    const a = await newCustomer();
+    const b = await newCustomer();
+    for (const c of [a, b]) await owner.patch(`/v1/customers/${c}`).set(json).send({ doNotRent: true, doNotRentReason: 'ค้างเงิน' });
+    const id = randomUUID();
+    for (const c of [a, b]) expect((await staff.post('/v1/rentals').set(json).send({ id, customerId: c, days: 1, items: [{ variantId: gearM, quantity: 1 }] })).body.error).toBe('customer_blocked');
+    expect((await rule('flagged')).count).toBe(before + 2);
+  });
+
   it('ตั้งเวลาเปิดเท่าเวลาปิดไม่ได้', async () => {
     expect((await owner.patch('/v1/settings').set(json).send({ openTime: '08:00', closeTime: '08:00' })).body).toEqual({ error: 'hours_same' });
   });
@@ -242,6 +252,29 @@ describe('ตรวจแล้ว', () => {
     expect((await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'paylater', month: '2026-13' })).status).toBe(400);
     expect((await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'paylater', month: '2999-01' })).status).toBe(400);
   });
+  it('รายการที่เข้าเกณฑ์ทีหลังแม้วันที่คำนวณจะก่อนเวลากดตรวจ = ต้องดูอีกครั้ง (ผู้ตรวจ 2d รอบ 2 ข้อ 1)', async () => {
+    const today = (await owner.get('/v1/today')).body.date as string;
+    const plus = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const t = (await owner.post('/v1/asset-types').set(json).send({ name: `Tax ${s}`, tracking: 'unit', codePrefix: 'TX-', pricePerDay: 20_000 })).body.id;
+    const add = async (expires: string) => {
+      const a = (await owner.post('/v1/assets').set(json).send({ assetTypeId: t })).body.id as string;
+      expect((await owner.patch(`/v1/assets/${a}/service-info`).set(json).send({ insuranceExpiresOn: expires })).status).toBe(200);
+    };
+    await add(plus(5));
+    const month = (await report()).month;
+    await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'tax', month });
+    expect((await rule('tax')).review).toMatchObject({ stale: false });
+    // รถคันใหม่หมดในอีก 5 วัน: วันเริ่มเตือน (−30 วัน) อยู่ก่อนเวลากดตรวจ แต่ไม่เคยเห็น
+    await add(plus(5));
+    expect((await rule('tax')).review).toMatchObject({ stale: true });
+    // ขยายวันเตือน → รถที่หมดอีก 45 วันเข้าเกณฑ์ = ใหม่
+    await add(plus(45));
+    await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'tax', month });
+    expect((await rule('tax')).review).toMatchObject({ stale: false });
+    expect((await owner.patch('/v1/settings').set(json).send({ expiryWarnDays: 60 })).status).toBe(200);
+    expect((await rule('tax')).review).toMatchObject({ stale: true });
+  });
+
   it('เดือนในอนาคต / รูปแบบผิด = 400', async () => {
     expect((await owner.get('/v1/risk/report?month=2999-01')).status).toBe(400);
     expect((await owner.get('/v1/risk/report?month=2026-1')).status).toBe(400);
