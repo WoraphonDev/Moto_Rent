@@ -25,7 +25,7 @@ async function addManager(username: string): Promise<Agent> {
 }
 let gearM = '';
 
-type Rule = { id: string; level: string; count: number; total: number; enabled: boolean; items: Array<{ actorId: string | null; text: string; tag?: string }>; review: { stale: boolean } | null; params: Record<string, number>; unavailable: string | null };
+type Rule = { id: string; level: string; count: number; total: number; enabled: boolean; items: Array<{ actorId: string | null; text: string; tag?: string; key: string }>; review: { stale: boolean } | null; params: Record<string, number>; unavailable: string | null };
 const report = async (who: Agent = owner) => (await who.get('/v1/risk/report')).body as { rules: Rule[]; staff: Array<{ userId: string; shifts: number; counts: Record<string, number> }>; summary: { high: number; medium: number }; month: string };
 const rule = async (id: string, who: Agent = owner) => (await report(who)).rules.find((r) => r.id === id)!;
 const newCustomer = async (body: Record<string, unknown> = {}) => (await staff.post('/v1/customers').set(json).send({ fullName: `R ${randomUUID().slice(0, 6)}`, ...body })).body.id as string;
@@ -273,6 +273,28 @@ describe('ตรวจแล้ว', () => {
     expect((await rule('tax')).review).toMatchObject({ stale: false });
     expect((await owner.patch('/v1/settings').set(json).send({ expiryWarnDays: 60 })).status).toBe(200);
     expect((await rule('tax')).review).toMatchObject({ stale: true });
+    // ส่งคีย์ที่เห็นบนหน้า: รายการที่ไม่ได้แสดงตอนกด ยังนับว่าใหม่
+    const shown = (await rule("tax")).items.map((i) => i.key);
+    await add(plus(3));
+    await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'tax', month, keys: shown });
+    expect((await rule('tax')).review).toMatchObject({ stale: true });
+    await owner.patch('/v1/settings').set(json).send({ expiryWarnDays: 30 });
+  });
+
+  it('ส่วนลดเดิม: เปลี่ยนเพดานทีหลังจนป้ายเกินเพดานขึ้น ไม่นับเป็นรายการใหม่ (ผู้ตรวจ 2d รอบ 3)', async () => {
+    const cap = (await owner.get('/v1/settings')).body.staffDiscountCap as number;
+    await owner.patch('/v1/settings').set(json).send({ staffDiscountCap: 10_000 });
+    const rt = (await rent(await newCustomer(), { paymentMode: 'pay_now' })).body as { billId: string };
+    const line = await staff.post(`/v1/bills/${rt.billId}/lines`).set(json).send({ kind: 'discount', description: 'ลด', amount: 5_000, reason: 'ลูกค้าประจำ' });
+    expect(line.body).not.toHaveProperty('error');
+    const month = (await report()).month;
+    await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'disc', month });
+    expect((await rule('disc')).items.some((i) => i.tag === 'over_cap_unapproved')).toBe(false);
+    await owner.patch('/v1/settings').set(json).send({ staffDiscountCap: 1_000 });
+    const after = await rule('disc');
+    expect(after.items.some((i) => i.tag === 'over_cap_unapproved')).toBe(true);
+    expect(after.review).toMatchObject({ stale: false });
+    await owner.patch('/v1/settings').set(json).send({ staffDiscountCap: cap });
   });
 
   it('เดือนในอนาคต / รูปแบบผิด = 400', async () => {

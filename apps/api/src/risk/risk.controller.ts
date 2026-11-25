@@ -14,7 +14,8 @@ import { riskItemKey, riskItems, type RiskItem, type RiskRange } from './facts.j
 
 const monthQ = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const ruleBody = z.object({ enabled: z.boolean().optional(), params: z.record(z.string(), z.unknown()).optional() });
-const reviewBody = z.object({ ruleId: z.string(), month: monthQ });
+/** keys = คีย์ของรายการที่หน้าเว็บแสดงอยู่ตอนกด (ไม่ส่ง = ทุกรายการตอนนี้) · กันรายการที่เข้ามาระหว่างดูกับกด ถูกนับว่าเห็นแล้ว */
+const reviewBody = z.object({ ruleId: z.string(), month: monthQ, keys: z.array(z.string().max(200)).max(20_000).optional() });
 
 /**
  * รายงานความเสี่ยง "มีอะไรน่าห่วง?" + ตั้งเกณฑ์ (หน้าตาใหม่ ช่วง 2d · mock reports การ์ดที่ 5)
@@ -122,7 +123,7 @@ export class RiskController {
           total: sumAmount(items),
           prevCount: prevItems.length,
           prevTotal: sumAmount(prevItems),
-          items,
+          items: items.map((it) => ({ ...it, key: riskItemKey(it) })),
           // ตรวจแล้ว · มีรายการใหม่หลังกดตรวจ = ต้องดูอีกครั้ง
           review: rv ? { reviewedAt: rv.reviewedAt, reviewedBy: rv.reviewedBy, stale } : null,
         });
@@ -173,7 +174,11 @@ export class RiskController {
         const view = this.ruleView(rule, (await this.savedSettings(tx)).get(rule.id));
         const seen: Record<string, number> = {};
         if (view.enabled && !unavailableFor(rule, base)) {
-          for (const it of await riskItems(tx, rule.id, await this.range(tx, base, input.month))) seen[riskItemKey(it)] = it.amount ?? 0;
+          const shown = input.keys ? new Set(input.keys) : null;
+          for (const it of await riskItems(tx, rule.id, await this.range(tx, base, input.month))) {
+            const k = riskItemKey(it);
+            if (!shown || shown.has(k)) seen[k] = it.amount ?? 0;
+          }
         }
         // เวลาจากนาฬิกาฐานข้อมูล (นาฬิกาเดียวกับเวลาของรายการ) · ใช้เทียบว่ามีรายการใหม่หลังกดตรวจไหม
         const [row] = await tx

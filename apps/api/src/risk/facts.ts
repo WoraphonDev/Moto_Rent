@@ -11,6 +11,8 @@ export interface RiskItem extends RiskEvent {
   at: string;
   /** เวลาที่รายการนี้เริ่มเข้าเกณฑ์ (ใช้เทียบกับเวลา "ตรวจแล้ว") · ไม่มี = at */
   seenAt?: string;
+  /** ตัวตนของแถวต้นทางเมื่อ ref ไม่พอแยก (สัญญาหลายคัน · รายการส่วนลด · ประวัติ) · ใช้ทำคีย์ */
+  keyId?: string;
   actorId: string | null;
   /** ไปที่รายการต้นทาง */
   ref: { kind: 'rental' | 'bill' | 'shift' | 'asset' | 'customer' | 'count' | 'audit'; id: string } | null;
@@ -37,8 +39,12 @@ type Row = Record<string, unknown>;
 const num = (v: unknown) => (v === null || v === undefined ? undefined : Number(v));
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 
-/** คีย์ของรายการ (ใช้เทียบกับชุดที่เห็นตอนกดตรวจ) · ต้นทาง + ชนิด + เวลา: เลื่อนวัน/ย้ายเกณฑ์ = คีย์ใหม่ */
+/**
+ * คีย์ของรายการ (ใช้เทียบกับชุดที่เห็นตอนกดตรวจ) · ต้นทาง + ชนิด + เวลา: เลื่อนวัน/ย้ายเกณฑ์ = คีย์ใหม่
+ * มี keyId = ใช้ keyId แทน ref+ชนิด (เช่น ส่วนลด: ป้าย "เกินเพดาน" คิดจากเพดานตอนนี้ ไม่ควรทำให้รายการเดิมกลายเป็นรายการใหม่)
+ */
 export function riskItemKey(it: RiskItem): string {
+  if (it.keyId) return `${it.keyId}:${it.at}`;
   return `${it.ref?.kind ?? '-'}:${it.ref?.id ?? '-'}:${it.tag ?? ''}:${it.at}`;
 }
 
@@ -89,6 +95,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
         at: iso(v.created_at),
         actorId: v.created_by as string,
         ref: { kind: 'bill', id: v.bill_id as string },
+        keyId: `line:${v.id as string}`,
         amount: Number(v.amount),
         ...(v.role !== 'owner' && Number(v.given) > Number(v.cap) ? { tag: 'over_cap_unapproved' } : {}),
         text: `ส่วนลด ฿${Number(v.amount) / 100}${v.reason ? ` · "${v.reason}"` : ''}`,
@@ -160,13 +167,13 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
     // ปล่อยเช่ารถที่ พ.ร.บ./ภาษีหมดแล้ว (สูงเสมอ) · เดือนปัจจุบันรวมรถที่ใกล้หมดภายในเวลาที่ร้านตั้ง
     case 'tax': {
       const rented = await rows(tx, sql`
-        select r.id, r.released_by, r.released_at, a.code,
+        select r.id, r.released_by, r.released_at, a.code, a.id as asset_id,
                case when a.insurance_expires_on < (r.released_at at time zone ${r.tz})::date then 'พ.ร.บ.' else 'ภาษี' end as what
         from rentals r join rental_items ri on ri.rental_id = r.id join assets a on a.id = ri.asset_id
         where r.released_at >= ${S} and r.released_at < ${E}
           and (a.insurance_expires_on < (r.released_at at time zone ${r.tz})::date or a.tax_expires_on < (r.released_at at time zone ${r.tz})::date)
         order by r.released_at desc`);
-      const out: RiskItem[] = rented.map((v) => ({ at: iso(v.released_at), actorId: (v.released_by as string) ?? null, ref: { kind: 'rental', id: v.id as string }, tag: 'rented_expired', text: `ปล่อยเช่า ${v.code} ทั้งที่${v.what}หมดแล้ว` }));
+      const out: RiskItem[] = rented.map((v) => ({ at: iso(v.released_at), actorId: (v.released_by as string) ?? null, ref: { kind: 'rental', id: v.id as string }, keyId: `rented:${v.id as string}:${v.asset_id as string}`, tag: 'rented_expired', text: `ปล่อยเช่า ${v.code} ทั้งที่${v.what}หมดแล้ว` }));
       if (r.current) {
         const soon = await rows(tx, sql`
           select a.id, a.code, least(a.insurance_expires_on, a.tax_expires_on) as d,
@@ -181,11 +188,11 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
     // ปล่อยเช่ารถที่ไมล์ปัจจุบันเกินรอบน้ำมันเครื่อง (ไม่มีไมล์ตอนปล่อยแยก จึงใช้ไมล์ล่าสุดของคัน)
     case 'oil': {
       const x = await rows(tx, sql`
-        select r.id, r.released_by, r.released_at, a.code, a.odometer - a.next_service_odometer as over
+        select r.id, r.released_by, r.released_at, a.code, a.id as asset_id, a.odometer - a.next_service_odometer as over
         from rentals r join rental_items ri on ri.rental_id = r.id join assets a on a.id = ri.asset_id
         where r.released_at >= ${S} and r.released_at < ${E} and a.next_service_odometer is not null and a.odometer > a.next_service_odometer
         order by r.released_at desc`);
-      return x.map((v) => ({ at: iso(v.released_at), actorId: (v.released_by as string) ?? null, ref: { kind: 'rental', id: v.id as string }, km: Number(v.over), text: `${v.code} เกินรอบ ${Number(v.over).toLocaleString('en-US')} กม.` }));
+      return x.map((v) => ({ at: iso(v.released_at), actorId: (v.released_by as string) ?? null, ref: { kind: 'rental', id: v.id as string }, keyId: `oil:${v.id as string}:${v.asset_id as string}`, km: Number(v.over), text: `${v.code} เกินรอบ ${Number(v.over).toLocaleString('en-US')} กม.` }));
     }
     // บิลค้างที่ถึงวันเช็คเอาท์แล้ว (สถานะตอนนี้ · เดือนปัจจุบันเท่านั้น) · วันที่ค้างหลังเช็คเอาท์
     case 'unpaid_out': {
@@ -292,7 +299,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
           and not exists (select 1 from rentals r where r.customer_id = ${asUuid(sql`l.after->>'customerId'`)} and r.status <> 'cancelled'
                             and r.start_at - interval '1 day' <= l.created_at and coalesce(r.returned_at, now()) >= l.created_at)
         order by l.created_at desc`);
-      return x.map((v) => ({ at: iso(v.created_at), actorId: (v.actor_user_id as string) ?? null, ref: v.customer_id ? { kind: 'customer', id: v.customer_id as string } : null, text: `${v.full_name ?? 'ลูกค้า'} · ${v.slot ?? 'เอกสาร'}` }));
+      return x.map((v) => ({ at: iso(v.created_at), actorId: (v.actor_user_id as string) ?? null, ref: v.customer_id ? { kind: 'customer', id: v.customer_id as string } : null, keyId: `audit:${String(v.id)}`, text: `${v.full_name ?? 'ลูกค้า'} · ${v.slot ?? 'เอกสาร'}` }));
     }
     // ทำรายการ (บันทึก/แก้ ไม่นับการเปิดดู) นอกเวลาเปิดร้าน
     case 'after_hours': {
