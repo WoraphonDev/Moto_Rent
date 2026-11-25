@@ -16,10 +16,12 @@ export function mapDbError(e: unknown): never {
     if (msg.includes('rentals_drawer_slot_held')) throw new AppError(HttpStatus.CONFLICT, 'drawer_slot_taken');
     if (msg.includes('cash_shifts_one_open_per_user')) throw new AppError(HttpStatus.CONFLICT, 'shift_already_open');
     if (msg.includes('fleet_counts_slot_key')) throw new AppError(HttpStatus.CONFLICT, 'count_exists');
+    if (msg.includes('accommodations_org_name_key')) throw new AppError(HttpStatus.CONFLICT, 'accommodation_name_taken');
+    if (msg.includes('pay_later_reasons_org_label_key')) throw new AppError(HttpStatus.CONFLICT, 'reason_label_taken');
     throw new AppError(HttpStatus.CONFLICT, 'duplicate');
   }
   if (pe.code === '42501') {
-    for (const code of ['discount_over_limit', 'owner_only', 'forbidden_field', 'shift_closed', 'refund_owner_or_manager']) {
+    for (const code of ['discount_over_limit', 'owner_only', 'forbidden_field', 'shift_closed', 'refund_owner_or_manager', 'stay_frozen']) {
       if (msg.includes(code)) throw new AppError(HttpStatus.FORBIDDEN, code);
     }
     throw new AppError(HttpStatus.FORBIDDEN, 'forbidden');

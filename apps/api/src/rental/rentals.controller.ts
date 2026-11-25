@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { USAGE_FEE_PER_RELEASE, cancelCharge, dueAt as computeDue, isRiskyTerms, lateFee, missingSlots, rentalDaysCharge } from '@rental/core';
-import { assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, rentalExtensions, rentalItems, rentals, requestVoids, usageEvents, users, withTenant, type Db, type Tx } from '@rental/db';
+import { USAGE_FEE_PER_RELEASE, allowedDepositMethods, cancelCharge, dueAt as computeDue, isHotelGuest, isRiskyTermsForStay, lateFee, missingSlots, rentalDaysCharge, type PartnerStay } from '@rental/core';
+import { accommodations, assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, payLaterReasons, rentalExtensions, rentalItems, rentals, requestVoids, usageEvents, users, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -12,6 +12,7 @@ import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { addLine, baht, clientTime, emit, lockAssets, lockBill, lockRequestIds, openBillFor, settingsOf, settleIfZero } from './billing.js';
 import { ensureShift } from '../owner/cash.js';
+import { stayCheckoutSql, stayRoomSql } from './stay-sql.js';
 import { assertTypesActive, typeIdsOfItems } from './type-lock.js';
 
 const money = z.number().int().min(0).max(100_000_000);
@@ -37,6 +38,21 @@ const checkoutBody = z.object({
   notes: z.string().trim().max(500).optional(),
   /** Q2: เหตุผลเมื่อปล่อยคนนอกแบบไม่มัดจำ + จ่ายทีหลัง (ไม่บังคับ · ขึ้นหน้าภาพรวมร้าน) */
   termsReason: z.string().trim().max(300).optional(),
+  /**
+   * ที่พักของสัญญานี้ (ช่วง 2a) · เลือกจากรายการของร้าน (accommodationId) หรือพิมพ์ชื่อเอง (name)
+   * ไม่ส่งมาเลย = เครื่องรุ่นเก่า → ใช้กฎเดิมจากเลขห้องของลูกค้า
+   */
+  stay: z
+    .object({
+      accommodationId: z.string().uuid().optional(),
+      name: z.string().trim().max(80).optional(),
+      room: z.string().trim().max(20).optional(),
+      checkoutDate: z.string().date().optional(),
+    })
+    .optional(),
+  /** เหตุผลจ่ายภายหลัง (ช่วง 2b) · เลือกจากรายการ หรือ "อื่นๆ" กรอกเอง · ใช้กับจ่ายภายหลังเท่านั้น */
+  payLaterReasonId: z.string().uuid().optional(),
+  payLaterReasonText: z.string().trim().min(1).max(200).optional(),
   /** มาจากคำขอจอง (เฟส 3) · รถที่คำขอนี้กันไว้ปล่อยได้ และคำขอเปลี่ยนเป็น "รับรถแล้ว" */
   bookingId: z.string().uuid().optional(),
   items: z
@@ -95,6 +111,12 @@ export class RentalsController {
         const [customer] = await tx.select().from(customers).where(eq(customers.id, input.customerId));
         if (!customer) throw new AppError(HttpStatus.NOT_FOUND, 'customer_not_found');
         if (customer.doNotRent) throw new AppError(HttpStatus.CONFLICT, 'customer_blocked', { reason: customer.doNotRentReason });
+        // คนไทย (ยืนยันกลุ่มแล้ว): มัดจำได้แค่เงินสดหรือไม่มัดจำ · ไม่ยึดบัตรประชาชน/เอกสาร
+        if (customer.kindConfirmed && !allowedDepositMethods(customer.kind as 'thai' | 'foreign').includes(input.depositMethod)) {
+          throw new AppError(HttpStatus.BAD_REQUEST, 'deposit_method_not_allowed', { kind: customer.kind });
+        }
+        const stay = await this.resolveStay(tx, input, customer);
+        const reason = await this.resolvePayLaterReason(tx, input);
 
         // เวลาที่กดจริงจากเครื่อง (โหมดออฟไลน์ส่งทีหลังแล้วเวลาไม่เลื่อน) · ย้อน/ล่วงหน้าเกินกำหนดถูกปฏิเสธ
         const { at: startAt, risky: timeSkew } = clientTime(input.startAt, a);
@@ -148,6 +170,13 @@ export class RentalsController {
           passportNo: input.depositMethod === 'passport' ? input.passport!.no : null,
           passportName: input.depositMethod === 'passport' ? input.passport!.name : null,
           drawerSlot: input.depositMethod === 'passport' ? input.passport!.drawerSlot.toUpperCase() : null,
+          // สิทธิ์คู่ค้าและชื่อที่พักฐานข้อมูลอ่านจากรายการจริงเอง (rentals_stay_guard)
+          stayAccommodationId: stay.accommodationId,
+          stayName: stay.name,
+          stayRoom: stay.room,
+          stayCheckoutDate: stay.checkoutDate,
+          payLaterReasonId: reason.id,
+          payLaterReasonText: reason.text,
           notes: input.notes,
           startAt,
           dueAt: due,
@@ -171,7 +200,7 @@ export class RentalsController {
         for (const l of lines) {
           await addLine(tx, a, { billId, rentalId: input.id, kind: l.isGear ? 'gear' : 'rental', description: `${l.label} · ${input.days} วัน`, amount: l.amount });
         }
-        const riskyTerms = isRiskyTerms(customer, { paymentMode: input.paymentMode, depositMethod: input.depositMethod });
+        const riskyTerms = isRiskyTermsForStay(stay.partner, { paymentMode: input.paymentMode, depositMethod: input.depositMethod });
         await audit(tx, a, {
           action: 'rental.created',
           entityType: 'rental',
@@ -184,6 +213,8 @@ export class RentalsController {
             total: lines.reduce((s, l) => s + l.amount, 0),
             deposit: { method: input.depositMethod, amount: input.deposit ?? null, drawerSlot: input.passport?.drawerSlot ?? null },
             paymentMode: input.paymentMode,
+            stay: { name: stay.name, room: stay.room, checkoutDate: stay.checkoutDate, partner: stay.partner, legacy: stay.legacy || undefined },
+            ...(reason.label ? { payLaterReason: reason.label } : {}),
             ...(riskyTerms ? { riskyTerms: true } : {}),
           },
           // Q2: คนนอก + ไม่มัดจำ + จ่ายทีหลัง = รายการเสี่ยง (เหตุผลจากพนักงาน ถ้ามี)
@@ -218,7 +249,8 @@ export class RentalsController {
           returnedAt: rentals.returnedAt,
           customerId: customers.id,
           customerName: customers.fullName,
-          hotelRoom: customers.hotelRoom,
+          hotelRoom: stayRoomSql,
+          stayName: rentals.stayName,
           phone: customers.phone,
         })
         .from(rentals)
@@ -594,6 +626,49 @@ export class RentalsController {
   // ---------- helpers ----------
 
   /** ต้องล็อกของด้วย lockAssets ก่อนเรียก */
+  /**
+   * ที่พักของสัญญา (ช่วง 2a)
+   * - เลือกจากรายการ: ต้องเป็นของร้านนี้และยังเปิดใช้ · สิทธิ์คู่ค้าจากรายการ
+   * - พิมพ์ชื่อเอง: ไม่ใช่คู่ค้า
+   * - ไม่ส่งมา (เครื่องรุ่นเก่า): ลูกค้ามีเลขห้อง = ที่พักคู่ค้า "ย้ายจากข้อมูลเดิม" (ผลเท่ากฎเดิม) · ไม่มี = ไม่ระบุที่พัก
+   */
+  private async resolveStay(
+    tx: Tx,
+    input: z.infer<typeof checkoutBody>,
+    customer: typeof customers.$inferSelect,
+  ): Promise<{ accommodationId: string | null; name: string | null; room: string | null; checkoutDate: string | null; partner: PartnerStay | null; legacy: boolean }> {
+    const s = input.stay;
+    if (!s) {
+      if (!isHotelGuest(customer)) return { accommodationId: null, name: null, room: null, checkoutDate: null, partner: null, legacy: true };
+      const id = (await tx.execute<{ id: string }>(sql`select app.legacy_hotel_accommodation() as id`)).rows[0]!.id;
+      const [acc] = await tx.select().from(accommodations).where(eq(accommodations.id, id));
+      const room = customer.hotelRoom!.trim();
+      if (!acc || !acc.active) return { accommodationId: null, name: null, room, checkoutDate: customer.checkoutDate, partner: null, legacy: true };
+      return { accommodationId: acc.id, name: acc.name, room, checkoutDate: customer.checkoutDate, partner: { payLater: acc.payLater, noDeposit: acc.noDeposit }, legacy: true };
+    }
+    const room = s.room || null;
+    const checkoutDate = s.checkoutDate ?? null;
+    if (s.accommodationId) {
+      const [acc] = await tx.select().from(accommodations).where(eq(accommodations.id, s.accommodationId));
+      if (!acc) throw new AppError(HttpStatus.NOT_FOUND, 'accommodation_not_found');
+      if (!acc.active) throw new AppError(HttpStatus.CONFLICT, 'accommodation_inactive');
+      return { accommodationId: acc.id, name: acc.name, room, checkoutDate, partner: { payLater: acc.payLater, noDeposit: acc.noDeposit }, legacy: false };
+    }
+    return { accommodationId: null, name: s.name || null, room, checkoutDate, partner: null, legacy: false };
+  }
+
+  /** เหตุผลจ่ายภายหลัง (ช่วง 2b) · เลือกจากรายการที่ยังไม่ซ่อน หรือกรอกเอง ("อื่นๆ") · จ่ายเลยใส่เหตุผลไม่ได้ */
+  private async resolvePayLaterReason(tx: Tx, input: z.infer<typeof checkoutBody>): Promise<{ id: string | null; text: string | null; label: string | null }> {
+    if (input.payLaterReasonId && input.payLaterReasonText) throw new AppError(HttpStatus.BAD_REQUEST, 'pay_later_reason_ambiguous');
+    if (!input.payLaterReasonId && !input.payLaterReasonText) return { id: null, text: null, label: null };
+    if (input.paymentMode !== 'at_checkout') throw new AppError(HttpStatus.BAD_REQUEST, 'pay_later_reason_unexpected');
+    if (input.payLaterReasonText) return { id: null, text: input.payLaterReasonText, label: input.payLaterReasonText };
+    const [r] = await tx.select().from(payLaterReasons).where(eq(payLaterReasons.id, input.payLaterReasonId!));
+    if (!r) throw new AppError(HttpStatus.NOT_FOUND, 'pay_later_reason_not_found');
+    if (r.hidden) throw new AppError(HttpStatus.CONFLICT, 'pay_later_reason_hidden');
+    return { id: r.id, text: null, label: r.label };
+  }
+
   private async priceItems(tx: Tx, items: Item[], days: number, window: { start: Date; end: Date; bookingId: string | null }) {
     const out: Array<{ assetTypeId: string; assetId: string | null; variantId: string | null; quantity: number; pricePerDay: number; amount: number; label: string; isGear: boolean }> = [];
     for (const it of items) {
@@ -697,10 +772,13 @@ export class RentalsController {
     const [r] = await tx
       .select({
         rental: rentals,
-        customer: { id: customers.id, fullName: customers.fullName, hotelRoom: customers.hotelRoom, phone: customers.phone, checkoutDate: customers.checkoutDate },
+        // ห้อง/วันเช็คเอาท์ของสัญญานี้ (ช่วง 2a) · ชื่อเดิม hotelRoom/checkoutDate ให้หน้าเว็บเดิมใช้ต่อได้
+        customer: { id: customers.id, fullName: customers.fullName, hotelRoom: stayRoomSql, phone: customers.phone, checkoutDate: stayCheckoutSql, kind: customers.kind, kindConfirmed: customers.kindConfirmed },
+        payLaterReason: payLaterReasons.label,
       })
       .from(rentals)
       .innerJoin(customers, eq(customers.id, rentals.customerId))
+      .leftJoin(payLaterReasons, eq(payLaterReasons.id, rentals.payLaterReasonId))
       .where(eq(rentals.id, id));
     if (!r) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
     const items = (await this.itemsFor(tx, [id])).get(id) ?? [];
@@ -718,6 +796,7 @@ export class RentalsController {
     }
     return {
       ...r.rental,
+      payLaterReasonLabel: r.payLaterReason ?? r.rental.payLaterReasonText,
       billId,
       overdue: r.rental.status === 'active' && r.rental.dueAt.getTime() < Date.now(),
       customer: r.customer,

@@ -112,19 +112,81 @@ export const customers = pgTable(
     nationality: text(),
     phone: text(),
     email: text(),
+    /** เดิม: ห้องโรงแรม/วันเช็คเอาท์อยู่ที่ลูกค้า · ใหม่ (ช่วง 2a) อยู่ที่สัญญา (rentals.stay_*) · เก็บไว้จนเลิกใช้ครบทุกจุด */
     hotelRoom: text(),
-    /** วันเช็คเอาท์โรงแรม · ใช้เตือน "เช็คเอาท์วันนี้แต่ยังค้างจ่าย" */
+    /** วันเช็คเอาท์โรงแรม · ใช้เตือน "เช็คเอาท์วันนี้แต่ยังค้างจ่าย" (เดิม · ดู rentals.stay_checkout_date) */
     checkoutDate: date({ mode: 'string' }),
     notes: text(),
     doNotRent: boolean().notNull().default(false),
     doNotRentReason: text(),
+    /**
+     * กลุ่มลูกค้า (ช่วง 2a): thai = เลขบัตร เบอร์ LINE จังหวัด · foreign = พาสปอร์ต WhatsApp อีเมล
+     * ลูกค้าเดิมเป็น foreign + kind_confirmed = false (ป้าย "ยังไม่ระบุ") · พนักงานยืนยัน/แก้ตอนมาเช่าครั้งถัดไป
+     */
+    kind: text().notNull().default('foreign'),
+    kindConfirmed: boolean().notNull().default(false),
+    /** เลขพาสปอร์ต (ต่างชาติ) หรือเลขบัตรประชาชน (ไทย) · บนจอแสดงแค่ 4 ตัวท้าย */
+    docNo: text(),
+    /** ค่าเทียบหาลูกค้าซ้ำ (core normalizeDocNo / normalizePhone) · API เขียนพร้อมช่องจริง */
+    docNoNorm: text(),
+    phoneNorm: text(),
+    lineId: text(),
+    province: text(),
     createdBy: uuid().references(() => users.id),
     createdAt: createdAt(),
   },
   (t) => [
     index('customers_org_idx').on(t.orgId),
     index('customers_room_idx').on(t.orgId, t.hotelRoom),
+    index('customers_doc_norm_idx').on(t.orgId, t.docNoNorm),
+    index('customers_phone_norm_idx').on(t.orgId, t.phoneNorm),
     check('customers_dnr_reason', sql`not ${t.doNotRent} or ${t.doNotRentReason} is not null`),
+    check('customers_kind_check', sql`${t.kind} in ('thai', 'foreign')`),
+  ],
+);
+
+/**
+ * ที่พักที่ลูกค้าพักบ่อย (ช่วง 2a) · ร้านตั้งเอง · เจ้าของเท่านั้นที่แก้
+ * คู่ค้า = ติ๊ก "จ่ายภายหลังได้" และ/หรือ "ไม่ต้องมัดจำ" → ค่าเริ่มต้นตอนปล่อยเช่า + กฎรายการเสี่ยง
+ */
+export const accommodations = pgTable(
+  'accommodations',
+  {
+    id: id(),
+    orgId: orgId(),
+    name: text().notNull(),
+    payLater: boolean().notNull().default(false),
+    noDeposit: boolean().notNull().default(false),
+    active: boolean().notNull().default(true),
+    sortOrder: integer().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('accommodations_org_name_key').on(t.orgId, sql`lower(btrim(${t.name}))`),
+    check('accommodations_name_len', sql`char_length(btrim(${t.name})) between 1 and 80`),
+  ],
+);
+
+/**
+ * เหตุผลจ่ายภายหลัง (ช่วง 2b · แทนคำ "จ่ายตอนเช็คเอาท์" บนจอ · ค่าในฐานข้อมูล at_checkout คงเดิม)
+ * รายการของร้าน เรียงได้ ซ่อนได้ · "อื่นๆ" ไม่อยู่ในตาราง (กรอกเอง → rentals.pay_later_reason_text)
+ * partner_default = เลือกให้เองเมื่อพักที่พักคู่ค้าที่จ่ายภายหลังได้
+ */
+export const payLaterReasons = pgTable(
+  'pay_later_reasons',
+  {
+    id: id(),
+    orgId: orgId(),
+    label: text().notNull(),
+    sortOrder: integer().notNull().default(0),
+    hidden: boolean().notNull().default(false),
+    partnerDefault: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('pay_later_reasons_org_label_key').on(t.orgId, sql`lower(btrim(${t.label}))`),
+    uniqueIndex('pay_later_reasons_one_partner_default').on(t.orgId).where(sql`${t.partnerDefault}`),
+    check('pay_later_reasons_label_len', sql`char_length(btrim(${t.label})) between 1 and 80`),
   ],
 );
 
@@ -166,10 +228,27 @@ export const rentals = pgTable(
     /** กดปล่อยรถออกจริง (รูปครบทุกมุมแล้ว) · นับค่าบริการระบบที่จุดนี้ · null = ยังไม่ออกจากร้าน */
     releasedAt: timestamp({ withTimezone: true }),
     releasedBy: uuid().references(() => users.id),
+    /**
+     * ที่พักของสัญญานี้ (ช่วง 2a) · เก็บติดสัญญา ไม่เปลี่ยนตามทีหลัง
+     * stay_accommodation_id = เลือกจากรายการของร้าน · stay_name = ชื่อ ณ ตอนปล่อย (จากรายการ หรือพิมพ์เอง)
+     * stay_partner = สิทธิ์คู่ค้า ณ ตอนปล่อย ({payLater,noDeposit}) · null = ไม่ใช่คู่ค้า
+     */
+    stayAccommodationId: uuid().references((): AnyPgColumn => accommodations.id),
+    stayName: text(),
+    stayRoom: text(),
+    stayCheckoutDate: date({ mode: 'string' }),
+    stayPayLater: boolean(),
+    stayNoDeposit: boolean(),
+    /** เหตุผลจ่ายภายหลัง (ช่วง 2b) · จากรายการ หรือ "อื่นๆ" กรอกเอง */
+    payLaterReasonId: uuid().references((): AnyPgColumn => payLaterReasons.id),
+    payLaterReasonText: text(),
     createdAt: createdAt(),
   },
   (t) => [
     index('rentals_org_status_idx').on(t.orgId, t.status, t.dueAt),
+    index('rentals_stay_checkout_idx').on(t.orgId, t.stayCheckoutDate),
+    check('rentals_stay_partner_check', sql`(${t.stayPayLater} is null) = (${t.stayNoDeposit} is null) and (${t.stayPayLater} is null or ${t.stayAccommodationId} is not null)`),
+    check('rentals_pay_later_reason_check', sql`(${t.payLaterReasonId} is null or ${t.payLaterReasonText} is null) and (${t.paymentMode} = 'at_checkout' or (${t.payLaterReasonId} is null and ${t.payLaterReasonText} is null))`),
     index('rentals_customer_idx').on(t.customerId),
     // ช่องลิ้นชัก 1 ช่องเก็บพาสปอร์ตที่ยังไม่คืนได้ 1 เล่ม
     uniqueIndex('rentals_drawer_slot_held')

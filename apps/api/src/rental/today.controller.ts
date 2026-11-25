@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
+import { billCheckoutSql, billRoomSql, stayRoomSql } from './stay-sql.js';
 import { billBalanceSql } from './billing.js';
 
 /** หน้าหลักวันนี้ (mock 1.02 / 1.W1) · "วันนี้" ตามเขตเวลาของร้าน ไม่ใช่ของเซิร์ฟเวอร์ */
@@ -22,7 +23,7 @@ export class TodayController {
       const endOfDay = sql`((${localToday} + 1)::timestamp at time zone ${tz})`;
 
       const active = await tx
-        .select({ id: rentals.id, dueAt: rentals.dueAt, startAt: rentals.startAt, customerId: customers.id, customerName: customers.fullName, hotelRoom: customers.hotelRoom, phone: customers.phone })
+        .select({ id: rentals.id, dueAt: rentals.dueAt, startAt: rentals.startAt, customerId: customers.id, customerName: customers.fullName, hotelRoom: stayRoomSql, phone: customers.phone })
         .from(rentals)
         .innerJoin(customers, eq(customers.id, rentals.customerId))
         .where(eq(rentals.status, 'active'))
@@ -49,10 +50,10 @@ export class TodayController {
       const end = new Date(range!.end).getTime();
 
       const unpaidCheckouts = await tx
-        .select({ billId: bills.id, customerId: customers.id, customerName: customers.fullName, hotelRoom: customers.hotelRoom, balance: sql<number>`${billBalanceSql}`.mapWith(Number) })
+        .select({ billId: bills.id, customerId: customers.id, customerName: customers.fullName, hotelRoom: billRoomSql, balance: sql<number>`${billBalanceSql}`.mapWith(Number) })
         .from(bills)
         .innerJoin(customers, eq(customers.id, bills.customerId))
-        .where(and(eq(bills.status, 'open'), sql`${customers.checkoutDate} <= ${localToday}`, sql`${billBalanceSql} > 0`));
+        .where(and(eq(bills.status, 'open'), sql`${billCheckoutSql}::date <= ${localToday}`, sql`${billBalanceSql} > 0`));
 
       const money = await tx
         .select({ method: payments.method, total: sql<number>`sum(${payments.amount})`.mapWith(Number) })

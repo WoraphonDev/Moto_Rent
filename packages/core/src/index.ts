@@ -8,3 +8,4 @@ export * from './platform-billing.ts';
 export * from './promptpay.ts';
 export * from './notify.ts';
 export * from './legal.ts';
+export * from './customers.ts';

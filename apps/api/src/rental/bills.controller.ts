@@ -9,6 +9,7 @@ import { DB } from '../infra.js';
 import { ensureShift } from '../owner/cash.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
+import { billCheckoutSql, billRoomSql } from './stay-sql.js';
 import { addLine, billBalanceSql, billTotals, lockBill, lockRequestIds, settingsOf, settleIfZero, staffMayRefund } from './billing.js';
 
 const lineBody = z.object({
@@ -61,15 +62,15 @@ export class BillsController {
           createdAt: bills.createdAt,
           customerId: customers.id,
           customerName: customers.fullName,
-          hotelRoom: customers.hotelRoom,
-          checkoutDate: customers.checkoutDate,
+          hotelRoom: billRoomSql,
+          checkoutDate: billCheckoutSql,
           total: sql<number>`(select coalesce(sum(l.amount), 0) from bill_lines l where l.bill_id = ${bills.id})`.mapWith(Number),
           balance: sql<number>`${billBalanceSql}`.mapWith(Number),
         })
         .from(bills)
         .innerJoin(customers, eq(customers.id, bills.customerId))
         .where(eq(bills.status, st))
-        .orderBy(st === 'open' ? asc(customers.checkoutDate) : desc(bills.paidAt))
+        .orderBy(st === 'open' ? sql`${billCheckoutSql} asc nulls last` : desc(bills.paidAt))
         .limit(200),
     );
   }
@@ -263,7 +264,7 @@ export class BillsController {
 
   private async detailIn(tx: Tx, id: string) {
     const [b] = await tx
-      .select({ bill: bills, customer: { id: customers.id, fullName: customers.fullName, hotelRoom: customers.hotelRoom, phone: customers.phone, checkoutDate: customers.checkoutDate } })
+      .select({ bill: bills, customer: { id: customers.id, fullName: customers.fullName, hotelRoom: billRoomSql, phone: customers.phone, checkoutDate: billCheckoutSql } })
       .from(bills)
       .innerJoin(customers, eq(customers.id, bills.customerId))
       .where(eq(bills.id, id));

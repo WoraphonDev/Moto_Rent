@@ -8,6 +8,7 @@ import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
+import { maskDocNo, normalizeDocNo, normalizePhone } from '@rental/core';
 import { billBalanceSql } from './billing.js';
 
 const customerBody = z.object({
@@ -22,6 +23,12 @@ const customerBody = z.object({
   hotelRoom: z.string().trim().max(10).optional(),
   checkoutDate: z.string().date().optional(),
   notes: z.string().trim().max(1000).optional(),
+  /** ช่วง 2a: กลุ่มลูกค้า · ส่งมา = พนักงานยืนยันกลุ่มแล้ว (ป้าย "ยังไม่ระบุ" หาย) */
+  kind: z.enum(['thai', 'foreign']).optional(),
+  /** เลขพาสปอร์ต (ต่างชาติ) / เลขบัตรประชาชน (ไทย) · ตอบกลับเป็น 4 ตัวท้ายเท่านั้น */
+  docNo: z.string().trim().min(4).max(30).optional(),
+  lineId: z.string().trim().max(60).optional(),
+  province: z.string().trim().max(60).optional(),
 });
 /** ตอนแก้ไข ช่องที่ไม่บังคับส่งสตริงว่างหรือ null มา = ล้างค่าเดิม */
 const clearable = <T extends z.ZodTypeAny>(t: T) => z.preprocess((v) => (v === '' ? null : v), t.nullable().optional());
@@ -33,6 +40,10 @@ const customerPatch = z.object({
   hotelRoom: clearable(z.string().trim().max(10)),
   checkoutDate: clearable(z.string().date()),
   notes: clearable(z.string().trim().max(1000)),
+  kind: z.enum(['thai', 'foreign']).optional(),
+  docNo: clearable(z.string().trim().min(4).max(30)),
+  lineId: clearable(z.string().trim().max(60)),
+  province: clearable(z.string().trim().max(60)),
 }).extend({
   doNotRent: z.boolean().optional(),
   doNotRentReason: z.string().trim().max(300).nullable().optional(),
@@ -58,6 +69,9 @@ export class CustomersController {
           hotelRoom: customers.hotelRoom,
           checkoutDate: customers.checkoutDate,
           doNotRent: customers.doNotRent,
+          kind: customers.kind,
+          kindConfirmed: customers.kindConfirmed,
+          docNoNorm: customers.docNoNorm,
           openBillId: bills.id,
           balance: sql<number>`coalesce(${billBalanceSql}, 0)`.mapWith(Number),
         })
@@ -65,12 +79,38 @@ export class CustomersController {
         .leftJoin(bills, sql`${bills.customerId} = ${customers.id} and ${bills.status} = 'open'`)
         .where(
           term
-            ? or(ilike(customers.fullName, `%${escapeLike(term)}%`), eq(customers.hotelRoom, term), ilike(customers.phone, `%${escapeLike(term)}%`))
+            ? or(
+                ilike(customers.fullName, `%${escapeLike(term)}%`),
+                eq(customers.hotelRoom, term),
+                ilike(customers.phone, `%${escapeLike(term)}%`),
+                ...(normalizeDocNo(term) ? [eq(customers.docNoNorm, normalizeDocNo(term)!)] : []),
+                ...(normalizePhone(term) ? [eq(customers.phoneNorm, normalizePhone(term)!)] : []),
+              )
             : undefined,
         )
         .orderBy(desc(customers.createdAt))
-        .limit(30),
+        .limit(30)
+        .then((rows) => rows.map(({ docNoNorm, ...r }) => ({ ...r, docNoMasked: maskDocNo(docNoNorm) }))),
     );
+  }
+
+  /**
+   * หาลูกค้าซ้ำก่อนสร้างใหม่ (ช่วง 2a): เลขเอกสารหรือเบอร์ตรงกัน · ตอบแค่ข้อมูลพอให้พนักงานเลือกคนเดิม
+   */
+  @Get('match')
+  async match(@Auth() a: AuthCtx, @Query('docNo') docNo?: string, @Query('phone') phone?: string) {
+    const doc = normalizeDocNo(docNo);
+    const tel = normalizePhone(phone);
+    if (!doc && !tel) return [];
+    return withTenant(this.db, a, async (tx) => {
+      const rows = await tx
+        .select({ id: customers.id, fullName: customers.fullName, kind: customers.kind, kindConfirmed: customers.kindConfirmed, docNoNorm: customers.docNoNorm, phoneNorm: customers.phoneNorm, phone: customers.phone, doNotRent: customers.doNotRent })
+        .from(customers)
+        .where(or(...(doc ? [eq(customers.docNoNorm, doc)] : []), ...(tel ? [eq(customers.phoneNorm, tel)] : [])))
+        .orderBy(desc(customers.createdAt))
+        .limit(5);
+      return rows.map(({ docNoNorm, phoneNorm, ...r }) => ({ ...r, docNoMasked: maskDocNo(docNoNorm), matchedBy: doc && docNoNorm === doc ? 'doc' : 'phone' }));
+    });
   }
 
   @Post()
@@ -78,9 +118,12 @@ export class CustomersController {
     const input = parse(customerBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
-        const [row] = await tx.insert(customers).values({ orgId: a.orgId, createdBy: a.userId, ...input }).returning();
+        const [row] = await tx
+          .insert(customers)
+          .values({ orgId: a.orgId, createdBy: a.userId, ...input, ...derived(input) })
+          .returning();
         await audit(tx, a, { action: 'customer.created', entityType: 'customer', entityId: row!.id });
-        return row;
+        return publicCustomer(row!);
       }),
     );
   }
@@ -100,7 +143,7 @@ export class CustomersController {
         .select({ id: bills.id, balance: sql<number>`${billBalanceSql}`.mapWith(Number) })
         .from(bills)
         .where(sql`${bills.customerId} = ${id} and ${bills.status} = 'open'`);
-      return { ...c, rentals: history, openBill: openBill ?? null };
+      return { ...publicCustomer(c), rentals: history, openBill: openBill ?? null };
     });
   }
 
@@ -112,7 +155,8 @@ export class CustomersController {
       withTenant(this.db, a, async (tx) => {
         const [before] = await tx.select().from(customers).where(eq(customers.id, id));
         if (!before) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
-        const patch = input.doNotRent === false ? { ...input, doNotRentReason: null } : input;
+        const base = input.doNotRent === false ? { ...input, doNotRentReason: null } : input;
+        const patch = { ...base, ...derived(input) };
         const [row] = await tx.update(customers).set(patch).where(eq(customers.id, id)).returning();
         const flagChanged = input.doNotRent !== undefined && input.doNotRent !== before.doNotRent;
         await audit(tx, a, {
@@ -122,10 +166,25 @@ export class CustomersController {
           reason: input.doNotRentReason ?? null,
           risk: flagChanged ? 'risky' : 'normal',
         });
-        return row;
+        return publicCustomer(row!);
       }),
     );
   }
+}
+
+/** ค่าที่ระบบคิดเอง: ค่าเทียบหาลูกค้าซ้ำ · ส่งกลุ่มมา = ยืนยันกลุ่มแล้ว */
+function derived(input: { kind?: string; docNo?: string | null; phone?: string | null }) {
+  return {
+    ...(input.kind !== undefined ? { kindConfirmed: true } : {}),
+    ...(input.docNo !== undefined ? { docNoNorm: normalizeDocNo(input.docNo) } : {}),
+    ...(input.phone !== undefined ? { phoneNorm: normalizePhone(input.phone) } : {}),
+  };
+}
+
+/** ลูกค้าที่ส่งให้หน้าเว็บ: เลขเอกสารแค่ 4 ตัวท้าย (ข้อมูลส่วนบุคคล) */
+function publicCustomer<T extends { docNo: string | null; docNoNorm: string | null; phoneNorm: string | null }>(c: T) {
+  const { docNo: _d, docNoNorm, phoneNorm: _p, ...rest } = c;
+  return { ...rest, docNoMasked: maskDocNo(docNoNorm) };
 }
 
 function escapeLike(s: string) {

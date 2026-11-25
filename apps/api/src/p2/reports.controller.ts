@@ -231,7 +231,8 @@ export class ReportsController {
     const channels = await tx
       .select({
         channel: rentals.channel,
-        hotelGuest: sql<boolean>`${customers.hotelRoom} is not null`,
+        // แขกที่พักในรายการของร้าน (ช่วง 2a · เดิม = ลูกค้ามีเลขห้อง)
+        hotelGuest: sql<boolean>`${rentals.stayAccommodationId} is not null`,
         count: sql<number>`count(*)::int`,
       })
       .from(rentals)

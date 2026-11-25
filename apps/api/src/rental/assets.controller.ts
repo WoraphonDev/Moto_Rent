@@ -10,6 +10,7 @@ import { DB } from '../infra.js';
 import { assertTypesActive, lockTypeExclusive } from './type-lock.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
+import { stayRoomSql } from './stay-sql.js';
 import { retireCover } from '../p1/media.controller.js';
 import { lockAssets, settingsOf } from './billing.js';
 
@@ -218,7 +219,7 @@ export class AssetsController {
           rentalId: rentals.id,
           dueAt: rentals.dueAt,
           customerName: customers.fullName,
-          hotelRoom: customers.hotelRoom,
+          hotelRoom: stayRoomSql,
         })
         .from(assets)
         .innerJoin(assetTypes, eq(assetTypes.id, assets.assetTypeId))
@@ -352,7 +353,7 @@ export class AssetsController {
 
       // สัญญาที่คันนี้อยู่ตอนนี้ (ยังไม่คืน)
       const [cur] = await tx
-        .select({ id: rentals.id, startAt: rentals.startAt, dueAt: rentals.dueAt, customerName: customers.fullName, room: customers.hotelRoom, pricePerDay: rentalItems.pricePerDay })
+        .select({ id: rentals.id, startAt: rentals.startAt, dueAt: rentals.dueAt, customerName: customers.fullName, room: stayRoomSql, pricePerDay: rentalItems.pricePerDay })
         .from(rentalItems)
         .innerJoin(rentals, eq(rentals.id, rentalItems.rentalId))
         .innerJoin(customers, eq(customers.id, rentals.customerId))

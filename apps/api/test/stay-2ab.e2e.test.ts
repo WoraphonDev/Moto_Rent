@@ -1,0 +1,168 @@
+// หน้าตาใหม่ ช่วง 2a/2b: ที่พักคู่ค้า · ที่พักติดสัญญา · เหตุผลจ่ายภายหลัง · ลูกค้าไทย/ต่างชาติ (API กับฐานข้อมูลจริง)
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addStaff, json, signupShop, startApp, suffix, type Agent } from './helpers.js';
+
+let app: INestApplication;
+let owner: Agent;
+let staff: Agent;
+let other: Agent;
+const s = suffix();
+let gearM = '';
+
+const newCustomer = async (body: Record<string, unknown> = {}) =>
+  (await staff.post('/v1/customers').set(json).send({ fullName: `S ${randomUUID().slice(0, 6)}`, ...body })).body.id as string;
+
+const rent = async (extra: Record<string, unknown>, customerId?: string) => {
+  const c = customerId ?? (await newCustomer());
+  return staff.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: c, days: 1, items: [{ variantId: gearM, quantity: 1 }], ...extra });
+};
+const riskyIds = async () => ((await owner.get('/v1/owner/now')).body.riskyTerms as Array<{ rentalId: string }>).map((x) => x.rentalId);
+const addStay = async (name: string, payLater: boolean, noDeposit: boolean) => {
+  const r = await owner.post('/v1/accommodations').set(json).send({ name, payLater, noDeposit });
+  expect(r.status).toBe(201);
+  return r.body.id as string;
+};
+
+beforeAll(async () => {
+  app = await startApp();
+  owner = await signupShop(app, s);
+  staff = await addStaff(app, owner, `st.${s}`);
+  other = await signupShop(app, `o${s}`);
+  const gear = (await owner.post('/v1/asset-types').set(json).send({ name: 'Snorkel', tracking: 'quantity', pricePerDay: 10_000 })).body.id;
+  gearM = (await owner.post(`/v1/asset-types/${gear}/variants`).set(json).send({ label: 'M', quantity: 50 })).body.id;
+});
+afterAll(async () => {
+  await app.close();
+});
+
+describe('ที่พักคู่ค้า: เจ้าของตั้ง · พนักงานเลือก', () => {
+  it('พนักงานเพิ่ม/แก้ไม่ได้ แต่ดูรายการได้ · ร้านอื่นไม่เห็น', async () => {
+    const id = await addStay('Sairee Cottage', true, true);
+    expect((await staff.post('/v1/accommodations').set(json).send({ name: 'X' })).status).toBe(403);
+    expect((await staff.patch(`/v1/accommodations/${id}`).set(json).send({ payLater: false })).status).toBe(403);
+    expect(((await staff.get('/v1/accommodations')).body as Array<{ id: string }>).some((x) => x.id === id)).toBe(true);
+    expect(((await other.get('/v1/accommodations')).body as Array<{ id: string }>).some((x) => x.id === id)).toBe(false);
+    expect((await other.patch(`/v1/accommodations/${id}`).set(json).send({ payLater: false })).status).toBe(404);
+  });
+
+  it('ชื่อซ้ำ = 409 · เปลี่ยนสิทธิ์คู่ค้าเข้าประวัติแบบเสี่ยง', async () => {
+    const id = await addStay('Mango Bay', false, false);
+    expect((await owner.post('/v1/accommodations').set(json).send({ name: 'mango bay' })).body).toEqual({ error: 'accommodation_name_taken' });
+    await owner.patch(`/v1/accommodations/${id}`).set(json).send({ payLater: true });
+    const audits = await owner.get('/v1/audit?risky=1');
+    expect(JSON.stringify(audits.body)).toContain('accommodation.updated');
+  });
+});
+
+describe('เงื่อนไขเช่าและรายการเสี่ยงจากที่พักที่ติดสัญญา', () => {
+  it('คู่ค้าทั้งสองข้อ + จ่ายภายหลัง + ไม่มัดจำ = ไม่เสี่ยง · ชื่อ/สิทธิ์ติดสัญญาแม้เจ้าของแก้ทีหลัง', async () => {
+    const stay = await addStay('Partner Both', true, true);
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: { accommodationId: stay, room: '112', checkoutDate: '2026-12-01' } });
+    expect(r.status).toBe(201);
+    expect(await riskyIds()).not.toContain(r.body.id);
+    await owner.patch(`/v1/accommodations/${stay}`).set(json).send({ name: 'Partner Renamed', payLater: false });
+    const d = (await staff.get(`/v1/rentals/${r.body.id}`)).body;
+    expect(d).toMatchObject({ stayName: 'Partner Both', stayRoom: '112', stayCheckoutDate: '2026-12-01', stayPayLater: true, stayNoDeposit: true });
+    expect(d.customer).toMatchObject({ hotelRoom: '112', checkoutDate: '2026-12-01' });
+  });
+
+  it('คู่ค้าที่จ่ายภายหลังได้แต่ต้องมัดจำ ถ้าไม่เก็บมัดจำ = เสี่ยง', async () => {
+    const stay = await addStay('Pay Later Only', true, false);
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: { accommodationId: stay } });
+    expect(await riskyIds()).toContain(r.body.id);
+  });
+
+  it('พิมพ์ชื่อที่พักเอง = ไม่ใช่คู่ค้า (มีเลขห้องก็ไม่นับ) · ห้องเก่าของลูกค้าไม่ปนมา', async () => {
+    const c = await newCustomer({ hotelRoom: '999', checkoutDate: '2026-01-01' });
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: { name: 'Hostel พิมพ์เอง', room: '7' } }, c);
+    expect(await riskyIds()).toContain(r.body.id);
+    const d = (await staff.get(`/v1/rentals/${r.body.id}`)).body;
+    expect(d).toMatchObject({ stayName: 'Hostel พิมพ์เอง', stayAccommodationId: null, stayPayLater: null });
+    expect(d.customer).toMatchObject({ hotelRoom: '7', checkoutDate: null });
+  });
+
+  it('เครื่องรุ่นเก่า (ไม่ส่งที่พัก) + ลูกค้ามีเลขห้อง = คู่ค้าจากข้อมูลเดิม ผลเท่าเดิม', async () => {
+    const c = await newCustomer({ hotelRoom: '305', checkoutDate: '2026-12-02' });
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none' }, c);
+    expect(await riskyIds()).not.toContain(r.body.id);
+    const d = (await staff.get(`/v1/rentals/${r.body.id}`)).body;
+    expect(d).toMatchObject({ stayName: 'โรงแรมคู่ค้า (ย้ายจากข้อมูลเดิม)', stayRoom: '305', stayPayLater: true, stayNoDeposit: true });
+  });
+
+  it('ที่พักที่ปิดแล้ว / ของร้านอื่น เลือกไม่ได้', async () => {
+    const stay = await addStay('Closed Inn', true, true);
+    await owner.patch(`/v1/accommodations/${stay}`).set(json).send({ active: false });
+    expect((await rent({ stay: { accommodationId: stay } })).body).toEqual({ error: 'accommodation_inactive' });
+    const foreign = (await other.post('/v1/accommodations').set(json).send({ name: 'Other Shop Hotel', payLater: true, noDeposit: true })).body.id;
+    expect((await rent({ stay: { accommodationId: foreign } })).body).toEqual({ error: 'accommodation_not_found' });
+  });
+
+  it('เช็คเอาท์วันนี้ + ค้างจ่าย มาจากที่พักของสัญญา', async () => {
+    const today = (await staff.get('/v1/today')).body.date as string;
+    const stay = await addStay('Checkout Today Resort', true, true);
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: { accommodationId: stay, room: '21', checkoutDate: today } });
+    const unpaid = (await staff.get('/v1/today')).body.unpaidCheckouts as Array<{ billId: string; hotelRoom: string | null }>;
+    expect(unpaid.find((u) => u.billId === r.body.billId)).toMatchObject({ hotelRoom: '21' });
+  });
+});
+
+describe('เหตุผลจ่ายภายหลัง', () => {
+  it('ร้านใหม่มีเหตุผลตั้งต้น · เลือกจากรายการแล้วติดสัญญา', async () => {
+    const reasons = (await staff.get('/v1/pay-later-reasons')).body as Array<{ id: string; label: string; partnerDefault: boolean }>;
+    expect(reasons.map((x) => x.label)).toEqual(['แขกที่พักคู่ค้า · จ่ายตอนเช็คเอาท์', 'ลูกค้าประจำ', 'รอโอนจากต่างประเทศ', 'ลืมกระเป๋าเงิน']);
+    const regular = reasons.find((x) => x.label === 'ลูกค้าประจำ')!;
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', payLaterReasonId: regular.id });
+    expect((await staff.get(`/v1/rentals/${r.body.id}`)).body.payLaterReasonLabel).toBe('ลูกค้าประจำ');
+  });
+
+  it('"อื่นๆ" กรอกเอง · จ่ายเลยใส่เหตุผลไม่ได้ · ใส่สองแบบพร้อมกันไม่ได้ · เหตุผลที่ซ่อนแล้วใช้ไม่ได้', async () => {
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', payLaterReasonText: 'รอญาติโอนให้' });
+    expect((await staff.get(`/v1/rentals/${r.body.id}`)).body.payLaterReasonLabel).toBe('รอญาติโอนให้');
+    expect((await rent({ paymentMode: 'pay_now', payLaterReasonText: 'x' })).body).toEqual({ error: 'pay_later_reason_unexpected' });
+    const [first] = (await staff.get('/v1/pay-later-reasons')).body as Array<{ id: string }>;
+    expect((await rent({ paymentMode: 'at_checkout', payLaterReasonId: first!.id, payLaterReasonText: 'x' })).body).toEqual({ error: 'pay_later_reason_ambiguous' });
+    const hidden = (await owner.post('/v1/pay-later-reasons').set(json).send({ label: 'เลิกใช้แล้ว' })).body.id;
+    await owner.patch(`/v1/pay-later-reasons/${hidden}`).set(json).send({ hidden: true });
+    expect((await rent({ paymentMode: 'at_checkout', payLaterReasonId: hidden })).body).toEqual({ error: 'pay_later_reason_hidden' });
+  });
+
+  it('พนักงานแก้รายการไม่ได้ · ค่าตั้งต้นของคู่ค้ามีได้ข้อเดียว · ร้านอื่นอ้างไม่ได้', async () => {
+    expect((await staff.post('/v1/pay-later-reasons').set(json).send({ label: 'พนักงาน' })).status).toBe(403);
+    const nd = (await owner.post('/v1/pay-later-reasons').set(json).send({ label: 'คู่ค้าใหม่', partnerDefault: true })).body.id;
+    const list = (await owner.get('/v1/pay-later-reasons')).body as Array<{ id: string; partnerDefault: boolean }>;
+    expect(list.filter((x) => x.partnerDefault).map((x) => x.id)).toEqual([nd]);
+    const theirs = ((await other.get('/v1/pay-later-reasons')).body as Array<{ id: string }>)[0]!.id;
+    expect((await rent({ paymentMode: 'at_checkout', payLaterReasonId: theirs })).body).toEqual({ error: 'pay_later_reason_not_found' });
+  });
+});
+
+describe('ลูกค้าไทย/ต่างชาติ', () => {
+  it('ลูกค้าเดิม/ไม่ระบุ = ต่างชาติ "ยังไม่ระบุ" · ระบุแล้วยืนยัน · เลขเอกสารตอบแค่ 4 ตัวท้าย', async () => {
+    const id = await newCustomer();
+    expect((await staff.get(`/v1/customers/${id}`)).body).toMatchObject({ kind: 'foreign', kindConfirmed: false, docNoMasked: null });
+    const thai = await staff.post('/v1/customers').set(json).send({ fullName: 'สมชาย ใจดี', kind: 'thai', docNo: '1-2345-67890-12-3', phone: '081-234-5678', lineId: 'somchai', province: 'สุราษฎร์ธานี' });
+    expect(thai.body).toMatchObject({ kind: 'thai', kindConfirmed: true, docNoMasked: '••••0123', lineId: 'somchai' });
+    expect(JSON.stringify(thai.body)).not.toContain('1234567890123');
+    expect(JSON.stringify((await staff.get(`/v1/customers/${thai.body.id}`)).body)).not.toContain('1234567890123');
+  });
+
+  it('หาลูกค้าซ้ำจากเลขเอกสาร/เบอร์ (คนละรูปแบบก็เจอ) · ร้านอื่นไม่เจอ', async () => {
+    const id = (await staff.post('/v1/customers').set(json).send({ fullName: 'Lukas Becker', kind: 'foreign', docNo: 'C01X2345', phone: '+49 151 2345678' })).body.id;
+    const byDoc = (await staff.get('/v1/customers/match?docNo=c01x-2345')).body as Array<{ id: string; matchedBy: string }>;
+    expect(byDoc).toEqual([expect.objectContaining({ id, matchedBy: 'doc', docNoMasked: '••••2345' })]);
+    const byPhone = (await staff.get(`/v1/customers/match?phone=${encodeURIComponent('0049 1512345678')}`)).body as Array<{ id: string }>;
+    expect(byPhone.map((x) => x.id)).toContain(id);
+    expect((await other.get('/v1/customers/match?docNo=C01X2345')).body).toEqual([]);
+    expect(((await staff.get('/v1/customers?q=C01X2345')).body as Array<{ id: string }>).map((x) => x.id)).toContain(id);
+  });
+
+  it('คนไทยที่ยืนยันแล้วมัดจำพาสปอร์ตไม่ได้ (เงินสด/ไม่มัดจำได้) · ลูกค้าที่ยังไม่ระบุยังทำได้แบบเดิม', async () => {
+    const thai = (await staff.post('/v1/customers').set(json).send({ fullName: 'วิไล', kind: 'thai' })).body.id;
+    const pass = { depositMethod: 'passport', passport: { no: 'AA1234', name: 'X', drawerSlot: `T${s.slice(0, 3)}` } };
+    expect((await rent(pass, thai)).body).toMatchObject({ error: 'deposit_method_not_allowed' });
+    expect((await rent({ depositMethod: 'cash', deposit: 50_000 }, thai)).status).toBe(201);
+    expect((await rent({ ...pass, passport: { ...pass.passport, drawerSlot: `U${s.slice(0, 3)}` } })).status).toBe(201);
+  });
+});

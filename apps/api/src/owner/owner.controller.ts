@@ -57,7 +57,8 @@ export class OwnerController {
         where r.deposit_method = 'cash' and r.deposit_returned_at is null
         order by r.created_at desc`);
 
-      // Q2 · คนนอกโรงแรม ไม่มัดจำ จ่ายทีหลัง ที่บิลยังไม่จ่ายครบ ("ต้องดู") · หายเองเมื่อบิลปิด
+      // Q2 · จ่ายภายหลัง + ไม่มัดจำ โดยที่พักไม่ได้สิทธิ์คู่ค้าทั้งสองข้อ ที่บิลยังไม่จ่ายครบ ("ต้องดู") · หายเองเมื่อบิลปิด
+      // ช่วง 2a: ตัดสินจากสิทธิ์ที่พักที่ติดสัญญา (core isRiskyTermsForStay) · สัญญาเดิมที่ลูกค้ามีเลขห้องถูกย้ายเป็นคู่ค้าแล้ว (0057/0058)
       const riskyTerms = await q<{ id: string; customer: string; codes: string | null; released_at: Date | null; created_at: Date; by: string; reason: string | null; balance: string }>(sql`
         select r.id, c.full_name as customer, r.released_at, r.created_at, u.display_name as by,
                (select string_agg(a.code, ', ' order by a.code) from rental_items ri join assets a on a.id = ri.asset_id where ri.rental_id = r.id) as codes,
@@ -67,7 +68,7 @@ export class OwnerController {
         from rentals r join customers c on c.id = r.customer_id join users u on u.id = r.created_by
         join bills b on b.status = 'open' and exists (select 1 from bill_lines bl where bl.bill_id = b.id and bl.rental_id = r.id)
         where r.status <> 'cancelled' and r.deposit_method = 'none' and r.payment_mode = 'at_checkout'
-          and coalesce(btrim(c.hotel_room), '') = ''
+          and not (coalesce(r.stay_pay_later, false) and coalesce(r.stay_no_deposit, false))
         order by r.created_at desc`);
 
       const open = await tx.select().from(cashShifts).where(isNull(cashShifts.closedAt));
