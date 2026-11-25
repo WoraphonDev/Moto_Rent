@@ -356,6 +356,7 @@ export const rentalItems = pgTable(
   (t) => [
     uniqueIndex('rental_items_one_active_per_asset').on(t.assetId).where(sql`${t.assetId} is not null and ${t.releasedAt} is null`),
     index('rental_items_rental_idx').on(t.rentalId),
+    index('rental_items_asset_idx').on(t.assetId, t.releasedAt),
     index('rental_items_variant_active_idx').on(t.variantId).where(sql`${t.releasedAt} is null`),
     check('rental_items_target_check', sql`(${t.assetId} is not null and ${t.variantId} is null and ${t.quantity} = 1) or (${t.assetId} is null and ${t.variantId} is not null and ${t.quantity} > 0)`),
   ],
@@ -412,6 +413,7 @@ export const billLines = pgTable(
   },
   (t) => [
     index('bill_lines_bill_idx').on(t.billId),
+    index('bill_lines_rental_idx').on(t.rentalId),
     index('bill_lines_source_bill_idx').on(t.sourceBillId),
     // B10 · หารายการยกเลิกแบบเดิม (ไม่รู้บิลต้นทาง) ของสัญญาเร็ว ๆ (app.bill_credit_used)
     index('bill_lines_legacy_cancel_idx').on(t.rentalId).where(sql`${t.kind} = 'cancel' and ${t.sourceBillId} is null`),

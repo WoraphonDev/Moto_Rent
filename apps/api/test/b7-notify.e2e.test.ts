@@ -110,15 +110,25 @@ describe('Web Push', () => {
   it('ส่งสำเร็จ → ส่งแล้ว · บริการ push ล่ม (503) → ลองใหม่ · ผู้รับปิดแจ้งเตือน (410) → หยุด + ปิดเครื่องนั้น', async () => {
     expect((await subscribe(owner, 'ok')).status).toBe(201);
     expect((await subscribe(staff, 'staff')).status).toBe(403);
-    send.mockResolvedValueOnce({ statusCode: 201, body: '', headers: {} });
+    // ฐานทดสอบใช้ร่วมกันหลายรอบ: นับเฉพาะการส่งไปเครื่องของเทสต์นี้ (คิวส่งเป็นของทั้งระบบ)
+    const mine = () => send.mock.calls.filter((c) => String((c[0] as { endpoint: string }).endpoint).endsWith(`/ok-${s}`));
+    send.mockReset();
+    type Sent = { statusCode: number; body: string; headers: Record<string, string> };
+    let next: () => Promise<Sent> = async () => ({ statusCode: 201, body: '', headers: {} });
+    send.mockImplementation((async (sub: { endpoint: string }) => {
+      if (!String(sub.endpoint).endsWith(`/ok-${s}`)) return { statusCode: 201, body: '', headers: {} };
+      return next();
+    }) as unknown as Parameters<typeof send.mockImplementation>[0]);
     await cancelAfterRelease('ส่งเครื่อง');
     await tick();
-    expect(send).toHaveBeenCalledTimes(1);
-    const payload = JSON.parse(String(send.mock.calls[0]![1]));
+    expect(mine()).toHaveLength(1);
+    const payload = JSON.parse(String(mine()[0]![1]));
     expect(payload).toMatchObject({ title: 'ยกเลิกสัญญาหลังปล่อยรถ', href: expect.stringMatching(/^\/rentals\//) });
     let d = (await owner.get('/v1/notifications/deliveries')).body.rows;
     expect(d[0]).toMatchObject({ status: 'sent', attempts: 1 });
-    send.mockRejectedValueOnce(Object.assign(new Error('svc'), { statusCode: 503 }));
+    next = async () => {
+      throw Object.assign(new Error('svc'), { statusCode: 503 });
+    };
     await cancelAfterRelease('ล่ม');
     await tick();
     d = (await owner.get('/v1/notifications/deliveries')).body.rows;
@@ -126,9 +136,12 @@ describe('Web Push', () => {
     // ถึงเวลาลองใหม่ → ปลายทางบอกว่าเครื่องปิดแจ้งเตือนแล้ว
     await pdb.execute(sql`select 1`);
     const appDbOwner = createDb(process.env.DATABASE_OWNER_URL!, 1);
-    await appDbOwner.execute(sql`update notification_deliveries set next_attempt_at = now() where status = 'retrying'`);
+    await appDbOwner.execute(sql`update notification_deliveries set next_attempt_at = now() where status = 'retrying'
+      and subscription_id in (select id from push_subscriptions where endpoint = ${`https://push.example.invalid/ok-${s}`})`);
     await appDbOwner.$client.end();
-    send.mockRejectedValueOnce(Object.assign(new Error('gone'), { statusCode: 410 }));
+    next = async () => {
+      throw Object.assign(new Error('gone'), { statusCode: 410 });
+    };
     await tick();
     d = (await owner.get('/v1/notifications/deliveries')).body.rows;
     expect(d[0]).toMatchObject({ status: 'failed', attempts: 2 });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Logger, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { USAGE_FEE_PER_RELEASE, allowedDepositMethods, cancelCharge, dueAt as computeDue, isHotelGuest, isRiskyTermsForStay, lateFee, missingSlots, rentalDaysCharge, type PartnerStay } from '@rental/core';
 import { accommodations, assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, payLaterReasons, rentalExtensions, rentalItems, rentals, requestVoids, usageEvents, users, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -91,6 +91,7 @@ type Item = z.infer<typeof checkoutBody>['items'][number];
 @Controller('v1/rentals')
 @UseGuards(SessionGuard)
 export class RentalsController {
+  private readonly log = new Logger('RentalsController');
   constructor(@Inject(DB) private readonly db: Db) {}
 
   @Post()
@@ -101,9 +102,10 @@ export class RentalsController {
     } catch (e) {
       // ลูกค้าติดธง "ไม่ให้เช่า": ธุรกรรมปล่อยเช่าถูกยกเลิก แต่การพยายามต้องอยู่ในประวัติ (รายงานความเสี่ยง ช่วง 2d)
       if (e instanceof AppError && (e.getResponse() as { error?: string }).error === 'customer_blocked') {
+        // ส่งซ้ำคำขอเดิม (เลขสัญญาเดิมจากเครื่อง) รายงานนับครั้งเดียวตาม rentalId (พนักงานอ่านประวัติไม่ได้ จึงกันซ้ำที่รายงาน)
         await withTenant(this.db, a, (tx) =>
           audit(tx, a, { action: 'rental.blocked_customer', entityType: 'customer', entityId: input.customerId, after: { rentalId: input.id }, risk: 'risky' }),
-        ).catch(() => undefined);
+        ).catch((err: unknown) => this.log.warn(`blocked-customer audit failed: ${err instanceof Error ? err.message : String(err)}`));
       }
       throw e;
     }

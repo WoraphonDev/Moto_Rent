@@ -289,7 +289,7 @@ export const fleetCountScans = pgTable(
       .references(() => users.id),
     scannedAt: createdAt(),
   },
-  (t) => [uniqueIndex('fleet_count_scans_key').on(t.countId, t.assetId)],
+  (t) => [uniqueIndex('fleet_count_scans_key').on(t.countId, t.assetId), index('fleet_count_scans_asset_idx').on(t.assetId, t.scannedAt)],
 );
 
 /**

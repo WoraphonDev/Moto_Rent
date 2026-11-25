@@ -116,6 +116,7 @@ export class SettingsController {
         const open = input.openTime !== undefined ? input.openTime : before.openTime;
         const close = input.closeTime !== undefined ? input.closeTime : before.closeTime;
         if ((open === null) !== (close === null)) throw new AppError(HttpStatus.BAD_REQUEST, 'hours_pair_required');
+        if (open !== null && open === close) throw new AppError(HttpStatus.BAD_REQUEST, 'hours_same');
         // คอลัมน์ public_booking_enabled เพิ่มด้วย SQL (migration 0009) จึงอัปเดตแยก
         const { publicBookingEnabled, ...cols } = input;
         const bookingBefore = await bookingEnabled(tx, a.orgId);

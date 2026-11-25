@@ -2,13 +2,27 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
 import { addStaff, json, signupShop, startApp, suffix, type Agent } from './helpers.js';
 
 let app: INestApplication;
 let owner: Agent;
 let staff: Agent;
 let other: Agent;
+let manager: Agent;
 const s = suffix();
+
+/** ผู้จัดการ (เชิญ → ตั้งรหัส → เจ้าของอนุมัติเครื่อง) */
+async function addManager(username: string): Promise<Agent> {
+  const inv = await owner.post('/v1/invitations').set(json).send({ username, displayName: username, role: 'manager' });
+  const token = String(inv.body.url).split('/').pop();
+  const m = request.agent(app.getHttpServer());
+  await m.post(`/v1/invitations/${token}/accept`).set(json).send({ password: 'Manager-sunrise-77' });
+  const login = await m.post('/v1/auth/login').set(json).send({ identifier: username, password: 'Manager-sunrise-77' });
+  await owner.post(`/v1/devices/${login.body.deviceId}/approve`).set(json).send({ code: login.body.approvalCode });
+  await m.get('/v1/auth/pending');
+  return m;
+}
 let gearM = '';
 
 type Rule = { id: string; level: string; count: number; total: number; enabled: boolean; items: Array<{ actorId: string | null; text: string; tag?: string }>; review: { stale: boolean } | null; params: Record<string, number>; unavailable: string | null };
@@ -29,11 +43,22 @@ beforeAll(async () => {
   owner = await signupShop(app, s);
   staff = await addStaff(app, owner, `rk.${s}`);
   other = await signupShop(app, `y${s}`);
+  manager = await addManager(`rm.${s}`);
   const gear = (await owner.post('/v1/asset-types').set(json).send({ name: 'Snorkel', tracking: 'quantity', pricePerDay: 50_000 })).body.id;
   gearM = (await owner.post(`/v1/asset-types/${gear}/variants`).set(json).send({ label: 'M', quantity: 50 })).body.id;
 });
 afterAll(async () => {
   await app.close();
+});
+
+describe('สิทธิ์ (ผู้จัดการ)', () => {
+  it('ผู้จัดการเปิดรายงาน/เกณฑ์/ตรวจแล้วไม่ได้ (ไม่เพิ่มสิทธิ์ผู้จัดการ)', async () => {
+    expect((await manager.get('/v1/auth/me')).body.role).toBe('manager');
+    expect((await manager.get('/v1/risk/report')).status).toBe(403);
+    expect((await manager.get('/v1/risk/rules')).status).toBe(403);
+    expect((await manager.put('/v1/risk/rules/disc').set(json).send({ enabled: false })).status).toBe(403);
+    expect((await manager.post('/v1/risk/reviews').set(json).send({ ruleId: 'disc', month: '2026-11' })).status).toBe(403);
+  });
 });
 
 describe('สิทธิ์', () => {
@@ -64,6 +89,15 @@ describe('เกณฑ์', () => {
     expect(((await other.get('/v1/risk/rules')).body.rules as Array<{ id: string; params: Record<string, number> }>).find((x) => x.id === 'late_cut')!.params.mCount).toBe(4);
     await owner.put('/v1/risk/rules/docs').set(json).send({ enabled: true });
   });
+  it('แก้บางค่า = ค่าอื่นที่ตั้งไว้คงเดิม · ตรวจกลางไม่เกินสูงกับชุดที่รวมแล้ว (ผู้ตรวจ 2d ข้อ 1)', async () => {
+    expect((await owner.put('/v1/risk/rules/refund').set(json).send({ params: { mCount: 6 } })).body.params).toMatchObject({ mCount: 6 });
+    expect((await owner.put('/v1/risk/rules/refund').set(json).send({ params: { hSum: 500_000 } })).body.params).toEqual({ mCount: 6, hSum: 500_000 });
+    await owner.put('/v1/risk/rules/count_miss').set(json).send({ params: { hHours: 48 } });
+    expect((await owner.put('/v1/risk/rules/count_miss').set(json).send({ params: { mHours: 30 } })).body.params).toEqual({ mHours: 30, hHours: 48 });
+    expect((await owner.put('/v1/risk/rules/count_miss').set(json).send({ params: { mHours: 60 } })).body).toEqual({ error: 'medium_above_high' });
+    await owner.put('/v1/risk/rules/refund').set(json).send({ params: { mCount: 3, hSum: 300_000 } });
+  });
+
   it('เรื่องที่ต้องตั้งค่าร้านก่อน: ยังไม่ตั้ง = ไม่คำนวณ บอกว่าต้องตั้งอะไร', async () => {
     expect((await rule('cash_high')).unavailable).toBe('cashDrawerCap');
     expect((await rule('after_hours')).unavailable).toBe('openHours');
@@ -149,6 +183,38 @@ describe('รายงานจากข้อมูลจริง', () => {
     await owner.patch('/v1/settings').set(json).send({ openTime: null, closeTime: null });
   });
 
+  it('ค่าเสียหาย: บิลเดียวหลายรายการไม่นับซ้ำ (ยอดขาด = ค่าเสียหายรวม ไม่เกินยอดค้างของบิล)', async () => {
+    const c = await newCustomer();
+    const rt = (await rent(c, { paymentMode: 'pay_now' })).body as { billId: string };
+    for (const n of [1, 2]) await owner.post(`/v1/bills/${rt.billId}/lines`).set(json).send({ kind: 'damage', description: `รอย ${n}`, amount: 100_000, reason: `รอย ${n}` });
+    await staff.post(`/v1/bills/${rt.billId}/payments`).set(json).send({ payments: [{ method: 'transfer', amount: 150_000, clientId: randomUUID() }] });
+    const r = await rule('damage');
+    expect(r.count).toBe(1);
+    expect(r.total).toBe(100_000);
+    expect(r.level).toBe('medium');
+  });
+
+  it('ลูกค้าติดธง: ส่งคำขอเดิมซ้ำ = พยายาม 1 ครั้ง · ติดธงใหม่ทีหลังไม่ย้อนนับการปล่อยรถที่ทำตอนไม่มีธง', async () => {
+    const before = (await rule('flagged')).count;
+    const c = await newCustomer();
+    await owner.patch(`/v1/customers/${c}`).set(json).send({ doNotRent: true, doNotRentReason: 'ค้างเงิน' });
+    const id = randomUUID();
+    const send = () => staff.post('/v1/rentals').set(json).send({ id, customerId: c, days: 1, items: [{ variantId: gearM, quantity: 1 }] });
+    expect((await send()).body.error).toBe('customer_blocked');
+    expect((await send()).body.error).toBe('customer_blocked');
+    expect((await rule('flagged')).count).toBe(before + 1);
+    // ปลดธง → ปล่อยรถถูกต้อง → ติดธงอีกครั้ง
+    await owner.patch(`/v1/customers/${c}`).set(json).send({ doNotRent: false });
+    const ok = (await rent(c, { paymentMode: 'pay_now' })).body as { id: string };
+    expect((await staff.post(`/v1/rentals/${ok.id}/release`).set(json).send({})).body).not.toHaveProperty('error');
+    await owner.patch(`/v1/customers/${c}`).set(json).send({ doNotRent: true, doNotRentReason: 'ค้างเงินอีก' });
+    expect((await rule('flagged')).items.some((i) => i.tag === 'released')).toBe(false);
+  });
+
+  it('ตั้งเวลาเปิดเท่าเวลาปิดไม่ได้', async () => {
+    expect((await owner.patch('/v1/settings').set(json).send({ openTime: '08:00', closeTime: '08:00' })).body).toEqual({ error: 'hours_same' });
+  });
+
   it('ตารางพนักงาน: จำนวนรายการต่อเรื่องของแต่ละคน (ไม่ตัดสินว่าใครผิด)', async () => {
     const rep = await report();
     const totalPay = rep.staff.reduce((n, p) => n + (p.counts.paylater ?? 0), 0);
@@ -174,6 +240,7 @@ describe('ตรวจแล้ว', () => {
     expect(log.some((x) => x.entityId === 'paylater')).toBe(true);
     expect((await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'nope', month })).status).toBe(404);
     expect((await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'paylater', month: '2026-13' })).status).toBe(400);
+    expect((await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'paylater', month: '2999-01' })).status).toBe(400);
   });
   it('เดือนในอนาคต / รูปแบบผิด = 400', async () => {
     expect((await owner.get('/v1/risk/report?month=2999-01')).status).toBe(400);

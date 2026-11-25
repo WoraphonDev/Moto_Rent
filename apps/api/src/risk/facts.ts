@@ -9,6 +9,8 @@ import { sql } from 'drizzle-orm';
  */
 export interface RiskItem extends RiskEvent {
   at: string;
+  /** เวลาที่รายการนี้เริ่มเข้าเกณฑ์ (ใช้เทียบกับเวลา "ตรวจแล้ว") · ไม่มี = at */
+  seenAt?: string;
   actorId: string | null;
   /** ไปที่รายการต้นทาง */
   ref: { kind: 'rental' | 'bill' | 'shift' | 'asset' | 'customer' | 'count' | 'audit'; id: string } | null;
@@ -65,9 +67,12 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
     }
     // ส่วนลดทุกรายการ · เกินเพดานของคนที่ให้ และคนให้ไม่ใช่เจ้าของ = เกินโดยไม่มีคนอนุมัติ
     case 'disc': {
+      // ยอดลดสะสมในบิลของคนที่ไม่ใช่เจ้าของ (กติกาเดียวกับฐานข้อมูล) · ใช้เพดานปัจจุบันของคนให้ (ข้อจำกัด: ถ้าลดเพดานทีหลังอาจขึ้นย้อนหลัง)
       const x = await rows(tx, sql`
         select l.id, l.bill_id, l.created_by, l.created_at, -l.amount as amount, l.reason, m.role,
-               coalesce(m.discount_limit, ${r.staffDiscountCap}) as cap
+               coalesce(m.discount_limit, ${r.staffDiscountCap}) as cap,
+               (select coalesce(-sum(p.amount), 0) from bill_lines p join memberships pm on pm.user_id = p.created_by and pm.org_id = p.org_id
+                 where p.bill_id = l.bill_id and p.kind = 'discount' and pm.role <> 'owner' and (p.created_at, p.id) <= (l.created_at, l.id)) as given
         from bill_lines l left join memberships m on m.user_id = l.created_by and m.org_id = l.org_id
         where l.kind = 'discount' and l.created_at >= ${S} and l.created_at < ${E}
         order by l.created_at desc`);
@@ -76,7 +81,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
         actorId: v.created_by as string,
         ref: { kind: 'bill', id: v.bill_id as string },
         amount: Number(v.amount),
-        ...(v.role !== 'owner' && Number(v.amount) > Number(v.cap) ? { tag: 'over_cap_unapproved' } : {}),
+        ...(v.role !== 'owner' && Number(v.given) > Number(v.cap) ? { tag: 'over_cap_unapproved' } : {}),
         text: `ส่วนลด ฿${Number(v.amount) / 100}${v.reason ? ` · "${v.reason}"` : ''}`,
       }));
     }
@@ -123,7 +128,9 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
     case 'yard_open': {
       const x = await rows(tx, sql`
         select c.id, c.completed_by, c.completed_at, s->>'code' as code, rt.id as rental_id,
-               extract(epoch from (coalesce(rt.returned_at, case when rt.status = 'cancelled' then c.completed_at end, now()) - c.completed_at)) / 3600 as hours
+               extract(epoch from (greatest(c.completed_at, coalesce(rt.returned_at,
+                 (select max(l.created_at) from audit_log l where l.org_id = rt.org_id and l.entity_type = 'rental' and l.entity_id = rt.id::text and l.action = 'rental.cancelled'),
+                 now())) - c.completed_at)) / 3600 as hours
         from fleet_counts c cross join lateral jsonb_array_elements(coalesce(c.result->'seenButRented', '[]'::jsonb)) s
         join rentals rt on rt.id = (s->>'rentalId')::uuid
         where c.completed_at >= ${S} and c.completed_at < ${E}
@@ -136,10 +143,10 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
         select r.id, r.created_by, r.due_at, r.returned_at,
                extract(epoch from (coalesce(r.returned_at, now()) - r.due_at)) / 3600 as hours
         from rentals r
-        where r.status <> 'cancelled' and r.due_at >= ${S} and r.due_at < ${E}
+        where r.status <> 'cancelled' and r.released_at is not null and r.due_at >= ${S} and r.due_at < ${E}
           and coalesce(r.returned_at, now()) - r.due_at > interval '24 hours'
         order by r.due_at desc`);
-      return x.map((v) => ({ at: iso(v.due_at), actorId: v.created_by as string, ref: { kind: 'rental', id: v.id as string }, hours: Math.floor(Number(v.hours)), text: `เลยกำหนด ${Math.floor(Number(v.hours))} ชม.${v.returned_at ? '' : ' · ยังไม่คืน'}` }));
+      return x.map((v) => ({ at: iso(v.due_at), seenAt: new Date(new Date(v.due_at as string).getTime() + 24 * 3_600_000).toISOString(), actorId: v.created_by as string, ref: { kind: 'rental', id: v.id as string }, hours: Math.floor(Number(v.hours)), text: `เลยกำหนด ${Math.floor(Number(v.hours))} ชม.${v.returned_at ? '' : ' · ยังไม่คืน'}` }));
     }
     // ปล่อยเช่ารถที่ พ.ร.บ./ภาษีหมดแล้ว (สูงเสมอ) · เดือนปัจจุบันรวมรถที่ใกล้หมดภายในเวลาที่ร้านตั้ง
     case 'tax': {
@@ -158,7 +165,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
           from assets a
           where a.status <> 'retired' and least(a.insurance_expires_on, a.tax_expires_on) <= ${r.today}::date + ${r.expiryWarnDays}::int
           order by d`);
-        for (const v of soon) out.push({ at: `${String(v.d)}T00:00:00.000Z`, actorId: null, ref: { kind: 'asset', id: v.id as string }, tag: 'expiring', text: `${v.code} ${v.what}${String(v.d) < r.today ? 'หมดแล้ว' : 'ใกล้หมด'} ${String(v.d)}` });
+        for (const v of soon) out.push({ at: `${String(v.d)}T00:00:00.000Z`, seenAt: new Date(Date.parse(`${String(v.d)}T00:00:00.000Z`) - r.expiryWarnDays * 86_400_000).toISOString(), actorId: null, ref: { kind: 'asset', id: v.id as string }, tag: 'expiring', text: `${v.code} ${v.what}${String(v.d) < r.today ? 'หมดแล้ว' : 'ใกล้หมด'} ${String(v.d)}` });
       }
       return out;
     }
@@ -181,6 +188,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
           join bills bi on bi.id = bl.bill_id and bi.status = 'open'
           where rt.status <> 'cancelled' group by bl.bill_id)
         select b.bill_id, b.checkout, cu.full_name,
+               greatest((b.checkout::timestamp at time zone ${r.tz}), (select max(l.created_at) from bill_lines l where l.bill_id = b.bill_id)) as seen_at,
                (select coalesce(sum(l.amount), 0) from bill_lines l where l.bill_id = b.bill_id)
                  - (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = b.bill_id)
                  + (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = b.bill_id) as balance
@@ -190,7 +198,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
         .filter((v) => Number(v.balance) > 0)
         .map((v) => {
           const daysAfter = Math.round((Date.parse(r.today) - Date.parse(String(v.checkout))) / 86_400_000);
-          return { at: `${String(v.checkout)}T00:00:00.000Z`, actorId: null, ref: { kind: 'bill', id: v.bill_id as string }, amount: Number(v.balance), days: daysAfter, text: `${v.full_name} · เช็คเอาท์ ${String(v.checkout)} · ค้าง ฿${(Number(v.balance) / 100).toLocaleString('en-US')}` };
+          return { at: `${String(v.checkout)}T00:00:00.000Z`, seenAt: iso(v.seen_at), actorId: null, ref: { kind: 'bill', id: v.bill_id as string }, amount: Number(v.balance), days: daysAfter, text: `${v.full_name} · เช็คเอาท์ ${String(v.checkout)} · ค้าง ฿${(Number(v.balance) / 100).toLocaleString('en-US')}` };
         });
     }
     // จ่ายภายหลัง + ไม่มัดจำ โดยที่พักไม่ได้สิทธิ์คู่ค้าทั้งสองข้อ (กฎเดียวกับ core isRiskyTermsForStay)
@@ -208,27 +216,41 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
     }
     // ค่าเสียหายในบิลที่ยังค้างจ่าย (ไม่มีข้อมูลค่าซ่อมจริงผูกกับลูกค้า จึงนับเฉพาะส่วนที่เรียกเก็บแล้วยังไม่ได้เงิน)
     case 'damage': {
+      // ต่อบิล: ค่าเสียหายที่ยังไม่ได้เงิน = min(ค่าเสียหายรวมในบิล, ยอดค้างของบิล) · ไม่นับซ้ำเมื่อบิลมีหลายรายการ
       const x = await rows(tx, sql`
-        select l.id, l.bill_id, l.created_by, l.created_at, l.amount, l.reason,
+        select l.bill_id, max(l.created_at) as at, (array_agg(l.created_by order by l.created_at desc))[1] as created_by,
+               sum(l.amount) as damage, string_agg(l.reason, ' · ' order by l.created_at) as reasons,
                (select coalesce(sum(x.amount), 0) from bill_lines x where x.bill_id = l.bill_id)
                  - (select coalesce(sum(p.amount), 0) from payments p where p.bill_id = l.bill_id)
                  + (select coalesce(sum(f.amount), 0) from refunds f where f.bill_id = l.bill_id) as balance
         from bill_lines l join bills b on b.id = l.bill_id and b.status = 'open'
         where l.kind = 'damage' and l.created_at >= ${S} and l.created_at < ${E}
-        order by l.created_at desc`);
+        group by l.bill_id
+        order by max(l.created_at) desc`);
       return x
         .filter((v) => Number(v.balance) > 0)
-        .map((v) => ({ at: iso(v.created_at), actorId: v.created_by as string, ref: { kind: 'bill', id: v.bill_id as string }, amount: Math.min(Number(v.amount), Number(v.balance)), text: `ค่าเสียหายค้าง ฿${Math.min(Number(v.amount), Number(v.balance)) / 100}${v.reason ? ` · "${v.reason}"` : ''}` }));
+        .map((v) => {
+          const owed = Math.min(Number(v.damage), Number(v.balance));
+          return { at: iso(v.at), actorId: v.created_by as string, ref: { kind: 'bill', id: v.bill_id as string }, amount: owed, text: `ค่าเสียหายค้าง ฿${(owed / 100).toLocaleString('en-US')}${v.reasons ? ` · "${v.reasons}"` : ''}` };
+        });
     }
     // พยายามปล่อยเช่าให้ลูกค้าติดธง (ระบบปฏิเสธ) · ปล่อยรถให้ลูกค้าที่ติดธงก่อนปล่อย = สูงเสมอ
     case 'flagged': {
+      // คำขอเดิมที่ส่งซ้ำ (rentalId เดียวกัน) = การพยายามครั้งเดียว
       const attempts = await rows(tx, sql`
-        select l.entity_id, l.actor_user_id, l.created_at, c.full_name from audit_log l left join customers c on c.id::text = l.entity_id
-        where l.action = 'rental.blocked_customer' and l.created_at >= ${S} and l.created_at < ${E} order by l.created_at desc`);
+        select * from (
+          select distinct on (coalesce(l.after->>'rentalId', l.id::text)) l.entity_id, l.actor_user_id, l.created_at, c.full_name
+          from audit_log l left join customers c on c.id::text = l.entity_id
+          where l.action = 'rental.blocked_customer' and l.created_at >= ${S} and l.created_at < ${E}
+          order by coalesce(l.after->>'rentalId', l.id::text), l.created_at) a
+        order by a.created_at desc`);
       const released = await rows(tx, sql`
         select r.id, r.released_by, r.released_at, c.full_name from rentals r join customers c on c.id = r.customer_id
-        where r.released_at >= ${S} and r.released_at < ${E} and c.do_not_rent
-          and exists (select 1 from audit_log l where l.action = 'customer.flagged_do_not_rent' and l.entity_id = c.id::text and l.created_at < r.released_at)`);
+        where r.released_at >= ${S} and r.released_at < ${E}
+          and (select l.action from audit_log l
+                where l.org_id = c.org_id and l.entity_type = 'customer' and l.entity_id = c.id::text
+                  and l.action in ('customer.flagged_do_not_rent', 'customer.unflagged') and l.created_at < r.released_at
+                order by l.created_at desc, l.id desc limit 1) = 'customer.flagged_do_not_rent'`);
       return [
         ...released.map((v): RiskItem => ({ at: iso(v.released_at), actorId: (v.released_by as string) ?? null, ref: { kind: 'rental', id: v.id as string }, tag: 'released', text: `ปล่อยรถให้ ${v.full_name} ที่ติดธงแล้ว` })),
         ...attempts.map((v): RiskItem => ({ at: iso(v.created_at), actorId: (v.actor_user_id as string) ?? null, ref: { kind: 'customer', id: v.entity_id as string }, tag: 'attempt', text: `พยายามเปิดสัญญาให้ ${v.full_name ?? 'ลูกค้าติดธง'} · ระบบปฏิเสธ` })),
@@ -241,7 +263,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
       const method = id === 'passport' ? 'passport' : 'cash';
       const x = await rows(tx, sql`
         select r.id, r.created_by, r.deposit, r.drawer_slot, c.full_name,
-               coalesce(r.returned_at, (select max(l.created_at) from audit_log l where l.action = 'rental.cancelled' and l.entity_id = r.id::text)) as closed_at
+               coalesce(r.returned_at, (select max(l.created_at) from audit_log l where l.org_id = r.org_id and l.entity_type = 'rental' and l.entity_id = r.id::text and l.action = 'rental.cancelled')) as closed_at
         from rentals r join customers c on c.id = r.customer_id
         where r.deposit_method = ${method} and r.deposit_returned_at is null and r.status in ('returned', 'cancelled')`);
       return x
@@ -258,14 +280,14 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
         select l.id, l.actor_user_id, l.created_at, l.after->>'customerId' as customer_id, l.after->>'slot' as slot, c.full_name
         from audit_log l left join customers c on c.id::text = l.after->>'customerId'
         where l.action = 'document.viewed' and l.created_at >= ${S} and l.created_at < ${E}
-          and not exists (select 1 from rentals r where r.customer_id::text = l.after->>'customerId' and r.status <> 'cancelled'
+          and not exists (select 1 from rentals r where r.customer_id = nullif(l.after->>'customerId', '')::uuid and r.status <> 'cancelled'
                             and r.start_at - interval '1 day' <= l.created_at and coalesce(r.returned_at, now()) >= l.created_at)
         order by l.created_at desc`);
       return x.map((v) => ({ at: iso(v.created_at), actorId: (v.actor_user_id as string) ?? null, ref: v.customer_id ? { kind: 'customer', id: v.customer_id as string } : null, text: `${v.full_name ?? 'ลูกค้า'} · ${v.slot ?? 'เอกสาร'}` }));
     }
     // ทำรายการ (บันทึก/แก้ ไม่นับการเปิดดู) นอกเวลาเปิดร้าน
     case 'after_hours': {
-      if (!r.openTime || !r.closeTime) return [];
+      if (!r.openTime || !r.closeTime || r.openTime === r.closeTime) return [];
       const x = await rows(tx, sql`
         select l.id, l.actor_user_id, l.created_at, l.action, l.entity_type, l.entity_id from audit_log l
         where l.created_at >= ${S} and l.created_at < ${E} and l.actor_user_id is not null
@@ -274,7 +296,7 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
           and case when ${r.openTime}::time <= ${r.closeTime}::time
                    then not ((l.created_at at time zone ${r.tz})::time >= ${r.openTime}::time and (l.created_at at time zone ${r.tz})::time < ${r.closeTime}::time)
                    else not ((l.created_at at time zone ${r.tz})::time >= ${r.openTime}::time or (l.created_at at time zone ${r.tz})::time < ${r.closeTime}::time) end
-        order by l.created_at desc limit 500`);
+        order by l.created_at desc`);
       return x.map((v) => ({ at: iso(v.created_at), actorId: v.actor_user_id as string, ref: { kind: 'audit', id: String(v.id) }, text: String(v.action) }));
     }
   }

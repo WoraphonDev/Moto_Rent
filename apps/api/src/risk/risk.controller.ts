@@ -42,14 +42,17 @@ export class RiskController {
     if (!rule) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
     const input = parse(ruleBody, body);
     if (input.enabled === undefined && input.params === undefined) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
-    if (input.params) {
-      const problem = validateRiskParams(rule, input.params);
-      if (problem) throw new AppError(HttpStatus.BAD_REQUEST, problem);
-    }
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         const [before] = await tx.select().from(riskSettings).where(eq(riskSettings.ruleId, id)).for('update');
-        const params = input.params ? riskParams(rule, input.params) : riskParams(rule, before?.params as Record<string, unknown> | undefined);
+        // แก้บางค่า = ค่าอื่นที่เจ้าของตั้งไว้คงเดิม · ตรวจกับชุดที่รวมแล้ว (กลางไม่เกินสูง)
+        const current = riskParams(rule, before?.params as Record<string, unknown> | undefined);
+        if (input.params) {
+          for (const k of Object.keys(input.params)) if (!rule.params.some((p) => p.key === k)) throw new AppError(HttpStatus.BAD_REQUEST, 'unknown_param');
+          const problem = validateRiskParams(rule, { ...current, ...input.params });
+          if (problem) throw new AppError(HttpStatus.BAD_REQUEST, problem);
+        }
+        const params = input.params ? riskParams(rule, { ...current, ...input.params }) : current;
         const enabled = input.enabled ?? before?.enabled ?? true;
         await tx
           .insert(riskSettings)
@@ -116,7 +119,11 @@ export class RiskController {
           perActor.set(it.actorId, row);
         }
         const rv = reviews.find((x) => x.ruleId === rule.id);
-        const newest = items.reduce<string | null>((m, it) => (!m || it.at > m ? it.at : m), null);
+        // รายการใหม่ = เริ่มเข้าเกณฑ์หลังกดตรวจ (seenAt) เช่น เลยกำหนดครบ 24 ชม. · บิลถึงวันเช็คเอาท์
+        const newest = items.reduce<string | null>((m, it) => {
+          const s = it.seenAt ?? it.at;
+          return !m || s > m ? s : m;
+        }, null);
         out.push({
           ...view,
           unavailable: null,
@@ -167,6 +174,8 @@ export class RiskController {
     if (!riskRule(input.ruleId)) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
+        const today = await localToday(tx, await orgTimezone(tx, a.orgId));
+        if (input.month > today.slice(0, 7)) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
         const month = `${input.month}-01`;
         // เวลาจากนาฬิกาฐานข้อมูล (นาฬิกาเดียวกับเวลาของรายการ) · ใช้เทียบว่ามีรายการใหม่หลังกดตรวจไหม
         const [row] = await tx

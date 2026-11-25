@@ -498,6 +498,20 @@
       "when": 1795630812839,
       "tag": "0070_risk_settings_security",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1795631854123,
+      "tag": "0071_risk_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1795632174565,
+      "tag": "0072_push_due_disabled_devices",
+      "breakpoints": true
     }
   ]
 }

@@ -312,6 +312,9 @@ export const auditLog = pgTable(
   },
   (t) => [
     index('audit_log_org_time_idx').on(t.orgId, t.createdAt),
+    // รายงานความเสี่ยง (ช่วง 2d): หาเหตุการณ์ของรายการหนึ่ง / ของชนิดหนึ่งในช่วงเวลา
+    index('audit_log_entity_idx').on(t.orgId, t.entityType, t.entityId),
+    index('audit_log_action_time_idx').on(t.orgId, t.action, t.createdAt),
     check('audit_log_risk_check', sql`${t.risk} in ('normal', 'risky')`),
   ],
 );
