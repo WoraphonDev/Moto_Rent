@@ -360,7 +360,7 @@ export class AssetsController {
 
       // สัญญาที่คันนี้อยู่ตอนนี้ (ยังไม่คืน)
       const [cur] = await tx
-        .select({ id: rentals.id, startAt: rentals.startAt, dueAt: rentals.dueAt, customerName: customers.fullName, room: stayRoomSql, pricePerDay: rentalItems.pricePerDay })
+        .select({ id: rentals.id, startAt: rentals.startAt, dueAt: rentals.dueAt, releasedAt: rentals.releasedAt, customerName: customers.fullName, room: stayRoomSql, pricePerDay: rentalItems.pricePerDay })
         .from(rentalItems)
         .innerJoin(rentals, eq(rentals.id, rentalItems.rentalId))
         .innerJoin(customers, eq(customers.id, rentals.customerId))
@@ -370,7 +370,7 @@ export class AssetsController {
       if (cur) {
         const s = await settingsOf(tx, a.orgId);
         const fee = lateFee({ perDay: cur.pricePerDay, maxDays: null }, cur.dueAt, new Date(), { graceMinutes: s.lateGraceMinutes, halfDayUntilMinutes: s.lateHalfDayUntilMinutes });
-        currentRental = { id: cur.id, customerName: cur.customerName, room: cur.room, startAt: cur.startAt, dueAt: cur.dueAt, lateFeeSoFar: fee };
+        currentRental = { id: cur.id, customerName: cur.customerName, room: cur.room, startAt: cur.startAt, dueAt: cur.dueAt, lateFeeSoFar: fee, released: cur.releasedAt !== null };
       }
 
       // คำขอจองที่ยืนยันแล้วและกำหนดคันนี้ไว้ (ครั้งถัดไป)

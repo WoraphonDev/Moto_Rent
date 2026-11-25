@@ -27,7 +27,7 @@ export interface AssetDetail {
     taxExpiresOn?: string | null;
   };
   state: AssetLiveState;
-  currentRental: null | { id: string; customerName: string; room: string | null; dueAt: string; lateFeeSoFar?: number };
+  currentRental: null | { id: string; customerName: string; room: string | null; dueAt: string; lateFeeSoFar?: number; /** ยังไม่กดปล่อยรถ = รถยังอยู่ร้าน (ไปถ่ายรูป/ปล่อยรถ ไม่ใช่รับคืน) */ released?: boolean };
   nextBooking: null | { id: string; code: string; pickupAt: string; fullName: string };
   service: { intervalKm: number | null; nextServiceOdometer: number | null; remainingKm: number | null };
   lastReturnPhotos: Array<{ mediaId: string; slot: string; takenAt: string; takenByName: string | null }>;

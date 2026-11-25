@@ -87,4 +87,16 @@ describe('popup รถ', () => {
     expect((b as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('link', { name: 'เปิดสัญญา' }).getAttribute('href')).toBe('/rentals/r1');
   });
+
+  it('สัญญาที่ยังไม่กดปล่อยรถ: ปุ่มหลัก = ไปถ่ายรูป / ปล่อยรถ (ไม่ใช่รับคืน) · ปล่อยแล้ว = รับคืนคันนี้', async () => {
+    const cur = { id: 'r1', customerName: 'Mia', room: '31', dueAt: '2026-11-25T05:30:00Z' };
+    get.mockImplementation(async () => ({ data: detail('c03', { state: 'rented', currentRental: { ...cur, released: false } }) }));
+    render(<AssetPopup assetId="c03" onClose={vi.fn()} />);
+    expect((await screen.findByRole('link', { name: 'ไปถ่ายรูป / ปล่อยรถ' })).getAttribute('href')).toBe('/rentals/r1/release');
+    expect(screen.queryByRole('link', { name: 'รับคืนคันนี้' })).toBeNull();
+    cleanup();
+    get.mockImplementation(async () => ({ data: detail('c03', { state: 'rented', currentRental: { ...cur, released: true } }) }));
+    render(<AssetPopup assetId="c03" onClose={vi.fn()} />);
+    expect(await screen.findByRole('link', { name: 'รับคืนคันนี้' })).toBeTruthy();
+  });
 });

@@ -130,6 +130,12 @@ function useAssetView({
           {picked ? 'เอาคันนี้ออก' : d.state === 'available' ? 'เลือกคันนี้' : 'คันนี้ไม่ว่าง'}
         </button>
       );
+    else if (d.currentRental && d.currentRental.released === false)
+      primary = (
+        <Link className="btn btn-primary" href={`/rentals/${d.currentRental.id}/release`}>
+          ไปถ่ายรูป / ปล่อยรถ
+        </Link>
+      );
     else if (d.currentRental)
       primary = (
         <Link className="btn btn-primary" href={`/rentals/${d.currentRental.id}#return`}>
