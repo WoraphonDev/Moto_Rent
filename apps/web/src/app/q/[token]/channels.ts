@@ -42,18 +42,20 @@ type Channel = { key: 'line' | 'wa' | 'tel' | 'msg' | 'ig'; label: string; href:
  * เรียงตามภาษาเครื่อง: ไทย → LINE ก่อน · อังกฤษ → WhatsApp ก่อน · ข้อความเปิดมาพร้อมรหัสรถ (WhatsApp · LINE Official Account · Messenger)
  */
 export function channels(info: QrPublic, lang: Lang): Channel[] {
-  const text = Q[lang].msg(info.code);
+  // ไม่มีรหัสรถ (เช่น สัญญามีแต่อุปกรณ์) = ไม่ใส่ข้อความเปิด
+  const text = info.code ? Q[lang].msg(info.code) : '';
+  const q = (k: string) => (text ? `${k}${encodeURIComponent(text)}` : '');
   const wa = (info.contactWhatsapp ?? '').replace(/\D/g, '');
   const tel = (info.contactPhone ?? info.contactWhatsapp ?? '').replace(/[^\d+]/g, '');
   const line = (info.contactLine ?? '').trim();
   const out: Channel[] = [];
   if (line) {
     const oa = line.startsWith('@');
-    out.push({ key: 'line', label: 'LINE', href: oa ? `https://line.me/R/oaMessage/${encodeURIComponent(line)}/?${encodeURIComponent(text)}` : `https://line.me/ti/p/~${encodeURIComponent(line)}`, prefilled: oa });
+    out.push({ key: 'line', label: 'LINE', href: oa ? `https://line.me/R/oaMessage/${encodeURIComponent(line)}/${q('?')}` : `https://line.me/ti/p/~${encodeURIComponent(line)}`, prefilled: oa && !!text });
   }
-  if (wa.length >= 8) out.push({ key: 'wa', label: 'WhatsApp', href: `https://wa.me/${wa}?text=${encodeURIComponent(text)}`, prefilled: true });
+  if (wa.length >= 8) out.push({ key: 'wa', label: 'WhatsApp', href: `https://wa.me/${wa}${q('?text=')}`, prefilled: !!text });
   if (tel.length >= 8) out.push({ key: 'tel', label: `${Q[lang].call} ${info.contactPhone ?? info.contactWhatsapp}`, href: `tel:${tel}`, prefilled: false });
-  if (info.contactMessenger) out.push({ key: 'msg', label: 'Messenger', href: `https://m.me/${encodeURIComponent(info.contactMessenger)}?text=${encodeURIComponent(text)}`, prefilled: true });
+  if (info.contactMessenger) out.push({ key: 'msg', label: 'Messenger', href: `https://m.me/${encodeURIComponent(info.contactMessenger)}${q('?text=')}`, prefilled: !!text });
   if (info.contactInstagram) out.push({ key: 'ig', label: 'Instagram', href: `https://ig.me/m/${encodeURIComponent(info.contactInstagram)}`, prefilled: false });
   const order: Channel['key'][] = lang === 'th' ? ['line', 'wa', 'tel', 'msg', 'ig'] : ['wa', 'line', 'tel', 'msg', 'ig'];
   return out.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));

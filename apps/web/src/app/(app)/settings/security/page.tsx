@@ -58,7 +58,7 @@ function SecurityForm({ s, run }: { s: OrgSettings; run: Run }) {
             return;
           }
           setBusy(true);
-          void run(() => api.patch('/v1/settings', { docRetentionDays: r, idleLockMinutes: i }), 'บันทึกการตั้งค่าความปลอดภัยแล้ว').finally(() => setBusy(false));
+          void run(() => api.patch('/v1/settings', { docRetentionDays: r, idleLockMinutes: i }), 'บันทึกการตั้งค่าความปลอดภัยแล้ว', { remount: true }).finally(() => setBusy(false));
         }}
       >
         <p className="muted" style={{ fontSize: 12.5 }}>

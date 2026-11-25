@@ -21,7 +21,7 @@ const TIMEZONES = ['Asia/Bangkok', 'Asia/Ho_Chi_Minh', 'Asia/Jakarta', 'Asia/Mak
  * กฎเงิน → /settings/rules · เอกสารและความปลอดภัย → /settings/security
  */
 export default function ShopSettingsPage() {
-  const { isOwner, data, notice, run, version } = useShopSettings();
+  const { isOwner, data, notice, run, version, refresh } = useShopSettings();
   if (!isOwner) {
     return (
       <div className={styles.page}>
@@ -38,7 +38,7 @@ export default function ShopSettingsPage() {
       {!d && !data.error && <Skeleton h={320} />}
       {d && (
         <>
-          <ShopForm key={version} org={d.org} settings={d.settings} run={run} />
+          <ShopForm key={version} org={d.org} settings={d.settings} run={run} refresh={refresh} />
           <NotYetFeatures enabled={d.settings.publicBookingEnabled} slug={d.org.slug} run={run} />
         </>
       )}
@@ -50,7 +50,7 @@ const phoneOk = (v: string) => v.trim() === '' || /^\+?[0-9]{8,15}$/.test(v.repl
 const cleanPhone = (v: string) => (v.trim() ? v.replace(/[\s-]/g, '') : null);
 const clean = (v: string) => (v.trim() ? v.trim() : null);
 
-function ShopForm({ org, settings, run }: { org: SettingsResponse['org']; settings: OrgSettings; run: Run }) {
+function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org']; settings: OrgSettings; run: Run; refresh: () => Promise<void> }) {
   const init = {
     name: org.name,
     tz: org.timezone,
@@ -111,13 +111,15 @@ function ShopForm({ org, settings, run }: { org: SettingsResponse['org']; settin
             await api.patch('/v1/settings', changedSettings);
           } catch (e) {
             setPartial(`ชื่อร้านและเขตเวลาบันทึกแล้ว · เวลาเปิดร้าน/ช่องทางติดต่อยังไม่ได้บันทึก (${messageFor(e)}) · ลองบันทึกอีกครั้ง`);
+            // โหลดชื่อ/เขตเวลาใหม่เงียบๆ: ไม่นับว่ายังแก้อยู่ ส่งซ้ำไม่บันทึกซ้ำ · ค่าติดต่อที่พิมพ์ยังอยู่
+            await refresh();
             return;
           }
         }
-        await run(async () => undefined, 'บันทึกข้อมูลร้านแล้ว');
+        await run(async () => undefined, 'บันทึกข้อมูลร้านแล้ว', { remount: true });
         return;
       }
-      if (hasSettings) await run(() => api.patch('/v1/settings', changedSettings), 'บันทึกข้อมูลร้านแล้ว');
+      if (hasSettings) await run(() => api.patch('/v1/settings', changedSettings), 'บันทึกข้อมูลร้านแล้ว', { remount: true });
     } finally {
       setBusy(false);
     }

@@ -25,7 +25,7 @@ beforeEach(() => {
   post.mockResolvedValue({ data: {} });
   put.mockResolvedValue({ data: {} });
   get.mockImplementation(async (u: string) => {
-    if (u === '/v1/settings') return { data: { settings, org, staff: [] } };
+    if (u === '/v1/settings') return { data: { settings, org, staff: [{ userId: 'u2', displayName: 'นิด', username: 'nid', role: 'staff', discountLimit: null }] } };
     if (u === '/v1/asset-types') return { data: [] };
     if (u === '/v1/accommodations') return { data: [{ id: 's1', name: 'Mango Bay', payLater: false, noDeposit: false, active: true, sortOrder: 1 }] };
     if (u === '/v1/pay-later-reasons')
@@ -55,6 +55,18 @@ describe('แถบบันทึกจุดเดียว', () => {
     fireEvent.click(within(bar()!).getByRole('button', { name: 'ยกเลิก' }));
     expect(grace.value).toBe('30');
     expect(bar()).toBeNull();
+  });
+
+  it('บันทึกเพดานส่วนลดรายคนแล้ว ช่องกฎที่กำลังแก้ไม่หาย (ผู้ตรวจช่วง 5 รอบ 2)', async () => {
+    render(<RulesPage />);
+    const grace = (await screen.findByLabelText('ผ่อนผัน (นาที)')) as HTMLInputElement;
+    fireEvent.change(grace, { target: { value: '45' } });
+    const lim = screen.getByLabelText(/เพดานส่วนลดของ นิด/);
+    fireEvent.change(lim, { target: { value: '50' } });
+    fireEvent.submit(lim.closest('form')!);
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/v1/members/u2/discount-limit', { limit: 5_000 }));
+    await waitFor(() => expect(screen.getByText(/บันทึกเพดานส่วนลดของ นิด แล้ว/)).toBeTruthy());
+    expect((screen.getByLabelText('ผ่อนผัน (นาที)') as HTMLInputElement).value).toBe('45');
   });
 
   it('กฎ: ส่งเฉพาะกลุ่มที่แก้ · เพดานลิ้นชักเป็นสตางค์ · เตือนเอกสาร', async () => {

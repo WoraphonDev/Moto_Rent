@@ -112,7 +112,7 @@ function RulesForm({ s, run }: { s: OrgSettings; run: Run }) {
     }
     if (!Object.keys(patch).length) return;
     setBusy(true);
-    await run(() => api.patch('/v1/settings', patch), 'บันทึกกฎเช่าและเงินแล้ว');
+    await run(() => api.patch('/v1/settings', patch), 'บันทึกกฎเช่าและเงินแล้ว', { remount: true });
     setBusy(false);
   }
 

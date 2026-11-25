@@ -262,3 +262,13 @@ describe('ลูกค้าไทย/ต่างชาติ', () => {
     expect((await rent({ ...pass, passport: { ...pass.passport, drawerSlot: `U${s.slice(0, 3)}` } })).status).toBe(201);
   });
 });
+
+describe('เหตุผลจ่ายภายหลัง: ซ่อน vs ค่าเริ่มต้น (ผู้ตรวจช่วง 5)', () => {
+  it('ซ่อนข้อที่เป็นค่าเริ่มต้น = เอาค่าเริ่มต้นออก · ตั้งข้อที่ซ่อนเป็นค่าเริ่มต้น = 400', async () => {
+    const r = (await owner.post('/v1/pay-later-reasons').set(json).send({ label: `ทดสอบซ่อน ${s}`, partnerDefault: true })).body as { id: string };
+    const hidden = (await owner.patch(`/v1/pay-later-reasons/${r.id}`).set(json).send({ hidden: true })).body as { hidden: boolean; partnerDefault: boolean };
+    expect(hidden).toMatchObject({ hidden: true, partnerDefault: false });
+    expect((await owner.patch(`/v1/pay-later-reasons/${r.id}`).set(json).send({ partnerDefault: true })).body).toEqual({ error: 'pay_later_reason_hidden' });
+    expect((await owner.patch(`/v1/pay-later-reasons/${r.id}`).set(json).send({ hidden: false, partnerDefault: true })).status).toBe(200);
+  });
+});

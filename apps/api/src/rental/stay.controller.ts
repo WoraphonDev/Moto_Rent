@@ -102,8 +102,11 @@ export class StayController {
       withTenant(this.db, a, async (tx) => {
         const [before] = await tx.select().from(payLaterReasons).where(eq(payLaterReasons.id, id)).for('update');
         if (!before) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        // เหตุผลที่ซ่อนเป็นค่าเริ่มต้นของคู่ค้าไม่ได้ · ซ่อนข้อที่เป็นค่าเริ่มต้น = เอาค่าเริ่มต้นออกด้วย (ช่วง 5)
+        if (input.partnerDefault && (input.hidden ?? before.hidden)) throw new AppError(HttpStatus.BAD_REQUEST, 'pay_later_reason_hidden');
+        const patch = input.hidden ? { ...input, partnerDefault: false } : input;
         if (input.partnerDefault) await this.clearPartnerDefault(tx, a, id);
-        const [row] = await tx.update(payLaterReasons).set(input).where(eq(payLaterReasons.id, id)).returning();
+        const [row] = await tx.update(payLaterReasons).set(patch).where(eq(payLaterReasons.id, id)).returning();
         await audit(tx, a, { action: 'pay_later_reason.updated', entityType: 'pay_later_reason', entityId: id, before: pickReason(before), after: pickReason(row!) });
         return row;
       }),
