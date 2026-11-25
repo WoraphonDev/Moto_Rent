@@ -26,7 +26,7 @@
 }
 .tag {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-on);
   border-radius: var(--radius-badge);
   padding: 2px 8px;
   font-size: 12px;
@@ -53,7 +53,7 @@
   background: var(--topbar-field);
 }
 .nav a[aria-current='page'] {
-  color: #fff;
+  color: var(--accent-on);
   background: var(--accent);
 }
 .who {
@@ -119,7 +119,7 @@
 }
 .kpiDef {
   font-size: 11px;
-  color: var(--faint);
+  color: var(--muted);
   margin-top: 4px;
 }
 .filters {

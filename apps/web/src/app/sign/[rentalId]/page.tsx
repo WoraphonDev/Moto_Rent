@@ -270,7 +270,7 @@ function SignaturePad({ canvasRef, onInk }: { canvasRef: React.RefObject<HTMLCan
     ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#2a211b';
+    ctx.strokeStyle = '#1a1a1a';
     onInk(false);
   }, [canvasRef, onInk]);
 

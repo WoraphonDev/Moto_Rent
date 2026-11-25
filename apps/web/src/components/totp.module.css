@@ -137,7 +137,7 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(42, 33, 27, 0.45);
+  background: rgba(26, 26, 26, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;

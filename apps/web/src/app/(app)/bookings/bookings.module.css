@@ -168,7 +168,7 @@
   height: 16px;
   border-radius: var(--radius-control);
   background: var(--accent);
-  color: var(--primary-on);
+  color: var(--accent-on);
   font-size: 10px;
   font-style: normal;
   line-height: 16px;

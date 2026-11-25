@@ -4,36 +4,40 @@
  * ห้ามเขียนสีตรงในไฟล์อื่น ให้เพิ่ม token ที่นี่
  */
 :root {
-  --bg: #fbf5ec;
+  /* ธีม "แบบ Booking" (เจ้าของเลือก 25 พ.ย. 2569) · สีเรียบ ไม่ไล่เฉด · faint ใช้กับเส้น/ของตกแต่งเท่านั้น ห้ามใช้กับข้อความที่ต้องอ่าน */
+  --bg: #f5f5f5;
   --card: #ffffff;
-  --sunk: #f4ecdf;
-  --hover: #f7f0e6;
-  --line: #eadfcf;
-  --line-subtle: #f1e9dd;
-  --line-strong: #c9bba8;
-  --ink: #2a211b;
-  --ink-soft: #4a3c33;
-  --muted: #7a6a5c;
-  --faint: #a89a8c;
+  --sunk: #ededed;
+  --hover: #f2f6fc;
+  --line: #e2e2e2;
+  --line-subtle: #efefef;
+  --line-strong: #bdbdbd;
+  --ink: #1a1a1a;
+  --ink-soft: #333333;
+  --muted: #595959;
+  --faint: #8c8c8c;
 
-  --primary: #0f4c4a;
-  --primary-hover: #0b3a38;
-  --primary-soft: #ddebe8;
+  --primary: #006ce4;
+  --primary-hover: #0057b8;
+  --primary-soft: #ebf3ff;
   --primary-on: #ffffff;
-  --accent: #e2603b;
-  --accent-text: #b5441f;
-  --peach: #f8d6c6;
-  --peach-soft: #fcebe3;
+  /* เลือกอยู่/เด่น = เหลือง · ข้อความบนพื้นเหลืองใช้ accent-on (ขาวบนเหลืองอ่านไม่ออก) */
+  --accent: #ffb700;
+  --accent-text: #7a5200;
+  --accent-on: #1a1a1a;
+  --peach: #ffe7a3;
+  --peach-soft: #fff8e1;
+  --navy: #003b95;
 
-  --topbar: #2a211b;
-  --topbar-field: #3a2e27;
-  --topbar-line: #4a3c33;
-  --topbar-ink: #fbf5ec;
-  --topbar-muted: #b9ac9e;
+  --topbar: #003b95;
+  --topbar-field: rgb(255 255 255 / 0.14);
+  --topbar-line: rgb(255 255 255 / 0.24);
+  --topbar-ink: #ffffff;
+  --topbar-muted: rgb(255 255 255 / 0.82);
 
-  --ok-text: #24563a;
-  --ok-soft: #dcead9;
-  --ok-line: #b9d5b3;
+  --ok-text: #007a33;
+  --ok-soft: #e5f5ea;
+  --ok-line: #7fc79a;
   --warn-text: #6a4b0c;
   --warn-soft: #f6e7c1;
   --warn-line: #e6cf8e;
@@ -41,8 +45,8 @@
   --danger-text: #8e2216;
   --danger-soft: #fde4df;
   --danger-line: #f2c2b8;
-  --info-text: #244e75;
-  --info-soft: #dce8f2;
+  --info-text: #0057b8;
+  --info-soft: #ebf3ff;
   --info-line: #b5cde3;
 
   --radius-card: 6px;
@@ -53,7 +57,7 @@
 
   --font-body: 'IBM Plex Sans Thai', system-ui, sans-serif;
   --font-head: 'Anuphan', 'IBM Plex Sans Thai', system-ui, sans-serif;
-  --shadow-float: 0 10px 24px rgb(42 33 27 / 0.2);
+  --shadow-float: 0 10px 24px rgb(26 26 26 / 0.2);
 }
 
 * {
@@ -72,21 +76,21 @@ h2,
 h3 {
   margin: 0;
   font-family: var(--font-head);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 p {
   margin: 0;
 }
 a {
-  color: var(--accent-text);
+  color: var(--primary);
   text-decoration: none;
 }
 a:hover {
-  color: var(--ink);
+  color: var(--primary-hover);
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 button,
@@ -124,6 +128,7 @@ select {
 }
 .card-head h2 {
   font-size: 16px;
+  font-weight: 800;
 }
 .card-body {
   padding: 14px 16px;
@@ -161,6 +166,7 @@ select {
 }
 .btn-primary:hover {
   background: var(--primary-hover);
+  border-color: var(--primary-hover);
   color: var(--primary-on);
 }
 .btn-danger {
@@ -259,7 +265,7 @@ select {
 }
 .badge-owner {
   background: var(--peach);
-  color: #7e3014;
+  color: var(--accent-text);
 }
 
 .alert {
@@ -413,8 +419,8 @@ select {
   --m-dur-long: 1500ms;
   --m-stagger: 85ms;
   --m-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --shadow-lift: 0 8px 20px rgb(42 33 27 / 0.14);
-  --shadow-dialog: 0 24px 60px rgb(42 33 27 / 0.3);
+  --shadow-lift: 0 8px 20px rgb(26 26 26 / 0.14);
+  --shadow-dialog: 0 24px 60px rgb(26 26 26 / 0.3);
 }
 .page-frame {
   width: 100%;
@@ -546,7 +552,7 @@ select {
   height: var(--ind-h, 0);
   border-radius: var(--radius-badge);
   background: var(--card);
-  box-shadow: 0 1px 3px rgb(42 33 27 / 0.12);
+  box-shadow: 0 1px 3px rgb(26 26 26 / 0.12);
 }
 .tabbar {
   position: relative;
@@ -638,7 +644,7 @@ select {
 @media (hover: hover) {
   .motion-lift:hover {
     translate: 0 -3px;
-    box-shadow: var(--shadow-lift);
+    border-color: var(--line-strong);
   }
 }
 input[type='checkbox']:checked:focus-visible,
@@ -660,7 +666,7 @@ input[type='checkbox']:checked:active {
 /* 8 · โครงหน้าระหว่างโหลด */
 .skeleton {
   border-radius: var(--radius-control);
-  background: linear-gradient(90deg, var(--sunk) 25%, #faf4ea 50%, var(--sunk) 75%);
+  background: linear-gradient(90deg, var(--sunk) 25%, var(--line-subtle) 50%, var(--sunk) 75%);
   background-size: 200% 100%;
   animation: m-skel 1.6s ease-in-out infinite;
 }
@@ -670,7 +676,7 @@ input[type='checkbox']:checked:active {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgb(42 33 27 / 0.45);
+  background: rgb(26 26 26 / 0.45);
   display: flex;
   align-items: center;
   justify-content: center;

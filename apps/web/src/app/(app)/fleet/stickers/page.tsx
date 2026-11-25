@@ -53,7 +53,7 @@ function StickersPage() {
     let alive = true;
     const origin = window.location.origin;
     void Promise.all(
-      list.map(async (a) => [a.id, await QRCode.toString(qrLink(origin, a.qrToken!), { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#2a211b', light: '#ffffff' } })] as const),
+      list.map(async (a) => [a.id, await QRCode.toString(qrLink(origin, a.qrToken!), { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#1a1a1a', light: '#ffffff' } })] as const),
     ).then((pairs) => alive && setSvgs(Object.fromEntries(pairs)));
     return () => {
       alive = false;

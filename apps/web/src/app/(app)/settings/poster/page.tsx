@@ -40,7 +40,7 @@ export default function PosterPage() {
   useEffect(() => {
     if (!url) return;
     // SVG ที่ไลบรารีสร้างจาก URL ของร้านเอง (ไม่มีข้อความจากผู้ใช้อื่น)
-    QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#2a211b', light: '#ffffff' } })
+    QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1a1a1a', light: '#ffffff' } })
       .then(setSvg)
       .catch(() => setSvg(''));
   }, [url]);

@@ -48,7 +48,7 @@
   justify-content: center;
   padding: 24px;
   text-align: center;
-  color: #fbf5ec;
+  color: #ffffff;
   font-size: 14px;
 }
 .target {
@@ -57,8 +57,8 @@
   top: 12px;
   padding: 4px 10px;
   border-radius: var(--radius-badge);
-  background: rgba(28, 22, 18, 0.72);
-  color: #fbf5ec;
+  background: rgba(20, 20, 20, 0.72);
+  color: #ffffff;
   font-weight: 600;
   font-size: 14px;
 }

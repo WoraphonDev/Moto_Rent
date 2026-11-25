@@ -94,7 +94,7 @@
   padding: 0 3px;
   border-radius: var(--radius-control);
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-on);
   font-size: 10px;
   font-weight: 700;
   line-height: 15px;
@@ -239,8 +239,8 @@
   color: var(--ink);
 }
 .navLink[aria-current='page'] {
-  background: var(--peach-soft);
-  color: var(--accent-text);
+  background: var(--primary-soft);
+  color: var(--navy);
   font-weight: 600;
 }
 .push {
@@ -303,7 +303,7 @@
     height: 24px;
   }
   .bottomLink[aria-current='page'] {
-    color: var(--accent-text);
+    color: var(--primary);
     font-weight: 600;
   }
   .bottomPrimary {
@@ -326,7 +326,7 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgb(42 33 27 / 0.72);
+  background: rgb(26 26 26 / 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -393,7 +393,7 @@
   height: var(--ind-h, 0);
   translate: var(--ind-x, 0) var(--ind-y, 0);
   border-radius: var(--radius-control);
-  background: var(--peach-soft);
+  background: var(--primary-soft);
   pointer-events: none;
 }
 .side[data-indicator='on']::before {

@@ -37,6 +37,6 @@
 .gh {
   font-size: 12px;
   font-weight: 700;
-  color: var(--faint);
+  color: var(--muted);
   padding: 0 4px;
 }

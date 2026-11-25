@@ -2,7 +2,7 @@
   display: inline-block;
   flex: none;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(42 33 27 / 0.28);
+  box-shadow: inset 0 0 0 1px rgb(26 26 26 / 0.28);
 }
 
 /* บรรทัดตัวตนรถ */
@@ -129,8 +129,10 @@
   cursor: default;
 }
 .tile[data-state='available'] .tileBtn {
-  background: var(--ok-soft);
-  border-color: var(--ok-line);
+  background: var(--card);
+  border-color: transparent;
+  color: var(--ok-text);
+  box-shadow: inset 0 0 0 1.5px var(--ok-line);
 }
 .tile[data-state='rented'] .tileBtn {
   background: var(--info-soft);

@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'ร้านเช่า',
     start_url: '/',
     display: 'standalone',
-    background_color: '#fbf5ec',
-    theme_color: '#2a211b',
+    background_color: '#f5f5f5',
+    theme_color: '#003b95',
     lang: 'th',
     icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
   };

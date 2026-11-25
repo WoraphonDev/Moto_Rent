@@ -168,7 +168,7 @@
 }
 .day:disabled {
   background: var(--sunk);
-  color: var(--faint);
+  color: var(--muted);
   cursor: not-allowed;
   text-decoration: line-through;
 }

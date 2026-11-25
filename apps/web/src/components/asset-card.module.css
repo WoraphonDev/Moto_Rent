@@ -70,7 +70,7 @@
   height: 28px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-on);
   display: flex;
   align-items: center;
   justify-content: center;
