@@ -16,7 +16,10 @@ export default function BillsLayout({ children }: { children: ReactNode }) {
   const atIndex = pathname === '/bills';
   return (
     <div className={styles.page}>
-      <PageHeader title="บิล" />
+      {/* มือถือ: หน้ารายละเอียดไม่ต้องมีหัวรายการ (มี ← กลับอยู่แล้ว) */}
+      <div className={styles.head} data-index={atIndex || undefined}>
+        <PageHeader title="บิล" />
+      </div>
       <div className={styles.md} data-index={atIndex || undefined}>
         <div className={styles.masterCol}>
           <section className="card">

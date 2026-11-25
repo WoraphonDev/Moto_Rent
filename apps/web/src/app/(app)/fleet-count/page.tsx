@@ -41,8 +41,8 @@ export default function FleetCountPage() {
     setNotice(null);
     try {
       const { data } = await api.post<FleetCount>('/v1/fleet-counts', { kind });
+      // เห็นกระดานก่อน (mock นับรถ ขั้น 2) · กด "สแกน QR" เพื่อเปิดกล้อง
       setCount(data);
-      if (!data.completedAt) setScanning(true);
     } catch (e) {
       setNotice({ kind: 'danger', text: messageFor(e) });
     }

@@ -13,7 +13,7 @@ import { ConfirmButton, Empty, LoadFailed, Notice, PageHeader, useLoad } from '@
 import { useScanResolver } from '@/components/use-scan';
 import { VehicleTile } from '@/components/vehicle-chip';
 import { api, type Asset, type AssetState, type AssetType } from '@/lib/api';
-import { baht, overdueText, timeText } from '@/lib/format';
+import { baht, dueText, overdueText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { vehicleModel } from '@/lib/vehicle';
 import styles from './fleet.module.css';
@@ -287,7 +287,7 @@ function tileLabel(a: Asset) {
   if (!a.rentalId) return 'ว่าง';
   const who = a.customerName?.split(' ')[0] ?? '';
   if (a.state === 'overdue' && a.dueAt) return `${who} · ${overdueText(a.dueAt)}`;
-  return `${who}${a.dueAt ? ` · คืน ${timeText(a.dueAt)}` : ''}`;
+  return `${who}${a.dueAt ? ` · ${dueText(a.dueAt)}` : ''}`;
 }
 
 /** จอกว้างพอวางแผงขวา (เกิน 1100px) · ไม่มี matchMedia (เทสต์) = จอแคบ */

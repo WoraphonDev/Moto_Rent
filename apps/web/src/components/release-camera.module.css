@@ -30,6 +30,7 @@
 .viewport {
   position: relative;
   aspect-ratio: 4 / 3;
+  max-height: 62vh;
   border-radius: var(--radius-card);
   overflow: hidden;
   background: #1c1612;
@@ -245,6 +246,7 @@
   .wrap[data-full] .viewport {
     flex: 1;
     min-height: 0;
+    max-height: none;
     aspect-ratio: auto;
     border-radius: 0;
   }

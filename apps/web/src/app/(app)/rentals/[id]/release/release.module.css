@@ -96,6 +96,7 @@
     z-index: 60;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 0;
     max-width: none;
     background: #111;

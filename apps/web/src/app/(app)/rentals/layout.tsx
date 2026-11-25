@@ -17,14 +17,17 @@ export default function RentalsLayout({ children }: { children: ReactNode }) {
   const atIndex = pathname === '/rentals';
   return (
     <div className={styles.page}>
-      <PageHeader
-        title="สัญญา / รับคืน"
-        actions={
-          <Link className="btn btn-primary" href="/checkout">
-            + ปล่อยเช่า
-          </Link>
-        }
-      />
+      {/* มือถือ: หน้ารายละเอียดไม่ต้องมีหัวรายการ (มี ← กลับอยู่แล้ว) */}
+      <div className={styles.head} data-index={atIndex || undefined}>
+        <PageHeader
+          title="สัญญา / รับคืน"
+          actions={
+            <Link className="btn btn-primary" href="/checkout">
+              + ปล่อยเช่า
+            </Link>
+          }
+        />
+      </div>
       <div className={styles.md} data-index={atIndex || undefined}>
         <div className={styles.masterCol}>
           <RentalsList />

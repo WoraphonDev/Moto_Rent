@@ -81,7 +81,7 @@
 }
 .den {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 96px;
+  grid-template-columns: 64px 196px minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   font-size: 14px;
@@ -89,9 +89,21 @@
 .den input {
   text-align: right;
 }
+.den > .r {
+  text-align: right;
+}
+@media (max-width: 380px) {
+  .den {
+    grid-template-columns: 52px 172px minmax(0, 1fr);
+  }
+  .stepper {
+    width: 172px;
+  }
+}
 .stepper {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
+  width: 196px;
   gap: 6px;
 }
 .stepper input {
