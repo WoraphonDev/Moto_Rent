@@ -1,9 +1,6 @@
 import { customers, rentals } from '@rental/db';
 import { sql } from 'drizzle-orm';
 
-/** ชื่อที่พักคู่ค้าที่ migration 0057/0058 สร้างจากข้อมูลเดิม (เลขห้องของลูกค้า) */
-export const LEGACY_STAY_NAME = 'โรงแรมคู่ค้า (ย้ายจากข้อมูลเดิม)';
-
 /**
  * ห้อง/วันเช็คเอาท์ของสัญญา (ช่วง 2a: อยู่ที่สัญญา)
  * สัญญาก่อนช่วง 2a (stay_recorded = false) ใช้ค่าของลูกค้าแบบเดิม (ผลบนจอเท่าเดิม)

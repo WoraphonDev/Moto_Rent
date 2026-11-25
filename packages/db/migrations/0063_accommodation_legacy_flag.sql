@@ -1,0 +1,2 @@
+ALTER TABLE "accommodations" ADD COLUMN "is_legacy" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "accommodations_one_legacy" ON "accommodations" USING btree ("org_id") WHERE "accommodations"."is_legacy";

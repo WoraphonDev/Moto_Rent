@@ -159,9 +159,12 @@ export const accommodations = pgTable(
     noDeposit: boolean().notNull().default(false),
     active: boolean().notNull().default(true),
     sortOrder: integer().notNull().default(0),
+    /** ที่พักที่ระบบสร้างจากข้อมูลเดิม (เลขห้องของลูกค้า) · ใช้กับคำขอจากเครื่องรุ่นเก่า · แอปตั้ง/แก้ช่องนี้ไม่ได้ (สิทธิ์รายคอลัมน์) */
+    isLegacy: boolean().notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
+    uniqueIndex('accommodations_one_legacy').on(t.orgId).where(sql`${t.isLegacy}`),
     uniqueIndex('accommodations_org_name_key').on(t.orgId, sql`lower(btrim(${t.name}))`),
     check('accommodations_name_len', sql`char_length(btrim(${t.name})) between 1 and 80`),
   ],

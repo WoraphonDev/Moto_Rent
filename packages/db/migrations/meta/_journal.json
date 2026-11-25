@@ -442,6 +442,27 @@
       "when": 1795626127466,
       "tag": "0062_codex_2ab_round2",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795626405206,
+      "tag": "0063_accommodation_legacy_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1795626405968,
+      "tag": "0064_accommodation_legacy_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1795626450112,
+      "tag": "0065_accommodation_legacy_insert",
+      "breakpoints": true
     }
   ]
 }

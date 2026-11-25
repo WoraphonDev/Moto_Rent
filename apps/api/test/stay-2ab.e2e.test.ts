@@ -170,6 +170,18 @@ describe('Codex 2a/2b รอบ 2', () => {
     await owner.patch(`/v1/accommodations/${legacyId}`).set(json).send({ active: true });
   });
 
+  it('เจ้าของเปลี่ยนชื่อ + ปิดสิทธิ์ที่พักข้อมูลเดิม → เครื่องรุ่นเก่าใช้ที่พักเดิมตามที่เจ้าของตั้ง (ไม่สร้างใหม่ที่มีสิทธิ์เต็ม)', async () => {
+    const c = await newCustomer({ hotelRoom: '420' });
+    const first = await rent({ paymentMode: 'at_checkout', depositMethod: 'none' }, c);
+    const legacyId = (await staff.get(`/v1/rentals/${first.body.id}`)).body.stayAccommodationId as string;
+    await owner.patch(`/v1/accommodations/${legacyId}`).set(json).send({ name: `พันธมิตรเดิม ${s}`, noDeposit: false });
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none' }, await newCustomer({ hotelRoom: '421' }));
+    const d = (await staff.get(`/v1/rentals/${r.body.id}`)).body;
+    expect(d).toMatchObject({ stayAccommodationId: legacyId, stayName: `พันธมิตรเดิม ${s}`, stayNoDeposit: false });
+    expect(await riskyIds()).toContain(r.body.id);
+    await owner.patch(`/v1/accommodations/${legacyId}`).set(json).send({ noDeposit: true });
+  });
+
   it('เปลี่ยนค่าตั้งต้นของคู่ค้า → เหตุผลข้อเดิมที่ถูกเอาออกเข้าประวัติด้วย', async () => {
     // ใช้ร้านที่สอง ไม่ให้รายการเหตุผลของร้านแรกเปลี่ยน (เทสต์อื่นเช็ครายการตั้งต้น)
     const before = ((await other.get('/v1/pay-later-reasons')).body as Array<{ id: string; partnerDefault: boolean }>).find((x) => x.partnerDefault)!;

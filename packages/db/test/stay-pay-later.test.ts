@@ -122,6 +122,22 @@ describe('ที่พักคู่ค้า / เหตุผล: เจ้�
   });
 });
 
+describe('ที่พักจากข้อมูลเดิม (is_legacy) · Codex 2a/2b รอบ 3', () => {
+  it('แอปตั้ง/แก้ is_legacy เองไม่ได้ แม้เป็นเจ้าของ', async () => {
+    await rejects(as(a, 'owner', (tx) => tx.execute(sql`insert into accommodations (org_id, name, is_legacy) values (${a.orgId}, 'ปลอมเป็นข้อมูลเดิม', true)`)), /row-level security/);
+    const id = await addStay(a, 'Owner Normal', false, false);
+    await rejects(as(a, 'owner', (tx) => tx.execute(sql`update accommodations set is_legacy = true where id = ${id}`)), /permission denied/);
+  });
+  it('ฟังก์ชันของระบบคืนที่พักเดิมเสมอ แม้เจ้าของเปลี่ยนชื่อ · ร้านอื่นได้ของตัวเอง', async () => {
+    const first = await as(a, 'staff', (tx) => one<{ id: string }>(tx.execute(sql`select app.legacy_hotel_accommodation() as id`)));
+    await as(a, 'owner', (tx) => tx.execute(sql`update accommodations set name = 'โรงแรมพันธมิตร', pay_later = false where id = ${first.id}`));
+    const again = await as(a, 'staff', (tx) => one<{ id: string }>(tx.execute(sql`select app.legacy_hotel_accommodation() as id`)));
+    expect(again.id).toBe(first.id);
+    const theirs = await as(b, 'staff', (tx) => one<{ id: string }>(tx.execute(sql`select app.legacy_hotel_accommodation() as id`)));
+    expect(theirs.id).not.toBe(first.id);
+  });
+});
+
 describe('ที่พักติดสัญญา', () => {
   it('สิทธิ์คู่ค้าและชื่ออ่านจากรายการจริง · เครื่องส่งค่าปลอมมาไม่มีผล', async () => {
     const id = await addStay(a, 'Partner Both', true, true);
