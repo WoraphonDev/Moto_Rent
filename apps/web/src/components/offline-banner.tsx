@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { rentalReturnedBy, sendQueued } from '@/lib/api';
+import { DATA_CHANGED, rentalReturnedBy, sendQueued } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import { ApiError } from '@/lib/api';
 import { flush, isMine, listQueued, OUTBOX_EVENT, removeQueued, type QueuedRequest } from '@/lib/offline';
@@ -20,9 +20,13 @@ export function OfflineBanner() {
 
   const refresh = useCallback(async () => setItems(await listQueued()), []);
   const sync = useCallback(async () => {
+    const before = (await listQueued()).length;
     await flush(sendQueued, rentalReturnedBy);
-    await refresh();
-  }, [refresh]);
+    const left = await listQueued();
+    setItems(left);
+    // ส่งรายการที่ค้างสำเร็จ (รับคืน/รับเงินตอนเน็ตหลุด) = ข้อมูลบนจอเปลี่ยน · ให้รายการที่เปิดอยู่โหลดใหม่
+    if (left.length < before) window.dispatchEvent(new Event(DATA_CHANGED));
+  }, []);
 
   useEffect(() => {
     const update = () => {

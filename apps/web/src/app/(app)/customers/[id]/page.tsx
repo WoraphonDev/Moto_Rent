@@ -7,7 +7,7 @@ import { useMe } from '@/components/shell';
 import { PageSkeleton, Skeleton, useShowMore } from '@/components/motion';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, type Customer, type RentalStatus } from '@/lib/api';
-import { baht, dateText } from '@/lib/format';
+import { baht, dateText, dateTimeText, overdueText } from '@/lib/format';
 import { mediaUrl, resizeImage, uploadForm, type Media } from '@/lib/api-p1';
 import { messageFor } from '@/lib/messages';
 import { CustomerForm, toPayload, type CustomerValues } from '../customer-form';
@@ -20,7 +20,13 @@ const RENTAL_STATUS: Record<RentalStatus, { label: string; badge: string }> = {
   cancelled: { label: 'ยกเลิก', badge: 'badge-neutral' },
 };
 
-/** รายละเอียดลูกค้า (mock 1.10 / 1.W6) */
+/**
+ * โปรไฟล์ลูกค้า (mock customers แบบ 1 + stay แบบ 1)
+ * - ธง "ไม่ให้เช่า" = แถบแดงบนสุด และปิดปุ่มปล่อยเช่า
+ * - "ตอนนี้": เช่าอะไรอยู่ เลยกำหนดไหม ค้างเงินเท่าไร + ปุ่มรับคืน/รับเงิน
+ * - สถิติ 4 ช่อง · ประวัติแบ่งตามทริป (ห่างกันไม่เกิน 7 วัน = ทริปเดียว) พร้อมที่พัก
+ * - แก้ข้อมูล/ติดธง อยู่ใน "⋯ จัดการลูกค้า"
+ */
 export default function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { me } = useMe();
@@ -28,11 +34,11 @@ export default function CustomerDetailPage() {
   const c = useLoad(() => api.get<Customer>(`/v1/customers/${id}`).then((r) => r.data), [id]);
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
-  const history = useShowMore(c.data?.rentals ?? [], 10);
+  const trips = useShowMore(c.data?.trips ?? [], 5);
 
   if (c.error && !c.data) {
     return (
-      <div className={styles.page}>
+      <div className={styles.profile}>
         <Notice notice={{ kind: 'danger', text: c.error }} />
         <Link className="btn" href="/customers">
           กลับไปหน้าลูกค้า
@@ -43,32 +49,50 @@ export default function CustomerDetailPage() {
   const x = c.data;
   if (!x) return <PageSkeleton />;
 
+  const thai = x.kind === 'thai';
   const initial: CustomerValues = {
     fullName: x.fullName,
+    kind: x.kind ?? 'foreign',
+    docNo: '',
     nationality: x.nationality ?? '',
     phone: x.phone ?? '',
+    lineId: x.lineId ?? '',
+    province: x.province ?? '',
     email: x.email ?? '',
-    hotelRoom: x.hotelRoom ?? '',
-    checkoutDate: x.checkoutDate ?? '',
     notes: x.notes ?? '',
   };
   const wa = (x.phone ?? '').replace(/\D/g, '');
+  const active = x.rentals.filter((r) => r.status === 'active');
+  const byId = new Map(x.rentals.map((r) => [r.id, r]));
+  const stats = x.stats ?? { trips: 0, rentals: x.rentals.filter((r) => r.status !== 'cancelled').length, days: 0, spent: 0 };
 
   return (
-    <div className={styles.page}>
+    <div className={styles.profile}>
       <PageHeader
         kicker={
-          <Link href="/customers" style={{ fontSize: 13 }}>
+          <Link href="/customers" className={styles.back}>
             ← ลูกค้าทั้งหมด
           </Link>
         }
-        title={x.fullName}
+        title={
+          <span className={styles.title}>
+            {x.fullName}
+            <span className="badge badge-neutral">{thai ? 'คนไทย' : 'ต่างชาติ'}</span>
+            {stats.trips > 1 && <span className="badge badge-info">กลับมาครั้งที่ {stats.trips}</span>}
+          </span>
+        }
         actions={
           <>
-            <Link className="btn btn-primary" href={`/checkout?customer=${x.id}`}>
-              + ปล่อยเช่าให้ลูกค้านี้
-            </Link>
-            {wa.length >= 8 && (
+            {x.doNotRent ? (
+              <button type="button" className="btn btn-primary" disabled title="ลูกค้าติดธงไม่ให้เช่า">
+                + ปล่อยเช่าให้ลูกค้านี้
+              </button>
+            ) : (
+              <Link className="btn btn-primary" href={`/checkout?customer=${x.id}`}>
+                + ปล่อยเช่าให้ลูกค้านี้
+              </Link>
+            )}
+            {!thai && wa.length >= 8 && (
               <a className="btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">
                 WhatsApp
               </a>
@@ -78,106 +102,190 @@ export default function CustomerDetailPage() {
       />
 
       {x.doNotRent && (
-        <div className="alert alert-danger" role="alert">
-          ติดธง “ไม่ให้เช่า” · {x.doNotRentReason}
+        <div className={styles.flagBar} role="alert">
+          <b>ติดธง “ไม่ให้เช่า”</b> · {x.doNotRentReason} · ปล่อยเช่าให้ลูกค้านี้ไม่ได้
         </div>
       )}
       <Notice notice={notice} />
 
-      <div className="split">
-        <div className="split-main">
-          <section className="card">
-            <div className="card-head">
-              <h2>ข้อมูลลูกค้า</h2>
-              <button type="button" className="btn btn-sm" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
-                {editing ? 'ยกเลิก' : 'แก้ไข'}
-              </button>
-            </div>
-            <div className="card-body">
-              {editing ? (
-                <CustomerForm
-                  initial={initial}
-                  submitLabel="บันทึกการแก้ไข"
-                  onSubmit={async (v) => {
-                    await api.patch(`/v1/customers/${x.id}`, toPayload(v, true));
-                    setEditing(false);
-                    setNotice({ kind: 'ok', text: 'บันทึกแล้ว' });
-                    await c.reload();
-                  }}
-                />
-              ) : (
-                <dl className={styles.facts}>
-                  <dt>ห้อง</dt>
-                  <dd>{x.hotelRoom ?? 'ไม่ได้พักโรงแรม'}</dd>
-                  <dt>เช็คเอาท์</dt>
-                  <dd>{x.checkoutDate ? dateText(x.checkoutDate) : '—'}</dd>
-                  <dt>สัญชาติ</dt>
-                  <dd>{x.nationality ?? '—'}</dd>
-                  <dt>WhatsApp</dt>
-                  <dd>{x.phone ?? '—'}</dd>
-                  <dt>อีเมล</dt>
-                  <dd>{x.email ?? '—'}</dd>
-                  <dt>หมายเหตุ</dt>
-                  <dd>{x.notes ?? '—'}</dd>
-                </dl>
-              )}
-            </div>
-          </section>
-
-          <DocumentsCard customerId={x.id} onError={(text) => setNotice({ kind: 'danger', text })} />
-
-          <section className="card">
-            <div className="card-head">
-              <h2>ประวัติการเช่า</h2>
-              <span className="muted" style={{ fontSize: 13 }}>{x.rentals.length} ครั้ง</span>
-            </div>
-            {x.rentals.length === 0 ? (
-              <Empty>ยังไม่เคยเช่า</Empty>
-            ) : (
-              <ul className={`${styles.list} motion-list`}>
-                {history.visible.map((r) => (
-                  <li key={r.id}>
-                    <Link href={`/rentals/${r.id}`} className={styles.row}>
-                      <span className={styles.main}>
-                        <b>
-                          {dateText(r.startAt)} → {dateText(r.returnedAt ?? r.dueAt)}
-                        </b>
-                        <span className="muted">{r.returnedAt ? 'คืนจริง' : 'กำหนดคืน'}</span>
-                      </span>
-                      <span className={`badge ${RENTAL_STATUS[r.status].badge}`}>{RENTAL_STATUS[r.status].label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {history.more}
-          </section>
-        </div>
-
-        <aside className="split-side">
-          <section className="card">
-            <div className="card-head">
-              <h2>บิล</h2>
-            </div>
-            <div className="card-body">
-              {x.openBill ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <span>
-                    ยอดค้าง <b style={{ fontSize: 20 }}>{baht(x.openBill.balance)}</b>
-                  </span>
-                  <Link className="btn btn-primary btn-block" href={`/bills/${x.openBill.id}`}>
-                    เปิดบิล / รับเงิน
+      {/* ตอนนี้ */}
+      <section className={`card ${styles.now}`} aria-labelledby="now-h">
+        <h2 id="now-h">ตอนนี้</h2>
+        {active.length === 0 && !x.openBill ? (
+          <p className="muted">ไม่มีสัญญาค้าง · ไม่มียอดค้าง</p>
+        ) : (
+          <ul className={styles.nowList}>
+            {active.map((r) => (
+              <li key={r.id} data-tone={r.overdue ? 'bad' : undefined}>
+                <span>
+                  <b>{r.codes ?? 'สัญญา'}</b> · {r.releasedAt ? (r.overdue ? overdueText(r.dueAt) : `คืน ${dateTimeText(r.dueAt)}`) : 'ยังไม่ได้ปล่อยรถ'}
+                </span>
+                {r.releasedAt ? (
+                  <Link className="btn btn-sm" href={`/rentals/${r.id}#return`}>
+                    รับคืน
                   </Link>
-                </div>
-              ) : (
-                <p className="muted">ไม่มีบิลเปิดอยู่</p>
-              )}
-            </div>
-          </section>
+                ) : (
+                  <Link className="btn btn-sm" href={`/rentals/${r.id}/release`}>
+                    ไปถ่ายรูป / ปล่อยรถ
+                  </Link>
+                )}
+              </li>
+            ))}
+            {x.openBill && x.openBill.balance > 0 && (
+              <li data-tone="warn">
+                <span>
+                  บิลค้าง <b>{baht(x.openBill.balance)}</b>
+                </span>
+                <Link className="btn btn-sm btn-primary" href={`/bills/${x.openBill.id}`}>
+                  รับเงิน
+                </Link>
+              </li>
+            )}
+          </ul>
+        )}
+      </section>
 
-          {canFlag && <FlagCard customer={x} onDone={async (text) => { setNotice({ kind: 'ok', text }); await c.reload(); }} onError={(text) => setNotice({ kind: 'danger', text })} />}
-        </aside>
+      <div className={styles.stats}>
+        <div>
+          <span>มา</span>
+          <b>{stats.trips} ทริป</b>
+        </div>
+        <div>
+          <span>เช่า</span>
+          <b>{stats.rentals} ครั้ง</b>
+        </div>
+        <div>
+          <span>รวม</span>
+          <b>{stats.days} วัน</b>
+        </div>
+        <div>
+          <span>ใช้จ่ายรวม</span>
+          <b>{baht(stats.spent)}</b>
+        </div>
       </div>
+
+      <section className="card">
+        <div className="card-head">
+          <h2>ข้อมูลติดต่อ</h2>
+        </div>
+        <div className="card-body">
+          <dl className={styles.facts}>
+            <dt>{thai ? 'บัตรประชาชน' : 'พาสปอร์ต'}</dt>
+            <dd>{x.docNoMasked ?? '—'}</dd>
+            <dt>{thai ? 'เบอร์โทร' : 'WhatsApp'}</dt>
+            <dd>{x.phone ?? '—'}</dd>
+            {thai ? (
+              <>
+                <dt>LINE</dt>
+                <dd>{x.lineId ?? '—'}</dd>
+                <dt>จังหวัด</dt>
+                <dd>{x.province ?? '—'}</dd>
+              </>
+            ) : (
+              <>
+                <dt>สัญชาติ</dt>
+                <dd>{x.nationality ?? '—'}</dd>
+                <dt>อีเมล</dt>
+                <dd>{x.email ?? '—'}</dd>
+              </>
+            )}
+            <dt>หมายเหตุ</dt>
+            <dd>{x.notes ?? '—'}</dd>
+          </dl>
+        </div>
+      </section>
+
+      <section className="card" aria-labelledby="trips-h">
+        <div className="card-head">
+          <h2 id="trips-h">ประวัติตามทริป</h2>
+          <span className="muted" style={{ fontSize: 12 }}>
+            สัญญาห่างกันไม่เกิน 7 วัน = ทริปเดียว
+          </span>
+        </div>
+        {(x.trips ?? []).length === 0 ? (
+          <Empty>ยังไม่เคยเช่า</Empty>
+        ) : (
+          <div className={styles.trips}>
+            {trips.visible.map((tr, i) => (
+              <div key={tr.rentalIds[0] ?? i} className={styles.trip}>
+                <div className={styles.tripHead}>
+                  <b>
+                    {dateText(tr.startAt)} – {dateText(tr.endAt)}
+                  </b>
+                  <span className="muted">{tr.stays.join(' · ') || 'ไม่ได้บันทึกที่พัก'}</span>
+                  <b className={styles.tripAmt}>{baht(tr.amount)}</b>
+                </div>
+                <ul>
+                  {tr.rentalIds.map((rid) => {
+                    const r = byId.get(rid);
+                    if (!r) return null;
+                    return (
+                      <li key={rid}>
+                        <Link href={`/rentals/${rid}`}>
+                          <span>
+                            <b>{r.codes ?? 'สัญญา'}</b> · {dateText(r.startAt)} · {r.days ?? 1} วัน
+                          </span>
+                          <span>
+                            {r.amount !== undefined && <span className="muted">{baht(r.amount)}</span>} <span className={`badge ${RENTAL_STATUS[r.status].badge}`}>{RENTAL_STATUS[r.status].label}</span>
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+            {trips.more}
+          </div>
+        )}
+        {x.rentals.some((r) => r.status === 'cancelled') && (
+          <p className="muted" style={{ fontSize: 12, padding: '0 16px 12px' }}>
+            สัญญาที่ยกเลิกไม่นับเป็นทริป · ดูได้ในแท็บ “ยกเลิก” ของหน้าสัญญา
+          </p>
+        )}
+      </section>
+
+      <DocumentsCard customerId={x.id} onError={(text) => setNotice({ kind: 'danger', text })} />
+
+      <details className={styles.manage}>
+        <summary>⋯ จัดการลูกค้า (แก้ข้อมูล{canFlag ? ' · ธงไม่ให้เช่า' : ''})</summary>
+        <section className="card">
+          <div className="card-head">
+            <h2>แก้ข้อมูลลูกค้า</h2>
+            <button type="button" className="btn btn-sm" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+              {editing ? 'ยกเลิก' : 'แก้ไข'}
+            </button>
+          </div>
+          {editing && (
+            <div className="card-body">
+              <CustomerForm
+                initial={initial}
+                docMasked={x.docNoMasked}
+                submitLabel="บันทึกการแก้ไข"
+                onSubmit={async (v) => {
+                  const body = toPayload(v, true);
+                  // ยังไม่เคยยืนยันประเภท และไม่ได้เปลี่ยน = ไม่ส่ง (ไม่ยืนยันแทนพนักงาน)
+                  if (!x.kindConfirmed && v.kind === initial.kind) delete body.kind;
+                  await api.patch(`/v1/customers/${x.id}`, body);
+                  setEditing(false);
+                  setNotice({ kind: 'ok', text: 'บันทึกแล้ว' });
+                  await c.reload();
+                }}
+              />
+            </div>
+          )}
+        </section>
+        {canFlag && (
+          <FlagCard
+            customer={x}
+            onDone={async (text) => {
+              setNotice({ kind: 'ok', text });
+              await c.reload();
+            }}
+            onError={(text) => setNotice({ kind: 'danger', text })}
+          />
+        )}
+      </details>
     </div>
   );
 }

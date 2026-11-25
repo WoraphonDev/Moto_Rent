@@ -120,10 +120,12 @@ export default function HomePage() {
               role="tablist"
               aria-label="คิวงาน"
               onKeyDown={(e) => {
-                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+                if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+                e.preventDefault();
                 const keys = Object.keys(TAB) as Focus[];
                 const i = keys.indexOf(focus);
-                const nextKey = keys[(i + (e.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length]!;
+                const nextKey =
+                  e.key === 'Home' ? keys[0]! : e.key === 'End' ? keys[keys.length - 1]! : keys[(i + (e.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length]!;
                 setFocus(nextKey);
                 (e.currentTarget.querySelector(`#queue-tab-${nextKey}`) as HTMLElement | null)?.focus();
               }}

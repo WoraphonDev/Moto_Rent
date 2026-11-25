@@ -140,3 +140,244 @@
     padding-left: 44px;
   }
 }
+
+/* ---------- หน้าตาใหม่ (mock customers แบบ 1): รายชื่อซ้าย โปรไฟล์ขวา ---------- */
+.md {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.masterCol {
+  position: sticky;
+  top: 64px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  min-width: 0;
+}
+.detailCol {
+  min-width: 0;
+}
+.listCard {
+  min-width: 0;
+}
+.listHead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+.listHead .search {
+  flex: none;
+}
+.filters {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.row[aria-current='page'] {
+  background: var(--primary-soft);
+}
+.md .badges {
+  max-width: 45%;
+}
+
+/* โปรไฟล์ */
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.back {
+  font-size: 13px;
+}
+.title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.title :global(.badge) {
+  font-size: 12px;
+}
+.flagBar {
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background: var(--danger);
+  color: #fff;
+  font-size: 14px;
+}
+.now {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+}
+.now h2 {
+  font-size: 15px;
+}
+.nowList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nowList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--info-soft);
+  font-size: 14px;
+}
+.nowList li[data-tone='bad'] {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.nowList li[data-tone='warn'] {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.stats > div {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+.stats span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.stats b {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--navy);
+  font-variant-numeric: tabular-nums;
+}
+.trips {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 16px;
+}
+.trip {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.tripHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  background: var(--sunk);
+  font-size: 13.5px;
+}
+.tripHead .muted {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.tripAmt {
+  font-variant-numeric: tabular-nums;
+}
+.trip ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.trip li + li {
+  border-top: 1px solid var(--line-subtle);
+}
+.trip li a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.trip li a:hover {
+  background: var(--primary-soft);
+}
+.manage > summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  font-weight: 700;
+  list-style: none;
+}
+.manage[open] > summary {
+  margin-bottom: 12px;
+}
+.manage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kindPick {
+  display: inline-flex;
+  gap: 6px;
+}
+.kindPick label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  font-weight: 600;
+  cursor: pointer;
+}
+.kindPick label[data-on] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.kindPick input {
+  accent-color: var(--primary);
+}
+@media (max-width: 1000px) {
+  .md {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .masterCol {
+    position: static;
+    max-height: none;
+  }
+  .md:not([data-index]) .masterCol {
+    display: none;
+  }
+  .md[data-index] .detailCol {
+    display: none;
+  }
+  .head:not([data-index]) {
+    display: none;
+  }
+  .md .badges {
+    max-width: none;
+  }
+}
+@media (max-width: 600px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

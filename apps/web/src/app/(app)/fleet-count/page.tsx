@@ -78,6 +78,8 @@ export default function FleetCountPage() {
 
   async function complete() {
     if (!count) return;
+    // คำตอบสแกนที่มาช้ากว่าการจบรอบ ห้ามเปิดรอบกลับมาเป็นกำลังนับ
+    appliedSeq.current = ++scanSeq.current;
     setBusy(true);
     try {
       const { data } = await api.post<FleetCount>(`/v1/fleet-counts/${count.id}/complete`);

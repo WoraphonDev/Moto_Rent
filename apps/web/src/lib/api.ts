@@ -91,7 +91,8 @@ async function call<T>(method: string, path: string, body?: Json): Promise<{ sta
     throw new ApiError(res.status, typeof error === 'string' ? error : `http_${res.status}`, rest);
   }
   // บอกรายการที่ค้างอยู่บนจอ (เช่น รายการสัญญา/บิลด้านซ้าย) ว่าข้อมูลเปลี่ยน ให้โหลดใหม่
-  if (method !== 'GET' && typeof window !== 'undefined') window.dispatchEvent(new Event(DATA_CHANGED));
+  // ยกเว้นคำสั่งเข้า/ออกระบบ (ล็อกจอแล้วรายการด้านหลังจะโหลดใหม่ได้ 401)
+  if (method !== 'GET' && !path.startsWith('/v1/auth/') && typeof window !== 'undefined') window.dispatchEvent(new Event(DATA_CHANGED));
   return { status: res.status, data: data as T };
 }
 
@@ -194,6 +195,13 @@ export interface CustomerSummary {
   kind?: CustomerKind;
   kindConfirmed?: boolean;
   docNoMasked?: string | null;
+  /** ช่วง 4 · ป้ายในรายชื่อ */
+  activeCount?: number;
+  overdue?: boolean;
+  checkoutToday?: boolean;
+  /** จำนวนทริป · มากกว่า 1 = กลับมาเช่า */
+  trips?: number;
+  lastStay?: string | null;
 }
 
 export type CustomerKind = 'thai' | 'foreign';
@@ -234,8 +242,26 @@ export interface Customer {
   docNoMasked?: string | null;
   lineId?: string | null;
   province?: string | null;
-  rentals: Array<{ id: string; status: RentalStatus; startAt: string; dueAt: string; returnedAt: string | null }>;
+  rentals: Array<{
+    id: string;
+    status: RentalStatus;
+    startAt: string;
+    dueAt: string;
+    returnedAt: string | null;
+    /** ช่วง 4 */
+    releasedAt?: string | null;
+    stayName?: string | null;
+    stayRoom?: string | null;
+    stayCheckout?: string | null;
+    codes?: string | null;
+    amount?: number;
+    days?: number;
+    overdue?: boolean;
+  }>;
   openBill: { id: string; balance: number } | null;
+  /** ช่วง 4 · ทริป (ใหม่สุดก่อน) และสถิติ 4 ช่อง */
+  trips?: Array<{ startAt: string; endAt: string; rentalIds: string[]; stays: string[]; amount: number }>;
+  stats?: { trips: number; rentals: number; days: number; spent: number };
 }
 
 export type RentalStatus = 'active' | 'returned' | 'cancelled';
