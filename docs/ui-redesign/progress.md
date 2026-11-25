@@ -70,3 +70,5 @@ branch `feat/ui-redesign` แตกจาก `feat/moto-shop-readiness` @ `7624e
   - ตัวอักษร #D7E7E4 บนพื้นฟ้าเหลือ 4 จุด (login · signup 2 · ปฏิทินหน้าจอง) → ขาว
   - เส้นใต้แท็บที่เลือกในหน้า ops → `--accent-line`
   - หลังแก้: typecheck web ผ่าน · web 306/306
+- Codex รอบ 4 (`723ad45..c8efcd7`): **CLEAN**
+- **ช่วง 1 จบ** · commit ในเครื่อง `2a925f6` → `c8efcd7` · ยังไม่ push/merge/deploy
