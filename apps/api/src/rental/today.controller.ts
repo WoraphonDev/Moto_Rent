@@ -1,11 +1,12 @@
 import { Controller, Get, Inject, UseGuards } from '@nestjs/common';
-import { assets, assetTypes, assetVariants, bills, customers, orgs, payments, refunds, rentalItems, rentals, withTenant, type Db } from '@rental/db';
+import { assets, assetTypes, assetVariants, bills, customers, orgs, rentalItems, rentals, withTenant, type Db } from '@rental/db';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { billCheckoutSql, billRoomSql, stayRoomSql } from './stay-sql.js';
 import { billBalanceSql } from './billing.js';
+import { moneyByChannel } from './money-today.js';
 
 /** หน้าหลักวันนี้ (mock 1.02 / 1.W1) · "วันนี้" ตามเขตเวลาของร้าน ไม่ใช่ของเซิร์ฟเวอร์ */
 @Controller('v1/today')
@@ -55,22 +56,9 @@ export class TodayController {
         .innerJoin(customers, eq(customers.id, bills.customerId))
         .where(and(eq(bills.status, 'open'), sql`${billCheckoutSql}::date <= ${localToday}`, sql`${billBalanceSql} > 0`));
 
-      const money = await tx
-        .select({ method: payments.method, total: sql<number>`sum(${payments.amount})`.mapWith(Number) })
-        .from(payments)
-        .where(sql`${payments.createdAt} >= ${startOfDay} and ${payments.createdAt} < ${endOfDay}`)
-        .groupBy(payments.method);
-      // คืนเงินลูกค้าวันนี้ (Q9) หักออก · ตัวเลขบนหน้าหลัก = เงินเข้าสุทธิ
-      const back = await tx
-        .select({ method: refunds.method, total: sql<number>`sum(${refunds.amount})`.mapWith(Number) })
-        .from(refunds)
-        .where(sql`${refunds.createdAt} >= ${startOfDay} and ${refunds.createdAt} < ${endOfDay}`)
-        .groupBy(refunds.method);
-      for (const r of back) {
-        const hit = money.find((x) => x.method === r.method);
-        if (hit) hit.total -= r.total;
-        else money.push({ method: r.method, total: -r.total });
-      }
+      // เงินเข้าวันนี้สุทธิ (หักคืนเงิน · Q9) · ชุดเดียวกับภาพรวมร้าน (ช่วง 2e) · รูปแบบเดิม [{method,total}] เฉพาะช่องทางที่มีรายการ
+      const income = await moneyByChannel(tx, startOfDay, endOfDay);
+      const money = income.channels.filter((c) => c.count > 0 || c.total !== 0).map((c) => ({ method: c.method, total: c.total }));
 
       return {
         date: range!.date,

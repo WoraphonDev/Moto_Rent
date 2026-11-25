@@ -11,6 +11,7 @@ import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { shiftLedger } from './cash.js';
 import { tzOf } from './shifts.controller.js';
+import { moneyByChannel } from '../rental/money-today.js';
 
 const monthQ = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
@@ -107,6 +108,8 @@ export class OwnerController {
       const morning = counts.find((c) => c.kind === 'morning');
 
       const [released] = await q<{ n: string }>(sql`select count(*) as n from usage_events where kind = 'release' and occurred_at >= ${dayStart}`);
+      // เงินเข้าวันนี้แยกช่องทาง (ช่วง 2e · mock ภาพรวมร้าน "เงินเข้าวันนี้ทางไหนบ้าง") · ชุดเดียวกับหน้าหลัก
+      const incomeToday = await moneyByChannel(tx, dayStart, sql`((${day} + 1)::timestamp at time zone ${tz})`);
 
       return {
         date: clock!.date,
@@ -135,6 +138,7 @@ export class OwnerController {
           morningOverdue: !morning?.completed_at && clock!.hour >= 9,
         },
         releasedToday: Number(released?.n ?? 0),
+        incomeToday,
       };
     });
   }
