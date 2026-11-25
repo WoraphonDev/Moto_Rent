@@ -9,39 +9,173 @@ import { baht } from '@/lib/format';
 import { PrivacyNote } from './privacy-note';
 import styles from './sign.module.css';
 
-const SLOT_LABEL: Record<string, string> = { front: 'Front', back: 'Back', left: 'Left side', right: 'Right side', odometer: 'Odometer', fuel: 'Fuel gauge' };
+type Lang = 'en' | 'th';
 
-const AGREEMENTS = [
-  'I hold a valid driving licence for this type of vehicle.',
-  'I will wear a helmet at all times and follow Thai traffic law.',
-  'I am responsible for damage, loss, theft and traffic fines during the rental.',
-  'I understand the return time, and that late returns and missing fuel are charged.',
-] as const;
-
-const ERROR_EN: Record<string, string> = {
-  already_signed: 'This agreement has already been signed.',
-  rental_closed: 'This rental is no longer active.',
-  signature_required: 'Please sign in the box.',
-  network_error: 'No connection. Please try again.',
-  wrong_password: 'Wrong password.',
-  rate_limited: 'Too many attempts. Please wait a moment.',
+const SLOT_LABEL: Record<Lang, Record<string, string>> = {
+  en: { front: 'Front', back: 'Back', left: 'Left side', right: 'Right side', odometer: 'Odometer', fuel: 'Fuel gauge', damage: 'Detail' },
+  th: { front: 'หน้า', back: 'หลัง', left: 'ด้านซ้าย', right: 'ด้านขวา', odometer: 'เลขไมล์', fuel: 'น้ำมัน', damage: 'รายละเอียด' },
 };
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const AGREEMENTS: Record<Lang, string[]> = {
+  en: [
+    'I hold a valid driving licence for this type of vehicle.',
+    'I will wear a helmet at all times and follow Thai traffic law.',
+    'I am responsible for damage, loss, theft and traffic fines during the rental.',
+    'I understand the return time, and that late returns and missing fuel are charged.',
+  ],
+  th: [
+    'ฉันมีใบขับขี่ที่ใช้ได้สำหรับรถประเภทนี้',
+    'ฉันจะสวมหมวกกันน็อกตลอดเวลาและทำตามกฎจราจร',
+    'ฉันรับผิดชอบความเสียหาย การสูญหาย การถูกขโมย และค่าปรับจราจรระหว่างเช่า',
+    'ฉันเข้าใจเวลาคืนรถ และการคืนช้าหรือน้ำมันไม่เต็มมีค่าใช้จ่าย',
+  ],
+};
+
+const RULES: Record<Lang, string[]> = {
+  en: [
+    'A valid driving licence is required for this type of vehicle.',
+    'Driver and passenger must wear a helmet at all times.',
+    'No driving under the influence of alcohol or drugs.',
+    'You are responsible for damage, loss, theft and traffic fines during the rental.',
+    'Return with the same fuel level, or a fuel charge applies.',
+  ],
+  th: [
+    'ต้องมีใบขับขี่ที่ใช้ได้สำหรับรถประเภทนี้',
+    'ผู้ขับและผู้ซ้อนต้องสวมหมวกกันน็อกตลอดเวลา',
+    'ห้ามขับขณะเมาหรือใช้สารเสพติด',
+    'ผู้เช่ารับผิดชอบความเสียหาย การสูญหาย การถูกขโมย และค่าปรับจราจรระหว่างเช่า',
+    'คืนรถด้วยน้ำมันระดับเดิม ไม่เช่นนั้นคิดค่าน้ำมัน',
+  ],
+};
+
+const T = {
+  en: {
+    steps: ['Check contract & photos', 'Rules', 'Sign'],
+    kicker: 'Rental agreement',
+    returnBy: 'Return by',
+    pickup: 'Pick-up',
+    vehicle: 'Vehicle / items',
+    stay: 'Staying at',
+    room: 'room',
+    checkout: 'check-out',
+    payment: 'Payment',
+    payNow: 'Pay now at the shop',
+    payLater: 'Pay later',
+    payBefore: (d: string) => `before you check out (${d})`,
+    deposit: 'Deposit held by the shop',
+    passport: (slot: string | null) => `Passport${slot ? ` · drawer ${slot}` : ''}`,
+    cash: (v: string) => `Cash ${v}`,
+    none: 'No deposit',
+    total: 'Total so far',
+    late: (grace: number, half: string, halfAmt: string, day: string) =>
+      `Up to ${grace} minutes late: free · up to ${half}: half a day (${halfAmt}) · later: a full day (${day}) for each day late.`,
+    photosTitle: 'Vehicle condition at pick-up',
+    photosHint: 'We took these photos together. Please check them before signing.',
+    marks: 'Existing marks',
+    rulesTitle: 'Rules',
+    confirm: 'Please confirm',
+    signTitle: 'Sign',
+    name: 'Full name (as in passport)',
+    next: 'Next',
+    back: 'Back',
+    submit: 'Sign & confirm',
+    saving: 'Saving…',
+    needAll: 'Tick all boxes to continue.',
+    needSign: 'Enter your name and sign in the box to continue.',
+    help: 'Problem with the vehicle on the road? Contact the shop:',
+    thanks: (n: string) => `Thank you, ${n}!`,
+    thanksText: 'Your signed agreement is saved. Please hand the device back to our staff.',
+    already: (n: string | null, d: string) => `Already signed by ${n} on ${d}.`,
+    notActive: 'This rental is no longer active.',
+    staffExit: 'Staff: exit',
+    staffBack: 'Staff: back to rental',
+    padHelp: 'Sign with your finger inside the box.',
+    clear: 'Clear',
+  },
+  th: {
+    steps: ['ตรวจสัญญาและรูปรถ', 'กฎ', 'เซ็น'],
+    kicker: 'สัญญาเช่า',
+    returnBy: 'คืนรถภายใน',
+    pickup: 'รับรถ',
+    vehicle: 'รถ / ของ',
+    stay: 'ที่พัก',
+    room: 'ห้อง',
+    checkout: 'เช็คเอาท์',
+    payment: 'การจ่าย',
+    payNow: 'จ่ายที่ร้านตอนนี้',
+    payLater: 'จ่ายภายหลัง',
+    payBefore: (d: string) => `ก่อนเช็คเอาท์ (${d})`,
+    deposit: 'มัดจำที่ร้านถือไว้',
+    passport: (slot: string | null) => `พาสปอร์ต${slot ? ` · ช่อง ${slot}` : ''}`,
+    cash: (v: string) => `เงินสด ${v}`,
+    none: 'ไม่มีมัดจำ',
+    total: 'ยอดตอนนี้',
+    late: (grace: number, half: string, halfAmt: string, day: string) => `คืนช้าไม่เกิน ${grace} นาที ไม่คิด · ไม่เกิน ${half} คิดครึ่งวัน (${halfAmt}) · เกินกว่านั้นคิดเต็มวัน (${day}) ต่อวันที่เลย`,
+    photosTitle: 'สภาพรถตอนรับ',
+    photosHint: 'เราถ่ายรูปเหล่านี้ด้วยกัน กรุณาดูก่อนเซ็น',
+    marks: 'จุดสังเกตเดิม',
+    rulesTitle: 'กฎ',
+    confirm: 'กรุณายืนยัน',
+    signTitle: 'เซ็น',
+    name: 'ชื่อ–นามสกุล',
+    next: 'ถัดไป',
+    back: 'ย้อนกลับ',
+    submit: 'เซ็นและยืนยัน',
+    saving: 'กำลังบันทึก…',
+    needAll: 'ติ๊กให้ครบทุกข้อเพื่อไปต่อ',
+    needSign: 'ใส่ชื่อและเซ็นในกรอบเพื่อไปต่อ',
+    help: 'รถมีปัญหาระหว่างทาง? ติดต่อร้าน:',
+    thanks: (n: string) => `ขอบคุณ คุณ${n}`,
+    thanksText: 'บันทึกสัญญาที่เซ็นแล้ว กรุณาคืนเครื่องให้พนักงาน',
+    already: (n: string | null, d: string) => `เซ็นแล้วโดย ${n} เมื่อ ${d}`,
+    notActive: 'สัญญานี้ไม่ได้ใช้งานแล้ว',
+    staffExit: 'พนักงาน: ออก',
+    staffBack: 'พนักงาน: กลับไปที่สัญญา',
+    padHelp: 'ใช้นิ้วเซ็นในกรอบ',
+    clear: 'ล้าง',
+  },
+} as const;
+
+const ERROR_TEXT: Record<Lang, Record<string, string>> = {
+  en: {
+    already_signed: 'This agreement has already been signed.',
+    rental_closed: 'This rental is no longer active.',
+    signature_required: 'Please sign in the box.',
+    network_error: 'No connection. Please try again.',
+    wrong_password: 'Wrong password.',
+    rate_limited: 'Too many attempts. Please wait a moment.',
+  },
+  th: {
+    already_signed: 'สัญญานี้เซ็นแล้ว',
+    rental_closed: 'สัญญานี้ไม่ได้ใช้งานแล้ว',
+    signature_required: 'กรุณาเซ็นในกรอบ',
+    network_error: 'ไม่มีอินเทอร์เน็ต ลองอีกครั้ง',
+    wrong_password: 'รหัสผ่านไม่ถูกต้อง',
+    rate_limited: 'ลองหลายครั้งเกินไป รอสักครู่',
+  },
+};
+
+const when = (iso: string, lang: Lang) =>
+  new Date(iso).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dayText = (d: string, lang: Lang) => new Date(`${d}T00:00:00`).toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const hrs = (m: number, lang: Lang) => (lang === 'th' ? `${Math.floor(m / 60)} ชม.${m % 60 ? ` ${m % 60} นาที` : ''}` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 
 /**
- * ลูกค้าเซ็นสัญญาบนเครื่องของร้าน (mock 1.05) · ภาษาอังกฤษ
+ * ลูกค้าเซ็นสัญญาบนเครื่องของร้าน (mock sign แบบ 2 · ทีละ 3 ขั้น · ช่วง 5)
+ * 1 ตรวจสัญญาและรูปรถ → 2 กฎ (ติ๊กครบ) → 3 เซ็น · EN/ไทย (คนไทยเปิดมาเป็นไทย)
+ * เวลาคืนเด่น + กฎคืนช้าเป็นตัวเลข · ที่พัก · จ่ายภายหลัง · มัดจำที่ร้านถือ · ป้ายรถ + จุดสังเกตเดิม · ช่องทางติดต่อร้าน
  * หน้านี้ล็อกไว้: ไม่มีเมนู กดย้อนกลับไม่ได้ ออกได้เมื่อพนักงานใส่รหัสผ่านของตัวเองเท่านั้น
  */
 export default function SignPage() {
   const { rentalId } = useParams<{ rentalId: string }>();
   const router = useRouter();
   const [rental, setRental] = useState<RentalWithSign | null>(null);
-  const [shop, setShop] = useState('');
+  const [me, setMe] = useState<Me | null>(null);
   const [photos, setPhotos] = useState<Media[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [checks, setChecks] = useState<boolean[]>(AGREEMENTS.map(() => false));
+  const [lang, setLang] = useState<Lang>('en');
+  const [step, setStep] = useState(0);
+  const [checks, setChecks] = useState<boolean[]>([false, false, false, false]);
   const [name, setName] = useState('');
   const [hasInk, setHasInk] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,21 +184,24 @@ export default function SignPage() {
   const [exitOpen, setExitOpen] = useState(false);
   const [closed, setClosed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const t = T[lang];
 
   useEffect(() => {
     (async () => {
       try {
         // ล็อก session นี้ไว้กับสัญญานี้ที่เซิร์ฟเวอร์ก่อนยื่นเครื่องให้ลูกค้า (ออกได้ด้วยรหัสพนักงานเท่านั้น)
         await api.post(`/v1/rentals/${encodeURIComponent(rentalId)}/customer-mode`);
-        const [r, me, m] = await Promise.all([
+        const [r, m, md] = await Promise.all([
           api.get<RentalWithSign>(`/v1/rentals/${encodeURIComponent(rentalId)}`),
           api.get<Me>('/v1/auth/me'),
           api.get<Media[]>(`/v1/media?rentalId=${encodeURIComponent(rentalId)}`),
         ]);
         setRental(r.data);
         setName(r.data.customer.fullName);
-        setShop(me.data.org.name);
-        setPhotos(m.data.filter((x) => x.kind === 'vehicle_photo' && x.stage === 'checkout'));
+        setMe(m.data);
+        // คนไทยเปิดมาเป็นภาษาไทย · ต่างชาติ/ไม่ระบุ เป็นอังกฤษ
+        if (r.data.customer.kind === 'thai') setLang('th');
+        setPhotos(md.data.filter((x) => x.kind === 'vehicle_photo' && x.stage === 'checkout'));
       } catch (e) {
         // สัญญาจบแล้ว (คืน/ยกเลิก): ระบบไม่ล็อกเครื่องเข้าโหมดลูกค้า · บอกตรงๆ และให้พนักงานกลับได้เลย (FIX-DAY-10)
         if (e instanceof ApiError && e.code === 'rental_closed') setClosed(true);
@@ -85,6 +222,12 @@ export default function SignPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (step < 2) {
+      if (step === 1 && !checks.every(Boolean)) return;
+      setStep((s) => s + 1);
+      window.scrollTo({ top: 0 });
+      return;
+    }
     if (!ready || !canvasRef.current) return;
     setBusy(true);
     setError(null);
@@ -98,23 +241,40 @@ export default function SignPage() {
       setDone(true);
       window.scrollTo({ top: 0 });
     } catch (err) {
-      setError(err instanceof ApiError ? (ERROR_EN[err.code] ?? `Something went wrong (${err.code}).`) : 'Something went wrong.');
+      setError(err instanceof ApiError ? (ERROR_TEXT[lang][err.code] ?? `${lang === 'th' ? 'เกิดข้อผิดพลาด' : 'Something went wrong'} (${err.code}).`) : lang === 'th' ? 'เกิดข้อผิดพลาด' : 'Something went wrong.');
     } finally {
       setBusy(false);
     }
   }
 
   const exit = () => router.replace(`/rentals/${rentalId}`);
+  const s = me?.settings;
+  const shop = me?.org.name ?? '';
+  const perDay = rental ? rental.items.reduce((sum, i) => sum + i.pricePerDay * i.quantity, 0) : 0;
+  const vehicles = rental?.items.filter((i) => i.assetId) ?? [];
+  const contacts = [
+    s?.contactLine ? { k: 'LINE', href: `https://line.me/R/ti/p/${encodeURIComponent(s.contactLine.startsWith('@') ? s.contactLine : `~${s.contactLine}`)}` } : null,
+    s?.contactPhone ? { k: lang === 'th' ? 'โทร' : 'Call', href: `tel:${s.contactPhone}` } : null,
+    s?.contactWhatsapp ? { k: 'WhatsApp', href: `https://wa.me/${s.contactWhatsapp.replace(/\D/g, '')}` } : null,
+  ].filter((x): x is { k: string; href: string } => !!x);
+  const stepOk = step === 0 || (step === 1 && checks.every(Boolean)) || (step === 2 && ready);
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} lang={lang}>
       <header className={styles.top}>
         <span className={styles.brand}>
           <span className="sun" aria-hidden="true" />
           {shop || 'Rental'}
         </span>
+        <span className={styles.langs} role="group" aria-label="Language · ภาษา">
+          {(['en', 'th'] as const).map((l) => (
+            <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>
+              {l === 'en' ? 'EN' : 'ไทย'}
+            </button>
+          ))}
+        </span>
         <button type="button" className={styles.staffBtn} onClick={() => setExitOpen(true)}>
-          Staff: exit
+          {t.staffExit}
         </button>
       </header>
 
@@ -132,114 +292,175 @@ export default function SignPage() {
       {rental && done && (
         <section className={`${styles.card} ${styles.thanks}`} aria-live="polite">
           <span className={styles.sunBig} aria-hidden="true" />
-          <h1>Thank you, {name.trim()}!</h1>
-          <p>Your signed agreement is saved. Please hand the device back to our staff.</p>
+          <h1>{t.thanks(name.trim())}</h1>
+          <p>{t.thanksText}</p>
           <button type="button" className={styles.primary} onClick={() => setExitOpen(true)}>
-            Staff: back to rental
+            {t.staffBack}
           </button>
         </section>
       )}
 
       {rental && !done && (rental.signedAt || rental.status !== 'active') && (
-        <section className={`${styles.card} ${styles.notice}`}>
-          {rental.signedAt ? `Already signed by ${rental.signerName} on ${when(rental.signedAt)}.` : 'This rental is no longer active.'}
-        </section>
+        <section className={`${styles.card} ${styles.notice}`}>{rental.signedAt ? t.already(rental.signerName, when(rental.signedAt, lang)) : t.notActive}</section>
       )}
 
       {rental && !done && !rental.signedAt && rental.status === 'active' && (
         <form className={styles.flow} onSubmit={submit}>
-          <div>
-            <p className={styles.kicker}>Rental agreement</p>
-            <h1 className={styles.title}>{rental.customer.fullName}</h1>
-            {rental.customer.hotelRoom && <p className={styles.muted}>Room {rental.customer.hotelRoom}</p>}
-          </div>
+          <ol className={styles.steps} aria-label={lang === 'th' ? 'ขั้นตอน' : 'Steps'}>
+            {t.steps.map((label, i) => (
+              <li key={label} data-state={i < step ? 'done' : i === step ? 'now' : 'next'} aria-current={i === step ? 'step' : undefined}>
+                <span>{i < step ? '✓' : i + 1}</span>
+                {label}
+              </li>
+            ))}
+          </ol>
 
-          <section className={styles.card} aria-labelledby="summary-title">
-            <h2 id="summary-title">Your rental</h2>
-            {rental.items.some((i) => i.coverMediaId) && (
-              <div className={styles.vehicles}>
-                {rental.items
-                  .filter((i) => i.coverMediaId)
-                  .map((i) => (
-                    <figure key={i.id} className={styles.vehicle}>
-                      <AssetImage mediaId={i.coverMediaId} kind={visualKind(i.publicLabel ?? i.label, i.assetId ? 'unit' : 'quantity')} alt={i.publicLabel ?? i.label} ratio={16 / 10} />
-                      <figcaption>{i.publicLabel ?? i.label}</figcaption>
-                    </figure>
-                  ))}
+          {step === 0 && (
+            <>
+              <div>
+                <p className={styles.kicker}>{t.kicker}</p>
+                <h1 className={styles.title}>{rental.customer.fullName}</h1>
               </div>
-            )}
-            <dl className={styles.facts}>
-              <dt>Vehicle / items</dt>
-              <dd>{rental.items.map((i) => i.publicLabel ?? i.label).join(', ')}</dd>
-              <dt>Pick-up</dt>
-              <dd>{when(rental.startAt)}</dd>
-              <dt>Return by</dt>
-              <dd>
-                <b>{when(rental.dueAt)}</b>
-              </dd>
-              <dt>Total so far</dt>
-              <dd>
-                <b>{baht(rental.total)}</b>
-              </dd>
-              <dt>Payment</dt>
-              <dd>{rental.paymentMode === 'pay_now' ? 'Pay now at the shop' : 'Pay before you check out of the hotel'}</dd>
-            </dl>
-          </section>
+              <section className={`${styles.card} ${styles.returnBox}`} aria-labelledby="return-title">
+                <span id="return-title">{t.returnBy}</span>
+                <b>{when(rental.dueAt, lang)}</b>
+                {s?.lateGraceMinutes !== undefined && s.lateHalfDayUntilMinutes !== undefined && perDay > 0 && (
+                  <small>{t.late(s.lateGraceMinutes, hrs(s.lateHalfDayUntilMinutes, lang), baht(Math.round(perDay / 2)), baht(perDay))}</small>
+                )}
+              </section>
 
-          {photos.length > 0 && (
-            <section className={styles.card} aria-labelledby="photos-title">
-              <h2 id="photos-title">Vehicle condition at pick-up</h2>
-              <p className={styles.muted}>We took these photos together. Please check them before signing.</p>
-              <ul className={styles.photos}>
-                {photos.map((p) => (
-                  <li key={p.id}>
-                    <img src={mediaUrl(p.id)} alt={`Vehicle photo: ${SLOT_LABEL[p.slot ?? ''] ?? p.slot}`} loading="lazy" />
-                    <span>{SLOT_LABEL[p.slot ?? ''] ?? p.slot}</span>
-                  </li>
+              <section className={styles.card} aria-labelledby="summary-title">
+                <h2 id="summary-title" className="sr-only">
+                  {t.kicker}
+                </h2>
+                {vehicles.length > 0 && (
+                  <ul className={styles.chips}>
+                    {vehicles.map((i) => (
+                      <li key={i.id}>
+                        {i.coverMediaId && <AssetImage mediaId={i.coverMediaId} kind={visualKind(i.publicLabel ?? i.label, 'unit')} alt="" ratio={1} />}
+                        <span>
+                          <b>{i.code}</b> {[i.model, i.color, i.plate].filter(Boolean).join(' · ')}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <dl className={styles.facts}>
+                  <dt>{t.vehicle}</dt>
+                  <dd>{rental.items.map((i) => i.publicLabel ?? i.label).join(', ')}</dd>
+                  <dt>{t.pickup}</dt>
+                  <dd>{when(rental.startAt, lang)}</dd>
+                  {(rental.stayName || rental.stayRoom) && (
+                    <>
+                      <dt>{t.stay}</dt>
+                      <dd>
+                        {[rental.stayName, rental.stayRoom ? `${t.room} ${rental.stayRoom}` : null, rental.stayCheckoutDate ? `${t.checkout} ${dayText(rental.stayCheckoutDate, lang)}` : null].filter(Boolean).join(' · ')}
+                      </dd>
+                    </>
+                  )}
+                  <dt>{t.payment}</dt>
+                  <dd>
+                    {rental.paymentMode === 'pay_now'
+                      ? t.payNow
+                      : `${t.payLater}${rental.stayCheckoutDate ? ` · ${t.payBefore(dayText(rental.stayCheckoutDate, lang))}` : ''}${rental.payLaterReasonLabel ? ` · ${rental.payLaterReasonLabel}` : ''}`}
+                  </dd>
+                  <dt>{t.deposit}</dt>
+                  <dd>{rental.depositMethod === 'passport' ? t.passport(rental.drawerSlot) : rental.depositMethod === 'cash' ? t.cash(baht(rental.deposit ?? 0)) : t.none}</dd>
+                  <dt>{t.total}</dt>
+                  <dd>
+                    <b>{baht(rental.total)}</b>
+                  </dd>
+                </dl>
+              </section>
+
+              {photos.length > 0 && (
+                <section className={styles.card} aria-labelledby="photos-title">
+                  <h2 id="photos-title">{t.photosTitle}</h2>
+                  <p className={styles.muted}>{t.photosHint}</p>
+                  {vehicles.some((i) => i.marks) && (
+                    <p className={styles.marks}>
+                      {t.marks}:{' '}
+                      {vehicles
+                        .filter((i) => i.marks)
+                        .map((i) => `${i.code} ${i.marks}`)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  <ul className={styles.photos}>
+                    {photos.map((p) => (
+                      <li key={p.id}>
+                        <img src={mediaUrl(p.id)} alt={`${t.photosTitle}: ${SLOT_LABEL[lang][p.slot ?? ''] ?? p.slot}`} loading="lazy" />
+                        <span>{SLOT_LABEL[lang][p.slot ?? ''] ?? p.slot}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
+          )}
+
+          {step === 1 && (
+            <section className={styles.card} aria-labelledby="rules-title">
+              <h2 id="rules-title">{t.rulesTitle}</h2>
+              <ul className={styles.rules}>
+                {RULES[lang].map((r) => (
+                  <li key={r}>{r}</li>
                 ))}
               </ul>
+              <fieldset className={styles.checks}>
+                <legend>{t.confirm}</legend>
+                {AGREEMENTS[lang].map((text, i) => (
+                  <label key={text} className={styles.check}>
+                    <input type="checkbox" checked={checks[i]} onChange={(e) => setChecks((c) => c.map((v, j) => (j === i ? e.target.checked : v)))} />
+                    <span>{text}</span>
+                  </label>
+                ))}
+              </fieldset>
             </section>
           )}
 
-          <section className={styles.card} aria-labelledby="rules-title">
-            <h2 id="rules-title">Rules</h2>
-            <ul className={styles.rules}>
-              <li>A valid driving licence is required for this type of vehicle.</li>
-              <li>Driver and passenger must wear a helmet at all times.</li>
-              <li>No driving under the influence of alcohol or drugs.</li>
-              <li>You are responsible for damage, loss, theft and traffic fines during the rental.</li>
-              <li>Return by the time above. Late returns are charged according to shop policy.</li>
-              <li>Return with the same fuel level, or a fuel charge applies.</li>
-            </ul>
-            <fieldset className={styles.checks}>
-              <legend>Please confirm</legend>
-              {AGREEMENTS.map((text, i) => (
-                <label key={text} className={styles.check}>
-                  <input type="checkbox" checked={checks[i]} onChange={(e) => setChecks((c) => c.map((v, j) => (j === i ? e.target.checked : v)))} />
-                  <span>{text}</span>
-                </label>
-              ))}
-            </fieldset>
-          </section>
+          {step === 2 && (
+            <section className={styles.card} aria-labelledby="sign-title">
+              <h2 id="sign-title">{t.signTitle}</h2>
+              <label className={styles.field}>
+                {t.name}
+                <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoComplete="name" required />
+              </label>
+              <SignaturePad canvasRef={canvasRef} onInk={setHasInk} help={t.padHelp} clear={t.clear} />
+              {error && (
+                <div className={styles.error} role="alert">
+                  {error}
+                </div>
+              )}
+              <PrivacyNote lang={lang} />
+            </section>
+          )}
 
-          <section className={styles.card} aria-labelledby="sign-title">
-            <h2 id="sign-title">Sign</h2>
-            <label className={styles.field}>
-              Full name (as in passport)
-              <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoComplete="name" required />
-            </label>
-            <SignaturePad canvasRef={canvasRef} onInk={setHasInk} />
-            {error && (
-              <div className={styles.error} role="alert">
-                {error}
-              </div>
+          {contacts.length > 0 && (
+            <p className={styles.help}>
+              {t.help}{' '}
+              {contacts.map((c, i) => (
+                <span key={c.k}>
+                  {i > 0 && ' · '}
+                  <a href={c.href} target="_blank" rel="noreferrer">
+                    {c.k}
+                  </a>
+                </span>
+              ))}
+            </p>
+          )}
+
+          <div className={styles.navBar}>
+            {step > 0 && (
+              <button type="button" className={styles.secondary} onClick={() => setStep((x) => x - 1)}>
+                {t.back}
+              </button>
             )}
-            <PrivacyNote />
-            <button className={styles.primary} disabled={!ready}>
-              {busy ? 'Saving…' : 'Sign & confirm'}
+            <button className={styles.primary} disabled={!stepOk || busy}>
+              {step < 2 ? t.next : busy ? t.saving : t.submit}
             </button>
-            {!ready && !busy && <p className={styles.muted}>Tick all boxes, enter your name and sign in the box to continue.</p>}
-          </section>
+          </div>
+          {!stepOk && !busy && <p className={styles.muted}>{step === 1 ? t.needAll : t.needSign}</p>}
         </form>
       )}
 
@@ -249,7 +470,7 @@ export default function SignPage() {
 }
 
 /** ช่องเซ็นด้วยนิ้ว/ปากกา (pointer events) · ปรับความคมตามความละเอียดจอ */
-function SignaturePad({ canvasRef, onInk }: { canvasRef: React.RefObject<HTMLCanvasElement | null>; onInk: (v: boolean) => void }) {
+function SignaturePad({ canvasRef, onInk, help, clear }: { canvasRef: React.RefObject<HTMLCanvasElement | null>; onInk: (v: boolean) => void; help: string; clear: string }) {
   const drawing = useRef(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -289,7 +510,7 @@ function SignaturePad({ canvasRef, onInk }: { canvasRef: React.RefObject<HTMLCan
   return (
     <div className={styles.padWrap} ref={wrapRef}>
       <p className={styles.muted} id="pad-help">
-        Sign with your finger inside the box.
+        {help}
       </p>
       <canvas
         ref={canvasRef}
@@ -320,7 +541,7 @@ function SignaturePad({ canvasRef, onInk }: { canvasRef: React.RefObject<HTMLCan
         onPointerCancel={() => (drawing.current = false)}
       />
       <button type="button" className={styles.clear} onClick={setup}>
-        Clear
+        {clear}
       </button>
     </div>
   );
@@ -339,7 +560,7 @@ function StaffExit({ onCancel, onOk }: { onCancel: () => void; onOk: () => void 
       await api.post('/v1/auth/confirm-staff', { password });
       onOk();
     } catch (err) {
-      setError(err instanceof ApiError ? (ERROR_EN[err.code] ?? 'Wrong password.') : 'Wrong password.');
+      setError(err instanceof ApiError ? (ERROR_TEXT.en[err.code] ?? 'Wrong password.') : 'Wrong password.');
       setPassword('');
     } finally {
       setBusy(false);

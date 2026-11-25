@@ -279,6 +279,11 @@ export interface RentalItem {
   quantity: number;
   pricePerDay: number;
   releasedAt: string | null;
+  /** ช่วง 5 · ป้ายรถบนหน้าเซ็นสัญญา + จุดสังเกตเดิม */
+  model?: string | null;
+  color?: string | null;
+  plate?: string | null;
+  marks?: string | null;
 }
 
 export type LineKind = 'rental' | 'extension' | 'late_fee' | 'fuel' | 'damage' | 'gear' | 'discount' | 'cancel' | 'other';
@@ -405,7 +410,21 @@ export interface Me {
   deviceId: string | null;
   /** อยู่ในโหมดลูกค้า (ยื่นเครื่องให้เซ็นสัญญานี้) */
   customerModeRentalId?: string | null;
-  settings: { idleLockMinutes: number; staffDiscountCap: number; maxRentalDays: number | null; docRetentionDays: number; depositNonGuest?: number | null };
+  settings: {
+    idleLockMinutes: number;
+    staffDiscountCap: number;
+    maxRentalDays: number | null;
+    docRetentionDays: number;
+    depositNonGuest?: number | null;
+    /** หน้าเซ็นสัญญา (ช่วง 5): กฎคืนช้าเป็นตัวเลข + ช่องทางติดต่อร้าน */
+    lateGraceMinutes?: number;
+    lateHalfDayUntilMinutes?: number;
+    contactWhatsapp?: string | null;
+    contactPhone?: string | null;
+    contactLine?: string | null;
+    contactMessenger?: string | null;
+    contactInstagram?: string | null;
+  };
 }
 
 export interface Member {

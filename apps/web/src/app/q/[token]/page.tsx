@@ -10,16 +10,23 @@ import { api, ApiError } from '@/lib/api';
 import type { QrPublic } from '@/lib/api-assets';
 import styles from './q.module.css';
 
+import { channels, Q, type Lang } from './channels';
+
 /**
  * ลิงก์ใน QR ที่ติดรถ (mock 10.01 / 10.02 / 10.05)
  * - เครื่องพนักงานที่เข้าระบบอยู่ → เปิด popup รถคันนั้นในหน้า "รถและของ"
- * - คนอื่น (ลูกค้า คนเจอรถ) → หน้าภาษาอังกฤษ: ชื่อร้าน + ช่องทางติดต่อ (ไม่มีข้อมูลลูกค้า)
+ * - คนอื่น (ลูกค้า คนเจอรถ) → ชื่อร้าน + รุ่นและรหัสรถ + ช่องทางติดต่อ 5 ช่อง เรียงตามภาษาเครื่อง (ไม่มีข้อมูลลูกค้า · ช่วง 5)
  */
 export default function QrPage() {
   const { token } = useParams<{ token: string }>();
   const router = useRouter();
   const [info, setInfo] = useState<QrPublic | null>(null);
   const [missing, setMissing] = useState(false);
+  // ภาษาเครื่องที่สแกน: ไทย → ไทย · อื่นๆ → อังกฤษ (สลับได้)
+  const [lang, setLang] = useState<Lang>('en');
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && /^th\b/i.test(navigator.language)) setLang('th');
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -68,44 +75,62 @@ export default function QrPage() {
     );
   }
 
-  const wa = (info.contactWhatsapp ?? '').replace(/\D/g, '');
-  const tel = (info.contactPhone ?? info.contactWhatsapp ?? '').replace(/[^\d+]/g, '');
+  const t = Q[lang];
+  const list = channels(info, lang);
   const kind = visualKind(info.typePublicName);
+  const [first, ...rest] = list;
   return (
     <PublicFrame shopName={info.shopName}>
-      <div className={`${styles.page} motion-list`}>
-        <div>
-          <h1>
-            {/atv|quad/i.test(info.typePublicName) ? 'ATV' : info.typePublicName} {info.code}
-          </h1>
-          <p className="muted">This vehicle belongs to {info.shopName}.</p>
+      <div className={`${styles.page} motion-list`} lang={lang}>
+        <div className={styles.head}>
+          <div>
+            <h1>
+              {/atv|quad/i.test(info.typePublicName) ? 'ATV' : info.typePublicName} <span className={styles.code}>{info.code}</span>
+            </h1>
+            <p className="muted">{t.belongs(info.shopName)}</p>
+          </div>
+          <span className={styles.langs} role="group" aria-label="Language · ภาษา">
+            {(['en', 'th'] as const).map((l) => (
+              <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>
+                {l === 'en' ? 'EN' : 'ไทย'}
+              </button>
+            ))}
+          </span>
         </div>
         <AssetImage src={info.coverUrl ? `/api${info.coverUrl}` : null} kind={kind} alt={`${info.typePublicName} ${info.code}`} ratio={16 / 10} />
         <section className={styles.card}>
-          <b>Renting this vehicle?</b>
-          <p className="muted">Problem, flat tyre or accident? Message the shop — we come to you.</p>
-          {wa.length >= 8 && (
-            <a className={`btn ${styles.wa}`} href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">
-              WhatsApp the shop
-            </a>
+          <b>{t.renting}</b>
+          <p className="muted">{t.problem}</p>
+          {first ? (
+            <>
+              <a className={`btn btn-primary ${styles.big}`} href={first.href} target="_blank" rel="noreferrer">
+                {first.label}
+              </a>
+              <div className={styles.more}>
+                {rest.map((c) => (
+                  <a key={c.key} className="btn" href={c.href} target="_blank" rel="noreferrer">
+                    {c.label}
+                  </a>
+                ))}
+              </div>
+              {list.some((c) => c.key === 'line' && !c.prefilled) && <p className="muted" style={{ fontSize: 13 }}>{t.typeCode(info.code)}</p>}
+            </>
+          ) : (
+            <p className="muted">{t.noContact}</p>
           )}
-          {tel.length >= 8 && (
-            <a className="btn" href={`tel:${tel}`}>
-              Call {info.contactPhone ?? info.contactWhatsapp}
-            </a>
-          )}
-          {wa.length < 8 && tel.length < 8 && <p className="muted">Please contact the shop where you rented it.</p>}
         </section>
-        {info.bookingEnabled && (
-          <section className={styles.card}>
-            <b>Want to rent one?</b>
+        <section className={styles.card}>
+          <b>{t.wantRent}</b>
+          {info.bookingEnabled ? (
             <Link className="btn" href={`/book/${encodeURIComponent(info.shopSlug)}`}>
-              Book online →
+              {t.book}
             </Link>
-          </section>
-        )}
+          ) : (
+            <p className="muted">{t.visit}</p>
+          )}
+        </section>
         <Link href={`/login?next=${encodeURIComponent(`/q/${token}`)}`} className={styles.staff}>
-          Staff sign in
+          {t.staff}
         </Link>
       </div>
     </PublicFrame>

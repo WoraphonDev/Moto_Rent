@@ -31,3 +31,46 @@
   font-size: 13px;
   color: var(--muted);
 }
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.head > div {
+  flex: 1;
+  min-width: 0;
+}
+.code {
+  padding: 2px 8px;
+  border-radius: var(--radius-badge);
+  background: var(--navy);
+  color: #fff;
+}
+.langs {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+.langs button {
+  min-width: 48px;
+  min-height: 38px;
+  border: 0;
+  background: var(--card);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.langs button[aria-pressed='true'] {
+  background: var(--primary);
+  color: #fff;
+}
+.big {
+  min-height: 52px;
+  font-size: 17px;
+}
+.more {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
