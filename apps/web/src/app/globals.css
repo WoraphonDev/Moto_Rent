@@ -30,6 +30,11 @@
   --peach: #ffe7a3;
   --peach-soft: #fff8e1;
   --navy: #003b95;
+  /* สีช่องทางเงิน (ผ่านเครื่องตรวจตาบอดสีแล้ว · README) */
+  --ch-cash: #1baf7a;
+  --ch-promptpay: #6250d6;
+  --ch-card: #e87ba4;
+  --ch-transfer: #2a78d6;
 
   --topbar: #003b95;
   --topbar-field: rgb(255 255 255 / 0.14);

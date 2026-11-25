@@ -169,6 +169,31 @@ export interface CustomerSummary {
   doNotRent: boolean;
   openBillId: string | null;
   balance: number;
+  /** ช่วง 2a */
+  kind?: CustomerKind;
+  kindConfirmed?: boolean;
+  docNoMasked?: string | null;
+}
+
+export type CustomerKind = 'thai' | 'foreign';
+
+/** ที่พักในรายการของร้าน (ช่วง 2a) */
+export interface Accommodation {
+  id: string;
+  name: string;
+  payLater: boolean;
+  noDeposit: boolean;
+  active: boolean;
+  sortOrder: number;
+}
+
+/** เหตุผลจ่ายภายหลัง (ช่วง 2b) */
+export interface PayLaterReason {
+  id: string;
+  label: string;
+  sortOrder: number;
+  hidden: boolean;
+  partnerDefault: boolean;
 }
 
 export interface Customer {
@@ -183,6 +208,11 @@ export interface Customer {
   doNotRent: boolean;
   doNotRentReason: string | null;
   createdAt: string;
+  kind?: CustomerKind;
+  kindConfirmed?: boolean;
+  docNoMasked?: string | null;
+  lineId?: string | null;
+  province?: string | null;
   rentals: Array<{ id: string; status: RentalStatus; startAt: string; dueAt: string; returnedAt: string | null }>;
   openBill: { id: string; balance: number } | null;
 }

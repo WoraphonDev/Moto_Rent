@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { AssetCard } from '@/components/asset-card';
 import { AssetPopup, GearPopup } from '@/components/asset-popup';
 import { AssetImage, visualKind, type VisualKind } from '@/components/asset-visual';
 import { CountUp, Segmented, Skeleton } from '@/components/motion';
@@ -11,13 +10,27 @@ import { QrScanner } from '@/components/qr-scanner';
 import { useMe } from '@/components/shell';
 import { Empty, Notice, PageHeader, Stepper, useLoad } from '@/components/ui';
 import { useScanResolver } from '@/components/use-scan';
-import { api, ApiError, isUncertainOutcome, type Asset, type AssetType, type Customer, type CustomerSummary, type Rental } from '@/lib/api';
-import { baht, dateText, newId, parseBaht, STATE_LABEL, timeText } from '@/lib/format';
+import { ColorDot, VehicleTile } from '@/components/vehicle-chip';
+import {
+  api,
+  ApiError,
+  isUncertainOutcome,
+  type Accommodation,
+  type Asset,
+  type AssetType,
+  type Customer,
+  type CustomerKind,
+  type CustomerSummary,
+  type PayLaterReason,
+  type Rental,
+} from '@/lib/api';
+import { baht, dateText, dueText, newId, parseBaht, STATE_LABEL, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import type { StaffBooking } from '@/lib/api-p3';
 import { saveDraft } from '@/lib/release-draft';
+import { vehicleModel, type VehicleRef } from '@/lib/vehicle';
 import styles from './checkout.module.css';
-import { defaultTerms, isHotelGuest, isRiskyTerms, type DepositMethod, type PaymentMode } from '@/lib/rental-terms';
+import { allowedDeposit, defaultTermsForStay, isRiskyTermsForStay, type DepositMethod, type PartnerStay, type PaymentMode } from '@/lib/rental-terms';
 
 interface Picked {
   id: string;
@@ -25,15 +38,31 @@ interface Picked {
   hotelRoom: string | null;
   checkoutDate: string | null;
   doNotRent: boolean;
+  kind: CustomerKind;
+  kindConfirmed: boolean;
 }
+
+const pickedOf = (c: Customer | CustomerSummary): Picked => ({
+  id: c.id,
+  fullName: c.fullName,
+  hotelRoom: c.hotelRoom,
+  checkoutDate: c.checkoutDate,
+  doNotRent: c.doNotRent,
+  kind: c.kind ?? 'foreign',
+  kindConfirmed: c.kindConfirmed ?? false,
+});
 
 function localDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+const OTHER = 'other';
+
 /**
- * ปล่อยเช่า 1/2 (canvas "ปล่อยรถ"): ลูกค้า → รถ/ของ → วันและการจ่าย → มัดจำ
- * ยืนยันแล้วไปหน้า 2/2 ถ่ายรูปรอบคันต่อเนื่อง แล้วกดปล่อย (ADR 0002)
+ * ปล่อยเช่า 1/2 (mock checkout แบบ 2 · เลือกรถซ้าย สัญญาขวา)
+ * กระดานรถเต็ม (คันไม่ว่างจาง + เวลาคืน) · แตะไทล์ = เลือก · i = popup รถ + "เลือกคันนี้"
+ * แผงสัญญา: ลูกค้า → ที่พัก → วัน → จ่าย (จ่ายภายหลังต้องมีเหตุผล) → มัดจำ → ต่อไป: ถ่ายรูปรถ
+ * ค่าเริ่มต้นการจ่าย/มัดจำมาจากสิทธิ์ที่พักคู่ค้า (server ตัดสินจริง)
  */
 export default function CheckoutPage() {
   const router = useRouter();
@@ -46,15 +75,22 @@ export default function CheckoutPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [qty, setQty] = useState<Record<string, number>>({});
   const [days, setDays] = useState(1);
-  const [paymentMode, setPaymentMode] = useState<'at_checkout' | 'pay_now'>('at_checkout');
-  const [depositMethod, setDepositMethod] = useState<'passport' | 'cash' | 'none'>('passport');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('pay_now');
+  const [depositMethod, setDepositMethod] = useState<DepositMethod>('passport');
   const [passportNo, setPassportNo] = useState('');
   const [passportName, setPassportName] = useState('');
   const [drawerSlot, setDrawerSlot] = useState('');
   const [cashDeposit, setCashDeposit] = useState('');
-  // Q2-A: ค่าเริ่มต้นตามประเภทลูกค้า (ตั้งใหม่เมื่อเปลี่ยนลูกค้า) · พนักงานเปลี่ยนได้
-  const [terms, setTerms] = useState<{ customerId: string; paymentMode: PaymentMode; depositMethod: DepositMethod } | null>(null);
-  const [termsReason, setTermsReason] = useState('');
+  // ที่พักของสัญญานี้ (ช่วง 2a) · เลือกจากรายการ (id) หรือพิมพ์ชื่อเอง (OTHER + name)
+  const [stayPick, setStayPick] = useState<string>('');
+  const [stayName, setStayName] = useState('');
+  const [stayRoom, setStayRoom] = useState('');
+  const [stayCheckout, setStayCheckout] = useState('');
+  // เหตุผลจ่ายภายหลัง (ช่วง 2b) · id จากรายการ หรือ OTHER + ข้อความ
+  const [reasonPick, setReasonPick] = useState('');
+  const [reasonText, setReasonText] = useState('');
+  // ค่าเริ่มต้นจากลูกค้า + ที่พัก (ตั้งใหม่เมื่อเปลี่ยน) · พนักงานเปลี่ยนได้
+  const [terms, setTerms] = useState<{ key: string; paymentMode: PaymentMode; depositMethod: DepositMethod } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'danger' | 'warn' | 'ok'; text: string } | null>(null);
   // ส่งสัญญาแล้วไม่รู้ผล (คำตอบไม่ครบ/server ล้ม) · เลขสัญญามาจากเครื่อง ตรวจได้และส่งซ้ำไม่สร้างซ้ำ (FIX-DAY-02a)
@@ -69,19 +105,35 @@ export default function CheckoutPage() {
 
   const assets = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data));
   const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data));
+  const stays = useLoad(() => api.get<Accommodation[]>('/v1/accommodations').then((r) => r.data.filter((x) => x.active)));
+  const reasons = useLoad(() => api.get<PayLaterReason[]>('/v1/pay-later-reasons').then((r) => r.data.filter((x) => !x.hidden)));
 
-  // เปิดจากหน้าอื่นพร้อมเลือกลูกค้า/รถไว้แล้ว (?customer=…&asset=…)
+  const stayAcc = stays.data?.find((s) => s.id === stayPick) ?? null;
+  const partner: PartnerStay | null = stayAcc && (stayAcc.payLater || stayAcc.noDeposit) ? { payLater: stayAcc.payLater, noDeposit: stayAcc.noDeposit } : null;
+  const depositChoices = customer ? allowedDeposit(customer.kind, customer.kindConfirmed) : (['passport', 'cash', 'none'] as DepositMethod[]);
+
+  // ค่าเริ่มต้นใหม่เมื่อเปลี่ยนลูกค้าหรือที่พัก
   useEffect(() => {
-    if (!customer || terms?.customerId === customer.id) return;
-    const d = defaultTerms(customer, me.settings.depositNonGuest);
+    if (!customer) return;
+    const key = `${customer.id}|${stayPick}`;
+    if (terms?.key === key) return;
+    const d = defaultTermsForStay(partner, me.settings.depositNonGuest);
     setPaymentMode(d.paymentMode);
     setDepositMethod(d.depositMethod);
     setCashDeposit(d.depositAmount ? String(d.depositAmount / 100) : '');
-    setTermsReason('');
-    setTerms({ customerId: customer.id, paymentMode: d.paymentMode, depositMethod: d.depositMethod });
-  }, [customer, terms?.customerId, me.settings.depositNonGuest]);
-  const risky = !!customer && isRiskyTerms(customer, { paymentMode, depositMethod });
+    // คู่ค้าที่จ่ายภายหลังได้ → เลือกเหตุผล "แขกที่พักคู่ค้า" ให้เอง
+    const def = partner?.payLater ? reasons.data?.find((r) => r.partnerDefault) : undefined;
+    setReasonPick(def ? def.id : '');
+    setReasonText('');
+    setTerms({ key, paymentMode: d.paymentMode, depositMethod: d.depositMethod });
+  }, [customer, stayPick, partner, terms?.key, me.settings.depositNonGuest, reasons.data]);
+  // คนไทยมัดจำพาสปอร์ตไม่ได้
+  useEffect(() => {
+    if (!depositChoices.includes(depositMethod)) setDepositMethod('cash');
+  }, [depositChoices, depositMethod]);
+  const risky = !!customer && isRiskyTermsForStay(partner, { paymentMode, depositMethod });
 
+  // เปิดจากหน้าอื่นพร้อมเลือกลูกค้า/รถไว้แล้ว (?customer=…&asset=…)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const c = params.get('customer');
@@ -98,7 +150,7 @@ export default function CheckoutPage() {
           setQty(Object.fromEntries(data.items.filter((i) => i.variantId).map((i) => [i.variantId as string, i.quantity])));
           if (data.customerId) {
             const { data: cu } = await api.get<Customer>(`/v1/customers/${data.customerId}`);
-            setCustomer({ id: cu.id, fullName: cu.fullName, hotelRoom: cu.hotelRoom, checkoutDate: cu.checkoutDate, doNotRent: cu.doNotRent });
+            setCustomer(pickedOf(cu));
           }
         })
         .catch((e) => setNotice({ kind: 'danger', text: messageFor(e) }));
@@ -106,24 +158,41 @@ export default function CheckoutPage() {
     if (c) {
       api
         .get<Customer>(`/v1/customers/${encodeURIComponent(c)}`)
-        .then(({ data }) => setCustomer({ id: data.id, fullName: data.fullName, hotelRoom: data.hotelRoom, checkoutDate: data.checkoutDate, doNotRent: data.doNotRent }))
+        .then(({ data }) => setCustomer(pickedOf(data)))
         .catch((e) => setNotice({ kind: 'danger', text: messageFor(e) }));
     }
   }, []);
 
-  const available = useMemo(() => (assets.data ?? []).filter((a) => a.state === 'available'), [assets.data]);
+  // ห้อง/วันเช็คเอาท์ที่ลูกค้าเคยให้ไว้ เติมให้ (แก้ได้)
+  useEffect(() => {
+    if (!customer) return;
+    setStayRoom(customer.hotelRoom ?? '');
+    setStayCheckout(customer.checkoutDate ?? '');
+  }, [customer]);
+
+  const all = useMemo(() => (assets.data ?? []).filter((a) => a.status !== 'retired'), [assets.data]);
+  const available = useMemo(() => all.filter((a) => a.state === 'available'), [all]);
   const gearTypes = useMemo(() => (types.data ?? []).filter((t) => t.tracking === 'quantity' && t.variants.length > 0), [types.data]);
 
   const resolveScan = useScanResolver(assets.data ?? []);
   const lines = useMemo(() => {
-    const out: Array<{ key: string; label: string; amount: number; cover: string | null; kind: VisualKind; color: string | null; gear: boolean }> = [];
+    const out: Array<{ key: string; label: string; sub: string; amount: number; cover: string | null; kind: VisualKind; color: string | null; gear: boolean }> = [];
     for (const a of available.filter((x) => selected.has(x.id))) {
-      out.push({ key: a.id, label: `${a.typeName} ${a.code}`, amount: a.pricePerDay * days, cover: a.coverMediaId ?? null, kind: visualKind(a.typeName), color: a.color, gear: false });
+      out.push({
+        key: a.id,
+        label: `${a.code} · ${vehicleModel(a)}${a.color ? ` · ${a.color}` : ''}`,
+        sub: `${a.plate ? `${a.plate} · ` : ''}${baht(a.pricePerDay)} × ${days} วัน`,
+        amount: a.pricePerDay * days,
+        cover: a.coverMediaId ?? null,
+        kind: visualKind(a.typeName),
+        color: a.color,
+        gear: false,
+      });
     }
     for (const t of gearTypes) {
       for (const v of t.variants) {
         const n = qty[v.id] ?? 0;
-        if (n > 0) out.push({ key: v.id, label: `${t.name} ${v.label} × ${n}`, amount: t.pricePerDay * days * n, cover: t.coverMediaId ?? null, kind: 'gear', color: null, gear: true });
+        if (n > 0) out.push({ key: v.id, label: `${t.name} ${v.label} × ${n}`, sub: `${baht(t.pricePerDay)} × ${days} วัน`, amount: t.pricePerDay * days * n, cover: t.coverMediaId ?? null, kind: 'gear', color: null, gear: true });
       }
     }
     return out;
@@ -139,23 +208,29 @@ export default function CheckoutPage() {
   const total = lines.reduce((s, l) => s + l.amount, 0);
 
   const due = new Date(Date.now() + days * 86_400_000);
-  const pastCheckout = !!customer?.checkoutDate && localDate(due) > customer.checkoutDate;
+  const pastCheckout = !!stayCheckout && localDate(due) > stayCheckout;
   const cashMinor = cashDeposit.trim() ? parseBaht(cashDeposit) : null;
   const depositOk =
     depositMethod === 'none' ||
     (depositMethod === 'passport' && passportNo.trim().length >= 3 && passportName.trim().length > 0 && drawerSlot.trim().length > 0) ||
     (depositMethod === 'cash' && !!cashMinor && cashMinor > 0);
-  const ready = !!customer && !customer.doNotRent && lines.length > 0 && depositOk && !busy;
-  /** เหตุผลที่ยังกดต่อไม่ได้ (ตามลำดับขั้น ลูกค้า → รถ/ของ → มัดจำ) */
+  const reasonOk = paymentMode !== 'at_checkout' || (reasonPick === OTHER ? reasonText.trim().length > 0 : !!reasonPick);
+  const stayOk = stayPick !== OTHER || stayName.trim().length > 0;
+  const ready = !!customer && !customer.doNotRent && lines.length > 0 && depositOk && reasonOk && stayOk && !busy;
+  /** เหตุผลที่ยังกดต่อไม่ได้ (ตามลำดับขั้น) */
   const notReadyReason = !customer
     ? 'ยังยืนยันไม่ได้: เลือกลูกค้าก่อน'
     : customer.doNotRent
       ? 'ยังยืนยันไม่ได้: ลูกค้านี้ถูกระงับการเช่า'
       : lines.length === 0
         ? 'ยังยืนยันไม่ได้: เลือกรถหรืออุปกรณ์อย่างน้อย 1 รายการ'
-        : depositMethod === 'passport'
-          ? 'ยังยืนยันไม่ได้: ใส่เลขพาสปอร์ต ชื่อ และช่องลิ้นชักให้ครบ'
-          : 'ยังยืนยันไม่ได้: ใส่ยอดมัดจำเงินสด';
+        : !stayOk
+          ? 'ยังยืนยันไม่ได้: ใส่ชื่อที่พัก หรือเลือก "ไม่ระบุ"'
+          : !reasonOk
+            ? 'ยังยืนยันไม่ได้: เลือกเหตุผลจ่ายภายหลัง'
+            : depositMethod === 'passport'
+              ? 'ยังยืนยันไม่ได้: ใส่เลขพาสปอร์ต ชื่อ และช่องลิ้นชักให้ครบ'
+              : 'ยังยืนยันไม่ได้: ใส่ยอดมัดจำเงินสด';
   // ชื่อในพาสปอร์ตตั้งต้นจากชื่อลูกค้า (แก้ได้)
   useEffect(() => {
     if (customer) setPassportName((n) => n || customer.fullName.toUpperCase());
@@ -183,18 +258,19 @@ export default function CheckoutPage() {
     router.push(`/rentals/${data.id}/release`);
   }
 
+  const depositTextOf = () =>
+    depositMethod === 'passport' ? `พาสปอร์ต ช่อง ${drawerSlot.trim().toUpperCase()}` : depositMethod === 'cash' ? `มัดจำเงินสด ${baht(cashMinor ?? 0)}` : 'ไม่มีมัดจำ';
+  const unitsOf = () =>
+    [...selected].filter((id) => available.some((a) => a.id === id)).map((id) => ({ assetId: id, code: available.find((a) => a.id === id)?.code ?? '' }));
+
   /** ตรวจว่าสัญญาเลขนี้ถึงระบบแล้วหรือยัง · ถึงแล้ว = ไปขั้นต่อไปเหมือนสำเร็จ */
   async function checkCreated() {
     if (!customer) return;
     setBusy(true);
-    const unitIds = [...selected].filter((id) => available.some((a) => a.id === id));
-    const units = unitIds.map((id) => ({ assetId: id, code: available.find((a) => a.id === id)?.code ?? '' }));
-    const depositText =
-      depositMethod === 'passport' ? `พาสปอร์ต ช่อง ${drawerSlot.trim().toUpperCase()}` : depositMethod === 'cash' ? `มัดจำเงินสด ${baht(cashMinor ?? 0)}` : 'ไม่มีมัดจำ';
     try {
       const { data } = await api.get<Rental>(`/v1/rentals/${draftId.current}`);
       setUnsure(null);
-      await proceed(data, units, depositText);
+      await proceed(data, unitsOf(), depositTextOf());
     } catch (err) {
       setBusy(false);
       if (err instanceof ApiError && err.status === 404) setUnsure({ checked: 'ผลตรวจ: ยังไม่ถึงระบบ · กดปุ่ม “ต่อไป” อีกครั้งได้ ระบบใช้เลขสัญญาเดิม ไม่สร้างซ้ำ' });
@@ -207,17 +283,20 @@ export default function CheckoutPage() {
     if (!ready || !customer) return;
     setBusy(true);
     setNotice(null);
-    const unitIds = [...selected].filter((id) => available.some((a) => a.id === id));
-    const units = unitIds.map((id) => ({ assetId: id, code: available.find((a) => a.id === id)?.code ?? '' }));
-    const depositText =
-      depositMethod === 'passport' ? `พาสปอร์ต ช่อง ${drawerSlot.trim().toUpperCase()}` : depositMethod === 'cash' ? `มัดจำเงินสด ${baht(cashMinor ?? 0)}` : 'ไม่มีมัดจำ';
+    const units = unitsOf();
+    const depositText = depositTextOf();
     try {
       const items = [
-        ...[...selected].filter((id) => available.some((a) => a.id === id)).map((assetId) => ({ assetId })),
+        ...units.map((u) => ({ assetId: u.assetId })),
         ...Object.entries(qty)
           .filter(([, n]) => n > 0)
           .map(([variantId, quantity]) => ({ variantId, quantity })),
       ];
+      const stay = {
+        ...(stayAcc ? { accommodationId: stayAcc.id } : stayPick === OTHER && stayName.trim() ? { name: stayName.trim() } : {}),
+        ...(stayRoom.trim() ? { room: stayRoom.trim() } : {}),
+        ...(stayCheckout ? { checkoutDate: stayCheckout } : {}),
+      };
       const { data } = await api.post<Rental>('/v1/rentals', {
         id: draftId.current,
         customerId: customer.id,
@@ -227,10 +306,12 @@ export default function CheckoutPage() {
         // เวลาที่กดจริง · ถ้าเน็ตหลุดแล้วส่งทีหลัง สัญญายังเริ่มตามเวลานี้
         startAt: new Date().toISOString(),
         depositMethod,
+        stay,
+        ...(paymentMode === 'at_checkout' ? (reasonPick === OTHER ? { payLaterReasonText: reasonText.trim() } : { payLaterReasonId: reasonPick }) : {}),
         ...(depositMethod === 'passport' ? { passport: { no: passportNo.trim(), name: passportName.trim(), drawerSlot: drawerSlot.trim().toUpperCase() } } : {}),
         ...(depositMethod === 'cash' ? { deposit: cashMinor } : {}),
         ...(booking ? { bookingId: booking.id, channel: 'booking_page' } : {}),
-        ...(risky && termsReason.trim() ? { termsReason: termsReason.trim() } : {}),
+        ...(risky ? { termsReason: (reasonPick === OTHER ? reasonText : reasons.data?.find((r) => r.id === reasonPick)?.label ?? '').trim() || undefined } : {}),
       });
       await proceed(data, units, depositText);
     } catch (err) {
@@ -254,7 +335,12 @@ export default function CheckoutPage() {
 
   const pickTab = gearTypes.length > 0 ? tab : 'units';
   const q = search.trim().toLowerCase();
-  const filtered = q ? available.filter((a) => [a.code, a.color, a.plate, a.model, a.typeName].some((x) => (x ?? '').toLowerCase().includes(q))) : available;
+  const filtered = q ? all.filter((a) => [a.code, a.color, a.plate, a.model, a.typeName].some((x) => (x ?? '').toLowerCase().includes(q))) : all;
+  const groups = useMemo(() => {
+    const m = new Map<string, Asset[]>();
+    for (const a of filtered) m.set(vehicleModel(a), [...(m.get(vehicleModel(a)) ?? []), a]);
+    return [...m.entries()];
+  }, [filtered]);
   const availableIds = available.map((a) => a.id);
 
   /** สแกน/พิมพ์รหัส/ยิงเครื่องสแกน → ใส่รถคันนั้น (ไม่สลับออกถ้าเลือกอยู่แล้ว) */
@@ -268,10 +354,12 @@ export default function CheckoutPage() {
     setTab('units');
   }
 
+  const ref = (a: Asset): VehicleRef => ({ id: a.id, code: a.code, typeName: a.typeName, model: a.model, color: a.color, plate: a.plate, coverMediaId: a.coverMediaId ?? null });
+
   return (
     <form onSubmit={submit} className={styles.page}>
       <PageHeader
-        kicker="1/2 · ลูกค้า → รถ/ของ → วันและการจ่าย → มัดจำ"
+        kicker="1/2 · เลือกรถ แล้วกรอกสัญญาด้านขวา"
         title="ปล่อยเช่า"
         actions={
           <button type="button" className="btn" onClick={() => setScanning(true)}>
@@ -297,151 +385,186 @@ export default function CheckoutPage() {
       )}
       {(assets.error || types.error) && <Notice notice={{ kind: 'danger', text: assets.error ?? types.error ?? '' }} />}
 
-      <div className="split">
-        <div className="split-main">
-          <CustomerSection customer={customer} onPick={setCustomer} />
-
-          <section className="card" aria-labelledby="sec-items">
-            <div className="card-head" style={{ flexWrap: 'wrap' }}>
-              <span className={styles.stepHead}>
-                <span className={styles.stepNo} data-done={lines.length > 0 || undefined}>
-                  {lines.length > 0 ? '✓' : '2'}
-                </span>
-                <h2 id="sec-items">เลือกรถ / ของ</h2>
-              </span>
-              {gearTypes.length > 0 && (
-                <Segmented
-                  label="ชนิดของ"
-                  value={pickTab}
-                  onChange={setTab}
-                  options={[
-                    { value: 'units', label: 'รถ', count: available.length },
-                    { value: 'gear', label: 'อุปกรณ์', count: gearTypes.length },
-                  ]}
-                />
+      <div className={styles.layout}>
+        {/* ซ้าย: กระดานรถ / อุปกรณ์ */}
+        <section className={`card ${styles.board}`} aria-labelledby="sec-items">
+          <div className="card-head" style={{ flexWrap: 'wrap' }}>
+            <h2 id="sec-items">เลือกรถ / ของ</h2>
+            {gearTypes.length > 0 && (
+              <Segmented
+                label="ชนิดของ"
+                value={pickTab}
+                onChange={setTab}
+                options={[
+                  { value: 'units', label: 'รถ', count: available.length },
+                  { value: 'gear', label: 'อุปกรณ์', count: gearTypes.length },
+                ]}
+              />
+            )}
+          </div>
+          {pickTab === 'units' ? (
+            <div className="card-body motion-swap" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <input
+                className="input"
+                type="search"
+                placeholder="ค้นหารหัส สี ทะเบียน · หรือยิงเครื่องสแกน แล้ว Enter"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  if (search.trim()) void addByScan(search).then(() => setSearch(''));
+                }}
+                aria-label="ค้นหารถ"
+              />
+              {!assets.data && (
+                <div className={styles.tiles}>
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <Skeleton key={i} h={56} />
+                  ))}
+                </div>
               )}
+              {assets.data && available.length === 0 && (
+                <Empty>
+                  ไม่มีรถที่ว่างตอนนี้ · รถที่เหลือเช่าอยู่หรือส่งซ่อม <Link href="/rentals">ดูสัญญาที่เช่าอยู่และเวลาคืน →</Link>
+                </Empty>
+              )}
+              {assets.data && available.length > 0 && filtered.length === 0 && <Empty>ไม่พบรถที่ค้นหา</Empty>}
+              {groups.map(([name, list]) => (
+                <div key={name} className={styles.group}>
+                  <h3>
+                    {name}
+                    <span>
+                      ว่าง {list.filter((a) => a.state === 'available').length} จาก {list.length}
+                    </span>
+                  </h3>
+                  <div className={`${styles.tiles} motion-list`}>
+                    {list.map((a) => {
+                      const free = a.state === 'available';
+                      return (
+                        <VehicleTile
+                          key={a.id}
+                          v={ref(a)}
+                          state={free ? (selected.has(a.id) ? undefined : 'available') : a.state}
+                          pressed={selected.has(a.id)}
+                          disabled={!free}
+                          ariaLabel={free ? `เลือก ${a.code} · ${vehicleModel(a)}${a.color ? ` ${a.color}` : ''}${a.plate ? ` · ${a.plate}` : ''}` : `${a.code} ไม่ว่าง`}
+                          label={free ? `${baht(a.pricePerDay)}/วัน` : a.dueAt ? dueText(a.dueAt).replace('คืน ', 'คืน ') : STATE_LABEL[a.state]}
+                          onClick={free ? toggle : undefined}
+                          onOpen={setInfoId}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              <span className="muted" style={{ fontSize: 12 }}>
+                แตะไทล์ = เลือก · ปุ่ม i = ดูรูปสภาพล่าสุดและรายละเอียด · คันไม่ว่างแสดงจางพร้อมเวลาคืน
+              </span>
             </div>
-            {pickTab === 'units' ? (
-              <div className="card-body motion-swap" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <input
-                  className="input"
-                  type="search"
-                  placeholder="ค้นหารหัส สี ทะเบียน · หรือยิงเครื่องสแกน แล้ว Enter"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key !== 'Enter') return;
-                    e.preventDefault();
-                    if (search.trim()) void addByScan(search).then(() => setSearch(''));
-                  }}
-                  aria-label="ค้นหารถ"
-                />
-                {!assets.data && (
-                  <div className={styles.cards}>
-                    {[0, 1, 2, 3].map((i) => (
-                      <Skeleton key={i} h={170} />
+          ) : (
+            <div className="card-body motion-swap">
+              <div className={`${styles.gearCards} motion-list`}>
+                {gearTypes.map((t) => (
+                  <div key={t.id} className={styles.gearCard}>
+                    <button type="button" className={styles.gearImg} onClick={() => setGearId(t.id)} aria-label={`ดูรายละเอียด ${t.name}`}>
+                      <AssetImage mediaId={t.coverMediaId} kind="gear" alt={t.name} ratio={16 / 10} />
+                    </button>
+                    <div className={styles.gearHead}>
+                      <b>{t.name}</b>
+                      <span className="muted" style={{ fontSize: 12 }}>
+                        {baht(t.pricePerDay)}/วัน
+                      </span>
+                    </div>
+                    {t.variants.map((v) => (
+                      <div key={v.id} className={styles.gearRow}>
+                        <span className={styles.gearLabel}>
+                          <b>{v.label}</b>
+                          <span className={v.available > 0 ? 'badge badge-ok' : 'badge badge-danger'}>ว่าง {v.available}</span>
+                        </span>
+                        <Stepper label={`${t.name} ${v.label}`} value={qty[v.id] ?? 0} min={0} max={Math.max(0, v.available)} onChange={(n) => setQty((x) => ({ ...x, [v.id]: n }))} />
+                      </div>
                     ))}
                   </div>
-                )}
-                {assets.data && filtered.length === 0 && (
-                  <Empty>
-                    {available.length === 0 ? (
-                      <>
-                        ไม่มีรถที่ว่างตอนนี้ · รถที่เหลือเช่าอยู่หรือส่งซ่อม{' '}
-                        <Link href="/rentals">ดูสัญญาที่เช่าอยู่และเวลาคืน →</Link>
-                      </>
-                    ) : (
-                      'ไม่พบรถที่ค้นหา'
-                    )}
-                  </Empty>
-                )}
-                <div className={`${styles.cards} motion-list`}>
-                  {filtered.map((a) => (
-                    <AssetCard
-                      key={a.id}
-                      asset={a}
-                      selected={selected.has(a.id)}
-                      onSelect={() => toggle(a.id)}
-                      onInfo={() => setInfoId(a.id)}
-                      sub={`${a.typeName}${a.color ? ` · ${a.color}` : ''} · ${baht(a.pricePerDay)}/วัน`}
-                    />
-                  ))}
-                </div>
-                <span className="muted" style={{ fontSize: 12 }}>
-                  แตะการ์ด = เลือก · ปุ่ม i = ดูรูปสภาพล่าสุดและรายละเอียด · แสดงเฉพาะที่ว่าง
-                </span>
+                ))}
               </div>
-            ) : (
-              <div className="card-body motion-swap">
-                <div className={`${styles.gearCards} motion-list`}>
-                  {gearTypes.map((t) => (
-                    <div key={t.id} className={styles.gearCard}>
-                      <button type="button" className={styles.gearImg} onClick={() => setGearId(t.id)} aria-label={`ดูรายละเอียด ${t.name}`}>
-                        <AssetImage mediaId={t.coverMediaId} kind="gear" alt={t.name} ratio={16 / 10} />
-                      </button>
-                      <div className={styles.gearHead}>
-                        <b>{t.name}</b>
-                        <span className="muted" style={{ fontSize: 12 }}>
-                          {baht(t.pricePerDay)}/วัน
-                        </span>
-                      </div>
-                      {t.variants.map((v) => (
-                        <div key={v.id} className={styles.gearRow}>
-                          <span className={styles.gearLabel}>
-                            <b>{v.label}</b>
-                            <span className={v.available > 0 ? 'badge badge-ok' : 'badge badge-danger'}>ว่าง {v.available}</span>
-                          </span>
-                          <Stepper
-                            label={`${t.name} ${v.label}`}
-                            value={qty[v.id] ?? 0}
-                            min={0}
-                            max={Math.max(0, v.available)}
-                            onChange={(n) => setQty((x) => ({ ...x, [v.id]: n }))}
-                          />
-                        </div>
-                      ))}
-                    </div>
+            </div>
+          )}
+        </section>
+
+        {/* ขวา: แผงสัญญา */}
+        <aside className={styles.panel} aria-label="สัญญา">
+          <CustomerSection customer={customer} onPick={setCustomer} />
+
+          <section className="card" aria-labelledby="sec-stay">
+            <div className="card-head">
+              <h2 id="sec-stay">ที่พัก</h2>
+              {partner && <span className="badge badge-ok">ที่พักคู่ค้า</span>}
+            </div>
+            <div className={`card-body ${styles.fields}`}>
+              <label className="field" style={{ gridColumn: '1 / -1' }}>
+                ที่พัก
+                <select className="input" value={stayPick} onChange={(e) => setStayPick(e.target.value)}>
+                  <option value="">ไม่ระบุ</option>
+                  {(stays.data ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                      {s.payLater || s.noDeposit ? ' ★' : ''}
+                    </option>
                   ))}
-                </div>
-              </div>
-            )}
+                  <option value={OTHER}>ที่อื่น (พิมพ์เอง)</option>
+                </select>
+              </label>
+              {stayPick === OTHER && (
+                <label className="field" style={{ gridColumn: '1 / -1' }}>
+                  ชื่อที่พัก
+                  <input className="input" value={stayName} onChange={(e) => setStayName(e.target.value)} maxLength={80} />
+                </label>
+              )}
+              <label className="field">
+                ห้อง
+                <input className="input" value={stayRoom} onChange={(e) => setStayRoom(e.target.value)} maxLength={20} />
+              </label>
+              <label className="field">
+                วันเช็คเอาท์
+                <input className="input" type="date" value={stayCheckout} onChange={(e) => setStayCheckout(e.target.value)} />
+              </label>
+              <span className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>
+                ★ = ที่พักคู่ค้า (ร้านตั้งให้จ่ายภายหลัง/ไม่ต้องมัดจำได้)
+              </span>
+            </div>
           </section>
 
           <section className="card" aria-labelledby="sec-days">
             <div className="card-head">
-              <span className={styles.stepHead}>
-                <span className={styles.stepNo}>3</span>
-                <h2 id="sec-days">จำนวนวัน · วิธีจ่าย</h2>
-              </span>
+              <h2 id="sec-days">วัน · การจ่าย</h2>
               <span className="muted" style={{ fontSize: 13 }}>
                 สูงสุด {maxDays} วัน
               </span>
             </div>
-            <div className={`card-body ${styles.daysPay}`}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <Stepper label="จำนวนวัน" value={days} min={1} max={maxDays} unit="วัน" onChange={setDays} />
-                <div className={styles.dueRow}>
-                  <span className="muted">คืนรถ</span>
-                  <b>
-                    {dateText(due.toISOString())} · {timeText(due.toISOString())}
-                  </b>
-                </div>
-                {pastCheckout && (
-                  <div className="alert alert-warn" role="alert">
-                    คืนหลังวันเช็คเอาท์โรงแรม ({customer?.checkoutDate ? dateText(customer.checkoutDate) : ''}) · ควรเก็บเงินก่อน หรือยืนยันกับลูกค้า
-                  </div>
-                )}
+            <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <Stepper label="จำนวนวัน" value={days} min={1} max={maxDays} unit="วัน" onChange={setDays} />
+              <div className={styles.dueRow}>
+                <span className="muted">คืนรถ</span>
+                <b>
+                  {dateText(due.toISOString())} · {timeText(due.toISOString())}
+                </b>
               </div>
+              {pastCheckout && (
+                <div className="alert alert-warn" role="alert">
+                  คืนหลังวันเช็คเอาท์ ({dateText(stayCheckout)}) · ควรเก็บเงินก่อน หรือยืนยันกับลูกค้า
+                </div>
+              )}
               {customer && terms && (
                 <span className={`badge ${paymentMode === terms.paymentMode ? 'badge-ok' : 'badge-warn'}`} style={{ alignSelf: 'flex-start' }}>
-                  {paymentMode === terms.paymentMode ? `ค่าเริ่มต้น · ${isHotelGuest(customer) ? 'แขกโรงแรม' : 'คนนอก'}` : 'เปลี่ยนจากค่าเริ่มต้น'}
+                  {paymentMode === terms.paymentMode ? `ค่าเริ่มต้น · ${partner?.payLater ? 'ที่พักคู่ค้า' : 'ไม่ใช่ที่พักคู่ค้า'}` : 'เปลี่ยนจากค่าเริ่มต้น'}
                 </span>
               )}
               <div className={styles.payModes} role="radiogroup" aria-label="วิธีจ่าย">
                 {(
                   [
-                    ['at_checkout', 'จ่ายตอนเช็คเอาท์', 'ยอดเข้าบิลของลูกค้า เก็บทีเดียวตอนออก'],
                     ['pay_now', 'จ่ายเลย', 'ไปหน้ารับเงินทันทีหลังปล่อยเช่า'],
+                    ['at_checkout', 'จ่ายภายหลัง', 'ยอดเข้าบิลของลูกค้า · ต้องเลือกเหตุผล'],
                   ] as const
                 ).map(([value, label, hint]) => (
                   <label key={value} className={styles.payOption} data-on={paymentMode === value}>
@@ -455,26 +578,43 @@ export default function CheckoutPage() {
                   </label>
                 ))}
               </div>
+              {paymentMode === 'at_checkout' && (
+                <>
+                  <label className="field">
+                    เหตุผลจ่ายภายหลัง
+                    <select className="input" value={reasonPick} onChange={(e) => setReasonPick(e.target.value)}>
+                      <option value="">— เลือกเหตุผล —</option>
+                      {(reasons.data ?? []).map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.label}
+                        </option>
+                      ))}
+                      <option value={OTHER}>อื่นๆ (กรอกเอง)</option>
+                    </select>
+                  </label>
+                  {reasonPick === OTHER && (
+                    <label className="field">
+                      เหตุผล
+                      <input className="input" value={reasonText} onChange={(e) => setReasonText(e.target.value)} maxLength={200} />
+                    </label>
+                  )}
+                </>
+              )}
             </div>
           </section>
 
           <section className="card" aria-labelledby="sec-deposit">
             <div className="card-head">
-              <span className={styles.stepHead}>
-                <span className={styles.stepNo} data-done={depositOk || undefined}>
-                  {depositOk ? '✓' : '4'}
-                </span>
-                <h2 id="sec-deposit">มัดจำ</h2>
-              </span>
+              <h2 id="sec-deposit">มัดจำ</h2>
             </div>
             <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {customer && terms && (
                 <span className={`badge ${depositMethod === terms.depositMethod ? 'badge-ok' : 'badge-warn'}`} style={{ alignSelf: 'flex-start' }}>
                   {depositMethod === terms.depositMethod
-                    ? isHotelGuest(customer)
-                      ? 'ค่าเริ่มต้น · แขกโรงแรม ไม่มัดจำ'
+                    ? partner?.noDeposit
+                      ? 'ค่าเริ่มต้น · ที่พักคู่ค้า ไม่ต้องมัดจำ'
                       : terms.depositMethod === 'cash'
-                        ? 'ค่าเริ่มต้น · มัดจำคนนอกโรงแรมที่ร้านตั้ง'
+                        ? 'ค่าเริ่มต้น · มัดจำที่ร้านตั้ง'
                         : 'ค่าเริ่มต้น'
                     : 'เปลี่ยนจากค่าเริ่มต้น'}
                 </span>
@@ -484,51 +624,41 @@ export default function CheckoutPage() {
                   [
                     ['passport', 'ยึดพาสปอร์ต', 'ใส่ลิ้นชัก จดเลขช่อง'],
                     ['cash', 'เงินสด', 'เข้าลิ้นชัก คืนตอนรับรถ'],
-                    ['none', 'ไม่มีมัดจำ', 'ลูกค้าโรงแรม / ลูกค้าประจำ'],
+                    ['none', 'ไม่มีมัดจำ', 'ที่พักคู่ค้า / ลูกค้าประจำ'],
                   ] as const
-                ).map(([value, label, hint]) => (
-                  <label key={value} className={styles.payOption} data-on={depositMethod === value}>
-                    <input type="radio" name="depositMethod" value={value} checked={depositMethod === value} onChange={() => setDepositMethod(value)} />
-                    <span>
-                      <b>{label}</b>
-                      <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                        {hint}
+                )
+                  .filter(([value]) => depositChoices.includes(value))
+                  .map(([value, label, hint]) => (
+                    <label key={value} className={styles.payOption} data-on={depositMethod === value}>
+                      <input type="radio" name="depositMethod" value={value} checked={depositMethod === value} onChange={() => setDepositMethod(value)} />
+                      <span>
+                        <b>{label}</b>
+                        <span className="muted" style={{ display: 'block', fontSize: 12 }}>
+                          {hint}
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                ))}
+                    </label>
+                  ))}
               </div>
+              {customer?.kind === 'thai' && customer.kindConfirmed && <span className="muted" style={{ fontSize: 12 }}>ลูกค้าคนไทย: มัดจำเงินสด หรือไม่มัดจำ (ไม่ยึดบัตรประชาชน)</span>}
               {depositMethod === 'passport' && (
-                <div className={styles.depositGrid}>
+                <div className={styles.fields}>
                   <label className="field">
                     เลขพาสปอร์ต
                     <input className="input" value={passportNo} onChange={(e) => setPassportNo(e.target.value.toUpperCase())} maxLength={30} autoCapitalize="characters" placeholder="เช่น P1234567" />
                   </label>
                   <label className="field">
-                    ชื่อในพาสปอร์ต
-                    <input className="input" value={passportName} onChange={(e) => setPassportName(e.target.value)} maxLength={120} />
-                  </label>
-                  <label className="field">
                     ช่องลิ้นชัก
                     <input className="input" value={drawerSlot} onChange={(e) => setDrawerSlot(e.target.value.toUpperCase())} maxLength={12} placeholder="เช่น A-07" />
+                  </label>
+                  <label className="field" style={{ gridColumn: '1 / -1' }}>
+                    ชื่อในพาสปอร์ต
+                    <input className="input" value={passportName} onChange={(e) => setPassportName(e.target.value)} maxLength={120} />
                   </label>
                   <span className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>
                     ช่องที่มีพาสปอร์ตเล่มอื่นอยู่จะใช้ซ้ำไม่ได้ · ตอนคืนรถต้องยืนยันคืนพาสปอร์ตก่อนรับคืน
                   </span>
                 </div>
-              )}
-              {risky && (
-                <>
-                  <div className="alert alert-warn" role="status">
-                    <span>
-                      <b>คนนอกโรงแรม · ไม่มัดจำ · จ่ายทีหลัง</b> · ทำต่อได้ · รายการนี้จะขึ้นในหน้าภาพรวมร้าน พร้อมชื่อคนปล่อย
-                    </span>
-                  </div>
-                  <label className="field">
-                    เหตุผล (ไม่บังคับ)
-                    <input className="input" value={termsReason} onChange={(e) => setTermsReason(e.target.value)} maxLength={300} placeholder="เช่น ลูกค้าประจำ" />
-                  </label>
-                </>
               )}
               {depositMethod === 'cash' && (
                 <label className="field" style={{ maxWidth: 240 }}>
@@ -536,85 +666,77 @@ export default function CheckoutPage() {
                   <input className="input" inputMode="decimal" value={cashDeposit} onChange={(e) => setCashDeposit(e.target.value)} placeholder="เช่น 2000" />
                 </label>
               )}
+              {risky && (
+                <div className="alert alert-warn" role="status">
+                  <span>
+                    <b>จ่ายภายหลัง · ไม่มัดจำ · ไม่ใช่ที่พักคู่ค้า</b> · ทำต่อได้ · รายการนี้จะขึ้นในหน้าภาพรวมร้าน พร้อมชื่อคนปล่อยและเหตุผล
+                  </span>
+                </div>
+              )}
             </div>
           </section>
-        </div>
 
-        <aside className="split-side" aria-label="สรุป">
           <section className="card">
             <div className="card-head">
-              <h2>สรุป</h2>
+              <h2>รถ / ของ · {lines.length} รายการ</h2>
               <span className="badge badge-neutral">{days} วัน</span>
             </div>
-            <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className={styles.summaryCustomer}>
-                <span className="muted">ลูกค้า</span>
-                <b>{customer ? `${customer.fullName}${customer.hotelRoom ? ` · ห้อง ${customer.hotelRoom}` : ''}` : 'ยังไม่ได้เลือก'}</b>
-              </div>
-              {lines.length === 0 ? (
-                <p className="muted" style={{ fontSize: 13 }}>
-                  ยังไม่ได้เลือกรถหรืออุปกรณ์
-                </p>
-              ) : (
-                <ul className={`${styles.lines} motion-list`}>
-                  {lines.map((l) => (
-                    <li key={l.key}>
-                      <span className={styles.thumb}>
-                        <AssetImage mediaId={l.cover} kind={l.kind} color={l.color} alt={l.label} ratio={1} />
+            {lines.length === 0 ? (
+              <p className="muted" style={{ fontSize: 13, padding: '12px 16px' }}>
+                ยังไม่ได้เลือกรถหรืออุปกรณ์
+              </p>
+            ) : (
+              <ul className={`${styles.lines} motion-list`}>
+                {lines.map((l) => (
+                  <li key={l.key}>
+                    <span className={styles.thumb}>
+                      <AssetImage mediaId={l.cover} kind={l.kind} color={l.color} alt="" ratio={52 / 40} />
+                    </span>
+                    <span className={styles.lineMain}>
+                      <b>{l.label}</b>
+                      <span className="muted">
+                        {!l.gear && <ColorDot color={l.color} />} {l.sub}
                       </span>
-                      <span style={{ flex: 1, minWidth: 0 }}>{l.label}</span>
-                      <b>{baht(l.amount)}</b>
-                      <button type="button" className="icon-btn" style={{ width: 32, height: 32, fontSize: 15 }} aria-label={`เอา ${l.label} ออก`} onClick={() => removeLine(l.key)}>
-                        ×
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className={styles.total}>
-                <span>รวม</span>
-                <b>
-                  <CountUp value={total} format={baht} duration={500} />
-                </b>
-              </div>
-              <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span className={paymentMode === 'pay_now' ? 'badge badge-info' : 'badge badge-warn'}>{paymentMode === 'pay_now' ? 'จ่ายเลย' : 'จ่ายตอนเช็คเอาท์'}</span>
-                <span className={depositOk ? 'badge badge-ok' : 'badge badge-warn'}>
-                  {depositMethod === 'passport' ? `พาสปอร์ต${drawerSlot ? ` · ${drawerSlot}` : ''}` : depositMethod === 'cash' ? `มัดจำ ${cashMinor ? baht(cashMinor) : '-'}` : 'ไม่มีมัดจำ'}
-                </span>
-              </span>
-              <button className={`btn btn-primary btn-block ${styles.desktopSubmit}`} disabled={!ready} aria-describedby={!ready && !busy ? 'checkout-why' : undefined}>
-                {busy ? 'กำลังบันทึก…' : 'ต่อไป: ถ่ายรูปรถ'}
-              </button>
-              {!ready && !busy && (
-                <span id="checkout-why" className="muted" role="status" style={{ fontSize: 13 }}>
-                  {notReadyReason}
-                </span>
-              )}
-              <span className="muted" style={{ fontSize: 12 }}>
-                ขั้นถัดไปถ่ายรูปรอบคัน 5 มุม แล้วกดปล่อยรถ
-              </span>
+                    </span>
+                    <b>{baht(l.amount)}</b>
+                    <button type="button" className={styles.remove} aria-label={`เอา ${l.label} ออก`} onClick={() => removeLine(l.key)}>
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className={styles.total}>
+              <span>รวม</span>
+              <b>
+                <CountUp value={total} format={baht} duration={500} />
+              </b>
             </div>
           </section>
-        </aside>
-      </div>
 
-      {/* มือถือ: แถบสรุปติดล่าง เหนือแถบเมนูลอย */}
-      <div className={styles.mobileBar}>
-        <div style={{ minWidth: 0 }}>
-          <span className="muted" style={{ fontSize: 12 }}>
-            {lines.length} รายการ · {days} วัน
-          </span>
-          <b className={styles.mobileTotal}>{baht(total)}</b>
-        </div>
-        <button className="btn btn-primary" style={{ minHeight: 48 }} disabled={!ready} aria-describedby={!ready && !busy ? 'checkout-why' : undefined}>
-          {busy ? 'กำลังบันทึก…' : 'ต่อไป: ถ่ายรูป'}
-        </button>
+          {/* ปุ่มต่อไปติดล่างของแผง (มือถือติดล่างจอ) */}
+          <div className={styles.submitBar}>
+            <div className={styles.submitInfo}>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {lines.length} รายการ · {days} วัน · {paymentMode === 'pay_now' ? 'จ่ายเลย' : 'จ่ายภายหลัง'}
+              </span>
+              <b className={styles.mobileTotal}>{baht(total)}</b>
+            </div>
+            <button className="btn btn-primary" disabled={!ready} aria-describedby={!ready && !busy ? 'checkout-why' : undefined}>
+              {busy ? 'กำลังบันทึก…' : 'ต่อไป: ถ่ายรูปรถ'}
+            </button>
+          </div>
+          {!ready && !busy && (
+            <span id="checkout-why" className="muted" role="status" style={{ fontSize: 13 }}>
+              {notReadyReason}
+            </span>
+          )}
+        </aside>
       </div>
 
       <AssetPopup
         assetId={infoId}
-        ids={availableIds}
+        ids={availableIds.includes(infoId ?? '') ? availableIds : all.map((a) => a.id)}
         onNavigate={setInfoId}
         onClose={() => setInfoId(null)}
         picked={!!infoId && selected.has(infoId)}
@@ -635,6 +757,8 @@ export default function CheckoutPage() {
     </form>
   );
 }
+
+const KIND_LABEL: Record<CustomerKind, string> = { thai: 'คนไทย', foreign: 'ต่างชาติ' };
 
 function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick: (c: Picked | null) => void }) {
   const [q, setQ] = useState('');
@@ -659,12 +783,7 @@ function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick
   return (
     <section className="card" aria-labelledby="sec-customer">
       <div className="card-head">
-        <span className={styles.stepHead}>
-          <span className={styles.stepNo} data-done={customer ? true : undefined}>
-            {customer ? '✓' : '1'}
-          </span>
-          <h2 id="sec-customer">ลูกค้า</h2>
-        </span>
+        <h2 id="sec-customer">ลูกค้า</h2>
         {customer ? (
           <button type="button" className="btn btn-sm" onClick={() => onPick(null)}>
             เปลี่ยน
@@ -679,11 +798,11 @@ function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick
         {customer ? (
           <div className={styles.pickedCustomer}>
             <span className="avatar">{customer.fullName.slice(0, 2).toUpperCase()}</span>
-            <div style={{ minWidth: 0 }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <b>{customer.fullName}</b>
               <div className="muted" style={{ fontSize: 13 }}>
-                {customer.hotelRoom ? `ห้อง ${customer.hotelRoom}` : 'นอกโรงแรม'}
-                {customer.checkoutDate ? ` · เช็คเอาท์ ${dateText(customer.checkoutDate)}` : ''}
+                {KIND_LABEL[customer.kind]}
+                {!customer.kindConfirmed && ' · ยังไม่ระบุ'}
               </div>
             </div>
             {customer.doNotRent && <span className="badge badge-danger">ไม่ให้เช่า</span>}
@@ -698,23 +817,20 @@ function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick
         ) : (
           <>
             <label className="field">
-              ค้นจากชื่อ ห้อง หรือเบอร์
+              ค้นจากชื่อ ห้อง เบอร์ หรือเลขเอกสาร
               <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="เช่น Emma, 204" autoComplete="off" />
             </label>
             {error && <div className="alert alert-danger">{error}</div>}
             <ul className={styles.results}>
               {results.slice(0, 5).map((c) => (
                 <li key={c.id}>
-                  <button
-                    type="button"
-                    className={styles.resultBtn}
-                    disabled={c.doNotRent}
-                    onClick={() => onPick({ id: c.id, fullName: c.fullName, hotelRoom: c.hotelRoom, checkoutDate: c.checkoutDate, doNotRent: c.doNotRent })}
-                  >
+                  <button type="button" className={styles.resultBtn} disabled={c.doNotRent} onClick={() => onPick(pickedOf(c))}>
                     <span style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                       <b>{c.fullName}</b>
                       <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                        {c.hotelRoom ? `ห้อง ${c.hotelRoom}` : 'นอกโรงแรม'}
+                        {KIND_LABEL[c.kind ?? 'foreign']}
+                        {c.kindConfirmed === false ? ' (ยังไม่ระบุ)' : ''}
+                        {c.hotelRoom ? ` · ห้อง ${c.hotelRoom}` : ''}
                         {c.nationality ? ` · ${c.nationality}` : ''}
                         {c.balance > 0 ? ` · ค้าง ${baht(c.balance)}` : ''}
                       </span>
@@ -732,14 +848,30 @@ function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick
   );
 }
 
+/** ลูกค้าใหม่ (mock stay ส่วนที่ 1): เลือกกลุ่มก่อน ช่องเปลี่ยนตามกลุ่ม · เลขเอกสาร/เบอร์ตรงกับลูกค้าเดิม = เสนอให้เลือกคนเดิม */
 function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
+  const [kind, setKind] = useState<CustomerKind>('foreign');
   const [fullName, setFullName] = useState('');
   const [nationality, setNationality] = useState('');
+  const [docNo, setDocNo] = useState('');
   const [phone, setPhone] = useState('');
-  const [hotelRoom, setHotelRoom] = useState('');
-  const [checkoutDate, setCheckoutDate] = useState('');
+  const [email, setEmail] = useState('');
+  const [lineId, setLineId] = useState('');
+  const [province, setProvince] = useState('');
+  const [matches, setMatches] = useState<Array<CustomerSummary & { matchedBy: string }>>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  async function lookup() {
+    if (docNo.trim().length < 4 && phone.trim().length < 8) return setMatches([]);
+    const qs = new URLSearchParams({ ...(docNo.trim() ? { docNo: docNo.trim() } : {}), ...(phone.trim() ? { phone: phone.trim() } : {}) });
+    try {
+      const { data } = await api.get<Array<CustomerSummary & { matchedBy: string }>>(`/v1/customers/match?${qs}`);
+      setMatches(data);
+    } catch {
+      setMatches([]);
+    }
+  }
 
   async function create() {
     if (!fullName.trim()) {
@@ -749,13 +881,19 @@ function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const body: Record<string, string> = { fullName: fullName.trim() };
-      if (nationality.trim()) body.nationality = nationality.trim();
+      const body: Record<string, string> = { fullName: fullName.trim(), kind };
+      if (docNo.trim()) body.docNo = docNo.trim();
       if (phone.trim()) body.phone = phone.trim();
-      if (hotelRoom.trim()) body.hotelRoom = hotelRoom.trim();
-      if (checkoutDate) body.checkoutDate = checkoutDate;
+      if (kind === 'foreign') {
+        if (nationality.trim()) body.nationality = nationality.trim();
+        if (email.trim()) body.email = email.trim();
+      } else {
+        body.nationality = 'Thai';
+        if (lineId.trim()) body.lineId = lineId.trim();
+        if (province.trim()) body.province = province.trim();
+      }
       const { data } = await api.post<Customer>('/v1/customers', body);
-      onCreated({ id: data.id, fullName: data.fullName, hotelRoom: data.hotelRoom, checkoutDate: data.checkoutDate, doNotRent: data.doNotRent });
+      onCreated(pickedOf(data));
     } catch (e) {
       setError(messageFor(e));
     } finally {
@@ -765,27 +903,63 @@ function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
 
   return (
     <div className={styles.newCustomer}>
-      <label className="field">
-        ชื่อตามพาสปอร์ต
+      <div className="seg" role="radiogroup" aria-label="กลุ่มลูกค้า" style={{ gridColumn: '1 / -1' }}>
+        {(['foreign', 'thai'] as const).map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={kind === k} aria-pressed={kind === k} onClick={() => setKind(k)}>
+            {KIND_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      <label className="field" style={{ gridColumn: '1 / -1' }}>
+        {kind === 'foreign' ? 'ชื่อตามพาสปอร์ต' : 'ชื่อ-นามสกุล'}
         <input className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={100} />
       </label>
+      {kind === 'foreign' && (
+        <label className="field">
+          สัญชาติ
+          <input className="input" value={nationality} onChange={(e) => setNationality(e.target.value)} maxLength={40} />
+        </label>
+      )}
       <label className="field">
-        สัญชาติ
-        <input className="input" value={nationality} onChange={(e) => setNationality(e.target.value)} maxLength={40} />
+        {kind === 'foreign' ? 'เลขพาสปอร์ต' : 'เลขบัตรประชาชน'}
+        <input className="input" value={docNo} onChange={(e) => setDocNo(e.target.value.toUpperCase())} onBlur={() => void lookup()} maxLength={30} />
       </label>
       <label className="field">
-        WhatsApp / เบอร์โทร
-        <input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+4512345678" />
+        {kind === 'foreign' ? 'WhatsApp' : 'เบอร์โทร'}
+        <input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={() => void lookup()} placeholder={kind === 'foreign' ? '+4512345678' : '0812345678'} />
       </label>
-      <label className="field">
-        ห้อง (ถ้าพักโรงแรม)
-        <input className="input" value={hotelRoom} onChange={(e) => setHotelRoom(e.target.value)} maxLength={10} />
-      </label>
-      <label className="field">
-        วันเช็คเอาท์โรงแรม
-        <input className="input" type="date" value={checkoutDate} onChange={(e) => setCheckoutDate(e.target.value)} />
-      </label>
-      {error && <div className="alert alert-danger" role="alert" style={{ gridColumn: '1 / -1' }}>{error}</div>}
+      {kind === 'foreign' ? (
+        <label className="field">
+          อีเมล
+          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} />
+        </label>
+      ) : (
+        <>
+          <label className="field">
+            LINE
+            <input className="input" value={lineId} onChange={(e) => setLineId(e.target.value)} maxLength={60} />
+          </label>
+          <label className="field">
+            จังหวัด
+            <input className="input" value={province} onChange={(e) => setProvince(e.target.value)} maxLength={60} />
+          </label>
+        </>
+      )}
+      {matches.length > 0 && (
+        <div className="alert alert-warn" role="status" style={{ gridColumn: '1 / -1', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+          <b>อาจเป็นลูกค้าเดิม · เลือกคนเดิมเพื่อนับการกลับมาเช่าให้ถูก</b>
+          {matches.map((m) => (
+            <button key={m.id} type="button" className="btn btn-sm" onClick={() => onCreated(pickedOf(m))}>
+              {m.fullName} · {m.matchedBy === 'doc' ? `เอกสาร ${m.docNoMasked ?? ''}` : 'เบอร์ตรงกัน'}
+            </button>
+          ))}
+        </div>
+      )}
+      {error && (
+        <div className="alert alert-danger" role="alert" style={{ gridColumn: '1 / -1' }}>
+          {error}
+        </div>
+      )}
       <button type="button" className="btn btn-primary" style={{ minHeight: 48, gridColumn: '1 / -1' }} disabled={busy} onClick={create}>
         {busy ? 'กำลังบันทึก…' : 'บันทึกลูกค้าแล้วเลือก'}
       </button>

@@ -267,6 +267,9 @@
 .bottom {
   display: none;
 }
+.bottom[hidden] {
+  display: none !important;
+}
 
 /* มือถือ: ไม่มีเมนูซ้าย · แถบล่าง 5 ปุ่ม (หน้าหลัก · ปล่อยเช่า · รถ · บิล · เมนู) */
 @media (max-width: 900px) {

@@ -108,8 +108,11 @@ export function VehicleTile({
   onClick,
   pressed,
   disabled,
+  ariaLabel,
 }: {
   v: VehicleRef;
+  /** คำอ่านของปุ่มไทล์ (ไม่ใส่ = รหัส รุ่น สี ทะเบียน) เช่น "เลือก C03 …" */
+  ariaLabel?: string;
   /** บรรทัดเล็กใต้รหัส เช่น เวลาคืน */
   label?: ReactNode;
   state?: 'available' | 'rented' | 'overdue' | 'maintenance' | 'retired' | 'missing' | 'found';
@@ -134,7 +137,7 @@ export function VehicleTile({
         type="button"
         className={styles.tileBtn}
         aria-pressed={onClick ? !!pressed : undefined}
-        aria-label={vehicleLabel(v)}
+        aria-label={ariaLabel ?? vehicleLabel(v)}
         disabled={disabled}
         onClick={() => (onClick ? onClick(v.id) : onOpen(v.id))}
       >

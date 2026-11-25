@@ -174,7 +174,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <PageFrame path={pathname}>{children}</PageFrame>
         </main>
       </div>
-      <nav className={styles.bottom} aria-label="เมนูหลัก (มือถือ)">
+      {/* หน้าปล่อยเช่า/ถ่ายรูปปล่อยรถมีปุ่มของตัวเองติดล่าง (mock checkout · release) → ซ่อนปุ่มล่างของแอป */}
+      <nav className={styles.bottom} aria-label="เมนูหลัก (มือถือ)" hidden={pathname.startsWith('/checkout') || /^\/rentals\/[^/]+\/release/.test(pathname) || undefined}>
         {BOTTOM_NAV.map((n) => (
           <Link
             key={n.href}

@@ -17,3 +17,24 @@ export function defaultTerms(c: { hotelRoom: string | null | undefined }, deposi
 
 export const isRiskyTerms = (c: { hotelRoom: string | null | undefined }, t: { paymentMode: PaymentMode; depositMethod: DepositMethod }) =>
   !isHotelGuest(c) && t.depositMethod === 'none' && t.paymentMode === 'at_checkout';
+
+/* ช่วง 2a/3 · กฎเดียวกับ packages/core (defaultTermsForStay / isRiskyTermsForStay / allowedDepositMethods) · server ตัดสินจริง */
+export interface PartnerStay {
+  payLater: boolean;
+  noDeposit: boolean;
+}
+
+export function defaultTermsForStay(partner: PartnerStay | null, depositNonGuest: number | null | undefined) {
+  const paymentMode: PaymentMode = partner?.payLater ? 'at_checkout' : 'pay_now';
+  if (partner?.noDeposit) return { paymentMode, depositMethod: 'none' as DepositMethod, depositAmount: null as number | null };
+  return depositNonGuest && depositNonGuest > 0
+    ? { paymentMode, depositMethod: 'cash' as DepositMethod, depositAmount: depositNonGuest as number | null }
+    : { paymentMode, depositMethod: 'none' as DepositMethod, depositAmount: null as number | null };
+}
+
+export const isRiskyTermsForStay = (partner: PartnerStay | null, t: { paymentMode: PaymentMode; depositMethod: DepositMethod }) =>
+  t.paymentMode === 'at_checkout' && t.depositMethod === 'none' && !(partner?.payLater && partner?.noDeposit);
+
+/** คนไทย: เงินสด หรือไม่มัดจำ (ไม่ยึดบัตรประชาชน) */
+export const allowedDeposit = (kind: 'thai' | 'foreign', confirmed: boolean): DepositMethod[] =>
+  kind === 'thai' && confirmed ? ['cash', 'none'] : ['passport', 'cash', 'none'];
