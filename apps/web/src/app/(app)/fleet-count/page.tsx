@@ -2,23 +2,26 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { PageSkeleton } from '@/components/motion';
+import { AssetPopup } from '@/components/asset-popup';
+import { Modal, PageSkeleton } from '@/components/motion';
 import { parseScan, QrScanner } from '@/components/qr-scanner';
 import { Notice, PageHeader, useLoad } from '@/components/ui';
+import { VehicleTile } from '@/components/vehicle-chip';
 import { api } from '@/lib/api';
 import type { FleetCount, FleetResult, FleetToday } from '@/lib/api-owner';
 import { timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
+import { vehicleModel } from '@/lib/vehicle';
 import styles from './fleet-count.module.css';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 
-const RESULT: Record<FleetResult, { label: string; cls: string }> = {
-  seen: { label: 'อยู่', cls: 'badge-ok' },
-  out: { label: 'ออกกับลูกค้า', cls: 'badge-info' },
-  maintenance: { label: 'ซ่อม', cls: 'badge-neutral' },
-  missing: { label: 'ยังไม่เจอ', cls: 'badge-danger' },
-  seen_but_rented: { label: 'อยู่ในลาน แต่สัญญายังเปิด', cls: 'badge-warn' },
+const LABEL: Record<FleetResult, string> = {
+  seen: 'เจอแล้ว',
+  out: 'ออกกับลูกค้า',
+  maintenance: 'ซ่อม',
+  missing: 'ยังไม่เจอ',
+  seen_but_rented: 'อยู่ในลาน แต่สัญญายังเปิด',
 };
 
 /**
@@ -31,6 +34,8 @@ export default function FleetCountPage() {
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState<NoticeT>(null);
   const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [openAsset, setOpenAsset] = useState<string | null>(null);
 
   async function start(kind: 'morning' | 'evening') {
     setNotice(null);
@@ -107,66 +112,38 @@ export default function FleetCountPage() {
         </div>
       )}
 
+      {count && <Board count={count} busy={busy} onScan={() => setScanning(true)} onFound={(id) => void scan({ assetId: id })} onComplete={() => (count.counts.missing > 0 ? setConfirm(true) : void complete())} onOpen={setOpenAsset} />}
       {count && (
-        <>
-          <section className="card">
-            <div className="card-head">
-              <h2>{count.kind === 'morning' ? 'นับเช้า' : 'นับเย็น'} · {count.date}</h2>
-              {count.completedAt ? <span className="badge badge-ok">จบแล้ว {timeText(count.completedAt)}</span> : <span className="badge badge-info">กำลังนับ</span>}
-            </div>
-            <div className={`card-body ${styles.stats}`}>
-              <span><b>{count.counts.seen + count.counts.seen_but_rented}</b> อยู่ในลาน</span>
-              <span><b>{count.counts.out}</b> ออกกับลูกค้า</span>
-              <span><b>{count.counts.maintenance}</b> ซ่อม</span>
-              <span data-bad={count.counts.missing > 0 || undefined}><b>{count.counts.missing}</b> ยังไม่เจอ</span>
-            </div>
-            {!count.completedAt && (
-              <div className="card-body" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-primary" style={{ minHeight: 48, flex: 1 }} onClick={() => setScanning(true)}>
-                  ⌗ สแกน QR ต่อ
-                </button>
-                <button type="button" className="btn" style={{ minHeight: 48, flex: 1 }} disabled={busy} onClick={() => void complete()}>
-                  {busy ? 'กำลังสรุป…' : 'จบการนับ'}
-                </button>
-              </div>
-            )}
-          </section>
-
-          <section className="card">
-            <div className="card-head">
-              <h2>รถทุกคัน</h2>
-              <span className="muted" style={{ fontSize: 12 }}>สแกนไม่ติด แตะ "เจอแล้ว" ได้</span>
-            </div>
-            <ul className={styles.list}>
-              {[...count.assets]
-                .sort((a, b) => order(a.result) - order(b.result) || a.code.localeCompare(b.code))
-                .map((a) => (
-                  <li key={a.id}>
-                    <b className={styles.code}>{a.code}</b>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span className={`badge ${RESULT[a.result].cls}`}>{RESULT[a.result].label}</span>
-                      {a.customer && (
-                        <span className="muted" style={{ fontSize: 12 }}>
-                          {' '}
-                          {a.rentalId ? <Link href={`/rentals/${a.rentalId}`}>{a.customer}</Link> : a.customer}
-                        </span>
-                      )}
-                    </span>
-                    {!count.completedAt && a.result === 'missing' && (
-                      <button type="button" className="btn btn-sm" onClick={() => void scan({ assetId: a.id })}>
-                        เจอแล้ว
-                      </button>
-                    )}
-                  </li>
-                ))}
-            </ul>
-          </section>
-          <button type="button" className="btn" onClick={() => { setCount(null); void today.reload(); }}>
-            ← กลับ
-          </button>
-        </>
+        <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { setCount(null); void today.reload(); }}>
+          ← กลับ
+        </button>
       )}
 
+      {/* จบทั้งที่ยังไม่ครบ = ถามก่อน (mock นับรถ ขั้น 7) */}
+      <Modal open={confirm && !!count} onClose={() => setConfirm(false)} title={`ยังไม่เจอ ${count?.counts.missing ?? 0} คัน`} width={440}>
+        <div className={styles.missList}>
+          {count?.assets
+            .filter((a) => a.result === 'missing')
+            .map((a) => (
+              <span key={a.id} className="badge badge-danger">
+                {a.code} · {vehicleModel(a)}
+              </span>
+            ))}
+        </div>
+        <p className="muted" style={{ fontSize: 13 }}>
+          จบการนับตอนนี้ ระบบจะแจ้งเจ้าของทันทีว่าหาไม่เจอ {count?.counts.missing ?? 0} คันนี้
+        </p>
+        <div className={styles.sheetActs}>
+          <button type="button" className="btn" onClick={() => setConfirm(false)}>
+            นับต่อ
+          </button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setConfirm(false); void complete(); }}>
+            จบการนับ
+          </button>
+        </div>
+      </Modal>
+
+      <AssetPopup assetId={openAsset} ids={count?.assets.map((a) => a.id)} onNavigate={setOpenAsset} onClose={() => setOpenAsset(null)} />
       <QrScanner
         open={scanning}
         onClose={() => setScanning(false)}
@@ -177,6 +154,115 @@ export default function FleetCountPage() {
   );
 }
 
-function order(r: FleetResult) {
-  return { missing: 0, seen_but_rented: 1, seen: 2, maintenance: 3, out: 4 }[r];
+type CountAsset = FleetCount['assets'][number];
+
+/**
+ * กระดานเช็คชื่อ (mock นับรถ แบบ 2 ทีละขั้น · เลือก 25 พ.ย. 2569)
+ * กรอบประ = ต้องหา · เขียว ✓ = เจอ · จาง = ออก/ซ่อม ไม่ต้องหา · เหลือง = อยู่ในลานแต่สัญญายังเปิด · แดง = ไม่เจอ (จบรอบ)
+ */
+function Board({ count, busy, onScan, onFound, onComplete, onOpen }: { count: FleetCount; busy: boolean; onScan: () => void; onFound: (id: string) => void; onComplete: () => void; onOpen: (id: string) => void }) {
+  const done = !!count.completedAt;
+  const groups = new Map<string, CountAsset[]>();
+  for (const a of [...count.assets].sort((x, y) => x.code.localeCompare(y.code, 'en', { numeric: true }))) {
+    const k = vehicleModel(a) || '—';
+    groups.set(k, [...(groups.get(k) ?? []), a]);
+  }
+  const found = count.counts.seen + count.counts.seen_but_rented;
+  const need = found + count.counts.missing;
+  const yard = count.assets.filter((a) => a.result === 'seen_but_rented');
+  const missing = count.assets.filter((a) => a.result === 'missing');
+  const label = count.kind === 'morning' ? 'นับเช้า' : 'นับเย็น';
+
+  return (
+    <>
+      {done ? (
+        <div className={`alert ${missing.length ? 'alert-danger' : 'alert-ok'}`} role="status" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+          <b>
+            {label}จบ {timeText(count.completedAt!)} · {missing.length ? `ไม่เจอ ${missing.length} คัน` : 'ครบทุกคัน'}
+          </b>
+          {missing.length > 0 && <span>แจ้งเจ้าของแล้ว · {missing.map((a) => a.code).join(', ')}</span>}
+        </div>
+      ) : (
+        <div className={styles.head}>
+          <b>
+            {label} · {count.date}
+          </b>
+          <span className="badge badge-info">กำลังนับ · เริ่ม {timeText(count.startedAt)}</span>
+        </div>
+      )}
+      {count.snapshot === 'missing_only' && <div className="alert alert-warn">รอบนี้บันทึกไว้แค่คันที่ไม่เจอ (รอบเก่า) · กระดานจึงไม่ครบทุกคัน</div>}
+      {yard.map((a) => (
+        <div key={a.id} className="alert alert-warn" style={{ alignItems: 'center' }}>
+          <span style={{ flex: 1 }}>
+            <b>{a.code}</b> อยู่ในลาน แต่สัญญายังเปิด{a.customer ? ` · ${a.customer}` : ''}
+          </span>
+          {a.rentalId && (
+            <Link href={`/rentals/${a.rentalId}`} className="btn btn-sm">
+              ไปรับคืน
+            </Link>
+          )}
+        </div>
+      ))}
+
+      <div className={styles.legend} aria-hidden="true">
+        <span><i data-k="need" />ต้องอยู่ในลาน · ยังไม่เจอ</span>
+        <span><i data-k="found" />เจอแล้ว</span>
+        <span><i data-k="away" />ออกกับลูกค้า / ซ่อม ไม่ต้องหา</span>
+        <span><i data-k="yard" />อยู่ในลาน แต่สัญญายังเปิด</span>
+      </div>
+
+      <section className="card card-body">
+        {[...groups].map(([name, list]) => {
+          const nd = list.filter((a) => a.result === 'seen' || a.result === 'missing' || a.result === 'seen_but_rented');
+          return (
+            <div key={name} className={styles.group}>
+              <h3>
+                {name}
+                <span>
+                  เจอ {nd.filter((a) => a.result !== 'missing').length} / {nd.length} คันที่ต้องอยู่
+                </span>
+              </h3>
+              <div className={styles.tiles}>
+                {list.map((a) => {
+                  const st = a.result === 'missing' ? (done ? 'notfound' : 'missing') : a.result === 'seen' ? 'found' : a.result === 'seen_but_rented' ? 'yardOpen' : 'away';
+                  const small = a.result === 'missing' ? (done ? 'ไม่เจอ' : 'ยังไม่เจอ') : a.result === 'seen' ? 'เจอแล้ว ✓' : a.result === 'seen_but_rented' ? 'สัญญายังเปิด' : LABEL[a.result];
+                  const tap = !done && a.result === 'missing';
+                  return (
+                    <VehicleTile
+                      key={a.id}
+                      v={{ id: a.id, code: a.code, typeName: a.typeName, model: a.model, color: a.color, plate: a.plate }}
+                      state={st}
+                      label={small}
+                      onOpen={onOpen}
+                      onClick={tap ? onFound : undefined}
+                      ariaLabel={tap ? `${a.code} ยังไม่เจอ · แตะ = เจอแล้ว` : `${a.code} ${done && a.result === 'missing' ? 'ไม่เจอ' : LABEL[a.result]}`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      {!done && (
+        <div className={styles.foot}>
+          <div className={styles.footStat}>
+            <span>
+              เจอ <b>{found}</b> / <b>{need}</b> คันที่ต้องอยู่ในลาน · ยังไม่เจอ <b data-bad={count.counts.missing > 0 || undefined}>{count.counts.missing}</b> · ออก {count.counts.out} · ซ่อม {count.counts.maintenance}
+            </span>
+            <span className={styles.prog} role="progressbar" aria-label="ความคืบหน้าการนับ" aria-valuemin={0} aria-valuemax={need} aria-valuenow={found}>
+              <i style={{ width: `${need ? (found / need) * 100 : 100}%` }} />
+            </span>
+          </div>
+          <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} onClick={onScan}>
+            ⌗ สแกน QR
+          </button>
+          <button type="button" className="btn" style={{ minHeight: 48 }} disabled={busy} onClick={onComplete}>
+            {busy ? 'กำลังสรุป…' : 'จบการนับ'}
+          </button>
+        </div>
+      )}
+    </>
+  );
 }

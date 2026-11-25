@@ -31,40 +31,125 @@
   border-color: var(--ok-line);
   background: var(--ok-soft);
 }
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  font-size: 13px;
-}
-.stats span {
+.head {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 16px;
 }
-.stats b {
-  font-family: var(--font-head);
-  font-size: 24px;
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
 }
-.stats span[data-bad] {
-  color: var(--danger-text);
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid transparent;
 }
-.list li {
+.legend i[data-k='need'] {
+  border: 1.5px dashed var(--line-strong);
+  background: var(--card);
+}
+.legend i[data-k='found'] {
+  background: var(--ok-soft);
+  border-color: var(--ok-line);
+}
+.legend i[data-k='away'] {
+  background: var(--sunk);
+}
+.legend i[data-k='yard'] {
+  background: var(--warn-soft);
+  border-color: var(--warn-line);
+}
+.group + .group {
+  margin-top: 14px;
+}
+.group h3 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.group h3 span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+}
+/* แถบล่างติด: เจอ x / n + ความคืบหน้า + สแกน + จบการนับ */
+.foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 52px;
-  padding: 8px 16px;
-  border-top: 1px solid var(--line-subtle);
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: 0 -2px 8px rgb(0 0 0 / 0.06);
 }
-.list li:first-child {
-  border-top: 0;
+.footStat {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
 }
-.code {
-  width: 56px;
-  flex: none;
+.footStat b[data-bad] {
+  color: var(--danger-text);
+}
+.prog {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.prog i {
+  display: block;
+  height: 100%;
+  background: var(--ok-text);
+}
+.missList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sheetActs {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+@media (max-width: 900px) {
+  .foot {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    flex-wrap: wrap;
+  }
+  .footStat {
+    flex-basis: 100%;
+  }
+  .foot :global(.btn) {
+    flex: 1;
+  }
 }

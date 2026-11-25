@@ -151,6 +151,30 @@
   border-style: dashed;
   border-color: var(--line-strong);
 }
+/* นับรถ: เจอแล้ว · ไม่เจอ (จบรอบ) · อยู่ในลานแต่สัญญายังเปิด · ออก/ซ่อม ไม่ต้องหา */
+.tile[data-state='found'] .tileBtn {
+  background: var(--ok-soft);
+  border-color: var(--ok-line);
+  color: var(--ok-text);
+}
+.tile[data-state='notfound'] .tileBtn {
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
+  color: var(--danger-text);
+}
+.tile[data-state='yardOpen'] .tileBtn {
+  background: var(--warn-soft);
+  border-color: var(--warn-line);
+  color: var(--warn-text);
+}
+.tile[data-state='away'] .tileBtn {
+  background: var(--sunk);
+  border-color: transparent;
+  color: var(--muted);
+}
+.tile[data-state='away'] .tileLabel {
+  color: var(--muted);
+}
 .tile[data-pressed] .tileBtn {
   border-color: var(--accent-line);
   box-shadow: 0 0 0 1px var(--accent-line);

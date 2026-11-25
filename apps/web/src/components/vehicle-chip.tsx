@@ -115,7 +115,7 @@ export function VehicleTile({
   ariaLabel?: string;
   /** บรรทัดเล็กใต้รหัส เช่น เวลาคืน */
   label?: ReactNode;
-  state?: 'available' | 'rented' | 'overdue' | 'maintenance' | 'retired' | 'missing' | 'found';
+  state?: 'available' | 'rented' | 'overdue' | 'maintenance' | 'retired' | 'missing' | 'found' | 'notfound' | 'yardOpen' | 'away';
   onOpen: (id: string) => void;
   /** งานของหน้าเมื่อแตะไทล์ (เลือกรถ · เจอแล้ว) · ไม่ใส่ = แตะไทล์ก็เปิด popup */
   onClick?: (id: string) => void;

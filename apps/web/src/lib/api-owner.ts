@@ -43,7 +43,7 @@ export interface FleetCount {
   missingCount: number | null;
   by: string;
   counts: Record<'total' | FleetResult, number>;
-  assets: Array<{ id: string; code: string; status: string; scannedAt: string | null; rentalId: string | null; customer: string | null; result: FleetResult }>;
+  assets: Array<{ id: string; code: string; status: string; scannedAt: string | null; rentalId: string | null; customer: string | null; result: FleetResult; typeName: string; model: string | null; color: string | null; plate: string | null }>;
   /** full = ผลรายคันที่บันทึกตอนจบรอบ · missing_only = รอบเก่ามีแค่รายการที่หาย · live = รอบที่ยังนับอยู่ */
   snapshot?: 'full' | 'missing_only' | 'live';
 }

@@ -143,16 +143,17 @@ export class FleetCountsController {
         ? (
             await tx.execute<{ id: string; customer: string }>(sql`
               select r.id, cu.full_name as customer from rentals r join customers cu on cu.id = r.customer_id
-              where r.id = any(${sql.raw(`array[${rentalIds.map((i) => `'${i}'::uuid`).join(',')}]`)})`)
+              where r.id in (${sql.join(rentalIds.map((i) => sql`${i}::uuid`), sql`, `)})`)
           ).rows
         : [];
       const nameOf = new Map(names.map((n) => [n.id, n.customer]));
+      const info = await vehicleInfo(tx, list.map((x) => x.id));
       return {
         ...this.summary(c),
         date: c.businessDate,
         by: by?.name ?? '',
         counts: saved.counts,
-        assets: list.map((x) => ({ ...x, customer: x.rentalId ? (nameOf.get(x.rentalId) ?? null) : null })),
+        assets: list.map((x) => ({ ...x, ...(info.get(x.id) ?? NO_INFO), customer: x.rentalId ? (nameOf.get(x.rentalId) ?? null) : null })),
         snapshot: saved.assets ? ('full' as const) : ('missing_only' as const),
       };
     }
@@ -160,9 +161,10 @@ export class FleetCountsController {
   }
 
   private async live(tx: Tx, c: typeof fleetCounts.$inferSelect) {
-    const rows = await tx.execute<{ id: string; code: string; status: string; scanned_at: Date | null; rental_id: string | null; customer: string | null }>(sql`
-      select a.id, a.code, a.status, s.scanned_at, ri.rental_id, cu.full_name as customer
+    const rows = await tx.execute<{ id: string; code: string; status: string; scanned_at: Date | null; rental_id: string | null; customer: string | null; type_name: string; model: string | null; color: string | null; plate: string | null }>(sql`
+      select a.id, a.code, a.status, s.scanned_at, ri.rental_id, cu.full_name as customer, t.name as type_name, a.model, a.color, a.plate
       from assets a
+      join asset_types t on t.id = a.asset_type_id
       left join fleet_count_scans s on s.count_id = ${c.id} and s.asset_id = a.id
       -- "ออก" = อยู่ในสัญญาที่ยังไม่คืน และกดปล่อยรถออกไปแล้ว · สัญญาที่ยังไม่ปล่อย รถยังอยู่ลาน (FIX-DAY-12a)
       left join (rental_items ri join rentals r on r.id = ri.rental_id and r.released_at is not null)
@@ -177,6 +179,10 @@ export class FleetCountsController {
       scannedAt: r.scanned_at,
       rentalId: r.rental_id,
       customer: r.customer,
+      typeName: r.type_name,
+      model: r.model,
+      color: r.color,
+      plate: r.plate,
       result: fleetResult(!!r.scanned_at, !!r.rental_id, r.status),
     }));
     const counts = { total: list.length, seen: 0, out: 0, maintenance: 0, missing: 0, seen_but_rented: 0 };
@@ -184,6 +190,18 @@ export class FleetCountsController {
     const [by] = await tx.select({ name: users.displayName }).from(users).where(eq(users.id, c.completedBy ?? c.startedBy));
     return { ...this.summary(c), date: c.businessDate, by: by?.name ?? '', counts, assets: list, snapshot: 'live' as const };
   }
+}
+
+/** รุ่น/สี/ทะเบียนของรถ (ไว้จัดกระดานตามรุ่น) · ผลที่บันทึกไว้ไม่มีข้อมูลนี้ จึงอ่านจากรถตอนนี้ */
+const NO_INFO = { typeName: '', model: null, color: null, plate: null };
+async function vehicleInfo(tx: Tx, ids: string[]) {
+  if (!ids.length) return new Map<string, typeof NO_INFO | { typeName: string; model: string | null; color: string | null; plate: string | null }>();
+  const rows = (
+    await tx.execute<{ id: string; type_name: string; model: string | null; color: string | null; plate: string | null }>(sql`
+      select a.id, t.name as type_name, a.model, a.color, a.plate from assets a join asset_types t on t.id = a.asset_type_id
+      where a.id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`)
+  ).rows;
+  return new Map(rows.map((r) => [r.id, { typeName: r.type_name, model: r.model, color: r.color, plate: r.plate }]));
 }
 
 type SavedResult = {
