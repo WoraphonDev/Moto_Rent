@@ -1,7 +1,7 @@
 // หน้าตาใหม่ ช่วง 2d: รายงานความเสี่ยง 19 เรื่อง + ตั้งเกณฑ์ + ตรวจแล้ว · เจ้าของเท่านั้น · ข้อมูลจริงของร้าน
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import request from 'supertest';
 import { addStaff, json, signupShop, startApp, suffix, type Agent } from './helpers.js';
 
@@ -271,18 +271,40 @@ describe('ตรวจแล้ว', () => {
     await add(plus(45));
     await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'tax', month });
     expect((await rule('tax')).review).toMatchObject({ stale: false });
+    const warnBefore = (await owner.get('/v1/settings')).body.expiryWarnDays as number;
+    onTestFinished(async () => {
+      await owner.patch('/v1/settings').set(json).send({ expiryWarnDays: warnBefore });
+    });
     expect((await owner.patch('/v1/settings').set(json).send({ expiryWarnDays: 60 })).status).toBe(200);
     expect((await rule('tax')).review).toMatchObject({ stale: true });
-    // ส่งคีย์ที่เห็นบนหน้า: รายการที่ไม่ได้แสดงตอนกด ยังนับว่าใหม่
-    const shown = (await rule("tax")).items.map((i) => i.key);
+    // ส่งรายการที่เห็นบนหน้า: รายการที่ไม่ได้แสดงตอนกด ยังนับว่าใหม่
+    const shown = Object.fromEntries((await rule('tax')).items.map((i) => [i.key, 0]));
     await add(plus(3));
-    await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'tax', month, keys: shown });
+    await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'tax', month, shown });
     expect((await rule('tax')).review).toMatchObject({ stale: true });
-    await owner.patch('/v1/settings').set(json).send({ expiryWarnDays: 30 });
+    // เกินจำนวนที่รับได้ = 400 (หน้าเว็บไม่ต้องส่ง)
+    const many = Object.fromEntries(Array.from({ length: 1_501 }, (_, i) => [`k${i}`, 0]));
+    expect((await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'tax', month, shown: many })).status).toBe(400);
+  });
+
+  it('ยอดเพิ่มระหว่างดูกับกดตรวจ = ยังต้องดูอีก (ผู้ตรวจ 2d รอบ 4)', async () => {
+    const month = (await report()).month;
+    const c = await newCustomer();
+    await rent(c, { paymentMode: 'at_checkout', depositMethod: 'none' });
+    const seenNow = (await rule('paylater')).items.map((i) => [i.key, (i as { amount?: number }).amount ?? 0] as const);
+    // หน้าเว็บเห็นยอดน้อยกว่าตอนนี้ 1 สตางค์ (จำลองยอดที่เพิ่มหลังเปิดดู)
+    const shown = Object.fromEntries(seenNow.map(([k, a], i) => [k, i === 0 ? a - 1 : a]));
+    await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'paylater', month, shown });
+    expect((await rule('paylater')).review).toMatchObject({ stale: true });
+    await owner.post('/v1/risk/reviews').set(json).send({ ruleId: 'paylater', month, shown: Object.fromEntries(seenNow) });
+    expect((await rule('paylater')).review).toMatchObject({ stale: false });
   });
 
   it('ส่วนลดเดิม: เปลี่ยนเพดานทีหลังจนป้ายเกินเพดานขึ้น ไม่นับเป็นรายการใหม่ (ผู้ตรวจ 2d รอบ 3)', async () => {
     const cap = (await owner.get('/v1/settings')).body.staffDiscountCap as number;
+    onTestFinished(async () => {
+      await owner.patch('/v1/settings').set(json).send({ staffDiscountCap: cap });
+    });
     await owner.patch('/v1/settings').set(json).send({ staffDiscountCap: 10_000 });
     const rt = (await rent(await newCustomer(), { paymentMode: 'pay_now' })).body as { billId: string };
     const line = await staff.post(`/v1/bills/${rt.billId}/lines`).set(json).send({ kind: 'discount', description: 'ลด', amount: 5_000, reason: 'ลูกค้าประจำ' });
@@ -294,7 +316,6 @@ describe('ตรวจแล้ว', () => {
     const after = await rule('disc');
     expect(after.items.some((i) => i.tag === 'over_cap_unapproved')).toBe(true);
     expect(after.review).toMatchObject({ stale: false });
-    await owner.patch('/v1/settings').set(json).send({ staffDiscountCap: cap });
   });
 
   it('เดือนในอนาคต / รูปแบบผิด = 400', async () => {

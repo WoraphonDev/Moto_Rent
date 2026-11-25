@@ -14,8 +14,19 @@ import { riskItemKey, riskItems, type RiskItem, type RiskRange } from './facts.j
 
 const monthQ = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const ruleBody = z.object({ enabled: z.boolean().optional(), params: z.record(z.string(), z.unknown()).optional() });
-/** keys = คีย์ของรายการที่หน้าเว็บแสดงอยู่ตอนกด (ไม่ส่ง = ทุกรายการตอนนี้) · กันรายการที่เข้ามาระหว่างดูกับกด ถูกนับว่าเห็นแล้ว */
-const reviewBody = z.object({ ruleId: z.string(), month: monthQ, keys: z.array(z.string().max(200)).max(20_000).optional() });
+/**
+ * shown = { คีย์: ยอด } ของรายการที่หน้าเว็บแสดงอยู่ตอนกด · กันรายการ/ยอดที่เข้ามาระหว่างดูกับกด ถูกนับว่าเห็นแล้ว
+ * ไม่ส่ง = ทุกรายการตอนนี้ · จำกัด 1,500 รายการให้พอดีขนาดคำขอ (256kb) · มากกว่านั้นหน้าเว็บไม่ต้องส่ง
+ */
+export const REVIEW_SHOWN_MAX = 1_500;
+const reviewBody = z.object({
+  ruleId: z.string(),
+  month: monthQ,
+  shown: z
+    .record(z.string().max(160), z.number().int())
+    .refine((o) => Object.keys(o).length <= REVIEW_SHOWN_MAX)
+    .optional(),
+});
 
 /**
  * รายงานความเสี่ยง "มีอะไรน่าห่วง?" + ตั้งเกณฑ์ (หน้าตาใหม่ ช่วง 2d · mock reports การ์ดที่ 5)
@@ -174,10 +185,13 @@ export class RiskController {
         const view = this.ruleView(rule, (await this.savedSettings(tx)).get(rule.id));
         const seen: Record<string, number> = {};
         if (view.enabled && !unavailableFor(rule, base)) {
-          const shown = input.keys ? new Set(input.keys) : null;
+          const shown = input.shown ?? null;
           for (const it of await riskItems(tx, rule.id, await this.range(tx, base, input.month))) {
             const k = riskItemKey(it);
-            if (!shown || shown.has(k)) seen[k] = it.amount ?? 0;
+            const now = it.amount ?? 0;
+            // ยอดที่เห็น = ยอดน้อยกว่าระหว่างตอนดูกับตอนกด (ยอดเพิ่มระหว่างนั้น ยังนับว่าต้องดูอีก)
+            if (!shown) seen[k] = now;
+            else if (k in shown) seen[k] = Math.min(now, shown[k]!);
           }
         }
         // เวลาจากนาฬิกาฐานข้อมูล (นาฬิกาเดียวกับเวลาของรายการ) · ใช้เทียบว่ามีรายการใหม่หลังกดตรวจไหม
