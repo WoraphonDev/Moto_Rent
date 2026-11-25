@@ -239,11 +239,26 @@ export class CustomersController {
           entityId: id,
           reason: input.doNotRentReason ?? null,
           risk: flagChanged ? 'risky' : 'normal',
+          // ค่าเดิม→ใหม่เฉพาะช่องที่ส่งมาและเปลี่ยนจริง (ประวัติแสดงเป็นภาษาคน · เลขเอกสารเก็บแค่ 4 ตัวท้าย)
+          ...changedFields(before, row!, Object.keys(input)),
         });
         return publicCustomer(row!);
       }),
     );
   }
+}
+
+function changedFields(before: Record<string, unknown>, after: Record<string, unknown>, keys: string[]) {
+  const b: Record<string, unknown> = {};
+  const n: Record<string, unknown> = {};
+  for (const k of keys) {
+    const key = k === 'docNo' ? 'docNoNorm' : k;
+    if (String(before[key] ?? '') === String(after[key] ?? '')) continue;
+    const out = k === 'docNo' ? 'docNo' : k;
+    b[out] = k === 'docNo' ? maskDocNo(before.docNoNorm as string | null) : (before[key] ?? null);
+    n[out] = k === 'docNo' ? maskDocNo(after.docNoNorm as string | null) : (after[key] ?? null);
+  }
+  return Object.keys(n).length ? { before: b, after: n } : {};
 }
 
 /** ส่งกลุ่มมา = พนักงานยืนยันกลุ่มแล้ว · ค่าเทียบหาลูกค้าซ้ำฐานข้อมูลคำนวณเอง (trigger customers_norm · ทุกช่องทาง) */

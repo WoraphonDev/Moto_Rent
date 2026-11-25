@@ -616,7 +616,7 @@ select {
 @keyframes m-grow { from { transform: scaleX(0); } }
 @keyframes m-grow-v { from { transform: scaleY(0); } }
 @keyframes m-pop { 40% { scale: 1.18; } }
-@keyframes m-skel { to { background-position: -200% 0; } }
+@keyframes m-skel { 50% { opacity: 0.55; } }
 
 /* 1 · เปลี่ยนหน้า (template ใส่ .page-enter ใหม่ทุกครั้งที่ path เปลี่ยน) · มือถือจางอย่างเดียว */
 .page-enter {
@@ -681,8 +681,8 @@ input[type='checkbox']:checked:active {
 /* 8 · โครงหน้าระหว่างโหลด */
 .skeleton {
   border-radius: var(--radius-control);
-  background: linear-gradient(90deg, var(--sunk) 25%, var(--line-subtle) 50%, var(--sunk) 75%);
-  background-size: 200% 100%;
+  /* สีเรียบ ไม่ไล่เฉด (กติกาเจ้าของ) · กระพริบด้วยความจางแทน */
+  background: var(--sunk);
   animation: m-skel 1.6s ease-in-out infinite;
 }
 

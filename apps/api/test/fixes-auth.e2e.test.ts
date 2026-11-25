@@ -33,6 +33,10 @@ describe('โหมดลูกค้า (ยื่นเครื่องใ�
     // ช่วง 5: เครื่องที่ลูกค้าถือได้แค่กฎคืนช้า + ช่องทางติดต่อ · ไม่มีเพดานส่วนลด/เงินสดในลิ้นชัก/ค่าความปลอดภัย
     const st = (await owner.get('/v1/auth/me')).body.settings as Record<string, unknown>;
     expect(Object.keys(st).sort()).toEqual(['contactInstagram', 'contactLine', 'contactMessenger', 'contactPhone', 'contactWhatsapp', 'lateGraceMinutes', 'lateHalfDayUntilMinutes']);
+    // ช่วง 6: สัญญาที่ลูกค้าเห็นไม่มีข้อความภายในร้าน
+    const d = (await owner.get(`/v1/rentals/${rentalId}`)).body as Record<string, unknown> & { lines: Array<Record<string, unknown>> };
+    for (const k of ['notes', 'payLaterReasonLabel', 'payLaterReasonText', 'payLaterReasonId']) expect(d).not.toHaveProperty(k);
+    expect(d.lines.every((l) => !('reason' in l))).toBe(true);
     for (const path of ['/v1/customers', `/v1/customers/${otherCustomerId}`, '/v1/bills', '/v1/today', `/v1/media?customerId=${otherCustomerId}`]) {
       const r = await owner.get(path);
       expect(r.status, path).toBe(403);

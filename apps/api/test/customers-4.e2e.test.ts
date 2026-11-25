@@ -82,3 +82,15 @@ describe('โปรไฟล์: ทริป สถิติ ที่พัก
     expect((await other.get(`/v1/customers/${c}`)).status).toBe(404);
   });
 });
+
+describe('ประวัติการแก้ลูกค้า (ผู้ตรวจช่วง 6)', () => {
+  it('customer.updated มีค่าเดิม→ใหม่เฉพาะช่องที่เปลี่ยน · เลขเอกสารเก็บแค่ 4 ตัวท้าย', async () => {
+    const c = (await staff.post('/v1/customers').set(json).send({ fullName: `Audit ${s}`, docNo: 'AB1234567' })).body.id as string;
+    await staff.patch(`/v1/customers/${c}`).set(json).send({ fullName: `Audit ${s}`, lineId: 'mylineid', docNo: 'XY7654321' });
+    const log = (await owner.get(`/v1/audit?entityType=customer&entityId=${c}`)).body.items as Array<{ action: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null }>;
+    const upd = log.find((x) => x.action === 'customer.updated')!;
+    expect(upd.after).toEqual({ lineId: 'mylineid', docNo: '••••4321' });
+    expect(upd.before).toEqual({ lineId: null, docNo: '••••4567' });
+    expect(JSON.stringify(log)).not.toContain('XY7654321');
+  });
+});

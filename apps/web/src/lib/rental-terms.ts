@@ -15,9 +15,6 @@ export function defaultTerms(c: { hotelRoom: string | null | undefined }, deposi
     : { paymentMode: 'pay_now' as PaymentMode, depositMethod: 'none' as DepositMethod, depositAmount: null as number | null };
 }
 
-export const isRiskyTerms = (c: { hotelRoom: string | null | undefined }, t: { paymentMode: PaymentMode; depositMethod: DepositMethod }) =>
-  !isHotelGuest(c) && t.depositMethod === 'none' && t.paymentMode === 'at_checkout';
-
 /* ช่วง 2a/3 · กฎเดียวกับ packages/core (defaultTermsForStay / isRiskyTermsForStay / allowedDepositMethods) · server ตัดสินจริง */
 export interface PartnerStay {
   payLater: boolean;

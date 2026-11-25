@@ -285,7 +285,11 @@ export class RentalsController {
 
   @Get(':id')
   async detail(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string) {
-    return withTenant(this.db, a, (tx) => this.detailIn(tx, id));
+    const d = await withTenant(this.db, a, (tx) => this.detailIn(tx, id));
+    if (!a.customerModeRentalId) return d;
+    // เครื่องที่ลูกค้าถือ (หน้าเซ็นสัญญา): ไม่ส่งข้อความที่พนักงานพิมพ์ภายในร้าน (เหตุผลจ่ายภายหลัง · หมายเหตุ · เหตุผลรายการในบิล) · ช่วง 6
+    const { payLaterReasonLabel: _l, payLaterReasonText: _t, payLaterReasonId: _i, notes: _n, ...rest } = d;
+    return { ...rest, lines: d.lines.map(({ reason: _r, ...line }) => line) };
   }
 
   /** ค่าที่ระบบเสนอก่อนกดรับคืน (หน้า 1.06 แสดงให้พนักงานเห็นก่อนยืนยัน) */

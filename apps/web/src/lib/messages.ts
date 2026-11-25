@@ -6,6 +6,7 @@ import { MESSAGES_OWNER } from './messages-owner';
 
 const MESSAGES: Record<string, string> = {
   // หน้าตาใหม่ ช่วง 2–5 (ที่พัก · เหตุผลจ่ายภายหลัง · ลูกค้าไทย/ต่างชาติ · ค่าร้าน · เกณฑ์ความเสี่ยง)
+  stay_frozen: 'ที่พักของสัญญาที่ปล่อยแล้วแก้ไม่ได้ (บันทึกไว้ ณ ตอนปล่อยเช่า)',
   accommodation_inactive: 'ที่พักนี้ปิดใช้แล้ว เลือกที่พักอื่น',
   accommodation_name_taken: 'มีที่พักชื่อนี้แล้ว',
   accommodation_not_found: 'ไม่พบที่พักนี้',
