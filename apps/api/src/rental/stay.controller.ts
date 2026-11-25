@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
-import { accommodations, payLaterReasons, withTenant, type Db } from '@rental/db';
+import { accommodations, payLaterReasons, withTenant, type Db, type Tx } from '@rental/db';
 import { asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -62,6 +62,18 @@ export class StayController {
     );
   }
 
+  /** ค่าตั้งต้นของคู่ค้ามีได้ข้อเดียว · ข้อเดิมที่ถูกเอาออกก็เข้าประวัติด้วย */
+  private async clearPartnerDefault(tx: Tx, a: AuthCtx, keepId: string | null) {
+    const cleared = await tx
+      .update(payLaterReasons)
+      .set({ partnerDefault: false })
+      .where(keepId ? sql`${payLaterReasons.partnerDefault} and ${payLaterReasons.id} <> ${keepId}` : sql`${payLaterReasons.partnerDefault}`)
+      .returning();
+    for (const r of cleared) {
+      await audit(tx, a, { action: 'pay_later_reason.updated', entityType: 'pay_later_reason', entityId: r.id, before: { ...pickReason(r), partnerDefault: true }, after: pickReason(r) });
+    }
+  }
+
   @Get('pay-later-reasons')
   async listReasons(@Auth() a: AuthCtx) {
     return withTenant(this.db, a, (tx) => tx.select().from(payLaterReasons).orderBy(asc(payLaterReasons.sortOrder), asc(payLaterReasons.label)));
@@ -73,7 +85,7 @@ export class StayController {
     const input = parse(reasonBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
-        if (input.partnerDefault) await tx.update(payLaterReasons).set({ partnerDefault: false }).where(sql`${payLaterReasons.partnerDefault}`);
+        if (input.partnerDefault) await this.clearPartnerDefault(tx, a, null);
         const sortOrder = input.sortOrder ?? (await tx.execute<{ n: number }>(sql`select coalesce(max(sort_order), 0) + 1 as n from pay_later_reasons`)).rows[0]!.n;
         const [row] = await tx.insert(payLaterReasons).values({ orgId: a.orgId, label: input.label, sortOrder, partnerDefault: input.partnerDefault ?? false }).returning();
         await audit(tx, a, { action: 'pay_later_reason.created', entityType: 'pay_later_reason', entityId: row!.id, after: pickReason(row!) });
@@ -90,7 +102,7 @@ export class StayController {
       withTenant(this.db, a, async (tx) => {
         const [before] = await tx.select().from(payLaterReasons).where(eq(payLaterReasons.id, id)).for('update');
         if (!before) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
-        if (input.partnerDefault) await tx.update(payLaterReasons).set({ partnerDefault: false }).where(sql`${payLaterReasons.partnerDefault} and ${payLaterReasons.id} <> ${id}`);
+        if (input.partnerDefault) await this.clearPartnerDefault(tx, a, id);
         const [row] = await tx.update(payLaterReasons).set(input).where(eq(payLaterReasons.id, id)).returning();
         await audit(tx, a, { action: 'pay_later_reason.updated', entityType: 'pay_later_reason', entityId: id, before: pickReason(before), after: pickReason(row!) });
         return row;

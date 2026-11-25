@@ -136,6 +136,51 @@ describe('Codex 2a/2b รอบ 1', () => {
   });
 });
 
+describe('Codex 2a/2b รอบ 2', () => {
+  it('บิลเดียวมีสัญญาเปิด 2 ใบ (เช็คเอาท์วันนี้ + สัปดาห์หน้า/ไม่ระบุ) → ขึ้นเช็คเอาท์วันนี้', async () => {
+    const today = (await staff.get('/v1/today')).body.date as string;
+    const next = new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+    const c = await newCustomer();
+    const stay = await addStay(`Two Open ${s}`, true, true);
+    const r1 = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: { accommodationId: stay, room: '1', checkoutDate: today } }, c);
+    const r2 = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: { accommodationId: stay, room: '2', checkoutDate: next } }, c);
+    await rent({ paymentMode: 'at_checkout', depositMethod: 'none', stay: { accommodationId: stay, room: '3' } }, c);
+    expect(r2.body.billId).toBe(r1.body.billId);
+    const unpaid = (await staff.get('/v1/today')).body.unpaidCheckouts as Array<{ billId: string }>;
+    expect(unpaid.some((u) => u.billId === r1.body.billId)).toBe(true);
+    const bill = (await staff.get(`/v1/bills/${r1.body.billId}`)).body;
+    expect(bill.customer.checkoutDate).toBe(today);
+  });
+
+  it('เลขเอกสารรับเฉพาะตัวอักษรอังกฤษ ตัวเลข ช่องว่าง . - /', async () => {
+    const bad = await staff.post('/v1/customers').set(json).send({ fullName: 'X', docNo: 'abſ1' });
+    expect(bad.status).toBe(400);
+    expect((await staff.post('/v1/customers').set(json).send({ fullName: 'Y', docNo: 'AB-12/34' })).body.docNoMasked).toBe('••••1234');
+  });
+
+  it('เครื่องรุ่นเก่า: เจ้าของปิดที่พัก "ย้ายจากข้อมูลเดิม" จากรายการเลือก → ยังไม่เสี่ยงเหมือนเดิม', async () => {
+    const c = await newCustomer({ hotelRoom: '410' });
+    const first = await rent({ paymentMode: 'at_checkout', depositMethod: 'none' }, c);
+    const legacyId = (await staff.get(`/v1/rentals/${first.body.id}`)).body.stayAccommodationId as string;
+    await owner.patch(`/v1/accommodations/${legacyId}`).set(json).send({ active: false });
+    const c2 = await newCustomer({ hotelRoom: '411' });
+    const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none' }, c2);
+    expect(r.status).toBe(201);
+    expect(await riskyIds()).not.toContain(r.body.id);
+    await owner.patch(`/v1/accommodations/${legacyId}`).set(json).send({ active: true });
+  });
+
+  it('เปลี่ยนค่าตั้งต้นของคู่ค้า → เหตุผลข้อเดิมที่ถูกเอาออกเข้าประวัติด้วย', async () => {
+    // ใช้ร้านที่สอง ไม่ให้รายการเหตุผลของร้านแรกเปลี่ยน (เทสต์อื่นเช็ครายการตั้งต้น)
+    const before = ((await other.get('/v1/pay-later-reasons')).body as Array<{ id: string; partnerDefault: boolean }>).find((x) => x.partnerDefault)!;
+    const fresh = (await other.post('/v1/pay-later-reasons').set(json).send({ label: `ค่าตั้งต้นใหม่ ${s}` })).body.id;
+    await other.patch(`/v1/pay-later-reasons/${fresh}`).set(json).send({ partnerDefault: true });
+    const log = (await other.get('/v1/audit?action=pay_later_reason.updated')).body;
+    const rows = log.items as Array<{ entityId: string; before: { partnerDefault?: boolean } | null; after: { partnerDefault?: boolean } | null }>;
+    expect(rows.some((r) => r.entityId === before.id && r.before?.partnerDefault === true && r.after?.partnerDefault === false)).toBe(true);
+  });
+});
+
 describe('เหตุผลจ่ายภายหลัง', () => {
   it('ร้านใหม่มีเหตุผลตั้งต้น · เลือกจากรายการแล้วติดสัญญา', async () => {
     const reasons = (await staff.get('/v1/pay-later-reasons')).body as Array<{ id: string; label: string; partnerDefault: boolean }>;

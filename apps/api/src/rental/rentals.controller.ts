@@ -159,7 +159,7 @@ export class RentalsController {
           if (h) throw new AppError(HttpStatus.CONFLICT, 'asset_reserved', { code: h.code, bookingCode: h.booking_code });
         }
 
-        await tx.insert(rentals).values({
+        const [saved] = await tx.insert(rentals).values({
           id: input.id,
           orgId: a.orgId,
           customerId: customer.id,
@@ -183,7 +183,9 @@ export class RentalsController {
           dueAt: due,
           createdBy: a.userId,
           bookingId: booking?.id ?? null,
-        });
+        }).returning({ stayPayLater: rentals.stayPayLater, stayNoDeposit: rentals.stayNoDeposit });
+        // สิทธิ์คู่ค้าที่บันทึกจริง (ฐานข้อมูลอ่านจากที่พัก ณ ตอนบันทึก) · ใช้ตัดสินความเสี่ยง ไม่ใช่ค่าที่อ่านก่อนหน้า
+        const savedPartner = saved && saved.stayPayLater !== null && saved.stayNoDeposit !== null ? { payLater: saved.stayPayLater, noDeposit: saved.stayNoDeposit } : null;
         await tx.insert(rentalItems).values(
           lines.map((l) => ({
             orgId: a.orgId,
@@ -201,7 +203,7 @@ export class RentalsController {
         for (const l of lines) {
           await addLine(tx, a, { billId, rentalId: input.id, kind: l.isGear ? 'gear' : 'rental', description: `${l.label} · ${input.days} วัน`, amount: l.amount });
         }
-        const riskyTerms = isRiskyTermsForStay(stay.partner, { paymentMode: input.paymentMode, depositMethod: input.depositMethod });
+        const riskyTerms = isRiskyTermsForStay(savedPartner, { paymentMode: input.paymentMode, depositMethod: input.depositMethod });
         await audit(tx, a, {
           action: 'rental.created',
           entityType: 'rental',
@@ -214,7 +216,7 @@ export class RentalsController {
             total: lines.reduce((s, l) => s + l.amount, 0),
             deposit: { method: input.depositMethod, amount: input.deposit ?? null, drawerSlot: input.passport?.drawerSlot ?? null },
             paymentMode: input.paymentMode,
-            stay: { name: stay.name, room: stay.room, checkoutDate: stay.checkoutDate, partner: stay.partner, legacy: stay.legacy || undefined },
+            stay: { name: stay.name, room: stay.room, checkoutDate: stay.checkoutDate, partner: savedPartner, legacy: stay.legacy || undefined },
             ...(reason.label ? { payLaterReason: reason.label } : {}),
             ...(riskyTerms ? { riskyTerms: true } : {}),
           },
@@ -644,7 +646,8 @@ export class RentalsController {
       const id = (await tx.execute<{ id: string }>(sql`select app.legacy_hotel_accommodation() as id`)).rows[0]!.id;
       const [acc] = await tx.select().from(accommodations).where(eq(accommodations.id, id));
       const room = customer.hotelRoom!.trim();
-      if (!acc || !acc.active) return { accommodationId: null, name: null, room, checkoutDate: customer.checkoutDate, partner: null, legacy: true };
+      // ปิดจากรายการเลือก (active = false) ไม่กระทบเครื่องรุ่นเก่า · สิทธิ์ตามที่เจ้าของตั้งไว้ที่ที่พักนี้
+      if (!acc) return { accommodationId: null, name: null, room, checkoutDate: customer.checkoutDate, partner: null, legacy: true };
       return { accommodationId: acc.id, name: acc.name, room, checkoutDate: customer.checkoutDate, partner: { payLater: acc.payLater, noDeposit: acc.noDeposit }, legacy: true };
     }
     const room = s.room || null;

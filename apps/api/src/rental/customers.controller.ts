@@ -26,7 +26,7 @@ const customerBody = z.object({
   /** ช่วง 2a: กลุ่มลูกค้า · ส่งมา = พนักงานยืนยันกลุ่มแล้ว (ป้าย "ยังไม่ระบุ" หาย) */
   kind: z.enum(['thai', 'foreign']).optional(),
   /** เลขพาสปอร์ต (ต่างชาติ) / เลขบัตรประชาชน (ไทย) · ตอบกลับเป็น 4 ตัวท้ายเท่านั้น */
-  docNo: z.string().trim().min(4).max(30).optional(),
+  docNo: z.string().trim().min(4).max(30).regex(/^[A-Za-z0-9 ./-]+$/, 'doc_no_format').optional(),
   lineId: z.string().trim().max(60).optional(),
   province: z.string().trim().max(60).optional(),
 });
@@ -41,7 +41,7 @@ const customerPatch = z.object({
   checkoutDate: clearable(z.string().date()),
   notes: clearable(z.string().trim().max(1000)),
   kind: z.enum(['thai', 'foreign']).optional(),
-  docNo: clearable(z.string().trim().min(4).max(30)),
+  docNo: clearable(z.string().trim().min(4).max(30).regex(/^[A-Za-z0-9 ./-]+$/, 'doc_no_format')),
   lineId: clearable(z.string().trim().max(60)),
   province: clearable(z.string().trim().max(60)),
 }).extend({
