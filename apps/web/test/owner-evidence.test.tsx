@@ -100,7 +100,7 @@ describe('FIX-DAY-14', () => {
 
   it('นับรถเย็น → ผลรายคันจากรอบนับ (ไม่เจอ/อยู่กับลูกค้า/เจอในลาน)', async () => {
     render(<OwnerPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /นับรถเย็น/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^นับรถเย็น:/ }));
     expect(await within(dialog()).findByText('C-07')).toBeTruthy();
     expect(within(dialog()).getByText('ไม่เจอ')).toBeTruthy();
     expect(get).toHaveBeenCalledWith('/v1/fleet-counts/f2');
@@ -120,7 +120,7 @@ describe('FIX-DAY-14', () => {
       throw new Error(url);
     });
     render(<OwnerPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /นับรถเย็น/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^นับรถเย็น:/ }));
     expect(await within(dialog()).findByText(/แสดงเฉพาะคันที่ไม่เจอตอนจบรอบ/)).toBeTruthy();
   });
 

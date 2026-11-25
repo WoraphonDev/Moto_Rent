@@ -71,6 +71,12 @@ export interface OwnerNow {
   riskyTerms?: Array<{ rentalId: string; customer: string; codes: string | null; releasedAt: string | null; createdAt: string; by: string; reason: string | null; balance: number }>;
   fleet: { morning: { id: string; done: boolean; missing: string[] } | null; evening: { id: string; done: boolean; missing: string[] } | null; morningOverdue: boolean };
   releasedToday: number;
+  /** เงินเข้าวันนี้แยกช่องทาง (สุทธิหลังคืนเงิน · ช่วง 2e) · rows รวมได้เท่า total ของช่องทาง */
+  incomeToday?: {
+    total: number;
+    channels: Array<{ method: string; total: number; count: number }>;
+    rows: Array<{ kind: 'payment' | 'refund'; id: string; at: string; method: string; amount: number; billId: string; customer: string | null; by: string | null }>;
+  };
 }
 
 export interface Usage {

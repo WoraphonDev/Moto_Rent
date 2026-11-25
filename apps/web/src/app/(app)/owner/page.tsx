@@ -2,100 +2,164 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
+import { AssetPopup } from '@/components/asset-popup';
 import { Modal, PageSkeleton } from '@/components/motion';
 import { ShiftDetail } from '@/components/shift-detail';
 import { useMe } from '@/components/shell';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
-import { api } from '@/lib/api';
+import { VehicleTile } from '@/components/vehicle-chip';
+import { api, type Asset, type PaymentMethod } from '@/lib/api';
 import type { FleetCount, OwnerNow, Shift } from '@/lib/api-owner';
-import { baht, dateText, dateTimeText, overdueText, timeText } from '@/lib/format';
+import { baht, dateText, dateTimeText, METHOD_LABEL, overdueText, timeText } from '@/lib/format';
 import styles from './owner.module.css';
 
 const REFRESH_MS = 60_000;
 
-/** drawer "ที่มาของตัวเลข" (FIX-DAY-14) · ทุกตัวเลขบนหน้ากดดูแถวที่รวมกันเท่าตัวเลขนั้นได้ */
+/** popup "ที่มาของตัวเลข" (FIX-DAY-14) · ทุกตัวเลขบนหน้ากดดูแถวที่รวมกันเท่าตัวเลขนั้นได้ */
 type Evidence =
-  | { kind: 'out' | 'passports' | 'deposits' | 'cash' | 'mismatch' | 'cancel' }
+  | { kind: 'passports' | 'deposits' | 'cash' | 'mismatch' | 'cancel' }
+  /** รถอยู่กับลูกค้า · only = เฉพาะปกติ / เฉพาะเลยกำหนด */
+  | { kind: 'out'; only?: 'normal' | 'overdue' }
+  /** เงินเข้าวันนี้ · method = ช่องทางเดียว (ไม่ใส่ = ทุกช่องทาง) */
+  | { kind: 'income'; method?: PaymentMethod }
   /** กะที่ปิดแล้ว (ยอดไม่ตรง/ประวัติ) · โหลดตาม id */
   | { kind: 'shift'; id: string }
   /** กะที่เปิดอยู่ (จากการ์ดเงินสด) · อ่านจาก openShifts ของคำตอบล่าสุดเสมอ · ปิดไปแล้ว = บอก ไม่ใช้รายการเก่า */
   | { kind: 'openShift'; id: string }
   | { kind: 'fleet'; id: string; label: string };
 
+const CHANNELS: PaymentMethod[] = ['cash', 'promptpay', 'transfer', 'card'];
+const CH_COLOR: Record<PaymentMethod, string> = { cash: 'var(--ch-cash)', promptpay: 'var(--ch-promptpay)', transfer: 'var(--ch-transfer)', card: 'var(--ch-card)' };
+const sameEv = (a: Evidence, b: Evidence) => JSON.stringify(a) === JSON.stringify(b);
+/** จำนวนคันจากรหัสรถของสัญญา ("C-01, C-02") */
+const unitCount = (codes: string | null | undefined) => (codes ? codes.split(',').filter((x) => x.trim()).length : 0);
+
 /**
- * ภาพรวมร้าน (ADR 0002 ขั้น 6 · canvas "หน้าจอเจ้าของ" มือถือ + เว็บ)
+ * ภาพรวมร้าน รอบ 3 (mock owner · สี่คำถาม สี่การ์ด · เลือก 25 พ.ย. 2569)
+ * - "ต้องดูวันนี้" ที่เดียวที่เขียนเรื่องผิดปกติ · [ด่วน] ก่อน [ควรรู้]
+ * - การ์ด 4 ใบ: รถอยู่ไหน · เงินเข้าทางไหน · เงินสดในลิ้นชัก · พาสปอร์ต · ตัวเลขใหญ่ = ผลรวมของแถวในการ์ด
+ * - กดตัวเลข/แถว/สีบนแถบ = popup ที่มาของตัวเลข · ‹ › ไล่เรื่องถัดไปได้ไม่ต้องปิด
  * รู้ทุกคัน ทุกบาท ทุกพาสปอร์ต แม้ไม่อยู่ร้าน · รีเฟรชเองทุกนาที
  */
 export default function OwnerPage() {
   const { me } = useMe();
   const now = useLoad(() => api.get<OwnerNow>('/v1/owner/now').then((r) => r.data));
+  const fleet = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data));
   // เตือนเจ้าของที่ยังไม่เปิด 2 ชั้น (canvas "ภาพรวมร้าน · เตือนยังไม่เปิด 2 ชั้น") · ผู้จัดการไม่เห็น
   const isOwner = me.role === 'owner';
   const [ev, setEv] = useState<Evidence | null>(null);
+  const [hl, setHl] = useState<string[]>([]);
+  const [asset, setAsset] = useState<string | null>(null);
   const totp = useLoad(() => (isOwner ? api.get<{ enabled: boolean }>('/v1/auth/2fa').then((r) => r.data) : Promise.resolve(null)), [isOwner]);
   useEffect(() => {
-    const t = setInterval(() => void now.reload(), REFRESH_MS);
+    const t = setInterval(() => {
+      void now.reload();
+      void fleet.reload();
+    }, REFRESH_MS);
     return () => clearInterval(t);
-  }, [now.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [now.reload, fleet.reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (me.role !== 'owner' && me.role !== 'manager') return <Notice notice={{ kind: 'danger', text: 'หน้านี้สำหรับเจ้าของร้านและผู้จัดการ' }} />;
   if (now.error) return <Notice notice={{ kind: 'danger', text: now.error }} />;
   if (!now.data) return <PageSkeleton />;
   const n = now.data;
-  const alerts = [
+  const income = n.incomeToday ?? { total: 0, channels: CHANNELS.map((method) => ({ method, total: 0, count: 0 })), rows: [] };
+
+  type Alert = { tone: 'danger' | 'warn'; text: string; href: string; open?: Evidence; codes?: string[] };
+  const alerts: Alert[] = [
     ...(isOwner && totp.data && !totp.data.enabled
-      ? [{ tone: 'warn', text: 'ยังไม่เปิดยืนยันตัวตน 2 ชั้น · ถ้ารหัสผ่านเจ้าของหลุด คนอื่นเพิ่มเครื่องของตัวเองได้ · เปิดที่ พนักงานและเครื่อง', href: '/settings/staff' }]
+      ? [{ tone: 'warn' as const, text: 'ยังไม่เปิดยืนยันตัวตน 2 ชั้น · ถ้ารหัสผ่านเจ้าของหลุด คนอื่นเพิ่มเครื่องของตัวเองได้ · เปิดที่ พนักงานและเครื่อง', href: '/settings/staff' }]
       : []),
-    ...(n.fleet.morningOverdue ? [{ tone: 'warn', text: 'เลย 9:00 ยังไม่นับรถเช้า', href: '/fleet-count' }] : []),
+    ...(n.fleet.morningOverdue ? [{ tone: 'warn' as const, text: 'เลย 9:00 ยังไม่นับรถเช้า', href: '/fleet-count' }] : []),
     ...[n.fleet.morning, n.fleet.evening]
       .filter((f) => f && f.missing.length)
-      .map((f) => ({ tone: 'danger', text: `นับรถแล้วไม่เจอ: ${f!.missing.join(', ')}`, href: '/fleet-count', open: { kind: 'fleet', id: f!.id, label: f === n.fleet.morning ? 'นับรถเช้า' : 'นับรถเย็น' } as Evidence })),
-    ...n.unreleased.map((u) => ({ tone: 'warn', text: `${u.by} เปิดสัญญา ${u.customer} ตั้งแต่ ${timeText(u.createdAt)} แต่ยังไม่กดปล่อยรถ`, href: `/rentals/${u.rentalId}` })),
+      .map((f) => {
+        const label = f === n.fleet.morning ? 'นับรถเช้า' : 'นับรถเย็น';
+        return { tone: 'danger' as const, text: `${label}ไม่เจอ ${f!.missing.length} คัน · ${f!.missing.join(', ')}`, href: '/fleet-count', open: { kind: 'fleet', id: f!.id, label } as Evidence, codes: f!.missing };
+      }),
+    ...n.unreleased.map((u) => ({ tone: 'warn' as const, text: `${u.by} เปิดสัญญา ${u.customer} ตั้งแต่ ${timeText(u.createdAt)} แต่ยังไม่กดปล่อยรถ`, href: `/rentals/${u.rentalId}` })),
     // Q2-A: ปล่อยคนนอกโรงแรมแบบไม่มีหลักประกัน · หายเองเมื่อบิลจ่ายครบ
     ...(n.riskyTerms ?? []).map((r) => ({
-      tone: 'warn',
+      tone: 'warn' as const,
       text: `คนนอก ไม่มัดจำ จ่ายทีหลัง · ${r.customer}${r.codes ? ` · ${r.codes}` : ''} · ${r.by}${r.releasedAt ? ` ปล่อย ${timeText(r.releasedAt)}` : ''} · ค้าง ${baht(r.balance)}${r.reason ? ` · "${r.reason}"` : ''}`,
       href: `/rentals/${r.rentalId}`,
     })),
-    ...n.mismatches.map((m) => ({ tone: 'danger', text: `ปิดยอด ${m.userName} ${m.difference < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(m.difference))}${m.note ? ` · ${m.note}` : ''}`, href: '/shift', open: { kind: 'shift', id: m.id } as Evidence })),
+    ...n.mismatches.map((m) => ({ tone: 'danger' as const, text: `ปิดยอด ${m.userName} ${m.difference < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(m.difference))}${m.note ? ` · ${m.note}` : ''}`, href: '/shift', open: { kind: 'shift', id: m.id } as Evidence })),
     ...n.cancellationsToday
       .filter((c) => c.usage !== 'not_released')
-      .map((c) => ({ tone: 'warn', text: `${c.by ?? ''} ยกเลิกหลังปล่อยรถ ${timeText(c.at)}${c.reason ? ` · ${c.reason}` : ''}`, href: `/rentals/${c.rentalId}` })),
+      .map((c) => ({ tone: 'warn' as const, text: `${c.by ?? ''} ยกเลิกหลังปล่อยรถ ${timeText(c.at)}${c.reason ? ` · ${c.reason}` : ''}`, href: `/rentals/${c.rentalId}` })),
+  ].sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'danger' ? -1 : 1));
+
+  // การ์ด 1 · รถ
+  const outNormal = n.out.filter((o) => !o.overdue);
+  const outLate = n.out.filter((o) => o.overdue);
+  const outUnits = n.out.reduce((t, o) => t + unitCount(o.codes), 0);
+  const lateUnits = outLate.reduce((t, o) => t + unitCount(o.codes), 0);
+  const assets = fleet.data ?? [];
+  const outCodes = new Set(n.out.flatMap((o) => o.codes.split(',').map((x) => x.trim())));
+  const lateCodes = new Set(outLate.flatMap((o) => o.codes.split(',').map((x) => x.trim())));
+  const tileState = (a: Asset) => (lateCodes.has(a.code) ? 'overdue' : outCodes.has(a.code) ? 'rented' : a.status === 'maintenance' ? 'maintenance' : 'available');
+  const fleetCount = n.fleet.evening ?? n.fleet.morning;
+  const fleetLabel = n.fleet.evening ? 'นับรถเย็น' : 'นับรถเช้า';
+
+  // ลำดับใน popup: ‹ › ไล่ภายในการ์ด แล้วข้ามไปการ์ดถัดไป
+  const groups: Array<{ title: string; items: Evidence[] }> = [
+    { title: 'รถอยู่กับลูกค้า', items: [{ kind: 'out', only: 'normal' }, { kind: 'out', only: 'overdue' }] },
+    { title: 'เงินเข้าวันนี้', items: [{ kind: 'income' }, ...CHANNELS.map((m): Evidence => ({ kind: 'income', method: m }))] },
+    { title: 'เงินสดในลิ้นชัก', items: [{ kind: 'cash' }, ...n.openShifts.map((s): Evidence => ({ kind: 'openShift', id: s.id }))] },
+    { title: 'พาสปอร์ตและมัดจำ', items: [{ kind: 'passports' }, { kind: 'deposits' }] },
   ];
+  const flat = groups.flatMap((g, gi) => g.items.map((item, i) => ({ item, gi, i })));
+  const pos = ev ? flat.findIndex((x) => sameEv(x.item, ev)) : -1;
+  const cur = pos >= 0 ? flat[pos]! : null;
+  const next = pos >= 0 ? flat[pos + 1] : undefined;
+  const prev = pos > 0 ? flat[pos - 1] : undefined;
+  const nav = cur && (
+    <span className={styles.nav}>
+      <button type="button" className="icon-btn" aria-label="เรื่องก่อนหน้า" disabled={!prev} onClick={() => prev && setEv(prev.item)}>
+        ‹
+      </button>
+      <span className={styles.navPos}>
+        {groups[cur.gi]!.title} · {cur.i + 1} จาก {groups[cur.gi]!.items.length}
+      </span>
+      <button type="button" className={next && next.gi !== cur.gi ? 'btn btn-sm' : 'icon-btn'} aria-label={next ? (next.gi !== cur.gi ? `ถัดไป: ${groups[next.gi]!.title}` : 'เรื่องถัดไป') : 'เรื่องถัดไป'} disabled={!next} onClick={() => next && setEv(next.item)}>
+        {next && next.gi !== cur.gi ? `ถัดไป: ${groups[next.gi]!.title} ›` : '›'}
+      </button>
+    </span>
+  );
+  // ขอบส้มบนหน้าตามเรื่องที่เปิดอยู่ใน popup
+  const on = (e: Evidence) => (ev && sameEv(ev, e)) || undefined;
 
   return (
     <div className={styles.page}>
-      <PageHeader kicker={`ภาพรวมร้าน · อัปเดต ${timeText(new Date().toISOString())}`} title="ตอนนี้ในร้าน" actions={<button type="button" className="btn" onClick={() => void now.reload()}>รีเฟรช</button>} />
+      <PageHeader
+        kicker={`ภาพรวมร้าน · อัปเดต ${timeText(new Date().toISOString())}`}
+        title="ตอนนี้ในร้าน"
+        actions={
+          <>
+            <Link href="/settings/billing" className="btn">
+              ปล่อยเช่าวันนี้ {n.releasedToday} คัน
+            </Link>
+            <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setEv({ kind: 'cancel' })}>
+              ยกเลิกวันนี้ {n.cancellationsToday.length}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                void now.reload();
+                void fleet.reload();
+              }}
+            >
+              รีเฟรช
+            </button>
+          </>
+        }
+      />
 
-      <div className={styles.kpis}>
-        <Kpi main label="รถออกตอนนี้" value={`${n.out.length} คัน`} sub={n.overdueCount ? `เลยกำหนด ${n.overdueCount}` : 'กดดูรายคัน'} onClick={() => setEv({ kind: 'out' })} />
-        <Kpi label="พาสปอร์ตในลิ้นชัก" value={`${n.passports.length} เล่ม`} sub="ตรงกับสัญญาที่ยังไม่คืน" onClick={() => setEv({ kind: 'passports' })} />
-        <Kpi label="มัดจำเงินสดที่ถืออยู่" value={baht(n.cashDepositsHeld.total)} sub={`${n.cashDepositsHeld.count} สัญญา`} onClick={() => setEv({ kind: 'deposits' })} />
-        <Kpi
-          label="เงินสดที่ควรมี (กะที่เปิด)"
-          value={baht(n.expectedCashNow)}
-          sub={n.openShifts.length === 1 ? `กะของ${n.openShifts[0]!.userName} · เปิด ${timeText(n.openShifts[0]!.openedAt)}` : `${n.openShifts.length} กะเปิดอยู่`}
-          onClick={() => setEv(n.openShifts.length === 1 ? { kind: 'openShift', id: n.openShifts[0]!.id } : { kind: 'cash' })}
-        />
-        <Kpi label="ยอดไม่ตรง 7 วัน" value={`${n.mismatches.length} กะ`} sub={n.mismatches.length ? `รวม ${baht(n.mismatches.reduce((t, m) => t + m.difference, 0))}` : 'ตรงทุกกะ'} onClick={() => setEv({ kind: 'mismatch' })} />
-        <Kpi label="ยกเลิกวันนี้" value={String(n.cancellationsToday.length)} sub={n.cancellationsToday.length ? 'กดดูเหตุผล' : 'ไม่มี'} onClick={() => setEv({ kind: 'cancel' })} />
-        {(() => {
-          const k = n.fleet.evening ? 'evening' : 'morning';
-          const f = n.fleet[k];
-          const label = k === 'evening' ? 'นับรถเย็น' : 'นับรถเช้า';
-          if (!f) return <Kpi label={label} value="ยังไม่นับ" sub={n.fleet.morningOverdue ? 'เลย 9:00 แล้ว' : 'ไปที่ นับรถเช้า/เย็น'} href="/fleet-count" />;
-          return <Kpi label={label} value={!f.done ? 'กำลังนับ' : f.missing.length ? `หาย ${f.missing.length}` : 'ครบ'} sub={f.missing.join(', ') || 'กดดูผลรายคัน'} onClick={() => setEv({ kind: 'fleet', id: f.id, label })} />;
-        })()}
-        <Link href="/settings/billing" className={styles.kpi}>
-          <span>ปล่อยรถวันนี้</span>
-          <b>{n.releasedToday} คัน</b>
-          <span>ดูค่าบริการระบบ</span>
-        </Link>
-      </div>
-
-      <section className="card">
+      <section className="card" aria-labelledby="must-see">
         <div className="card-head">
-          <h2>ต้องดู</h2>
+          <h2 id="must-see">ต้องดูวันนี้</h2>
           <span className={alerts.length ? 'badge badge-danger' : 'badge badge-ok'}>{alerts.length ? `${alerts.length} เรื่อง` : 'ไม่มี'}</span>
         </div>
         {alerts.length === 0 ? (
@@ -104,139 +168,194 @@ export default function OwnerPage() {
           </div>
         ) : (
           <ul className={styles.alerts}>
-            {alerts.map((a, i) => (
-              <li key={i} data-tone={a.tone}>
-                {'open' in a && a.open ? (
-                  <button type="button" className={styles.alertBtn} onClick={() => setEv(a.open!)}>
-                    {a.text} → ดูที่มา
-                  </button>
-                ) : (
-                  <Link href={a.href}>{a.text} →</Link>
-                )}
-              </li>
-            ))}
+            {alerts.map((a, i) => {
+              const tag = <span className={`badge ${a.tone === 'danger' ? 'badge-danger' : 'badge-warn'}`}>{a.tone === 'danger' ? 'ด่วน' : 'ควรรู้'}</span>;
+              const hover = a.codes ? { onMouseEnter: () => setHl(a.codes!), onMouseLeave: () => setHl([]), onFocus: () => setHl(a.codes!), onBlur: () => setHl([]) } : {};
+              return (
+                <li key={i} data-tone={a.tone}>
+                  {a.open ? (
+                    <button type="button" className={styles.alertBtn} aria-haspopup="dialog" onClick={() => setEv(a.open!)} {...hover}>
+                      {tag}
+                      <span>{a.text}</span>
+                    </button>
+                  ) : (
+                    <Link href={a.href} className={styles.alertBtn}>
+                      {tag}
+                      <span>{a.text}</span>
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
 
-      <div className={styles.cols}>
-        <section className="card" id="passports">
-          <div className="card-head">
-            <h2>พาสปอร์ตในลิ้นชัก</h2>
-            <span className="muted" style={{ fontSize: 12 }}>เลขแสดง 4 ตัวท้าย</span>
-          </div>
-          {n.passports.length === 0 ? (
-            <div className="card-body">
-              <Empty>ไม่มีพาสปอร์ตค้าง</Empty>
-            </div>
-          ) : (
-            <ul className={styles.rows}>
-              {n.passports.map((p) => (
-                <li key={p.rentalId}>
-                  <span className={styles.slot}>{p.drawerSlot}</span>
-                  <Link href={`/rentals/${p.rentalId}`} style={{ flex: 1, minWidth: 0 }}>
-                    <b>{p.passportName}</b> <span className="muted">··{p.passportLast4}</span>
-                    <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                      {p.codes ?? ''} · คืน {dateTimeText(p.dueAt)}
-                    </span>
-                  </Link>
-                </li>
+      <div className={styles.cards}>
+        {/* 1 · รถอยู่ไหน */}
+        <section className={`card ${styles.q}`} aria-labelledby="q-fleet">
+          <h2 id="q-fleet" className={styles.question}>
+            รถ {assets.length || ''} คันอยู่ไหน
+          </h2>
+          <span className={styles.lead}>อยู่กับลูกค้าตอนนี้</span>
+          <button type="button" className={styles.big} aria-haspopup="dialog" aria-label={`รถออกตอนนี้ ${outUnits} คัน`} onClick={() => setEv({ kind: 'out' })}>
+            {outUnits} คัน
+          </button>
+          {assets.length > 0 && (
+            <div className={styles.tiles}>
+              {assets.map((a) => (
+                <VehicleTile key={a.id} v={a} state={tileState(a)} pressed={hl.includes(a.code)} onOpen={setAsset} />
               ))}
-            </ul>
+            </div>
           )}
+          <ul className={styles.sum}>
+            <li>
+              <button type="button" aria-haspopup="dialog" data-on={on({ kind: 'out', only: 'normal' })} onClick={() => setEv({ kind: 'out', only: 'normal' })}>
+                <span>ยังไม่ถึงกำหนดคืน</span>
+                {' '}
+                <b>{outUnits - lateUnits} คัน</b>
+              </button>
+            </li>
+            <li>
+              <button type="button" aria-haspopup="dialog" data-on={on({ kind: 'out', only: 'overdue' })} data-bad={lateUnits > 0 || undefined} onClick={() => setEv({ kind: 'out', only: 'overdue' })}>
+                <span>เลยกำหนดคืน</span>
+                {' '}
+                <b>{lateUnits} คัน</b>
+              </button>
+            </li>
+          </ul>
+          <div className={styles.foot}>
+            {fleetCount ? (
+              <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setEv({ kind: 'fleet', id: fleetCount.id, label: fleetLabel })}>
+                {fleetLabel}: {!fleetCount.done ? 'กำลังนับ' : fleetCount.missing.length ? `ไม่เจอ ${fleetCount.missing.length}` : 'ครบ'}
+              </button>
+            ) : (
+              <Link href="/fleet-count" className="btn btn-sm">
+                ยังไม่นับรถวันนี้
+              </Link>
+            )}
+            <Link href="/fleet">ดูรถทั้งหมด ›</Link>
+          </div>
         </section>
 
-        <section className="card">
-          <div className="card-head">
-            <h2>รถออกอยู่</h2>
-            <span className="muted" style={{ fontSize: 12 }}>{n.out.length} สัญญา</span>
-          </div>
-          {n.out.length === 0 ? (
-            <div className="card-body">
-              <Empty>ไม่มีรถออก</Empty>
-            </div>
-          ) : (
-            <ul className={styles.rows}>
-              {n.out.map((o) => (
-                <li key={o.id}>
-                  <b className={styles.codes}>{o.codes}</b>
-                  <Link href={`/rentals/${o.id}`} style={{ flex: 1, minWidth: 0 }}>
-                    {o.customer}
-                    <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                      ออก {timeText(o.releasedAt)} · คืน {dateTimeText(o.dueAt)}
-                      {o.depositMethod === 'passport' ? ` · พาสปอร์ต ${o.drawerSlot ?? ''}` : o.depositMethod === 'cash' ? ' · มัดจำเงินสด' : ''}
-                    </span>
-                  </Link>
-                  {o.overdue && <span className="badge badge-danger">{overdueText(o.dueAt)}</span>}
-                </li>
+        {/* 2 · เงินเข้าทางไหน */}
+        <section className={`card ${styles.q}`} aria-labelledby="q-income">
+          <h2 id="q-income" className={styles.question}>
+            เงินเข้าวันนี้ ทางไหนบ้าง
+          </h2>
+          <span className={styles.lead}>รับเงินแล้ววันนี้ (หักคืนเงิน)</span>
+          <button type="button" className={styles.big} aria-haspopup="dialog" aria-label={`เงินเข้าวันนี้ ${baht(income.total)}`} onClick={() => setEv({ kind: 'income' })}>
+            {baht(income.total)}
+          </button>
+          <div className={styles.seg} aria-hidden="true">
+            {income.channels
+              .filter((c) => c.total > 0)
+              .map((c) => (
+                <i key={c.method} style={{ flex: `${c.total} 0 0`, background: CH_COLOR[c.method as PaymentMethod] }} onClick={() => setEv({ kind: 'income', method: c.method as PaymentMethod })} />
               ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="card">
-          <div className="card-head">
-            <h2>กะเงินสดที่เปิดอยู่</h2>
           </div>
-          {n.openShifts.length === 0 ? (
-            <div className="card-body">
-              <Empty>ไม่มีกะเปิด</Empty>
-            </div>
-          ) : (
-            <ul className={styles.rows}>
-              {n.openShifts.map((s) => (
-                <li key={s.id}>
-                  <button type="button" className={styles.rowBtn} onClick={() => setEv({ kind: 'openShift', id: s.id })}>
-                    <span style={{ flex: 1 }}>
-                      <b>{s.userName}</b>
-                      <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                        เปิด {timeText(s.openedAt)} · {s.lineCount} รายการ
-                      </span>
+          <ul className={styles.sum}>
+            {CHANNELS.map((m) => {
+              const c = income.channels.find((x) => x.method === m) ?? { total: 0, count: 0 };
+              return (
+                <li key={m}>
+                  <button type="button" aria-haspopup="dialog" data-on={on({ kind: 'income', method: m })} onClick={() => setEv({ kind: 'income', method: m })}>
+                    <span>
+                      <i className={styles.dot} style={{ background: CH_COLOR[m] }} aria-hidden="true" />
+                      {METHOD_LABEL[m]} <small>{c.count} รายการ</small>
                     </span>
-                    <b>{baht(s.expectedCash)}</b>
+                    {' '}
+                    <b>{baht(c.total)}</b>
                   </button>
                 </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="card">
-          <div className="card-head">
-            <h2>นับรถวันนี้</h2>
-            <Link href="/fleet-count" className="btn btn-sm">
-              ไปนับ
-            </Link>
-          </div>
-          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {(['morning', 'evening'] as const).map((k) => {
-              const f = n.fleet[k];
-              return (
-                <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <span>{k === 'morning' ? 'เช้า' : 'เย็น'}</span>
-                  {!f ? (
-                    <span className={k === 'morning' && n.fleet.morningOverdue ? 'badge badge-warn' : 'badge badge-neutral'}>ยังไม่นับ</span>
-                  ) : !f.done ? (
-                    <span className="badge badge-info">กำลังนับ</span>
-                  ) : f.missing.length ? (
-                    <span className="badge badge-danger">ไม่เจอ {f.missing.join(', ')}</span>
-                  ) : (
-                    <span className="badge badge-ok">ครบ</span>
-                  )}
-                </div>
               );
             })}
+          </ul>
+          <div className={styles.foot}>
+            <Link href="/bills">ดูบิลทั้งหมด ›</Link>
+          </div>
+        </section>
+
+        {/* 3 · เงินสดในลิ้นชัก */}
+        <section className={`card ${styles.q}`} aria-labelledby="q-cash">
+          <h2 id="q-cash" className={styles.question}>
+            เงินสดในลิ้นชัก ควรมีเท่าไร
+          </h2>
+          <span className={styles.lead}>{n.openShifts.length ? `ควรมีตอนนี้ · ${n.openShifts.length} กะเปิดอยู่` : 'ไม่มีกะเปิดอยู่'}</span>
+          <button
+            type="button"
+            className={styles.big}
+            aria-haspopup="dialog"
+            aria-label={`เงินสดที่ควรมี ${baht(n.expectedCashNow)}`}
+            onClick={() => setEv(n.openShifts.length === 1 ? { kind: 'openShift', id: n.openShifts[0]!.id } : { kind: 'cash' })}
+          >
+            {baht(n.expectedCashNow)}
+          </button>
+          <ul className={styles.sum}>
+            {n.openShifts.length === 0 && <li className={styles.none}>ยังไม่มีใครเปิดกะ</li>}
+            {n.openShifts.map((s) => (
+              <li key={s.id}>
+                <button type="button" aria-haspopup="dialog" data-on={on({ kind: 'openShift', id: s.id })} onClick={() => setEv({ kind: 'openShift', id: s.id })}>
+                  <span>
+                    {s.userName} <small>เปิด {timeText(s.openedAt)} · {s.lineCount} รายการ</small>
+                  </span>
+                  {' '}
+                  <b>{baht(s.expectedCash)}</b>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className={styles.foot}>
+            <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setEv({ kind: 'mismatch' })}>
+              ยอดไม่ตรง 7 วัน · {n.mismatches.length} กะ
+            </button>
+            <Link href="/shift">ประวัติปิดกะ ›</Link>
+          </div>
+        </section>
+
+        {/* 4 · พาสปอร์ต */}
+        <section className={`card ${styles.q}`} aria-labelledby="q-pass">
+          <h2 id="q-pass" className={styles.question}>
+            พาสปอร์ตอยู่ไหน
+          </h2>
+          <span className={styles.lead}>ในลิ้นชัก ตรงกับสัญญาที่ยังไม่คืน</span>
+          <button type="button" className={styles.big} aria-haspopup="dialog" aria-label={`พาสปอร์ตในลิ้นชัก ${n.passports.length} เล่ม`} onClick={() => setEv({ kind: 'passports' })}>
+            {n.passports.length} เล่ม
+          </button>
+          <ul className={styles.sum}>
+            {n.passports.length === 0 && <li className={styles.none}>ไม่มีพาสปอร์ตค้าง</li>}
+            {n.passports.slice(0, 6).map((p) => (
+              <li key={p.rentalId}>
+                <Link href={`/rentals/${p.rentalId}`}>
+                  <span>
+                    <b className={styles.slot}>{p.drawerSlot}</b> {p.passportName} <small>··{p.passportLast4}</small>
+                  </span>
+                  <small>{p.codes ?? ''}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className={styles.foot}>
+            <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setEv({ kind: 'deposits' })}>
+              มัดจำเงินสดที่ถืออยู่ {baht(n.cashDepositsHeld.total)} · {n.cashDepositsHeld.count} สัญญา
+            </button>
+            {n.passports.length > 6 && (
+              <button type="button" className={styles.more} onClick={() => setEv({ kind: 'passports' })}>
+                ดูทั้งหมด {n.passports.length} เล่ม ›
+              </button>
+            )}
           </div>
         </section>
       </div>
 
-      <Modal open={!!ev} onClose={() => setEv(null)} title={ev ? `ที่มาของตัวเลข · ${evTitle(ev)}` : ''} width={680} labelledBy="evidence-title">
+      <Modal open={!!ev} onClose={() => setEv(null)} title={ev ? `ที่มาของตัวเลข · ${evTitle(ev)}` : ''} headExtra={nav} width={680} labelledBy="evidence-title">
         {ev && (
           <div className="dialog-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <EvidenceBody ev={ev} n={n} canReopen={isOwner} open={setEv} onChanged={() => void now.reload()} />
           </div>
         )}
       </Modal>
+      <AssetPopup assetId={asset} ids={assets.map((a) => a.id)} onNavigate={setAsset} onClose={() => setAsset(null)} />
     </div>
   );
 }
@@ -244,7 +363,9 @@ export default function OwnerPage() {
 function evTitle(ev: Evidence): string {
   switch (ev.kind) {
     case 'out':
-      return 'รถออกตอนนี้';
+      return ev.only === 'overdue' ? 'รถเลยกำหนดคืน' : ev.only === 'normal' ? 'รถยังไม่ถึงกำหนดคืน' : 'รถออกตอนนี้';
+    case 'income':
+      return ev.method ? `เงินเข้าวันนี้ · ${METHOD_LABEL[ev.method]}` : 'เงินเข้าวันนี้';
     case 'passports':
       return 'พาสปอร์ตในลิ้นชัก';
     case 'deposits':
@@ -261,28 +382,6 @@ function evTitle(ev: Evidence): string {
     case 'fleet':
       return ev.label;
   }
-}
-
-function Kpi({ label, value, sub, main, onClick, href }: { label: string; value: string; sub: string; main?: boolean; onClick?: () => void; href?: string }) {
-  const body = (
-    <>
-      <span>{label}</span>
-      <b>{value}</b>
-      <span>{sub}</span>
-    </>
-  );
-  if (href) {
-    return (
-      <Link href={href} className={styles.kpi} data-main={main || undefined}>
-        {body}
-      </Link>
-    );
-  }
-  return (
-    <button type="button" className={styles.kpi} data-main={main || undefined} onClick={onClick} aria-haspopup="dialog">
-      {body}
-    </button>
-  );
 }
 
 /** ตารางหลักฐาน + แถวรวม (ผลรวมของแถว = ตัวเลขบนการ์ด) */
@@ -366,12 +465,30 @@ function EvidenceBody({ ev, n, canReopen, open, onChanged }: { ev: Evidence; n: 
   }
   if (ev.kind === 'fleet') return <FleetEvidence id={ev.id} />;
   if (ev.kind === 'out') {
-    if (!n.out.length) return <Empty>ไม่มีรถออก</Empty>;
+    const list = n.out.filter((o) => (ev.only === 'overdue' ? o.overdue : ev.only === 'normal' ? !o.overdue : true));
+    if (!list.length) return <Empty>{ev.only === 'overdue' ? 'ไม่มีรถเลยกำหนดคืน' : 'ไม่มีรถออก'}</Empty>;
     return (
       <Rows
         head={['รถ', 'ลูกค้า', 'คืน']}
-        rows={n.out.map((o) => [<b key="c">{o.codes}</b>, <Link key="l" href={`/rentals/${o.id}`}>{o.customer}</Link>, <span key="d">{dateTimeText(o.dueAt)}{o.overdue ? ` · ${overdueText(o.dueAt)}` : ''}</span>])}
-        total={{ label: 'รวม', value: `${n.out.length} สัญญา` }}
+        rows={list.map((o) => [<b key="c">{o.codes}</b>, <Link key="l" href={`/rentals/${o.id}`}>{o.customer}</Link>, <span key="d">{dateTimeText(o.dueAt)}{o.overdue ? ` · ${overdueText(o.dueAt)}` : ''}</span>])}
+        total={{ label: `รวม · ${list.length} สัญญา`, value: `${list.reduce((t, o) => t + unitCount(o.codes), 0)} คัน` }}
+      />
+    );
+  }
+  if (ev.kind === 'income') {
+    const inc = n.incomeToday;
+    const rows = (inc?.rows ?? []).filter((r) => !ev.method || r.method === ev.method);
+    if (!rows.length) return <Empty>{ev.method ? `วันนี้ยังไม่มีเงินเข้าทาง${METHOD_LABEL[ev.method]}` : 'วันนี้ยังไม่มีเงินเข้า'}</Empty>;
+    return (
+      <Rows
+        head={['เวลา', 'บิล', 'ช่องทาง · โดย', 'บาท']}
+        rows={rows.map((r) => [
+          timeText(r.at),
+          <Link key="b" href={`/bills/${r.billId}`}>{`${r.kind === 'refund' ? 'คืนเงิน · ' : ''}${r.customer ?? 'บิล'}`}</Link>,
+          `${METHOD_LABEL[r.method as PaymentMethod] ?? r.method}${r.by ? ` · ${r.by}` : ''}`,
+          baht(r.amount),
+        ])}
+        total={{ label: ev.method ? `รวม ${METHOD_LABEL[ev.method]}` : 'รวมทุกช่องทาง', value: baht(rows.reduce((t, r) => t + r.amount, 0)) }}
       />
     );
   }

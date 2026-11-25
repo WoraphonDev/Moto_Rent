@@ -3,46 +3,13 @@
   flex-direction: column;
   gap: 16px;
 }
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
-  gap: 12px;
-}
-.kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--card);
-  color: var(--ink);
-  text-decoration: none;
-}
-.kpi span {
-  font-size: 12px;
-  color: var(--muted);
-}
-.kpi b {
-  font-family: var(--font-head);
-  font-size: 26px;
-  line-height: 1.15;
-}
-.kpi[data-main] {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-on);
-}
-.kpi[data-main] span {
-  color: #fff;
-}
 .alerts {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .alerts li {
-  padding: 12px 16px;
+  padding: 10px 16px;
   border-top: 1px solid var(--line-subtle);
   font-size: 14px;
 }
@@ -58,12 +25,6 @@
 .alerts a {
   color: var(--ink);
   text-decoration: none;
-}
-.cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  gap: 16px;
-  align-items: start;
 }
 .rows {
   list-style: none;
@@ -100,15 +61,6 @@
   min-width: 52px;
 }
 
-button.kpi {
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-button.kpi:hover,
-a.kpi:hover {
-  border-color: var(--primary);
-}
 .alertBtn,
 .rowBtn {
   all: unset;
@@ -124,4 +76,186 @@ a.kpi:hover {
 .rowBtn:focus-visible {
   outline: 2px solid var(--focus, var(--primary));
   outline-offset: 2px;
+}
+
+.alertBtn :global(.badge) {
+  flex: none;
+}
+.alertBtn > span:last-child {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+/* 4 การ์ด 4 คำถาม · โครงเดียวกัน สูงเท่ากัน ตัวเลขใหญ่แนวเดียวกัน */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+.q {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.question {
+  font-size: 15px;
+  font-weight: 700;
+}
+.lead {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.big {
+  all: unset;
+  box-sizing: border-box;
+  align-self: flex-start;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--navy);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  border-bottom: 2px dashed transparent;
+}
+.big:hover {
+  border-bottom-color: var(--primary);
+}
+.big:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 4px;
+}
+.tiles :global(button) {
+  min-height: 34px;
+  padding: 4px 6px;
+}
+.tiles small {
+  display: none;
+}
+.seg {
+  display: flex;
+  height: 12px;
+  gap: 2px;
+  border-radius: var(--radius-badge);
+  overflow: hidden;
+  background: var(--sunk);
+}
+.seg i {
+  cursor: pointer;
+}
+.sum {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.sum li + li {
+  border-top: 1px solid var(--line-subtle);
+}
+.sum button,
+.sum a {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 4px;
+  font-size: 13.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.sum button:hover,
+.sum a:hover {
+  background: var(--primary-soft);
+}
+.sum button:focus-visible,
+.sum a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.sum button[data-on] {
+  box-shadow: inset 3px 0 0 var(--accent-line);
+  background: var(--primary-soft);
+}
+.sum button[data-bad] b {
+  color: var(--danger-text);
+}
+.sum b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sum small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sum span {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.none {
+  padding: 10px 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-subtle);
+  font-size: 13px;
+}
+.more {
+  all: unset;
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 600;
+}
+.nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.navPos {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+@media (max-width: 1280px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .navPos {
+    display: none;
+  }
 }
