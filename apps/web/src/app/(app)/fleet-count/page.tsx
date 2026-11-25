@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AssetPopup } from '@/components/asset-popup';
 import { Modal, PageSkeleton } from '@/components/motion';
 import { parseScan, QrScanner } from '@/components/qr-scanner';
@@ -48,10 +48,16 @@ export default function FleetCountPage() {
     }
   }
 
+  // คำตอบสแกนมาไม่ตามลำดับ (แตะหลายคันเร็ว ๆ) = ใช้เฉพาะคำตอบของคำขอล่าสุดขึ้นไป ไม่ให้ผลเก่าทับผลใหม่
+  const scanSeq = useRef(0);
+  const appliedSeq = useRef(0);
   async function scan(body: { qrToken: string } | { assetId: string }) {
     if (!count) return;
+    const seq = ++scanSeq.current;
     try {
       const { data } = await api.post<FleetCount & { scanned: { code: string } }>(`/v1/fleet-counts/${count.id}/scan`, body);
+      if (seq < appliedSeq.current) return;
+      appliedSeq.current = seq;
       setCount(data);
       setNotice({ kind: 'ok', text: `${data.scanned.code} ✓ · นับแล้ว ${data.counts.seen + data.counts.seen_but_rented}/${data.counts.total - data.counts.out}` });
     } catch (e) {

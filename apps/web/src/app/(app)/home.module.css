@@ -104,7 +104,7 @@
 .count {
   min-width: 22px;
   padding: 1px 7px;
-  border-radius: 5px 5px 5px 0;
+  border-radius: var(--radius-control) var(--radius-control) var(--radius-control) 0;
   background: var(--navy);
   color: #fff;
   font-size: 12px;

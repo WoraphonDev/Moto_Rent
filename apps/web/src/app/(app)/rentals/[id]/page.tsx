@@ -44,9 +44,17 @@ export default function RentalPage() {
   }, []);
 
   // มาจากปุ่ม "รับคืน" (#return): เลื่อนลงหาฟอร์มเมื่อโหลดเสร็จ
+  const loaded = !!r;
   useEffect(() => {
-    if (r && window.location.hash === '#return') document.getElementById('return')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [r]);
+    if (!loaded) return;
+    const go = () => {
+      if (window.location.hash === '#return') document.getElementById('return')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    go();
+    // กด "รับคืน" ในรายการซ้ายของสัญญาที่เปิดอยู่แล้ว (เปลี่ยนแค่ #)
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, [loaded]);
   // มาจากหน้าปล่อยรถ
   useEffect(() => {
     const f = new URLSearchParams(window.location.search).get('released');
@@ -293,7 +301,7 @@ export default function RentalPage() {
         </div>
 
         {active && (
-          <aside className="split-side" id="return">
+          <aside className="split-side">
             {released && (
             <ReturnCard
               rental={r}

@@ -90,7 +90,26 @@ async function call<T>(method: string, path: string, body?: Json): Promise<{ sta
     const { error, ...rest } = (data && typeof data === 'object' ? data : {}) as { error?: string };
     throw new ApiError(res.status, typeof error === 'string' ? error : `http_${res.status}`, rest);
   }
+  // บอกรายการที่ค้างอยู่บนจอ (เช่น รายการสัญญา/บิลด้านซ้าย) ว่าข้อมูลเปลี่ยน ให้โหลดใหม่
+  if (method !== 'GET' && typeof window !== 'undefined') window.dispatchEvent(new Event(DATA_CHANGED));
   return { status: res.status, data: data as T };
+}
+
+/** event หลังคำสั่งเขียนสำเร็จ (POST/PATCH/PUT/DELETE) */
+export const DATA_CHANGED = 'rental:data-changed';
+
+/** โหลดใหม่เมื่อมีคำสั่งเขียนสำเร็จที่ไหนก็ได้ในแอป (รวบหลายคำสั่งติดกันเป็นครั้งเดียว) */
+export function onDataChanged(cb: () => void): () => void {
+  let t: ReturnType<typeof setTimeout> | null = null;
+  const h = () => {
+    if (t) clearTimeout(t);
+    t = setTimeout(cb, 250);
+  };
+  window.addEventListener(DATA_CHANGED, h);
+  return () => {
+    if (t) clearTimeout(t);
+    window.removeEventListener(DATA_CHANGED, h);
+  };
 }
 
 /** ส่งไปแล้วแต่ไม่รู้ว่า server ทำสำเร็จหรือไม่ (เน็ตขาด / คำตอบไม่ครบ / server ล้มกลางทาง) */

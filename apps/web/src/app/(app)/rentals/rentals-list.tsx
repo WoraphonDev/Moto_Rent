@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Segmented, Skeleton, useShowMore } from '@/components/motion';
 import { Empty, Notice, useLoad } from '@/components/ui';
-import { api, type RentalSummary } from '@/lib/api';
+import { api, onDataChanged, type RentalSummary } from '@/lib/api';
 import { dateTimeText, dueText, overdueText } from '@/lib/format';
 import styles from './rentals.module.css';
 
@@ -16,6 +16,17 @@ export function RentalsList() {
   const pathname = usePathname();
   const [tab, setTab] = useState<Tab>('active');
   const list = useLoad(() => api.get<RentalSummary[]>(`/v1/rentals${tab === 'active' ? '' : `?status=${tab}`}`).then((r) => r.data), [tab]);
+  // รายการอยู่ใน layout (ไม่ mount ใหม่) · ทำรายการด้านขวาแล้ว/เปลี่ยนหน้า = โหลดใหม่ ไม่ค้างของเก่า
+  const reloadList = list.reload;
+  useEffect(() => onDataChanged(() => void reloadList()), [reloadList]);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    void reloadList();
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState('');
   const all = list.data ?? [];
   const needle = q.trim().toLowerCase();

@@ -383,7 +383,8 @@ function PageFrame({ path, children }: { path: string; children: ReactNode }) {
     return () => clearTimeout(t);
   }, [path]);
   return (
-    <div key={path} className="page-frame page-enter" data-entering={entering || undefined}>
+    // หน้าถ่ายรูปปล่อยรถเป็นกล่องเต็มจอ (position: fixed) · ไม่ใส่ animation เข้าหน้า (transform ทำให้แถบบนทับ)
+    <div key={path} className={/^\/rentals\/[^/]+\/release/.test(path) ? 'page-frame' : 'page-frame page-enter'} data-entering={entering || undefined}>
       {children}
     </div>
   );

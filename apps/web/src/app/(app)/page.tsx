@@ -115,9 +115,31 @@ export default function HomePage() {
       <div className={styles.cols}>
         <div className={styles.left}>
           <section className="card" aria-label="งานที่ต้องทำ">
-            <div className={styles.tabs} role="tablist" aria-label="คิวงาน">
+            <div
+              className={styles.tabs}
+              role="tablist"
+              aria-label="คิวงาน"
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+                const keys = Object.keys(TAB) as Focus[];
+                const i = keys.indexOf(focus);
+                const nextKey = keys[(i + (e.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length]!;
+                setFocus(nextKey);
+                (e.currentTarget.querySelector(`#queue-tab-${nextKey}`) as HTMLElement | null)?.focus();
+              }}
+            >
               {(Object.keys(TAB) as Focus[]).map((k) => (
-                <button key={k} type="button" role="tab" aria-selected={focus === k} className={styles.tab} onClick={() => setFocus(k)}>
+                <button
+                  key={k}
+                  id={`queue-tab-${k}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={focus === k}
+                  aria-controls="queue-panel"
+                  tabIndex={focus === k ? 0 : -1}
+                  className={styles.tab}
+                  onClick={() => setFocus(k)}
+                >
                   {TAB[k].label}
                   <span className={styles.count} data-tone={k}>
                     {counts[k] ?? '–'}
@@ -125,7 +147,7 @@ export default function HomePage() {
                 </button>
               ))}
             </div>
-            <div aria-live="polite">
+            <div id="queue-panel" role="tabpanel" aria-labelledby={`queue-tab-${focus}`} aria-live="polite">
               <QueueList focus={focus} today={t} active={active.data} now={now} byCode={byCode} onOpen={setOpenAsset} />
             </div>
           </section>

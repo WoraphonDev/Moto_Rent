@@ -136,7 +136,7 @@ export function VehicleTile({
       <button
         type="button"
         className={styles.tileBtn}
-        aria-pressed={onClick ? !!pressed : undefined}
+        aria-pressed={onClick && pressed !== undefined ? pressed : undefined}
         aria-label={ariaLabel ?? vehicleLabel(v)}
         disabled={disabled}
         onClick={() => (onClick ? onClick(v.id) : onOpen(v.id))}

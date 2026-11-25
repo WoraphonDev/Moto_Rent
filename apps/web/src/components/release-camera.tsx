@@ -92,9 +92,10 @@ export function ReleaseCamera({ rentalId, units, existing, onProgress, full }: {
   const advance = useCallback(
     (filled: string[]) => {
       if (!unit || units.length < 2) return;
-      // รูปเพิ่มอย่างเดียว (รอย/รายละเอียด) ไม่สลับคัน
-      if (!filled.some((s) => RELEASE_SLOTS.some((x) => x.slot === s))) return;
-      const left = missingFor(unit.assetId).filter((s) => !filled.includes(s));
+      // สลับคันเฉพาะเมื่อรูปนี้เติมมุมที่ยังขาด · ถ่ายซ้ำมุมที่มีแล้ว/รูปเพิ่ม = อยู่คันเดิม
+      const before = missingFor(unit.assetId);
+      if (!filled.some((s) => before.includes(s))) return;
+      const left = before.filter((s) => !filled.includes(s));
       if (left.length) return;
       const order = units.map((_, i) => (unitIdx + 1 + i) % units.length).filter((i) => i !== unitIdx);
       const next = order.find((i) => missingFor(units[i]!.assetId).length > 0);

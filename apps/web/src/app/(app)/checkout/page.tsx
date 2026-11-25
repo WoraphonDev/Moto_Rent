@@ -127,6 +127,12 @@ export default function CheckoutPage() {
     setReasonText('');
     setTerms({ key, paymentMode: d.paymentMode, depositMethod: d.depositMethod });
   }, [customer, stayPick, partner, terms?.key, me.settings.depositNonGuest, reasons.data]);
+  // รายการเหตุผลโหลดเสร็จทีหลังที่พักคู่ค้าถูกเลือกแล้ว → เติมเหตุผลตั้งต้นให้ (ไม่ทับที่พนักงานเลือกเอง)
+  useEffect(() => {
+    if (!reasons.data || !partner?.payLater || paymentMode !== 'at_checkout' || reasonPick) return;
+    const def = reasons.data.find((r) => r.partnerDefault);
+    if (def) setReasonPick(def.id);
+  }, [reasons.data]); // eslint-disable-line react-hooks/exhaustive-deps
   // คนไทยมัดจำพาสปอร์ตไม่ได้
   useEffect(() => {
     if (!depositChoices.includes(depositMethod)) setDepositMethod('cash');

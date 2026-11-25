@@ -229,12 +229,12 @@ function FleetPage() {
         </div>
 
         {/* จอกว้าง: รายละเอียดอยู่แผงขวา (ไม่ต้องเปิดหน้าต่างซ้อน) · จอแคบ: popup */}
-        {wide && (
+        {wide === true && (
           <AssetPanel assetId={openId} ids={shownIds.includes(openId ?? '') ? shownIds : undefined} onNavigate={setOpenId} onClose={() => setOpenId(null)} fromScan={fromScan} />
         )}
       </div>
 
-      {!wide && (
+      {wide === false && (
         <AssetPopup assetId={openId} ids={shownIds.includes(openId ?? '') ? shownIds : undefined} onNavigate={setOpenId} onClose={() => setOpenId(null)} fromScan={fromScan} />
       )}
       <GearPopup typeId={gearId} onClose={() => setGearId(null)} />
@@ -290,11 +290,14 @@ function tileLabel(a: Asset) {
   return `${who}${a.dueAt ? ` · ${dueText(a.dueAt)}` : ''}`;
 }
 
-/** จอกว้างพอวางแผงขวา (เกิน 1100px) · ไม่มี matchMedia (เทสต์) = จอแคบ */
+/**
+ * จอกว้างพอวางแผงขวา (เกิน 1100px) · null = ยังไม่รู้ (ยังไม่เปิดทั้ง popup และแผง กันเปิด popup แล้วสลับเป็นแผง)
+ * ไม่มี matchMedia (เทสต์) = จอแคบ
+ */
 function useWide() {
-  const [wide, setWide] = useState(false);
+  const [wide, setWide] = useState<boolean | null>(null);
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
+    if (typeof window === 'undefined' || !window.matchMedia) return setWide(false);
     const m = window.matchMedia('(min-width: 1101px)');
     const on = () => setWide(m.matches);
     on();

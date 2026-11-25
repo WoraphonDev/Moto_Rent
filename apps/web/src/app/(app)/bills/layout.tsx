@@ -22,9 +22,7 @@ export default function BillsLayout({ children }: { children: ReactNode }) {
       </div>
       <div className={styles.md} data-index={atIndex || undefined}>
         <div className={styles.masterCol}>
-          <section className="card">
-            <BillsList />
-          </section>
+          <BillsList />
         </div>
         <div className={styles.detailCol}>{children}</div>
       </div>
