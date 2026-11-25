@@ -1,0 +1,495 @@
+<title>หน้าหลัก 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แต่ละแบบ = จอคอม 1440×900 ย่อลงให้พอดี (สัดส่วนจริง) + จอมือถือ 375 พร้อมเรื่องเล่า · ใช้สีจริงของแอป โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button{font:inherit;cursor:pointer;color:inherit}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,h4,p{margin:0}
+
+/* ===== เอกสาร ===== */
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:78ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.cap{font-size:12.5px;color:var(--muted)}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.notes{display:flex;flex-direction:column;gap:14px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* ===== แอปจำลอง: เปลือก ===== */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink)}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .online{font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:6px}
+.tb .online i{width:7px;height:7px;border-radius:50%;background:#6FCF97}
+.tb .ib{position:relative;width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .ib .dot{position:absolute;top:3px;right:3px;min-width:15px;height:15px;border-radius:4px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 3px}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.tb .me small{opacity:.65}
+.bd{flex:1;min-height:0;display:flex}
+.main{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden}
+.inner{max-width:1200px;margin:0 auto;padding:16px 24px 32px;display:flex;flex-direction:column;gap:14px}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* sidebar แบบเต็ม (จัดกลุ่ม) */
+.side{width:212px;flex:none;border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px;overflow:hidden;background:var(--bg)}
+.side .grp{font-size:11.5px;font-weight:600;color:var(--faint);padding:12px 10px 4px;letter-spacing:.02em}
+.side a{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:4px;color:var(--ink-soft);font-size:13.5px;white-space:nowrap}
+.side a:hover{background:var(--hover)}
+.side a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.side .push{margin-top:auto;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:2px}
+/* sidebar แบบแถบไอคอน */
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;align-items:stretch;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a:hover{background:var(--hover)}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+/* แถบล่างมือถือ */
+.bnav{display:none;flex:none;height:60px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.bnav a.pri{color:var(--primary);font-weight:600}
+.bnav a.pri .ico{background:var(--primary);color:#fff;border-radius:4px;width:30px;height:24px;padding:3px 7px}
+
+/* ===== ชิ้นส่วนร่วม ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13.5px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.pri:hover{background:var(--primary-hover)}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line-subtle)}
+.ch h2{font-size:14.5px;flex:1;min-width:0}
+.ch .lnk{font-size:12.5px;font-weight:600;color:var(--primary);white-space:nowrap}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;border:1px solid transparent;font-variant-numeric:tabular-nums}
+.k-danger{background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger-text)}
+.k-warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-text)}
+.k-info{background:var(--info-soft);border-color:var(--info-line);color:var(--info-text)}
+.k-ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-text)}
+.xbtn{border:0;background:transparent;color:var(--faint);font-size:18px;line-height:1;width:28px;height:28px;border-radius:3px;flex:none}
+.xbtn:hover{background:var(--hover);color:var(--ink)}
+
+/* หัวหน้า */
+.hd{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.hd .t{flex:1;min-width:0}
+.hd .date{font-size:12.5px;color:var(--muted)}
+.hd h1{font-size:21px;line-height:1.3}
+.hd .acts{display:flex;gap:8px}
+.hd .acts .btn{height:38px;padding:0 16px;font-size:14px}
+
+/* แจ้งอีเมล (บาง) */
+.mail{display:flex;align-items:center;gap:10px;background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--warn-text);border-radius:4px;padding:5px 6px 5px 12px;font-size:12.5px}
+.mail span{flex:1;min-width:0}
+.mail .btn{height:26px;font-size:12px;padding:0 10px;border-color:var(--warn-line)}
+
+/* แถบเตรียมร้าน (แบบ B ที่เลือกแล้ว) */
+.setup{container:setup/inline-size}
+.su-main{display:flex;align-items:center;gap:14px;padding:12px 10px 12px 14px}
+.ring{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--primary) 80%,var(--line-subtle) 0)}
+.ring span{width:35px;height:35px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.su-tx{flex:1;min-width:0;line-height:1.35}
+.su-tx .ey{font-size:11.5px;font-weight:600;color:var(--accent-text)}
+.su-tx b{display:block;font-size:15px}
+.su-tx span{font-size:12.5px;color:var(--muted)}
+.su-done{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 14px;border-top:1px solid var(--line-subtle);background:var(--hover);border-radius:0 0 6px 6px;font-size:12px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:3px;padding:0 8px;color:var(--ink-soft)}
+.chip::before{content:"✓";color:var(--primary);font-weight:700}
+@container setup (max-width:460px){
+  .su-main{flex-wrap:wrap;gap:10px 12px}
+  .su-tx{flex-basis:calc(100% - 100px)}
+  .su-main .btn{order:5;flex:1 1 100%}
+}
+
+/* การ์ดตอนนี้ (แบบแถวเดียว) */
+.now{background:var(--primary);color:#fff;border-radius:6px;padding:12px 14px 12px 16px;display:flex;align-items:center;gap:14px}
+.now .nt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.now .l1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.now .chip-now{background:var(--bg);color:var(--primary);font-size:11.5px;font-weight:700;border-radius:3px;padding:1px 8px}
+.now b{font-size:18px}
+.now .s{font-size:12.5px;color:#d7e7e4}
+.now .na{display:flex;gap:8px;flex-wrap:wrap}
+.now .na .btn{background:var(--bg);border-color:var(--bg);color:var(--primary)}
+.now .na .btn.o{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+
+/* ตัวเลข 4 ช่อง (แบบ 1) */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:9px 12px;border-radius:6px;border:1.5px solid transparent;text-align:left;min-width:0}
+.kpi .l{font-size:12px;font-weight:600}
+.kpi .n{font-size:22px;font-weight:700;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi .s{font-size:11.5px;opacity:.9}
+.kpi[aria-pressed="true"]{border-color:var(--accent)}
+
+/* แถวรายการ */
+.rows{list-style:none;margin:0;padding:0}
+.rows li{border-bottom:1px solid var(--line-subtle)}
+.rows li:last-child{border-bottom:0}
+.row{display:flex;align-items:center;gap:12px;padding:9px 14px;min-height:50px}
+.row:hover{background:var(--hover)}
+.row .bar{width:3px;align-self:stretch;border-radius:2px;flex:none}
+.row .rm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.row .rm b{font-size:13.5px}
+.row .rm span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .ra{display:flex;gap:6px}
+.rows .hot{background:var(--danger-soft)}
+.rows .hot .row:hover{background:transparent}
+.more{display:block;text-align:center;padding:9px;font-size:12.5px;font-weight:600;color:var(--primary)}
+
+/* กระดานรถ */
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+.vt{border:0;border-radius:3px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;line-height:1.2;min-width:0}
+.vt b{font-size:12.5px;font-variant-numeric:tabular-nums}
+.vt small{font-size:10.5px;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:3px}
+.legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+.s-available{background:var(--ok-soft);color:var(--ok-text)}
+.s-rented{background:var(--info-soft);color:var(--info-text)}
+.s-overdue{background:var(--danger-soft);color:var(--danger-text);box-shadow:inset 0 0 0 1.5px var(--danger)}
+.s-maintenance{background:var(--sunk);color:var(--ink-soft)}
+.dots{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.dots i{aspect-ratio:1;border-radius:3px;max-width:100%}
+
+/* เงินวันนี้ */
+.money{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.money li{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.money li span{color:var(--muted)}
+.ch .tot{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* ===== แบบ 1 ===== */
+.v1-cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+.v1-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* ===== แบบ 2 ===== */
+.v2-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.v2-left,.v2-right{display:flex;flex-direction:column;gap:14px;min-width:0}
+.qtabs{display:flex;border-bottom:1px solid var(--line);padding:0 6px;overflow-x:auto;scrollbar-width:none}
+.qt{border:0;background:transparent;display:flex;align-items:center;gap:8px;padding:12px 12px 10px;border-bottom:2.5px solid transparent;font-size:13.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.qt[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.qt .badge{font-size:12px}
+.qsum{padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line-subtle);background:var(--hover)}
+
+/* ===== แบบ 3 ===== */
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.st{display:inline-flex;align-items:baseline;gap:6px;border-radius:4px;padding:5px 12px;border:1px solid transparent;font-size:12.5px;font-weight:600;white-space:nowrap}
+.st b{font-size:17px;font-variant-numeric:tabular-nums}
+.v3-grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+.v3-right{display:flex;flex-direction:column;gap:14px;min-width:0}
+.fgrp{display:flex;flex-direction:column;gap:6px}
+.fgrp + .fgrp{margin-top:12px}
+.fgrp h3{font-size:12.5px;font-weight:600;color:var(--ink-soft);display:flex;gap:8px}
+.fgrp h3 span{color:var(--muted);font-weight:400}
+.board.big{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:7px}
+.board.big .vt{padding:8px 2px;border-radius:4px}
+.board.big .vt b{font-size:14px}
+.board.big .vt small{font-size:11px}
+
+/* ===== แบบผสม ===== */
+.v4-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.v4-left,.v5-right{display:flex;flex-direction:column;gap:14px;min-width:0}
+.v5-grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+button.st{cursor:pointer}
+.st[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.mix{font-size:12px;font-weight:600;color:var(--primary);background:var(--primary-soft);border-radius:3px;padding:2px 8px}
+
+/* ===== มือถือ (ทุกแบบ) ===== */
+@container app (max-width:600px){
+  .side,.rail,.tb .online,.tb .me small,.tb .me .nm{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px;gap:10px}
+  .tb .me{padding:3px}
+  .inner{padding:12px 12px 24px;gap:12px}
+  .hd h1{font-size:18px}
+  .hd .acts{width:100%}
+  .hd .acts .btn{flex:1;height:44px;font-size:15px}
+  .mail{font-size:12px}
+  .now{flex-direction:column;align-items:stretch;gap:10px}
+  .now .na .btn{flex:1;height:40px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .v1-cols,.v2-grid,.v3-grid,.v4-grid,.v5-grid{grid-template-columns:minmax(0,1fr)}
+  .v3-right,.v5-right{order:-1}
+  .stats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
+  .row .ra{flex-direction:column}
+  .rows .hot .row{flex-wrap:wrap}
+  .rows .hot .ra{flex-direction:row;width:100%;padding-left:15px}
+  .rows .hot .ra .btn{flex:1;height:36px}
+  .board.big{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าหลัก จัดหน้าใหม่ 3 แบบ</h1>
+    <p>ข้อมูลเหมือนหน้าเดิมทุกอย่าง คือคนที่เลยกำหนดคืน บิลเช็คเอาท์ค้างจ่าย รถที่คืนวันนี้ สัญญาที่เช่าอยู่ กระดานรถ และเงินเข้าวันนี้ ใส่แถบเตรียมร้านแบบ B ที่เลือกไว้แล้ว ส่วนกรอบจอคอมคือจอ 1440×900 จริงที่ย่อลงให้พอดีหน้า จึงเห็นได้ตรงๆ ว่าจอแรกเห็นอะไรบ้าง</p>
+    <p>ข้อมูลลูกค้าและรถในภาพเป็นตัวอย่าง กดแท็บหรือช่องตัวเลขเพื่อเปลี่ยนรายการได้ และเลื่อนดูในกรอบได้</p>
+    <nav class="toc"><a href="#v23" class="rec">แบบ 2 + 3</a><a href="#v13">แบบ 1 + 3</a><a href="#v1">แบบ 1</a><a href="#v2">แบบ 2</a><a href="#v3">แบบ 3</a></nav>
+  </header>
+
+  <section class="ver" id="v23">
+    <div class="ver-head"><h2>แบบ 2 + 3 · คิวงานคู่กระดานรถ</h2><span class="mix">คิวงานของแบบ 2 · กระดานรถและเมนูไอคอนของแบบ 3</span><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569</span></div>
+    <div class="screen" data-scale><div class="app" data-v="4"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="4"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> เจ้าของเปิดหน้าหลักแล้วเห็นสองฝั่งเท่ากัน ฝั่งซ้ายคือ "งานที่ต้องทำ" เป็นการ์ดเดียวที่มีแท็บ เลยกำหนด / ค้างจ่าย / คืนวันนี้ / เช่าอยู่ คนที่ด่วนที่สุดอยู่บนสุดพร้อมปุ่มทัก WhatsApp และปุ่มรับคืน ใต้การ์ดเป็นเงินเข้าวันนี้ ฝั่งขวาคือ "รถอยู่ไหน" เป็นกระดานรถแบ่งตามรุ่น บอกว่าแต่ละรุ่นว่างกี่คัน ลูกค้าถามว่า "มี PCX ว่างไหม" ก็ตอบได้เลยโดยไม่ต้องเปลี่ยนหน้า</p>
+        <h3>ได้อะไรจากแต่ละแบบ</h3>
+        <ul>
+          <li>จากแบบ 2: ไม่มีข้อมูลซ้ำ คนที่เลยกำหนดอยู่ที่เดียว ตัวเลขอยู่บนแท็บ</li>
+          <li>จากแบบ 3: กระดานรถตัวใหญ่แบ่งตามรุ่น และเมนูไอคอนที่ทำให้เนื้อหากว้างพอวางสองฝั่งเท่ากัน</li>
+          <li>บนมือถือ: งานก่อน แล้วค่อยเป็นเงินและกระดานรถ</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="v13">
+    <div class="ver-head"><h2>แบบ 1 + 3 · การ์ดตอนนี้คู่กระดานรถ</h2><span class="mix">การ์ดตอนนี้และรายการของแบบ 1 · ป้ายตัวเลข กระดานรถ และเมนูไอคอนของแบบ 3</span></div>
+    <div class="screen" data-scale><div class="app" data-v="5"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="5"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> ใต้คำทักทายมีป้ายตัวเลข 4 ป้าย ถัดลงมาเป็นการ์ดเขียว "ตอนนี้" แถวเดียวที่บอกงานด่วนที่สุดหนึ่งงาน กระดานรถแบ่งตามรุ่นอยู่ฝั่งซ้ายซึ่งกว้างที่สุด ฝั่งขวาเป็นรายการที่เปลี่ยนตามป้ายที่กด ใต้รายการเป็นเงินเข้าวันนี้</p>
+        <h3>ต่างจากแบบ 2 + 3 ตรงไหน</h3>
+        <ul>
+          <li>งานด่วนอันดับหนึ่งเด่นมากเพราะอยู่บนการ์ดเขียว แต่คนนั้นยังขึ้นซ้ำในรายการฝั่งขวาอีกครั้ง</li>
+          <li>กระดานรถได้ที่มากกว่า เหมาะถ้าหน้าร้านดูรถบ่อยกว่าดูรายชื่อลูกค้า</li>
+          <li>ป้ายตัวเลขเล็กกว่าช่องตัวเลขเดิมมาก แต่ยังกดเพื่อเปลี่ยนรายการได้เหมือนเดิม</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <h2 style="font-size:18px;color:var(--muted);border-top:1px solid var(--line);padding-top:24px">3 แบบแรก (ไว้เทียบ)</h2>
+
+  <section class="ver" id="v1">
+    <div class="ver-head"><h2>แบบ 1 · เก็บให้แน่น</h2><span class="tag">เปลี่ยนน้อยสุด</span></div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> เจ้าของเปิดหน้าหลักแล้วเห็นของเดิมครบทุกชิ้นตามลำดับเดิม แต่ทุกอย่างเตี้ยลง การ์ด "ตอนนี้" เหลือแถวเดียวโดยมีปุ่มอยู่ด้านขวา ตัวเลข 4 ช่องเตี้ยลงครึ่งหนึ่ง เลยเห็นรายการคนที่ต้องตามกับกระดานรถตั้งแต่จอแรก</p>
+        <h3>เปลี่ยนจากเดิม</h3>
+        <ul>
+          <li>หัวหน้าตัวเล็กลง (26 → 21 px) ปุ่มปล่อยเช่า/รับคืนสูง 38 px</li>
+          <li>การ์ด "ตอนนี้" จาก 4 บรรทัดเหลือแถวเดียว</li>
+          <li>ตัวเลข 4 ช่องสูงประมาณ 70 px (เดิมราว 110 px)</li>
+          <li>แจ้งยืนยันอีเมลเหลือแถบบางในเนื้อหา ไม่กินทั้งความกว้างเหนือเมนู</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="v2">
+    <div class="ver-head"><h2>แบบ 2 · คิวงานเดียว</h2><span class="tag rec">แนะนำ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> เจ้าของเปิดหน้าหลักแล้วเห็นการ์ดงานใบเดียวที่มีแท็บ "เลยกำหนด 2 · ค้างจ่าย ฿1,850 · คืนวันนี้ 5 · เช่าอยู่ 23" คนที่เลยกำหนดนานที่สุดอยู่แถวบนสุด พื้นแดงอ่อน และมีปุ่มทัก WhatsApp กับปุ่มรับคืนอยู่ในแถวนั้นเลย กดแท็บอื่นเพื่อดูคนค้างจ่ายหรือรถที่คืนวันนี้ได้ ด้านขวาเป็นของที่ดูผ่านๆ คือการเตรียมร้าน เงินเข้า และกระดานรถแบบจุดเล็ก</p>
+        <h3>ทำไมแนะนำแบบนี้</h3>
+        <ul>
+          <li>หน้าเดิมโชว์คนเลยกำหนดคนเดียวกันซ้ำ 3 รอบ คือในการ์ด "ตอนนี้" ในช่องตัวเลข และในรายการ แบบนี้รวมเหลือที่เดียว เป็นต้นเหตุหลักที่ทำให้หน้าเทอะทะ</li>
+          <li>ตัวเลข 4 ช่องกลายเป็นแท็บ ได้ทั้งตัวเลขและตัวกรองในแถวเดียว</li>
+          <li>บนมือถือ งานด่วนอยู่บนสุด ส่วนกระดานรถกับเงินอยู่ล่าง</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="v3">
+    <div class="ver-head"><h2>แบบ 3 · กระดานรถเป็นหลัก</h2><span class="tag">เมนูแบบไอคอน</span></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> เจ้าของมองหน้าจอแล้วเห็นรถทุกคันแบ่งตามรุ่น สีเขียวคือว่าง ฟ้าคือออกไปแล้วพร้อมเวลาคืน แดงคือเลยกำหนด ตัวเลขสรุปอยู่เป็นป้ายเล็กข้างคำทักทาย ฝั่งขวาเป็นคนที่ต้องจัดการตอนนี้ เมนูซ้ายย่อเหลือไอคอนพร้อมคำสั้นๆ ทำให้เนื้อหากว้างขึ้น</p>
+        <h3>เหมาะเมื่อ</h3>
+        <ul>
+          <li>ร้านมีรถเยอะ และหน้าร้านใช้จอนี้ตอบลูกค้าว่า "เหลือ Click ไหม"</li>
+          <li>ข้อเสีย: เมนูไอคอนต้องใช้เวลาจำ พนักงานใหม่อาจหาเมนูช้ากว่าเดิม</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="shared">
+    <h2>ส่วนที่ใช้กับทุกหน้า · ตกลงแล้ว 25 พ.ย. 2569 (ใช้เมนูไอคอนตามแบบ 2 + 3)</h2>
+    <ul>
+      <li>แถบบนสูง 48 px · ย้าย "ล็อกจอ" กับ "ออก" ไปไว้ในเมนูชื่อผู้ใช้ จะได้เหลือปุ่มบนแถบแค่การแจ้งเตือนกับชื่อผู้ใช้</li>
+      <li>เมนูซ้ายจัดเป็นกลุ่ม หน้าร้าน / รถ / เงินและบันทึก · หน้าตั้งค่าทั้ง 7 หน้ารวมเป็นปุ่ม "ตั้งค่า" ปุ่มเดียวที่ล่างสุด กดแล้วไปหน้าตั้งค่าที่มีเมนูย่อยของตัวเอง</li>
+      <li>เมนูที่เลือกอยู่ใช้พื้นส้มอ่อนกับตัวอักษรส้ม แทนกรอบส้มหนา</li>
+      <li>ขนาดตัวอักษร: หัวหน้า 21 · หัวการ์ด 14.5 · เนื้อ 13.5–14 · ป้าย 11.5–12 · ปุ่มปกติสูง 36 ปุ่มหลักสูง 38 (มือถือ 44)</li>
+      <li>มือถือ: ซ่อนเมนูซ้าย ใช้แถบล่าง 5 ปุ่ม (หน้าหลัก · ปล่อยเช่า · รถ · บิล · เมนู)</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+/* ---------- ไอคอน (ชุดเดียวกับแอป) ---------- */
+const P={
+ home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z', eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+ plus:'M12 5v14M5 12h14', ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',
+ bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',
+ bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',
+ cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01', grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+ wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z', chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',
+ shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+ gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',
+ help:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01',
+ bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0', menu:'M4 6h16M4 12h16M4 18h16',
+};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+
+const NAV=[
+ {g:null,items:[['home','หน้าหลัก','หน้าหลัก',1],['eye','ภาพรวมร้าน','ภาพรวม']]},
+ {g:'หน้าร้าน',items:[['plus','ปล่อยเช่า','ปล่อยเช่า'],['ret','สัญญา / รับคืน','สัญญา'],['bill','บิล','บิล'],['user','ลูกค้า','ลูกค้า']]},
+ {g:'รถ',items:[['bike','รถและของ','รถ'],['grid','นับรถเช้า/เย็น','นับรถ'],['wrench','ซ่อมบำรุง','ซ่อม']]},
+ {g:'เงินและบันทึก',items:[['cash','ปิดยอดเงินสด','ปิดยอด'],['chart','รายงาน','รายงาน'],['shield','ประวัติการใช้งาน','ประวัติ']]},
+];
+const side=()=>`<nav class="side" aria-label="เมนู">${NAV.map(s=>(s.g?`<div class="grp">${s.g}</div>`:'')+s.items.map(i=>`<a href="#" class="${i[3]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}
+  <div class="push"><a href="#">${ic('gear')}ตั้งค่า</a><a href="#">${ic('help')}ขอความช่วยเหลือ</a></div></nav>`;
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((s,k)=>(k>1?'<hr>':'')+s.items.map(i=>`<a href="#" class="${i[3]?'on':''}">${ic(i[0])}${i[2]}</a>`).join('')).join('')}
+  <div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const bnav=()=>`<nav class="bnav" aria-label="เมนูล่าง"><a href="#" class="on">${ic('home')}หน้าหลัก</a><a href="#" class="pri">${ic('plus')}ปล่อยเช่า</a><a href="#">${ic('bike')}รถ</a><a href="#">${ic('bill')}บิล</a><a href="#">${ic('menu')}เมนู</a></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span>
+  <span class="online"><i></i>ออนไลน์</span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}<span class="dot">1</span></button>
+  <button class="me"><span class="av">จ</span><span class="nm">เจ้าของ</span><small>▾</small></button></header>`;
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+const Q={
+ overdue:{label:'เลยกำหนดคืน',short:'เลยกำหนด',n:'2',sub:'ทักลูกค้าก่อน',k:'danger',bar:'var(--danger)',sum:'2 สัญญาเลยเวลาคืน · ทักลูกค้าก่อน',
+   rows:[{n:'Lukas Becker',s:'ห้อง 112 · C07 · ครบคืน 08:58',b:'เลย 1:34 ชม.',wa:1},{n:'Emma Rossi',s:'ห้อง 204 · A02 · ครบคืน 10:12',b:'เลย 0:20 ชม.',wa:1}]},
+ unpaid:{label:'เช็คเอาท์ค้างจ่าย',short:'ค้างจ่าย',n:'฿1,850',sub:'2 ราย · เก็บก่อนขึ้นเรือ',k:'warn',bar:'var(--accent)',sum:'เช็คเอาท์จากโรงแรมวันนี้ · เก็บเงินก่อนขึ้นเรือ',
+   rows:[{n:'Sophie Laurent',s:'ห้อง 7 · เช็คเอาท์ 11:00',b:'ค้าง ฿1,200'},{n:'Daniel Kim',s:'ไม่ได้พักโรงแรม',b:'ค้าง ฿650'}]},
+ due:{label:'คืนวันนี้',short:'คืนวันนี้',n:'5',sub:'ยังไม่ถึงเวลา',k:'info',bar:'var(--info-text)',sum:'ยังไม่ถึงเวลาคืน',
+   rows:[{n:'Mia Svensson',s:'ห้อง 31 · C03',b:'คืน 12:30'},{n:'Tom Walker',s:'ห้อง 9 · P02',b:'คืน 13:00'},{n:'Aiko Tanaka',s:'ไม่ได้พักโรงแรม · A01',b:'คืน 14:15'},{n:'Noah Fischer',s:'ห้อง 118 · C11',b:'คืน 16:00'},{n:'Lea Martin',s:'ห้อง 5 · S02',b:'คืน 17:30'}]},
+ active:{label:'เช่าอยู่ทั้งหมด',short:'เช่าอยู่',n:'23',sub:'สัญญาที่ยังไม่คืน',k:'ok',bar:'var(--info-text)',sum:'สัญญาที่ยังไม่คืนทั้งหมด',
+   rows:[{n:'Mia Svensson',s:'ห้อง 31 · C03',b:'คืน 12:30'},{n:'Tom Walker',s:'ห้อง 9 · P02',b:'คืน 13:00'},{n:'Jonas Weber',s:'ห้อง 40 · C14, C15',b:'คืน พรุ่งนี้ 10:00'},{n:'Chloé Dubois',s:'ห้อง 2 · S01',b:'คืน พรุ่งนี้ 18:00'},{n:'Ryan Cole',s:'ห้อง 77 · P04',b:'คืน 28 พ.ย.'},{n:'Hana Sato',s:'ห้อง 15 · C09',b:'คืน 29 พ.ย.'}],more:23},
+};
+const KEYS=['overdue','unpaid','due','active'];
+const KCOL={danger:['var(--danger-soft)','var(--danger-text)'],warn:['var(--warn-soft)','var(--warn-text)'],info:['var(--info-soft)','var(--info-text)'],ok:['var(--ok-soft)','var(--ok-text)']};
+
+const FLEET=(()=>{const g=[['Honda Click 125','C',16],['Honda PCX 160','P',6],['Honda Scoopy','S',4],['ATV','A',4]];
+ const st={C03:['rented','12:30'],C07:['overdue'],C09:['rented','29 พ.ย.'],C11:['rented','16:00'],C14:['rented','พรุ่งนี้'],C15:['rented','พรุ่งนี้'],C02:['rented','พรุ่งนี้'],C05:['rented','30 พ.ย.'],C12:['maintenance'],
+   P02:['rented','13:00'],P04:['rented','28 พ.ย.'],P05:['maintenance'],S01:['rented','พรุ่งนี้'],S02:['rented','17:30'],A01:['rented','14:15'],A02:['overdue']};
+ return g.map(([name,p,n])=>({name,list:Array.from({length:n},(_,i)=>{const c=p+String(i+1).padStart(2,'0');const s=st[c]||['available'];return{c,st:s[0],t:s[1]}})}));})();
+const ALL=FLEET.flatMap(g=>g.list);
+const SL={available:'ว่าง',rented:'ออกอยู่',overdue:'เลยกำหนด',maintenance:'ซ่อม'};
+const small=(v)=>v.st==='rented'?v.t:SL[v.st];
+const legend=()=>`<div class="legend">${Object.keys(SL).map(s=>`<span><i class="s-${s}"></i>${SL[s]} <b>${ALL.filter(v=>v.st===s).length}</b></span>`).join('')}</div>`;
+const tiles=(list,big)=>`<div class="board${big?' big':''}">${list.map(v=>`<button class="vt s-${v.st}" title="${v.c} · ${SL[v.st]}"><b>${v.c}</b><small>${small(v)}</small></button>`).join('')}</div>`;
+const MONEY=[['เงินสด','฿4,800'],['โอน / QR พร้อมเพย์','฿3,200'],['บัตร','฿1,500']];
+const moneyCard=()=>`<section class="card"><div class="ch"><h2>เงินเข้าวันนี้</h2><span class="tot">฿9,500</span></div><div class="cb"><ul class="money">${MONEY.map(m=>`<li><span>${m[0]}</span><b>${m[1]}</b></li>`).join('')}</ul></div></section>`;
+
+/* ---------- ชิ้นส่วน ---------- */
+const hd=(extra='')=>`<div class="hd"><div class="t"><p class="date">วันพุธที่ 25 พฤศจิกายน 2569</p><h1>สวัสดีตอนเช้า เจ้าของ</h1>${extra}</div><div class="acts"><a href="#" class="btn pri">+ ปล่อยเช่า</a><a href="#" class="btn">รับคืน</a></div></div>`;
+const mail=()=>`<div class="mail"><span><b>ยังไม่ได้ยืนยันอีเมล</b> ถ้าลืมรหัสหรือมือถือหาย จะกู้บัญชีเองไม่ได้</span><a href="#" class="btn">ยืนยันอีเมล</a></div>`;
+const setup=()=>`<section class="card setup"><div class="su-main"><div class="ring"><span>4/5</span></div>
+  <div class="su-tx"><div class="ey">ขั้นต่อไปของการเตรียมร้าน</div><b>เชิญพนักงาน</b><span>ส่งลิงก์ให้พนักงานตั้งรหัสเอง แล้วอนุมัติเครื่อง</span></div>
+  <a href="#" class="btn pri">เชิญพนักงาน</a><button class="xbtn" aria-label="ซ่อนไว้ก่อน">×</button></div>
+  <div class="su-done">ทำแล้ว <span class="chip">สร้างร้าน</span><span class="chip">ตั้งราคา</span><span class="chip">เพิ่มรถ + QR</span><span class="chip">ยืนยัน 2 ชั้น</span></div></section>`;
+const nowCard=()=>`<section class="now"><div class="nt"><div class="l1"><span class="chip-now">ตอนนี้ · เลยกำหนดคืน 1:34 ชม.</span><b>Lukas Becker</b></div>
+  <span class="s">ห้อง 112 · ครบคืน 08:58 · ยังมีอีก 1 สัญญาที่เลยกำหนด</span></div>
+  <div class="na"><a href="#" class="btn">ทัก WhatsApp</a><a href="#" class="btn o">เปิดสัญญา / รับคืน</a></div></section>`;
+const rowsHtml=(f,hot)=>{const q=Q[f];return `<ul class="rows">${q.rows.map((r,i)=>{const isHot=hot&&f==='overdue'&&i===0;
+  return `<li class="${isHot?'hot':''}"><a href="#" class="row"><span class="bar" style="background:${q.bar}"></span><span class="rm"><b>${r.n}</b><span>${r.s}</span></span>
+  ${isHot?`<span class="badge k-danger">${r.b}</span></a><div class="row" style="padding-top:0;min-height:0"><span class="bar" style="background:transparent"></span><span class="ra"><a href="#" class="btn sm">ทัก WhatsApp</a><a href="#" class="btn sm pri">เปิดสัญญา / รับคืน</a></span></div>`
+   :`<span class="badge k-${q.k}">${r.b}</span></a>`}</li>`}).join('')}${q.more?`<li><a href="#" class="more">ดูทั้งหมด ${q.more} รายการ →</a></li>`:''}</ul>`;};
+
+/* ---------- แต่ละแบบ ---------- */
+const V={
+ 1:()=>`${mail()}${hd()}${setup()}${nowCard()}
+  <section class="kpis" aria-label="ตัวเลขวันนี้">${KEYS.map((k,i)=>{const q=Q[k],c=KCOL[q.k];return `<button class="kpi" data-f="${k}" aria-pressed="${i===0}" style="background:${c[0]}"><span class="l" style="color:${c[1]}">${q.label}</span><span class="n">${q.n}</span><span class="s" style="color:${c[1]}">${q.sub}</span></button>`}).join('')}</section>
+  <div class="v1-cols"><section class="card"><div class="ch"><h2 class="js-title">${Q.overdue.label}</h2></div><div class="js-list">${rowsHtml('overdue')}</div></section>
+   <div class="v1-side"><section class="card"><div class="ch"><h2>กระดานรถ</h2><a href="#" class="lnk">รถทั้งหมด →</a></div><div class="cb" style="display:flex;flex-direction:column;gap:10px">${tiles(ALL)}${legend()}</div></section>${moneyCard()}</div></div>`,
+ 2:()=>`${mail()}${hd()}
+  <div class="v2-grid"><div class="v2-left">
+   <section class="card"><div class="qtabs" role="tablist">${KEYS.map((k,i)=>{const q=Q[k];return `<button class="qt" role="tab" data-f="${k}" aria-selected="${i===0}">${q.short}<span class="badge k-${q.k}">${q.n}</span></button>`}).join('')}</div>
+    <div class="qsum js-sum">${Q.overdue.sum}</div><div class="js-list" data-hot="1">${rowsHtml('overdue',true)}</div></section>
+   </div>
+   <div class="v2-right">${setup()}${moneyCard()}
+    <section class="card"><div class="ch"><h2>กระดานรถ</h2><a href="#" class="lnk">ดูทั้งหมด →</a></div><div class="cb" style="display:flex;flex-direction:column;gap:10px"><div class="dots">${ALL.map(v=>`<i class="s-${v.st}" title="${v.c}"></i>`).join('')}</div>${legend()}</div></section>
+   </div></div>`,
+ 3:()=>`${mail()}${hd(`<div class="stats" style="margin-top:8px">${KEYS.map(k=>{const q=Q[k],c=KCOL[q.k];return `<a href="#" class="st" style="background:${c[0]};color:${c[1]}"><b>${q.n}</b>${q.short}</a>`}).join('')}</div>`)}
+  ${setup()}
+  <div class="v3-grid"><section class="card"><div class="ch"><h2>กระดานรถ · 30 คัน</h2>${legend()}</div><div class="cb">${FLEET.map(g=>`<div class="fgrp"><h3>${g.name}<span>ว่าง ${g.list.filter(v=>v.st==='available').length} จาก ${g.list.length}</span></h3>${tiles(g.list,true)}</div>`).join('')}</div></section>
+   <div class="v3-right"><section class="card"><div class="ch"><h2>ต้องจัดการตอนนี้</h2><span class="badge k-danger">4</span></div>
+    <ul class="rows">${Q.overdue.rows.map((r,i)=>`<li class="${i===0?'hot':''}"><a href="#" class="row"><span class="bar" style="background:var(--danger)"></span><span class="rm"><b>${r.n}</b><span>${r.s}</span></span><span class="badge k-danger">${r.b}</span></a></li>`).join('')}
+    ${Q.unpaid.rows.map(r=>`<li><a href="#" class="row"><span class="bar" style="background:var(--accent)"></span><span class="rm"><b>${r.n}</b><span>${r.s}</span></span><span class="badge k-warn">${r.b}</span></a></li>`).join('')}
+    <li><a href="#" class="more">คืนวันนี้อีก 5 คัน →</a></li></ul></section>${moneyCard()}</div></div>`,
+};
+
+/* ---------- แบบผสม ---------- */
+const queueCard=()=>`<section class="card"><div class="qtabs" role="tablist">${KEYS.map((k,i)=>{const q=Q[k];return `<button class="qt" role="tab" data-f="${k}" aria-selected="${i===0}">${q.short}<span class="badge k-${q.k}">${q.n}</span></button>`}).join('')}</div>
+  <div class="qsum js-sum">${Q.overdue.sum}</div><div class="js-list" data-hot="1">${rowsHtml('overdue',true)}</div></section>`;
+const fleetBig=()=>`<section class="card"><div class="ch"><h2>กระดานรถ · 30 คัน</h2>${legend()}</div><div class="cb">${FLEET.map(g=>`<div class="fgrp"><h3>${g.name}<span>ว่าง ${g.list.filter(v=>v.st==='available').length} จาก ${g.list.length}</span></h3>${tiles(g.list,true)}</div>`).join('')}</div></section>`;
+V[4]=()=>`${mail()}${hd()}${setup()}
+  <div class="v4-grid"><div class="v4-left">${queueCard()}${moneyCard()}</div>${fleetBig()}</div>`;
+V[5]=()=>`${mail()}${hd(`<div class="stats" style="margin-top:8px">${KEYS.map((k,i)=>{const q=Q[k],c=KCOL[q.k];return `<button class="st" data-f="${k}" aria-pressed="${i===0}" style="background:${c[0]};color:${c[1]}"><b>${q.n}</b>${q.short}</button>`}).join('')}</div>`)}
+  ${setup()}${nowCard()}
+  <div class="v5-grid">${fleetBig()}<div class="v5-right"><section class="card"><div class="ch"><h2 class="js-title">${Q.overdue.label}</h2></div><div class="js-list">${rowsHtml('overdue')}</div></section>${moneyCard()}</div></div>`;
+
+function build(el){const v=el.dataset.v;
+  el.innerHTML=`${topbar()}<div class="bd">${['3','4','5'].includes(v)?rail():side()}<main class="main"><div class="inner">${V[v]()}</div></main></div>${bnav()}`;}
+document.querySelectorAll('.app').forEach(build);
+
+/* กดช่องตัวเลข / แท็บ เพื่อเปลี่ยนรายการ */
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href="#"]'); if(a) e.preventDefault();
+  const b=e.target.closest('[data-f]'); if(!b) return;
+  const app=b.closest('.app'), f=b.dataset.f;
+  app.querySelectorAll('[data-f]').forEach(x=>{x.hasAttribute('aria-pressed')?x.setAttribute('aria-pressed',x===b):x.setAttribute('aria-selected',x===b)});
+  const list=app.querySelector('.js-list'); list.innerHTML=rowsHtml(f,list.dataset.hot);
+  const t=app.querySelector('.js-title'); if(t) t.textContent=Q[f].label;
+  const s=app.querySelector('.js-sum'); if(s) s.textContent=Q[f].sum;
+});
+
+/* ย่อจอ 1440×900 ให้พอดีความกว้าง */
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

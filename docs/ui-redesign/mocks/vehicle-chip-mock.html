@@ -1,0 +1,415 @@
+<title>ป้ายรถและ popup รถ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock · กติกากลาง "ป้ายรถ" ใช้ทุกหน้า · ตัวอย่างหน้าซ่อมบำรุงที่ใช้ป้ายแล้ว (จอคอม 1440×900 ย่อลง + มือถือ) · popup รถมาตรฐาน · ตารางหน้าที่ต้องปรับ · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:82ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.ver{display:flex;flex-direction:column;gap:16px}
+.ver-head h2{font-size:22px}
+.ver > p{color:var(--ink-soft);max-width:82ch}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:12px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.box{background:#fff;border:1px solid var(--line);border-radius:6px;padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+.box h3{font-size:16px}
+.anat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.anat > div{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line-subtle);border-radius:6px;background:var(--bg)}
+.anat h4{margin:0;font-size:14px}
+.anat p{font-size:13px;color:var(--ink-soft)}
+@media (max-width:900px){.anat{grid-template-columns:minmax(0,1fr)}}
+.where{width:100%;border-collapse:collapse;font-size:14px}
+.where th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--hover)}
+.where td{padding:9px 12px;border-bottom:1px solid var(--line-subtle);vertical-align:top;color:var(--ink-soft)}
+.where td b{color:var(--ink)}
+.tw{overflow-x:auto}
+
+/* ===== ป้ายรถ (ใช้ทุกหน้า) ===== */
+.sw{width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(42,33,27,.28);flex:none;display:inline-block}
+/* 1) ป้ายในแถว */
+.vc{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:4px;padding:3px 8px 3px 3px;font-size:13px;line-height:1.2;white-space:nowrap;max-width:100%}
+.vc:hover{border-color:var(--primary);background:var(--primary-soft)}
+.vc .th{width:34px;height:26px;border-radius:3px;flex:none;display:grid;place-items:center;overflow:hidden}
+.vc .th svg{width:30px;opacity:.75}
+.vc b{font-variant-numeric:tabular-nums;font-size:13.5px}
+.vc .md{color:var(--ink-soft)}
+.vc .pl{color:var(--muted);font-size:12px}
+.vc .i{width:16px;height:16px;border-radius:50%;border:1px solid var(--line-strong);color:var(--primary);font-size:10px;font-weight:700;display:grid;place-items:center;flex:none}
+/* 2) ไทล์บนกระดาน */
+.tl{position:relative;border:0;border-radius:4px;padding:7px 9px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0;line-height:1.3;background:var(--ok-soft);color:var(--ok-text);width:120px}
+.tl b{font-size:14.5px;display:flex;align-items:center;gap:6px}
+.tl small{font-size:11.5px}
+.tl .ib{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;border:1px solid rgba(42,33,27,.2);background:#fff;color:var(--primary);font-size:11px;font-weight:700;display:grid;place-items:center;padding:0}
+.tl .ib:hover{background:var(--primary);color:#fff}
+/* 3) ในข้อความ */
+.vt{border:0;background:transparent;padding:0;color:var(--primary);font-weight:700;text-decoration:underline dotted;text-underline-offset:3px;display:inline-flex;align-items:center;gap:4px}
+
+/* ===== popup รถ ===== */
+.scrim{position:absolute;inset:0;background:rgba(42,33,27,.42);display:grid;place-items:center;z-index:30;padding:28px}
+.vp{background:#fff;border-radius:6px;width:min(760px,100%);max-height:92%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.28)}
+.vp .hd{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.vp .hd .t{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.vp .hd h3{font-size:19px}
+.vp .hd small{font-size:13px;color:var(--ink-soft);display:inline-flex;align-items:center;gap:6px}
+.xb{width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:4px;font-size:17px;color:var(--ink-soft);flex:none}
+.xb:disabled{opacity:.3}
+.vp .bd2{overflow-y:auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding:14px}
+.photo{position:relative;aspect-ratio:16/11;border-radius:4px;overflow:hidden;display:grid;place-items:center}
+.photo svg{width:60%;opacity:.55}
+.photo .pc{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;border-radius:3px;padding:1px 8px}
+.thumbs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:6px}
+.thumbs span{aspect-ratio:1;border-radius:3px;display:flex;align-items:flex-end;justify-content:center;color:#fff;font-size:10px;font-weight:600;padding-bottom:2px}
+.idf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.idf div{background:var(--sunk);border-radius:4px;padding:6px 9px;display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.idf span{font-size:11.5px;color:var(--muted)}
+.idf b{font-size:14px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mark{background:var(--warn-soft);color:var(--warn-text);border-radius:4px;padding:7px 10px;font-size:13px;margin-bottom:10px}
+.mark b{color:var(--ink)}
+.dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13.5px;margin:0}
+.dl dt{color:var(--muted)}
+.dl dd{margin:0;font-weight:600}
+.cur{border-radius:4px;padding:8px 10px;font-size:13px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.cur span{flex:1}
+.vp .ft{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.vp .ft .pos{flex:1;font-size:12.5px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap}
+.k-d{background:var(--danger-soft);color:var(--danger-text)}
+.k-w{background:var(--warn-soft);color:var(--warn-text)}
+.k-i{background:var(--info-soft);color:var(--info-text)}
+.k-o{background:var(--ok-soft);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+
+/* ===== เปลือกแอป (ตัวอย่างหน้าซ่อมบำรุง) ===== */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px}
+.tb .sp{flex:1}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bdy{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg)}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+.mq{flex:1;min-height:0;display:grid;grid-template-columns:480px minmax(0,1fr)}
+.mq .lp{border-right:1px solid var(--line);background:#fff;overflow-y:auto}
+.mq .lh{padding:14px;border-bottom:1px solid var(--line)}
+.mq .lh h1{font-size:19px}
+.gh{padding:8px 14px 4px;font-size:12px;font-weight:700;color:var(--muted);background:var(--hover);border-bottom:1px solid var(--line-subtle)}
+.qr{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line-subtle);min-height:60px}
+.qr .m{flex:1;min-width:0;line-height:1.35}
+.qr .m b{font-size:14px;display:block}
+.qr .m span{font-size:12.5px;color:var(--muted)}
+.mq .dp{padding:16px 22px;display:flex;flex-direction:column;gap:12px}
+.mq .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.mq .card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.mq .card h2{font-size:14.5px}
+
+/* ===== ป้ายในแถว · ทางเลือกใหม่ ===== */
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+@media (max-width:1100px){.opts{grid-template-columns:minmax(0,1fr)}}
+.opt{display:flex;flex-direction:column;gap:10px}
+.opt h3{font-size:16px}
+.opt p{font-size:13.5px;color:var(--ink-soft)}
+.ql{background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:14px}
+.ql .gh{padding:7px 14px 4px;font-size:12px;font-weight:700;color:var(--muted);background:var(--hover);border-bottom:1px solid var(--line-subtle)}
+.ra{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);min-height:64px}
+.ra:last-child{border-bottom:0}
+.ra .m{flex:1;min-width:0;line-height:1.4}
+.ra .m b{display:block;font-size:14.5px}
+.ra .m .vid{font-size:12.5px;color:var(--ink-soft);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ra .m .vid em{font-style:normal;color:var(--muted)}
+.ra .m .why{font-size:12.5px;color:var(--muted)}
+/* A: รูปซ้าย */
+.pt{position:relative;width:52px;height:40px;border-radius:4px;flex:none;border:0;padding:0;display:grid;place-items:center;overflow:visible}
+.pt svg{width:42px;opacity:.8}
+.pt .ii{position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;border-radius:50%;background:#fff;border:1px solid var(--line-strong);color:var(--primary);font-size:10px;font-weight:700;display:grid;place-items:center}
+/* B: รหัสเป็นบล็อก */
+.cb2{width:54px;height:44px;border-radius:4px;flex:none;border:1px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;line-height:1}
+.cb2 b{font-size:14px;font-variant-numeric:tabular-nums}
+.cb2 i{width:26px;height:5px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(42,33,27,.25)}
+.ibtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--primary);font-size:12px;font-weight:700;flex:none;display:grid;place-items:center}
+/* C: รถนำ */
+.vf{display:flex;align-items:center;gap:10px;width:168px;flex:none;border:0;background:transparent;padding:0;text-align:left}
+.vf .pt{width:44px;height:34px}
+.vf .pt svg{width:36px}
+.vf span{display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.vf span b{font-size:15px}
+.vf span small{font-size:12px;color:var(--muted);white-space:nowrap}
+.rec{display:inline-block;font-size:12px;font-weight:600;background:var(--accent);color:#fff;border-radius:3px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+
+/* ===== แบบ A ในแต่ละหน้า ===== */
+.pages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+@media (max-width:1000px){.pages{grid-template-columns:minmax(0,1fr)}}
+.pg{display:flex;flex-direction:column;gap:8px}
+.pg h3{font-size:16px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pg h3 small{font-size:12.5px;font-weight:500;color:var(--muted)}
+.pg > p{font-size:13px;color:var(--ink-soft)}
+.pane{background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:14px}
+.pane .ph2{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line-subtle)}
+.pane .ph2 b{font-size:14.5px;flex:1}
+.ra .rt{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
+.ra .rt b{font-variant-numeric:tabular-nums;font-size:14px}
+.ra.hot{background:var(--danger-soft)}
+.ra .acts{display:flex;gap:6px;margin-top:6px}
+.ra .acts .btn{height:28px;font-size:12.5px;padding:0 10px}
+.pt .more{position:absolute;left:-5px;bottom:-5px;min-width:20px;height:18px;border-radius:9px;background:var(--ink);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.gi{width:52px;height:40px;border-radius:4px;background:var(--sunk);display:grid;place-items:center;color:var(--muted);flex:none;font-size:11px;font-weight:600}
+.xr{border:0;background:transparent;color:var(--faint);font-size:16px;width:24px;height:24px;border-radius:4px}
+.trip-h{padding:8px 14px 4px;font-size:12.5px;font-weight:600;color:var(--ink-soft);background:var(--hover);border-bottom:1px solid var(--line-subtle);display:flex;gap:8px}
+.trip-h span{color:var(--muted);font-weight:400}
+@container app (max-width:600px){
+  .rail{display:none}
+  .mq{grid-template-columns:minmax(0,1fr)}
+  .mq .dp{display:none}
+  .scrim{padding:0;place-items:end stretch}
+  .vp{width:100%;max-height:90%;border-radius:6px 6px 0 0}
+  .vp .bd2{grid-template-columns:minmax(0,1fr);padding:12px}
+  .vp .ft{flex-wrap:wrap}
+  .vp .ft .btn.pri{flex:1 1 100%;height:44px;order:5}
+  .qr .vc .md{display:none}
+}
+</style>
+
+<div id="ov" hidden style="position:fixed;inset:0;z-index:50"></div>
+<div class="wrap">
+  <header class="doc-head">
+    <h1>ป้ายรถ และ popup รายละเอียดรถ (ใช้ทุกหน้า)</h1>
+    <p>ปัญหา: ทุกหน้าแสดงรถเป็นรหัสอย่างเดียว เช่น "C03" คนที่จำรหัสไม่ได้ต้องเดินไปดูที่รถ วิธีแก้มี 2 ส่วน คือ <b>(1) ทุกที่ที่มีรถ แสดงรหัสพร้อมสี รุ่น และทะเบียน</b> ให้รู้ได้ทันทีโดยไม่ต้องกด และ <b>(2) กดป้ายรถหรือปุ่ม "i" แล้วเปิด popup รถคันนั้น</b> มีรูปจริง ทะเบียน สี จุดสังเกต และใครเช่าอยู่ popup หน้าตาเดียวกันทุกหน้า</p>
+    <p>ลองกดป้ายรถหรือปุ่ม i ในตัวอย่างด้านล่างได้ (ข้อมูลเป็นตัวอย่าง)</p>
+  </header>
+
+
+
+  <section class="ver">
+    <div class="ver-head"><h2>ป้ายรถ 3 แบบ ที่ใช้ทั้งระบบ (ฉบับล่าสุด)</h2></div>
+    <div class="box"><div class="anat" id="anat"></div></div>
+  </section>
+  <section class="ver" id="perpage">
+    <div class="ver-head"><h2>แบบ A ในแต่ละหน้า</h2></div>
+    <p>ตัวอย่างส่วนที่มีรายการรถของแต่ละหน้า ใช้ป้ายแบบ A ทุกที่: <b>รูปรถซ้าย · บรรทัดบนเป็นเรื่องหลักของหน้านั้น · บรรทัดล่างเป็นตัวตนรถ</b> (รหัส จุดสี รุ่น สี ทะเบียน) แตะรูปเปิด popup รถ แตะส่วนอื่นทำงานเดิมของแถว ลองแตะรูปรถดูได้</p>
+    <div class="pages" id="pages"></div>
+  </section>
+  <section class="ver">
+    <div class="ver-head"><h2>แก้รอบ 2 · ป้ายในแถว 3 ทางเลือก</h2></div>
+    <p>รอบก่อนป้ายเป็นกล่องมีขอบอยู่ขวาสุด ยัดของ 7 อย่างในบรรทัดเดียว (รูป รหัส จุดสี รุ่น สี ทะเบียน i) แต่ละแถวกว้างไม่เท่ากัน ขอบไม่ตรงกัน และแย่งสายตากับงานที่ต้องทำ รอบนี้เอากล่องออก ใช้ 2 บรรทัดแทน และให้ขอบซ้ายตรงกันทุกแถว</p>
+    <div class="opts" id="opts"></div>
+  </section>
+
+  <section class="ver">
+    <div class="ver-head"><h2>ตัวอย่าง: หน้าซ่อมบำรุงที่ใช้ป้ายแบบ A + popup รถ</h2></div>
+    <div class="screen" data-scale><div class="app" data-v="d"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="m"></div><span class="cap">มือถือ · หลังแตะป้าย C03 (popup เลื่อนขึ้นจากล่าง)</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> ช่างเห็นงาน "เปลี่ยนน้ำมันเครื่อง" แต่จำไม่ได้ว่า C03 คันไหน ป้ายในแถวบอกเลยว่าเป็น <b>Click 125 สีขาว ทะเบียน กข 4211</b> พร้อมรูปเล็ก ถ้ายังไม่แน่ใจ กดป้ายแล้ว popup แสดงรูปใหญ่ ทะเบียนตัวโต สี และ<b>จุดสังเกต</b> เช่น "สติกเกอร์ฉลามข้างซ้าย · เบาะดำขาด" รู้ทันทีว่าต้องไปหาคันไหน ถ้ารถเช่าอยู่ก็บอกว่าใครเช่าและคืนกี่โมง</p>
+        <h3>ใน popup</h3>
+        <ul>
+          <li>บนสุด: รหัส · รุ่น · สี · สถานะ</li>
+          <li>ทะเบียน สี และรุ่น เป็นช่องตัวโต เพราะเป็นสิ่งที่ใช้หารถจริงในลาน</li>
+          <li><b>จุดสังเกต</b> (ช่องใหม่ ไม่บังคับ): สิ่งที่ทำให้รู้ว่าเป็นคันนี้ เช่น สติกเกอร์ รอย สีเบาะ</li>
+          <li>รูปสภาพล่าสุดทุกมุม · ใครเช่าอยู่ · ไมล์ · น้ำมันเครื่อง · รอยเดิม · หมายเหตุ</li>
+          <li>ปุ่มด้านล่างเปลี่ยนตามหน้าที่เปิด เช่น หน้าปล่อยเช่า = "เลือกคันนี้" · หน้านับรถ = "เจอแล้ว" · หน้าซ่อม = "บันทึกงานซ่อม"</li>
+          <li>ปุ่ม ‹ › เลื่อนไปคันถัดไปในรายการเดียวกัน</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver">
+    <div class="ver-head"><h2>หน้าที่ต้องปรับ</h2></div>
+    <p>กติกาเดียว: <b>ถ้าแตะที่รถแล้วไม่มีงานอื่น</b> ให้แตะทั้งป้ายเพื่อเปิด popup · <b>ถ้าแตะที่รถแล้วมีงานอยู่แล้ว</b> (เช่น เลือกรถ หรือติ๊กว่าเจอแล้ว) ให้ใช้ปุ่ม "i" ที่มุมไทล์เปิด popup</p>
+    <div class="box tw"><table class="where"><thead><tr><th>หน้า</th><th>ตอนนี้แสดง</th><th>เปลี่ยนเป็น</th><th>แตะแล้ว</th></tr></thead><tbody>
+      <tr><td><b>หน้าหลัก</b> · กระดานรถ, คิวงาน</td><td>ไทล์รหัส + เวลาคืน / ข้อความ "C07"</td><td>ไทล์มีจุดสี · ในคิวงานใช้ป้ายในแถว</td><td>ไทล์: popup รถ · ป้ายในแถว: popup รถ</td></tr>
+      <tr><td><b>ปล่อยเช่า</b> · กระดานเลือกรถ, ใบสัญญา</td><td>ไทล์ + ปุ่ม i (มีแล้ว)</td><td>เพิ่มทะเบียนใน popup · ใบสัญญาใช้ป้ายในแถว</td><td>ไทล์ = เลือก · i = popup (ปุ่ม "เลือกคันนี้")</td></tr>
+      <tr><td><b>ถ่ายรูปปล่อยรถ</b></td><td>ป้ายรหัส C04 / C06</td><td>ป้ายแสดงสีและรุ่นด้วย</td><td>popup รถ (ไม่มีปุ่มเปลี่ยนรถ)</td></tr>
+      <tr><td><b>สัญญา / รับคืน</b></td><td>"C07 · Click 125"</td><td>ป้ายในแถว (รูปเล็ก สี ทะเบียน)</td><td>popup รถ</td></tr>
+      <tr><td><b>บิล</b></td><td>"ค่าเช่า S04 Scoopy"</td><td>รหัสในข้อความกดได้ (ขีดเส้นประ)</td><td>popup รถ</td></tr>
+      <tr><td><b>รถและของ</b></td><td>กระดาน + แผงขวา</td><td>แผงขวาใช้เนื้อหาเดียวกับ popup (ทะเบียน สี จุดสังเกต)</td><td>แผงขวา (ไม่ต้องมี popup ซ้อน)</td></tr>
+      <tr><td><b>นับรถเช้า/เย็น</b></td><td>ไทล์รหัส</td><td>ไทล์มีจุดสีและปุ่ม i</td><td>ไทล์ = เจอแล้ว · i = popup (ปุ่ม "เจอแล้ว")</td></tr>
+      <tr><td><b>ภาพรวมร้าน</b></td><td>ไทล์รหัสในการ์ดรถ</td><td>ไทล์มีจุดสี · ตารางใน popup ใช้ป้ายในแถว</td><td>ตามเดิม (popup ที่มา) · ในตารางกดรหัสเปิด popup รถ</td></tr>
+      <tr><td><b>ซ่อมบำรุง</b></td><td>ป้ายรหัส C03</td><td>ป้ายในแถว (ตัวอย่างด้านบน)</td><td>ป้าย = popup รถ (ปุ่ม "บันทึกงานซ่อม") · แถว = เลือกงาน</td></tr>
+      <tr><td><b>ลูกค้า</b> · ประวัติทริป</td><td>"C07 · Click 125"</td><td>ป้ายในแถว</td><td>popup รถ</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section class="box">
+    <h3>ข้อมูลที่ต้องเพิ่ม (ตอนลงโค้ด)</h3>
+    <ul style="margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px">
+      <li><b>จุดสังเกต</b> ของรถแต่ละคัน (ข้อความสั้น ไม่บังคับ) แก้ได้ในแผงรถของหน้ารถและของ</li>
+      <li>ทะเบียน สี รุ่น และรูปหน้าปก มีอยู่แล้วในระบบ แค่นำมาแสดงในป้าย</li>
+      <li>popup รถเป็นชิ้นเดียวใช้ทุกหน้า ต่อยอดจากหน้าต่างรายละเอียดรถที่มีอยู่แล้ว (ปุ่ม i ในหน้าปล่อยเช่า) แค่เพิ่มปุ่มที่เปลี่ยนตามหน้า</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const BIKE=`<svg viewBox="0 0 340 200" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="80" cy="150" r="34"/><circle cx="262" cy="150" r="34"/><path d="M80 150 L128 96 H206 L236 58 H262 M206 96 L262 150 M128 96 L112 62 H150 M150 120 H210"/></svg>`;
+const COL={ขาว:['#FFFFFF','#C9C3B8,#8E877C'],ดำ:['#2A2A2A','#5a5a5a,#222'],แดง:['#C8392B','#C8392B,#6e1d15'],ฟ้า:['#5AA3D8','#5AA3D8,#2b5a80'],เทา:['#9A9A9A','#9A9A9A,#555']};
+const B=(t,c)=>`<span class="badge ${c}">${t}</span>`;
+
+/* ---------- รถตัวอย่าง ---------- */
+const VEH={
+ C03:{c:'C03',md:'Click 125',col:'ขาว',pl:'กข 4211',mark:'สติกเกอร์ฉลามข้างซ้าย · เบาะดำมีรอยขาดหลัง',st:['เช่าอยู่','k-i'],cur:'Mia Svensson · ห้อง 31 · คืนวันนี้ 12:30',km:'10,620',oil:'เกินรอบ 120 กม.',scr:'ถลอกบังโคลนหน้าซ้าย ~3 ซม.',note:'หมวก 2 ใบอยู่ใต้เบาะ',task:'เปลี่ยนน้ำมันเครื่อง',why:'เกินรอบ 120 กม.',u:'k-d',ul:'ต้องทำเลย'},
+ P02:{c:'P02',md:'PCX 160',col:'ดำ',pl:'กค 9035',mark:'กล่องท้ายสีดำ · ล้อแม็กทอง',st:['เช่าอยู่','k-i'],cur:'Tom Walker · ห้อง 9 · คืนวันนี้ 13:00',km:'7,340',oil:'อีก 660 กม.',scr:'ไม่มี',note:'',task:'ต่อ พ.ร.บ./ประกัน',why:'หมดแล้ว 20 พ.ย.',u:'k-d',ul:'ต้องทำเลย'},
+ C12:{c:'C12',md:'Click 125',col:'เทา',pl:'กง 5502',mark:'บังลมหน้าแตกมุมขวา (รอเปลี่ยน)',st:['ส่งซ่อม','k-n'],cur:'',km:'12,100',oil:'อีก 400 กม.',scr:'ล้ม 18 พ.ย. บังโคลน + กระจก',note:'',task:'ซ่อม · เปลี่ยนยางหลัง',why:'ส่งซ่อม 24 พ.ย. · เสร็จ 26 พ.ย.',u:'k-n',ul:'กำลังซ่อม'},
+ A01:{c:'A01',md:'ATV',col:'แดง',pl:'—',mark:'ธงส้มบนเสาท้าย',st:['เช่าอยู่','k-i'],cur:'Aiko Tanaka · คืนวันนี้ 14:15',km:'3,410',oil:'อีก 90 กม.',scr:'ไม่มี',note:'ATV ไม่มีทะเบียน ใช้เฉพาะในหาด',task:'เปลี่ยนน้ำมันเครื่อง',why:'อีก 90 กม.',u:'k-w',ul:'ใกล้ถึง'},
+ C08:{c:'C08',md:'Click 125',col:'แดง',pl:'กจ 7710',mark:'กระจกข้างขวาเป็นทรงกลม',st:['ว่าง','k-o'],cur:'',km:'8,320',oil:'อีก 180 กม.',scr:'ไม่มี',note:'',task:'เปลี่ยนน้ำมันเครื่อง',why:'อีก 180 กม.',u:'k-w',ul:'ใกล้ถึง'},
+};
+const ORDER=Object.keys(VEH);
+const thumb=(v)=>`<span class="th" style="background:linear-gradient(135deg,${COL[v.col][1]})">${BIKE}</span>`;
+const chip=(v)=>`<button class="vc" data-car="${v.c}" aria-label="ดูรถ ${v.c}">${thumb(v)}<b>${v.c}</b><span class="sw" style="background:${COL[v.col][0]}"></span><span class="md">${v.md} ${v.col}</span><span class="pl">${v.pl!=='—'?v.pl:''}</span><span class="i">i</span></button>`;
+const tile=(v,label)=>`<div class="tl"><b><span class="sw" style="background:${COL[v.col][0]}"></span>${v.c}</b><small>${label}</small><button class="ib" data-car="${v.c}" aria-label="ดูรถ ${v.c}">i</button></div>`;
+const inl=(v)=>`<button class="vt" data-car="${v.c}">${v.c}</button>`;
+
+function popup(code){const v=VEH[code],i=ORDER.indexOf(code);const g=COL[v.col][1];
+ return `<div class="scrim" data-close><div class="vp" data-stop role="dialog" aria-modal="true" aria-label="รถ ${v.c}">
+  <div class="hd"><div class="t"><h3>${v.c}</h3><small><span class="sw" style="background:${COL[v.col][0]}"></span>${v.md} · ${v.col}</small>${B(v.st[0],v.st[1])}</div><button class="xb" data-close aria-label="ปิด">×</button></div>
+  <div class="bd2"><div><div class="photo" style="background:linear-gradient(135deg,${g})">${BIKE}<span class="pc">รูปตอนคืนล่าสุด · ด้านซ้าย</span></div>
+    <div class="thumbs">${[['หน้า','#7B8F86,#3E4E48'],['ขวา','#8C7F6E,#4A4036'],['ซ้าย',g],['หลัง','#90806F,#4B3F33'],['ไมล์','#5D6B66,#232B28'],['รอย','#A0705E,#5A3326']].map(s=>`<span style="background:linear-gradient(135deg,${s[1]})">${s[0]}</span>`).join('')}</div></div>
+   <div><div class="idf"><div><span>ทะเบียน</span><b>${v.pl}</b></div><div><span>สี</span><b><span class="sw" style="background:${COL[v.col][0]}"></span>${v.col}</b></div><div><span>รุ่น</span><b>${v.md}</b></div></div>
+    ${v.mark?`<div class="mark">จุดสังเกต: <b>${v.mark}</b></div>`:''}
+    ${v.cur?`<div class="cur" style="background:var(--info-soft);color:var(--info-text)"><span><b style="color:var(--ink)">เช่าอยู่</b> · ${v.cur}</span><a href="#" class="btn sm">เปิดสัญญา</a></div>`:''}
+    <dl class="dl"><dt>ไมล์</dt><dd>${v.km} กม.</dd><dt>น้ำมันเครื่อง</dt><dd style="${v.oil.startsWith('เกิน')?'color:var(--danger-text)':''}">${v.oil}</dd><dt>รอยเดิม</dt><dd>${v.scr}</dd>${v.note?`<dt>หมายเหตุ</dt><dd>${v.note}</dd>`:''}</dl></div></div>
+  <div class="ft"><button class="xb" data-go="${ORDER[i-1]||''}" ${i>0?'':'disabled'} aria-label="คันก่อนหน้า">‹</button><button class="xb" data-go="${i>=0?(ORDER[i+1]||''):''}" ${i>=0&&i<ORDER.length-1?'':'disabled'} aria-label="คันถัดไป">›</button><span class="pos">${i>=0?(i+1)+" จาก "+ORDER.length+" ในรายการ":""}</span><a href="#" class="btn">เปิดหน้ารถ</a><a href="#" class="btn pri">บันทึกงานซ่อม</a></div></div></div>`;}
+
+
+/* ---------- ทางเลือกป้ายในแถว ---------- */
+const UB2={'ต้องทำเลย':'k-d','กำลังซ่อม':'k-n','ใกล้ถึง':'k-w'};
+const groups=[['ต้องทำเลย',['C03','P02']],['กำลังซ่อม',['C12']],['ใกล้ถึง',['A01','C08']]];
+const ph=(v,cls='pt')=>`<button class="${cls}" data-car="${v.c}" aria-label="ดูรถ ${v.c}" style="background:linear-gradient(135deg,${COL[v.col][1]})">${BIKE}<span class="ii">i</span></button>`;
+const vid=(v)=>`<span class="sw" style="background:${COL[v.col][0]};width:9px;height:9px"></span>${v.md} · ${v.col}${v.pl!=='—'?` · <em>${v.pl}</em>`:''}`;
+const OPT={
+ A:(v)=>`<div class="ra">${ph(v)}<span class="m"><b>${v.task}</b><span class="vid"><b style="display:inline;font-size:12.5px;color:var(--ink)">${v.c}</b> · ${vid(v)}</span></span>${B(v.ul,UB2[v.ul])}</div>`,
+ B:(v)=>`<div class="ra"><button class="cb2" data-car="${v.c}" aria-label="ดูรถ ${v.c}"><b>${v.c}</b><i style="background:${COL[v.col][0]}"></i></button><span class="m"><b>${v.task}</b><span class="vid">${vid(v)}</span></span>${B(v.ul,UB2[v.ul])}<button class="ibtn" data-car="${v.c}" aria-label="ดูรถ ${v.c}">i</button></div>`,
+ C:(v)=>`<div class="ra"><button class="vf" data-car="${v.c}" aria-label="ดูรถ ${v.c}">${ph(v).replace('<button class="pt"','<span class="pt"').replace('</button>','</span>')}<span><b>${v.c}</b><small>${v.md} · ${v.col}</small></span></button><span class="m"><b>${v.task}</b><span class="why">${v.why}${v.pl!=='—'?' · '+v.pl:''}</span></span>${B(v.ul,UB2[v.ul])}</div>`,
+};
+const list=(k)=>`<div class="ql">${groups.map(([g,cs])=>`<div class="gh">${g} · ${cs.length}</div>`+cs.map(c=>OPT[k](VEH[c])).join('')).join('')}</div>`;
+document.getElementById('opts').innerHTML=`
+ <div class="opt"><h3>A · รูปรถซ้าย 2 บรรทัด<span class="rec">แนะนำ</span></h3>${list('A')}<p>บรรทัดบน = งาน · บรรทัดล่าง = รถ (รหัส จุดสี รุ่น สี ทะเบียน) รูปรถจริงอยู่ซ้ายสุด ช่วยจำได้ไวที่สุด แตะรูป (มีป้าย i เล็ก) = popup รถ · แตะส่วนอื่นของแถว = เลือกงาน</p></div>
+ <div class="opt"><h3>B · รหัสเป็นบล็อกซ้าย</h3>${list('B')}<p>ไม่มีรูป ใช้บล็อกรหัสพร้อมแถบสีรถ หน้าตาเรียบกว่า แต่ต้องอ่านสีจากแถบเล็ก · ปุ่ม i แยกอยู่ขวาสุด = popup รถ</p></div>
+ <div class="opt"><h3>C · รถนำ งานตาม</h3>${list('C')}<p>คอลัมน์ซ้ายเป็นรถ (รูป รหัส รุ่น สี) คอลัมน์ขวาเป็นงาน อ่านเหมือนตาราง เหมาะกับจอกว้าง บนมือถือแถวจะแน่น</p></div>`;
+
+
+/* ---------- แบบ A ในแต่ละหน้า ---------- */
+Object.assign(VEH,{
+ C07:{c:'C07',md:'Click 125',col:'เทา',pl:'กข 4507',mark:'ตะกร้าหน้าสีดำ',st:['เลยกำหนด','k-d'],cur:'Lukas Becker · ห้อง 112 · เลย 1:34 ชม.',km:'9,870',oil:'อีก 630 กม.',scr:'ไม่มี',note:''},
+ A02:{c:'A02',md:'ATV',col:'แดง',pl:'—',mark:'ธงเขียวบนเสาท้าย',st:['เลยกำหนด','k-d'],cur:'Emma Rossi · ห้อง 204 · เลย 0:20 ชม.',km:'2,950',oil:'อีก 550 กม.',scr:'ไม่มี',note:''},
+ C04:{c:'C04',md:'Click 125',col:'ขาว',pl:'กข 4120',mark:'เบาะสีน้ำตาล',st:['ว่าง','k-o'],cur:'',km:'8,800',oil:'อีก 700 กม.',scr:'ไม่มี',note:''},
+ C06:{c:'C06',md:'Click 125',col:'ดำ',pl:'กข 4185',mark:'สติกเกอร์ธงเยอรมันหลังเบาะ',st:['ว่าง','k-o'],cur:'',km:'9,120',oil:'อีก 380 กม.',scr:'ไม่มี',note:''},
+ C14:{c:'C14',md:'Click 125',col:'ฟ้า',pl:'กข 4699',mark:'',st:['เช่าอยู่','k-i'],cur:'Jonas Weber · คืนพรุ่งนี้ 10:00',km:'11,240',oil:'อีก 260 กม.',scr:'ไม่มี',note:''},
+ C15:{c:'C15',md:'Click 125',col:'ดำ',pl:'กข 4733',mark:'',st:['เช่าอยู่','k-i'],cur:'Jonas Weber · คืนพรุ่งนี้ 10:00',km:'10,050',oil:'อีก 450 กม.',scr:'ไม่มี',note:''},
+ P03:{c:'P03',md:'PCX 160',col:'เทา',pl:'กค 9012',mark:'',st:['ว่าง','k-o'],cur:'',km:'6,400',oil:'อีก 600 กม.',scr:'ไม่มี',note:''},
+ C02:{c:'C02',md:'Click 125',col:'ดำ',pl:'กข 4033',mark:'',st:['เช่าอยู่','k-i'],cur:'Sofia Lind · คืนพรุ่งนี้ 09:00',km:'12,880',oil:'อีก 120 กม.',scr:'ไม่มี',note:''},
+});
+const vline=(v)=>`<b style="display:inline;font-size:12.5px;color:var(--ink)">${v.c}</b> · <span class="sw" style="background:${COL[v.col][0]};width:9px;height:9px"></span>${v.md} · ${v.col}${v.pl!=='—'?` · <em>${v.pl}</em>`:''}`;
+const ph2=(v,extra='')=>`<button class="pt" data-car="${v.c}" aria-label="ดูรถ ${v.c}" style="background:linear-gradient(135deg,${COL[v.col][1]})">${BIKE}<span class="ii">i</span>${extra}</button>`;
+const rowA=(v,top,right='',cls='',below='')=>`<div class="ra ${cls}">${ph2(v)}<span class="m"><b>${top}</b><span class="vid">${vline(v)}</span>${below}</span>${right?`<span class="rt">${right}</span>`:''}</div>`;
+const PAGES=[
+ {t:'หน้าหลัก',s:'คิวงาน · แท็บเลยกำหนด',p:'บรรทัดบน = ลูกค้า · บรรทัดล่าง = รถที่เช่าอยู่ · แตะแถว = เปิดสัญญา',
+  html:`<div class="pane"><div class="ph2"><b>เลยกำหนด 2 · ค้างจ่าย ฿1,850 · คืนวันนี้ 5</b></div>
+   ${rowA(VEH.C07,'Lukas Becker · ห้อง 112',B('เลย 1:34 ชม.','k-d'),'hot','<span class="acts"><a href="#" class="btn">ทัก WhatsApp</a><a href="#" class="btn pri">รับคืน</a></span>')}
+   ${rowA(VEH.A02,'Emma Rossi · ห้อง 204',B('เลย 0:20 ชม.','k-d'))}</div>`},
+ {t:'ปล่อยเช่า',s:'ใบสัญญาฝั่งขวา · รายการรถ',p:'บรรทัดบน = รถ (เรื่องหลักของใบสัญญา) · บรรทัดล่าง = ทะเบียนและราคา · อุปกรณ์ไม่มีรูปรถ ใช้ไอคอนแทน',
+  html:`<div class="pane"><div class="ph2"><b>รถ / ของ · 3 รายการ</b></div>
+   <div class="ra">${ph2(VEH.C04)}<span class="m"><b>C04 · Click 125 · ขาว</b><span class="vid"><span class="sw" style="background:#fff;width:9px;height:9px"></span><em>กข 4120</em> · ฿250 × 3 วัน</span></span><span class="rt"><b>฿750</b></span><button class="xr" aria-label="เอาออก">×</button></div>
+   <div class="ra">${ph2(VEH.C06)}<span class="m"><b>C06 · Click 125 · ดำ</b><span class="vid"><span class="sw" style="background:#2A2A2A;width:9px;height:9px"></span><em>กข 4185</em> · ฿250 × 3 วัน</span></span><span class="rt"><b>฿750</b></span><button class="xr" aria-label="เอาออก">×</button></div>
+   <div class="ra"><span class="gi">หมวก</span><span class="m"><b>หมวกกันน็อก M × 2</b><span class="vid">฿20 × 3 วัน</span></span><span class="rt"><b>฿120</b></span><button class="xr" aria-label="เอาออก">×</button></div></div>`},
+ {t:'ถ่ายรูปปล่อยรถ',s:'แผงสรุปบนจอคอม',p:'บรรทัดบน = รถ · บรรทัดล่าง = ทะเบียน · ขวา = รูปครบหรือยัง (บนมือถือใช้ปุ่มเลือกคันบนกล้องเหมือนเดิม)',
+  html:`<div class="pane"><div class="ph2"><b>รูปรอบคัน</b></div>
+   <div class="ra">${ph2(VEH.C04)}<span class="m"><b>C04 · Click 125 · ขาว</b><span class="vid"><em>กข 4120</em></span></span><span class="rt">${B('ครบ 5 มุม','k-o')}</span></div>
+   <div class="ra">${ph2(VEH.C06)}<span class="m"><b>C06 · Click 125 · ดำ</b><span class="vid"><em>กข 4185</em> · ถ่ายแล้ว หน้า ขวา ซ้าย</span></span><span class="rt">${B('ขาด 2 มุม','k-w')}</span></div></div>`},
+ {t:'สัญญา / รับคืน',s:'รายการสัญญาฝั่งซ้าย',p:'บรรทัดบน = ลูกค้า · บรรทัดล่าง = รถ · เช่าหลายคันแสดงรูปคันแรกพร้อมป้าย +1 แตะรูปแล้ว popup ไล่ดูได้ทุกคัน',
+  html:`<div class="pane"><div class="ph2"><b>เช่าอยู่ 23</b></div>
+   ${rowA(VEH.C07,'Lukas Becker · ห้อง 112',B('เลย 1:34 ชม.','k-d'))}
+   <div class="ra">${ph2(VEH.C14,'<span class="more">+1</span>')}<span class="m"><b>Jonas Weber · ห้อง 40</b><span class="vid"><b style="display:inline;font-size:12.5px;color:var(--ink)">C14, C15</b> · <span class="sw" style="background:#5AA3D8;width:9px;height:9px"></span><span class="sw" style="background:#2A2A2A;width:9px;height:9px"></span>Click 125 · ฟ้า, ดำ</span></span><span class="rt">${B('คืน พรุ่งนี้ 10:00','k-n')}</span></div>
+   ${rowA(VEH.C02,'Sofia Lind · ห้อง 18',B('คืน พรุ่งนี้ 09:00','k-n'))}</div>`},
+ {t:'ลูกค้า',s:'ประวัติทริปในโปรไฟล์',p:'บรรทัดบน = รถที่เช่า · บรรทัดล่าง = ช่วงวันและจำนวนวัน · ขวา = ยอด',
+  html:`<div class="pane"><div class="ph2"><b>ประวัติการพักและการเช่า · Lukas Becker</b></div>
+   <div class="trip-h">ทริปที่ 2 <span>23–27 พ.ย. 2569 · Sairee Cottage ★ · ห้อง 112</span></div>
+   <div class="ra">${ph2(VEH.C07)}<span class="m"><b>C07 · Click 125 · เทา</b><span class="vid">23 → 25 พ.ย. · 2 วัน · <em>กข 4507</em></span></span><span class="rt"><b>฿500</b>${B('เช่าอยู่','k-i')}</span></div>
+   <div class="trip-h">ทริปที่ 1 <span>3–16 ก.พ. 2569 · Sairee Cottage ★ · ห้อง 204</span></div>
+   <div class="ra">${ph2(VEH.C02)}<span class="m"><b>C02 · Click 125 · ดำ</b><span class="vid">3 → 6 ก.พ. · 3 วัน · <em>กข 4033</em></span></span><span class="rt"><b>฿750</b></span></div>
+   <div class="ra">${ph2(VEH.P03)}<span class="m"><b>P03 · PCX 160 · เทา</b><span class="vid">14 → 16 ก.พ. · 2 วัน · <em>กค 9012</em></span></span><span class="rt"><b>฿800</b></span></div></div>`},
+ {t:'ซ่อมบำรุง',s:'คิวงาน',p:'บรรทัดบน = งาน · บรรทัดล่าง = รถ · แตะแถว = เปิดรายละเอียดงาน',
+  html:`<div class="pane"><div class="ph2"><b>ต้องทำเลย · 2</b></div>${OPT.A(VEH.C03)}${OPT.A(VEH.P02)}</div>`},
+ {t:'ภาพรวมร้าน',s:'popup "เลยกำหนดคืน 2 คัน"',p:'ตารางใน popup ที่มาของตัวเลขใช้แถวแบบเดียวกัน แตะรูปเปิด popup รถซ้อนได้ (กด × แล้วกลับมาที่เดิม)',
+  html:`<div class="pane"><div class="ph2"><b>เลยกำหนดคืน · 2 คัน</b></div>
+   ${rowA(VEH.C07,'Lukas Becker · ห้อง 112 · ครบคืน 08:58',B('10:07 ชม.','k-d'))}
+   ${rowA(VEH.A02,'Emma Rossi · ห้อง 204 · ครบคืน 10:12',B('8:53 ชม.','k-d'))}</div>`},
+];
+document.getElementById('pages').innerHTML=PAGES.map((x,i)=>`<div class="pg"><h3>${i+1} · ${x.t}<small>${x.s}</small></h3>${x.html}<p>${x.p}</p></div>`).join('');
+
+/* ---------- ป้าย 3 แบบ ---------- */
+document.getElementById('anat').innerHTML=`
+ <div><h4>1 · ป้ายในแถว (แบบ A)</h4><div class="ql" style="width:100%">${OPT.A(VEH.C03)}</div><p>ใช้ในรายการทุกหน้า: รูปรถซ้าย · บรรทัดบน = เรื่องหลักของหน้า · บรรทัดล่าง = รหัส จุดสี รุ่น สี ทะเบียน <b>แตะรูป = popup รถ</b></p></div>
+ <div><h4>2 · ไทล์บนกระดาน</h4><div style="display:flex;gap:6px;flex-wrap:wrap">${tile(VEH.C08,'ว่าง')}<div class="tl" style="background:var(--info-soft);color:var(--info-text)"><b><span class="sw" style="background:#fff"></span>C03</b><small>คืน 12:30</small><button class="ib" data-car="C03" aria-label="ดูรถ C03">i</button></div></div><p>ยังใช้ต่อบน<b>กระดานรถ</b> (หน้าหลัก ปล่อยเช่า นับรถ ภาพรวมร้าน) เพราะที่แคบใส่รูปไม่ได้ มีจุดสีหน้ารหัส ตัวไทล์ทำงานเดิม (เลือกรถ ติ๊กเจอแล้ว) <b>ปุ่ม i มุมขวาบน = popup รถ</b></p></div>
+ <div><h4>3 · รหัสในข้อความ</h4><p style="font-size:14px;color:var(--ink)">ค่าเช่า ${inl(VEH.C03)} Click 125 · 3 วัน × ฿250</p><p>ยังใช้ต่อใน<b>บิล</b> และข้อความยาวที่วางรูปไม่ได้ รหัสมีเส้นประใต้ บอกว่ากดได้ <b>แตะรหัส = popup รถ</b></p></div>`;
+
+/* ---------- ตัวอย่างหน้าซ่อมบำรุง ---------- */
+const NAV=[['home','หน้าหลัก'],['eye','ภาพรวม'],['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า'],['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม',1],['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']];
+const page=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="av">จ</span></header>
+ <div class="bdy"><nav class="rail">${NAV.map(n=>`<a href="#" class="${n[2]?'on':''}">${ic(n[0])}${n[1]}</a>`).join('')}</nav><main class="main"><div class="mq">
+  <div class="lp"><div class="lh"><h1>ซ่อมบำรุง · คิวงาน</h1></div>
+   ${[['ต้องทำเลย',['C03','P02']],['กำลังซ่อม',['C12']],['ใกล้ถึง',['A01','C08']]].map(([g,cs])=>`<div class="gh">${g} · ${cs.length}</div>`+cs.map(c=>OPT.A(VEH[c])).join('')).join('')}</div>
+  <div class="dp"><div class="card"><div style="display:flex;align-items:center;gap:12px">${ph2(VEH.C03)}<span style="flex:1;line-height:1.35"><b style="font-size:18px">C03 · Click 125 · ขาว</b> ${B('ต้องทำเลย','k-d')}<br><span style="font-size:13px;color:var(--muted)">กข 4211 · ไมล์ 10,620 กม. · เช่าอยู่ คืน 12:30 · ทำได้หลังรับคืน</span></span><a href="#" class="btn">ส่งซ่อม</a></div>
+    <div style="font-size:13.5px;display:grid;grid-template-columns:120px 1fr;gap:6px 12px"><span class="muted">น้ำมันเครื่อง</span><b style="color:var(--danger-text)">เกินรอบ 120 กม.</b><span class="muted">พ.ร.บ./ประกัน</span><b>หมด 14 มี.ค. 2570</b><span class="muted">ภาษี</span><b>หมด 2 ก.พ. 2570</b></div></div>
+   <div class="card"><h2>กระดาน (ไทล์มีจุดสีและปุ่ม i)</h2><div class="board">${ORDER.map(c=>tile(VEH[c],VEH[c].ul)).join('')}</div></div>
+   <div class="card"><h2>รหัสในข้อความ (ตัวอย่างบิล)</h2><p style="font-size:14px">ค่าเช่า ${inl(VEH.C03)} Click 125 · 3 วัน · ฿750<br>ค่าเสียหาย ${inl(VEH.C12)} บังโคลน + กระจก · ฿1,800</p></div></div>
+ </div></main></div>`;
+const S=new WeakMap();
+function render(el){el.innerHTML=page()+(S.get(el).open?popup(S.get(el).open):'');}
+document.querySelectorAll('.app').forEach(el=>{S.set(el,{open:el.dataset.v==='m'?'C03':null});render(el)});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#"]');if(a)e.preventDefault();
+ const app=e.target.closest('.app');
+ const car=e.target.closest('[data-car]'),go=e.target.closest('[data-go]'),cl=e.target.closest('[data-close]');
+ if(!app){ const ov=document.getElementById('ov'); if(car){ov.innerHTML=popup(car.dataset.car);ov.hidden=false;return;} if(go&&go.dataset.go){ov.innerHTML=popup(go.dataset.go);return;} if(cl&&!(cl.classList.contains('scrim')&&e.target.closest('[data-stop]'))){ov.hidden=true;ov.innerHTML='';} return; }
+ const st=S.get(app);
+ if(go){if(go.dataset.go){st.open=go.dataset.go;render(app);}return;}
+ if(cl&&!(cl.classList.contains('scrim')&&e.target.closest('[data-stop]'))){st.open=null;render(app);return;}
+ if(car&&!st.open){st.open=car.dataset.car;render(app);}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.app').forEach(el=>{if(S.get(el).open){S.get(el).open=null;render(el);}})});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

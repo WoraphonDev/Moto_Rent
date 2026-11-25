@@ -1,0 +1,373 @@
+<title>หน้ารถและของ 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แต่ละแบบ = จอคอม 1440×900 ย่อลง + มือถือ 375 + เรื่องเล่า · เปลือกที่ตกลง · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:80ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:14px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* เปลือก */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .online{font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:6px}
+.tb .online i{width:7px;height:7px;border-radius:50%;background:#6FCF97}
+.tb .ib{width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.bnav{display:none;flex:none;height:58px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;display:flex}
+
+/* ชิ้นส่วน */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;border:1px solid transparent;font-variant-numeric:tabular-nums}
+.k-danger{background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger-text)}
+.k-warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-text)}
+.k-info{background:var(--info-soft);border-color:var(--info-line);color:var(--info-text)}
+.k-ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.muted{color:var(--muted)}
+.seg{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:3px;padding:4px 10px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button small{font-weight:500;color:var(--faint);margin-left:3px;font-variant-numeric:tabular-nums}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.search{display:flex;align-items:center;gap:8px;height:34px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:0 10px;color:var(--muted);font-size:13px;min-width:0;flex:1;max-width:320px}
+.search input{border:0;outline:0;background:transparent;flex:1;min-width:0;font-size:13px}
+.sw{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(42,33,27,.25);flex:none;display:inline-block}
+.ph-h{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.ph-h .t{flex:1;min-width:0}
+.ph-h .t p{font-size:12.5px;color:var(--muted)}
+.ph-h h1{font-size:21px}
+.ph-h .acts{display:flex;gap:6px;flex-wrap:wrap}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp h3{font-size:12.5px;font-weight:600;color:var(--ink-soft);display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.grp h3 span{color:var(--muted);font-weight:400}
+
+/* ไทล์ (แบบ 2) */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.vt{border:1.5px solid transparent;border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-width:0;line-height:1.3}
+.vt b{font-size:14.5px;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.vt small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.vt[aria-current="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--peach)}
+.s-available{background:var(--ok-soft);color:var(--ok-text)}
+.s-rented{background:var(--info-soft);color:var(--info-text)}
+.s-overdue{background:var(--danger-soft);color:var(--danger-text);box-shadow:inset 0 0 0 1.5px var(--danger)}
+.s-maintenance{background:var(--sunk);color:var(--ink-soft)}
+
+/* ตาราง (แบบ 1) */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11.5px;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--hover)}
+td{padding:8px 10px;border-bottom:1px solid var(--line-subtle);white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.gh td{background:#fff;font-size:12.5px;font-weight:600;color:var(--ink-soft);padding-top:12px}
+tr.gh td span{color:var(--muted);font-weight:400}
+tbody tr.r{cursor:pointer}
+tbody tr.r:hover td{background:var(--hover)}
+tbody tr.r[aria-current="true"] td{background:var(--peach-soft)}
+tbody tr.r[aria-current="true"] td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.warnc{color:var(--warn-text);font-weight:600}
+
+/* การ์ดรูป (แบบ 3) */
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pc{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0}
+.pc .img{aspect-ratio:16/10;border-radius:4px;display:grid;place-items:center;overflow:hidden;position:relative}
+.pc .img svg{width:70%;opacity:.55}
+.pc .img .badge{position:absolute;left:5px;top:5px}
+.pc .m{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:0 3px}
+.pc .m b{font-size:14px}
+.pc small{font-size:11.5px;color:var(--muted);padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* อุปกรณ์นับจำนวน */
+.gear{display:flex;flex-direction:column}
+.gr{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-subtle);font-size:13px;flex-wrap:wrap}
+.gr:last-child{border-bottom:0}
+.gr .gn{min-width:150px;flex:1}
+.gr .gn b{display:block}
+.gr .gn span{font-size:12px;color:var(--muted)}
+.gr .sz{display:flex;gap:6px;flex-wrap:wrap}
+
+/* แผงรายละเอียด */
+.panel{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
+.panel .pb{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.panel .pf{border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap}
+.panel .pf .btn{flex:1}
+.ptitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ptitle h2{font-size:19px}
+.ptitle span.m{font-size:13px;color:var(--muted)}
+.photo{position:relative;aspect-ratio:16/10;border-radius:4px;overflow:hidden;display:grid;place-items:center}
+.photo svg{width:58%;opacity:.5}
+.photo .pcap{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;font-size:11.5px;border-radius:3px;padding:1px 8px}
+.thumbs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.thumbs span{aspect-ratio:1;border-radius:3px;display:flex;align-items:flex-end;justify-content:center;color:#fff;font-size:10px;font-weight:600;padding-bottom:2px}
+.cur{border:1px solid var(--info-line);background:var(--info-soft);border-radius:4px;padding:9px 11px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--info-text)}
+.cur.late{border-color:var(--danger-line);background:var(--danger-soft);color:var(--danger-text)}
+.cur span{flex:1;min-width:0}
+.cur b{color:var(--ink);display:block}
+.dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;font-size:13px;margin:0}
+.dl dt{color:var(--muted)}
+.dl dd{margin:0;font-weight:600}
+.hist{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line-subtle);padding-top:10px}
+.hist b{font-size:12.5px;margin-bottom:3px}
+.hist div{display:flex;gap:8px;font-size:12.5px;padding:2px 0}
+.hist div span:first-child{width:84px;color:var(--muted);flex:none}
+.hist div span:nth-child(2){flex:1;min-width:0}
+
+/* แบบ 1 */
+.v1{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.v1 .lc{overflow-y:auto;padding:16px 22px 24px;display:flex;flex-direction:column;gap:12px;min-width:0}
+/* แบบ 2 */
+.v2{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.v2 .lc{overflow-y:auto;padding:16px 22px 24px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:3px}
+/* แบบ 3 */
+.v3{flex:1;overflow-y:auto;padding:16px 24px 24px;display:flex;flex-direction:column;gap:12px;max-width:1240px;margin:0 auto;width:100%}
+.scrim{position:absolute;inset:0;background:rgba(42,33,27,.45);display:grid;place-items:center;z-index:20;padding:24px}
+.modal{background:#fff;border-radius:6px;width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.modal .mh{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.modal .mh .x{width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:4px;font-size:16px}
+.modal .mb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:14px;overflow-y:auto}
+
+@container app (max-width:600px){
+  .rail,.tb .online,.tb .me .nm{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px}
+  .v1,.v2{grid-template-columns:minmax(0,1fr)}
+  .panel{display:none}
+  .v1 .lc,.v2 .lc,.v3{padding:12px}
+  .ph-h h1{font-size:18px}
+  .ph-h .acts .hide-s{display:none}
+  .search{max-width:none}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+  .vt{padding:6px 8px}
+  .pcards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+  .col-h{display:none}
+  .modal .mb{grid-template-columns:minmax(0,1fr)}
+  .scrim{padding:0;place-items:end stretch}
+  .modal{border-radius:6px 6px 0 0;max-height:92%}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้ารถและของ จัดหน้าใหม่ 3 แบบ</h1>
+    <p>ของเดิมเป็นการ์ดรูปใหญ่แบ่งตามประเภท มีตัวกรองสถานะ (ทั้งหมด / ว่าง / เช่าอยู่ / เลยกำหนด / ซ่อม) และส่วนอุปกรณ์นับจำนวน กดการ์ดเปิดหน้าต่างรายละเอียด ส่วนแก้ไข รูป และ QR อยู่ในอีกหน้าต่างหนึ่ง ทุกแบบใช้ข้อมูลและสิทธิ์เดิม (เพิ่มและแก้ไขได้เฉพาะเจ้าของ/ผู้จัดการ)</p>
+    <p>ตัวอย่าง: รถ 30 คัน 4 รุ่น กับอุปกรณ์ 2 อย่าง <b>กดรถคันไหนก็ได้เพื่อดูรายละเอียด และกดตัวกรองสถานะได้</b> (ข้อมูลเป็นตัวอย่าง)</p>
+    <nav class="toc"><a href="#f1">แบบ 1 · ตารางรายการ</a><a href="#f2" class="rec">แบบ 2 · กระดานรถ + แผงขวา (เลือกแล้ว)</a><a href="#f3">แบบ 3 · การ์ดรูปเล็กลง</a></nav>
+  </header>
+
+  <section class="ver" id="f1">
+    <div class="ver-head"><h2>แบบ 1 · ตารางรายการ</h2><span class="tag">เน้นจัดการข้อมูล</span></div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px · ซ่อนคอลัมน์รอง</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> เจ้าของเปิดหน้านี้เพื่อดูภาพรวมรถทั้งร้าน ทุกคันเป็นแถวในตาราง มีรหัส รุ่นและสี ทะเบียน สถานะ ใครเช่าอยู่และคืนเมื่อไร เลขไมล์ และอีกกี่ กม. ต้องเปลี่ยนน้ำมันเครื่อง คันที่ใกล้ถึงรอบเปลี่ยนน้ำมันจะขึ้นตัวเหลือง กดแถวไหน รายละเอียดกับปุ่มแก้ไขขึ้นที่แผงขวา</p>
+        <h3>เหมาะเมื่อ</h3>
+        <ul>
+          <li>เจ้าของใช้หน้านี้ดูแลรถมากกว่าใช้ตอบลูกค้า เช่นเช็คไมล์และรอบน้ำมันเครื่องทีละหลายคัน</li>
+          <li>ข้อเสีย: หน้าตาไม่เหมือนกระดานรถในหน้าหลักและหน้าปล่อยเช่า</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="f2">
+    <div class="ver-head"><h2>แบบ 2 · กระดานรถ + แผงขวา</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569</span></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px · กดคันไหนเปิดรายละเอียดเต็มจอ</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> หน้าตาเดียวกับกระดานรถในหน้าหลัก แต่เห็นทุกคันและข้อมูลมากกว่า แต่ละไทล์บอกรหัส สี และสถานะด้วยสี ถ้ามีคนเช่าอยู่ก็บอกชื่อลูกค้ากับเวลาคืน กดคันไหน แผงขวาจะแสดงรูปสภาพตอนคืนล่าสุด ใครเช่าอยู่พร้อมปุ่มเปิดสัญญา ข้อมูลรถ และประวัติ ปุ่มแก้ไขกับพิมพ์ QR อยู่ล่างสุดของแผง ไม่ต้องเปิดหน้าต่างซ้อนหน้าต่าง</p>
+        <h3>ทำไมแนะนำ</h3>
+        <ul>
+          <li>ใช้กระดานแบบเดียวกันทั้งแอป ทั้งหน้าหลัก ปล่อยเช่า และหน้านี้ พนักงานจำสีกับตำแหน่งรถได้จากที่เดียว</li>
+          <li>รถ 30 คันอยู่ในจอเดียว เดิมการ์ดรูปใหญ่ต้องเลื่อนลงไปหลายจอ</li>
+          <li>หน้าต่าง "รายละเอียด" กับ "แก้ไข" ที่เคยแยกกัน รวมอยู่ในแผงเดียว</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="f3">
+    <div class="ver-head"><h2>แบบ 3 · การ์ดรูปเล็กลง</h2><span class="tag">เปลี่ยนน้อยสุด</span></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px · 2 คอลัมน์</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> ยังเป็นการ์ดรูปเหมือนเดิม แต่เล็กลงเหลือราวครึ่งหนึ่ง แถวละ 7 คันบนจอคอม ป้ายสถานะอยู่บนรูป กดการ์ดแล้วรายละเอียดขึ้นเป็นหน้าต่างกลางจอเหมือนเดิม</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: เห็นรูปรถจริง เหมาะกับร้านที่รถรุ่นเดียวกันมีหลายสี</li>
+          <li>เสีย: รถ 30 คันยังต้องเลื่อน 2 จอ และยังใช้หน้าต่างซ้อน</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="shared">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>ปุ่มบนหัวหน้า: สแกน QR (เปิดรายละเอียดคันที่สแกน) · พิมพ์สติกเกอร์ QR · + เพิ่มรถ/ของ</li>
+      <li>ตัวกรองสถานะพร้อมจำนวน และค้นได้ด้วยรหัส ทะเบียน หรือสี</li>
+      <li>อุปกรณ์นับจำนวนเหลือแถวละ 1 อย่าง: ชื่อ ราคา และจำนวนที่ว่างต่อไซส์ เช่น "M 4/8" ไซส์ที่หมดเป็นสีแดง</li>
+      <li>แก้ไขรถ: รุ่น สี ทะเบียน ไมล์ หมายเหตุ รูปคันนี้ พิมพ์สติกเกอร์คันนี้ และออก QR ใหม่ (สติกเกอร์หายหรือถูกแกะ) ทำได้เหมือนเดิม</li>
+      <li>หน้าพิมพ์สติกเกอร์ QR (แผ่น A4) จะทำ mock แยกถ้าต้องการ</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',menu:'M4 6h16M4 12h16M4 18h16',print:'M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z',edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ',1],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="online"><i></i>ออนไลน์</span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}</button><button class="me"><span class="av">จ</span><span class="nm">เจ้าของ</span></button></header>`;
+const bnav=()=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#">${ic('plus')}ปล่อยเช่า</a><a href="#" class="on">${ic('bike')}รถ</a><a href="#">${ic('bill')}บิล</a><a href="#">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>'฿'+n.toLocaleString('en-US');
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+const COL={ขาว:'#FFFFFF',ดำ:'#2A2A2A',แดง:'#C8392B',ฟ้า:'#5AA3D8',เทา:'#9A9A9A',เขียว:'#3F8F5A'};
+const RENT={C02:['Sofia Lind','พรุ่งนี้ 09:00'],C03:['Mia Svensson','12:30'],C04:['Oliver Brandt','28 พ.ย.'],C05:['Ben Carter','30 พ.ย.'],C06:['Oliver Brandt','28 พ.ย.'],C07:['Lukas Becker','เลย 1:34 ชม.'],C09:['Hana Sato','29 พ.ย.'],C11:['Noah Fischer','16:00'],C14:['Jonas Weber','พรุ่งนี้ 10:00'],C15:['Jonas Weber','พรุ่งนี้ 10:00'],P02:['Tom Walker','13:00'],P04:['Ryan Cole','28 พ.ย.'],S01:['Chloé Dubois','พรุ่งนี้ 18:00'],S02:['Lea Martin','17:30'],A01:['Aiko Tanaka','14:15'],A02:['Emma Rossi','เลย 0:20 ชม.']};
+const MAINT={C12:'เปลี่ยนยางหลัง · เสร็จ 26 พ.ย.',P05:'ไฟหน้าเสีย · รออะไหล่'};
+const MODELS=[['Honda Click 125','C',16,250,['ขาว','ดำ','แดง','ฟ้า','เทา']],['Honda PCX 160','P',6,400,['ดำ','ขาว','เทา']],['Honda Scoopy','S',4,250,['ฟ้า','ขาว','แดง','เขียว']],['ATV','A',4,900,['แดง','เขียว','ดำ']]];
+const UNITS=MODELS.flatMap(([name,p,n,price,cols])=>Array.from({length:n},(_,i)=>{const c=p+String(i+1).padStart(2,'0');const r=RENT[c];
+  const st=MAINT[c]?'maintenance':r?(r[1].startsWith('เลย')?'overdue':'rented'):'available';
+  return {c,model:name,price,color:cols[i%cols.length],st,who:r?.[0],due:r?.[1],maint:MAINT[c],plate:`${['กข','กค','กง','กจ'][i%4]} ${4100+(i+1)*37+p.charCodeAt(0)}`,km:8200+((i+3)*731+p.charCodeAt(0)*13)%9000,oil:((i+2)*173+p.charCodeAt(0)*7)%1000}}));
+const SL={available:'ว่าง',rented:'เช่าอยู่',overdue:'เลยกำหนด',maintenance:'ซ่อม'};
+const SK={available:'k-ok',rented:'k-info',overdue:'k-danger',maintenance:'k-n'};
+const GEAR=[{n:'หมวกกันน็อก',price:20,v:[['S',6,8],['M',4,8],['L',3,4]]},{n:'กระเป๋ากันน้ำ',price:50,v:[['10 ลิตร',8,10],['20 ลิตร',0,3]]}];
+const counts=()=>{const c={all:UNITS.length};for(const k in SL)c[k]=UNITS.filter(u=>u.st===k).length;return c;};
+const FILTERS=[['all','ทั้งหมด'],['available','ว่าง'],['rented','เช่าอยู่'],['overdue','เลยกำหนด'],['maintenance','ซ่อม']];
+const BIKE=`<svg viewBox="0 0 340 200" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="80" cy="150" r="34"/><circle cx="262" cy="150" r="34"/><path d="M80 150 L128 96 H206 L236 58 H262 M206 96 L262 150 M128 96 L112 62 H150 M150 120 H210"/></svg>`;
+const imgBg=(u)=>{const c=COL[u.color];return `background:linear-gradient(135deg,${c==='#FFFFFF'?'#C9C3B8':c},${c==='#FFFFFF'?'#8E877C':'#3A3A3A'})`;};
+const SHOTS=[['หน้า','#7B8F86,#3E4E48'],['ขวา','#8C7F6E,#4A4036'],['ซ้าย','#6F8499,#33424F'],['หลัง','#90806F,#4B3F33'],['ไมล์','#5D6B66,#232B28'],['รอย','#A0705E,#5A3326']];
+
+/* ---------- ชิ้นส่วน ---------- */
+const init=()=>({f:'all',sel:'C07',modal:false});
+const shown=(st)=>UNITS.filter(u=>st.f==='all'||u.st===st.f);
+const sub=(u)=>u.st==='available'?u.color:u.st==='maintenance'?'ซ่อม':`${u.who.split(' ')[0]} · ${u.due.startsWith('เลย')?u.due:'คืน '+u.due}`;
+const filters=(st)=>{const c=counts();return `<div class="seg" role="group" aria-label="กรองสถานะ">${FILTERS.map(([k,l])=>`<button data-act="f:${k}" aria-pressed="${st.f===k}">${l}<small>${c[k]}</small></button>`).join('')}</div>`;};
+const head=()=>{const c=counts();return `<div class="ph-h"><div class="t"><p>${UNITS.length} คัน · ว่าง ${c.available} · เช่าอยู่ ${c.rented+c.overdue} · ซ่อม ${c.maintenance}</p><h1>รถและของ</h1></div>
+  <div class="acts"><button class="btn">${ic('qr')}สแกน QR</button><button class="btn hide-s">${ic('print')}พิมพ์สติกเกอร์ QR</button><button class="btn pri">+ เพิ่มรถ/ของ</button></div></div>`;};
+const tools=(st)=>`<div class="tools">${filters(st)}<label class="search">${ic('search')}<input placeholder="รหัส ทะเบียน สี"></label></div>`;
+const gearCard=()=>`<section class="card"><div style="padding:10px 14px;border-bottom:1px solid var(--line-subtle);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><b style="font-size:14.5px">อุปกรณ์นับจำนวน</b><span class="muted" style="font-size:12px">ปล่อยเช่าแล้วตัดสต็อกเอง · รับคืนแล้วคืนสต็อกเอง</span></div>
+  <div style="padding:2px 14px"><div class="gear">${GEAR.map(g=>`<div class="gr"><span class="gn"><b>${g.n}</b><span>${baht(g.price)}/วัน · ว่าง ${g.v.reduce((s,x)=>s+x[1],0)} จาก ${g.v.reduce((s,x)=>s+x[2],0)}</span></span><span class="sz">${g.v.map(([l,a,t])=>`<span class="badge ${a?'k-n':'k-danger'}">${l} ${a}/${t}</span>`).join('')}</span><button class="btn sm">แก้ไข</button></div>`).join('')}</div></div></section>`;
+function detail(st,{inModal=false}={}){const u=UNITS.find(x=>x.c===st.sel);
+  return `<div class="ptitle"><h2>${u.c}</h2><span class="m"><span class="sw" style="background:${COL[u.color]}"></span> ${u.model} · ${u.color}</span><span class="badge ${SK[u.st]}">${SL[u.st]}</span></div>
+  ${u.who?`<div class="cur ${u.st==='overdue'?'late':''}"><span><b>${u.who}</b>${u.due.startsWith('เลย')?u.due:'คืน '+u.due}</span><a href="#" class="btn sm">เปิดสัญญา</a></div>`:''}
+  ${u.maint?`<div class="cur" style="background:var(--sunk);border-color:var(--line);color:var(--ink-soft)"><span><b>ส่งซ่อม</b>${u.maint}</span><a href="#" class="btn sm">ดูงานซ่อม</a></div>`:''}
+  <div class="photo" style="${imgBg(u)}">${BIKE}<span class="pcap">สภาพตอนคืนล่าสุด · 24 พ.ย. 17:05</span></div>
+  <div class="thumbs">${SHOTS.map(s=>`<span style="background:linear-gradient(135deg,${s[1]})">${s[0]}</span>`).join('')}</div>
+  <dl class="dl"><dt>ทะเบียน</dt><dd>${u.plate} สุราษฎร์ธานี</dd><dt>ราคา</dt><dd>${baht(u.price)}/วัน</dd><dt>ไมล์</dt><dd>${u.km.toLocaleString('en-US')} กม.</dd><dt>น้ำมันเครื่อง</dt><dd class="${u.oil<200?'warnc':''}">เปลี่ยนอีก ${u.oil} กม.</dd><dt>รอยเดิม</dt><dd>ถลอกบังโคลนหน้าซ้าย ~3 ซม.</dd><dt>หมายเหตุ</dt><dd>หมวก 2 ใบอยู่ใต้เบาะ</dd></dl>
+  <div class="hist"><b>ประวัติล่าสุด</b><div><span>24 พ.ย.</span><span>Anna Kowalski · 2 วัน</span><span class="muted">คืนปกติ</span></div><div><span>19 พ.ย.</span><span>Marco Bianchi · 4 วัน</span><span style="color:var(--warn-text)">คืนช้า ฿100</span></div><div><span>15 พ.ย.</span><span>เปลี่ยนน้ำมันเครื่อง</span><span class="muted">ซ่อมบำรุง</span></div></div>`;}
+const actions=()=>`<button class="btn">${ic('edit')}แก้ไข</button><button class="btn">${ic('print')}พิมพ์ QR</button><button class="btn" title="สติกเกอร์หาย/ถูกแกะ">ออก QR ใหม่</button>`;
+
+const V={
+ 1:(st)=>{const list=shown(st);return `<div class="v1"><div class="lc">${head()}${tools(st)}
+  <section class="card"><div class="tw"><table><thead><tr><th>รหัส</th><th>รุ่น · สี</th><th class="col-h">ทะเบียน</th><th>สถานะ</th><th class="col-h">ลูกค้า · คืน</th><th class="col-h" style="text-align:right">ไมล์</th><th class="col-h" style="text-align:right">น้ำมันเครื่อง</th></tr></thead><tbody>
+   ${MODELS.map(([name,p,,price])=>{const rows=list.filter(u=>u.model===name);if(!rows.length)return '';
+    return `<tr class="gh"><td colspan="7">${name} <span>· ${baht(price)}/วัน · ว่าง ${rows.filter(u=>u.st==='available').length} จาก ${rows.length}</span></td></tr>`+rows.map(u=>`<tr class="r" data-act="sel:${u.c}" aria-current="${st.sel===u.c}"><td><b>${u.c}</b></td><td><span class="sw" style="background:${COL[u.color]}"></span> ${u.color}</td><td class="col-h">${u.plate}</td><td><span class="badge ${SK[u.st]}">${SL[u.st]}</span></td><td class="col-h">${u.who?`${u.who} · <span class="${u.st==='overdue'?'warnc':''}">${u.due}</span>`:u.maint?`<span class="muted">${u.maint}</span>`:'<span class="muted">—</span>'}</td><td class="col-h" style="text-align:right">${u.km.toLocaleString('en-US')}</td><td class="col-h ${u.oil<200?'warnc':''}" style="text-align:right">${u.oil} กม.</td></tr>`).join('')}).join('')}
+  </tbody></table></div></section>${gearCard()}</div>
+  <aside class="panel"><div class="pb">${detail(st)}</div><div class="pf">${actions()}</div></aside></div>`;},
+ 2:(st)=>{const list=shown(st);return `<div class="v2"><div class="lc">${head()}${tools(st)}
+  <div class="legend">${Object.keys(SL).map(s=>`<span><i class="s-${s}"></i>${SL[s]}</span>`).join('')}<span>· กรอบส้ม = คันที่เลือก</span></div>
+  <section class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:12px">${MODELS.map(([name,p,,price])=>{const rows=list.filter(u=>u.model===name);if(!rows.length)return '';
+   return `<div class="grp"><h3>${name}<span>${baht(price)}/วัน · ว่าง ${rows.filter(u=>u.st==='available').length} จาก ${rows.length}</span></h3><div class="tiles">${rows.map(u=>`<button class="vt s-${u.st}" data-act="sel:${u.c}" aria-current="${st.sel===u.c}"><b><span class="sw" style="background:${COL[u.color]}"></span>${u.c}</b><small>${sub(u)}</small></button>`).join('')}</div></div>`}).join('')}</section>
+  ${gearCard()}</div>
+  <aside class="panel"><div class="pb">${detail(st)}</div><div class="pf">${actions()}</div></aside></div>`;},
+ 3:(st)=>{const list=shown(st);return `<div class="v3">${head()}${tools(st)}
+  ${MODELS.map(([name,p,,price])=>{const rows=list.filter(u=>u.model===name);if(!rows.length)return '';
+   return `<section class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px"><div class="grp"><h3>${name}<span>${baht(price)}/วัน · ว่าง ${rows.filter(u=>u.st==='available').length} จาก ${rows.length}</span></h3></div>
+    <div class="pcards">${rows.map(u=>`<button class="pc" data-act="open:${u.c}"><span class="img" style="${imgBg(u)}">${BIKE}<span class="badge ${SK[u.st]}">${SL[u.st]}</span></span><span class="m"><b>${u.c}</b><span class="muted" style="font-size:12px">${baht(u.price)}</span></span><small>${u.who?sub(u):u.maint?u.maint:u.color+' · '+u.plate}</small></button>`).join('')}</div></section>`}).join('')}
+  ${gearCard()}</div>
+  ${st.modal?`<div class="scrim" data-act="close"><div class="modal" data-stop><div class="mh"><b style="flex:1">รายละเอียดรถ</b><button class="x" data-act="close" aria-label="ปิด">×</button></div><div class="mb"><div style="display:flex;flex-direction:column;gap:10px">${detail(st).split('<dl')[0]}</div><div style="display:flex;flex-direction:column;gap:10px"><dl${detail(st).split('<dl')[1]}<div style="display:flex;gap:6px;flex-wrap:wrap">${actions()}</div></div></div></div></div>`:''}`;},
+};
+
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.lc,.pb,.v3')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>${bnav()}`;
+  [...el.querySelectorAll('.lc,.pb,.v3')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app').forEach(el=>{S.set(el,init());render(el)});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href="#"]'); if(a) e.preventDefault();
+  const b=e.target.closest('[data-act]'); if(!b) return; const el=b.closest('.app'), st=S.get(el);
+  const [k,v]=b.dataset.act.split(':');
+  if(k==='close'&&b.classList.contains('scrim')&&e.target.closest('[data-stop]')) return;
+  if(k==='f') st.f=v;
+  else if(k==='sel') st.sel=v;
+  else if(k==='open'){st.sel=v;st.modal=true;}
+  else if(k==='close') st.modal=false;
+  render(el);
+});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

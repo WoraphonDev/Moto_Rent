@@ -1,0 +1,348 @@
+<title>ตั้งค่า รวมเมนูเดียว</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock · แต่ละแบบ = จอคอม 1440×900 ย่อลง + มือถือ 375 + เรื่องเล่า · เนื้อรายงานชุดเดียวกัน (เงิน · รถ · ลูกค้า · ค่าใช้จ่าย) ต่างกันที่วิธีจัดหน้า · กราฟสีเดียว + สีช่องทางที่ผ่านเครื่องตรวจแล้ว · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-text:#24563A; --warn-soft:#F6EBCB; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-text:#244E75; --danger:#B83A26; --danger-soft:#FDE4DF; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --ch-cash:#1BAF7A; --ch-pp:#6250D6; --ch-card:#E87BA4; --ch-tr:#2A78D6; --g-for:#2A78D6; --g-th:#1BAF7A;
+  --grid:#EFE6D8;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:82ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:12px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* เปลือก */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px}
+.tb .sp{flex:1}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.bnav{display:none;flex:none;height:56px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+
+/* ชิ้นส่วน */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:baseline;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);flex-wrap:wrap}
+.ch h2{font-size:14.5px;flex:1}
+.ch .note{font-size:12px;color:var(--muted)}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap}
+.k-d{background:var(--danger-soft);color:var(--danger-text)}
+.k-w{background:var(--warn-soft);color:var(--warn-text)}
+.k-o{background:var(--ok-soft);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.muted{color:var(--muted)}
+.seg{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:3px;padding:4px 12px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.period{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.period .rng{font-size:13px;color:var(--ink-soft)}
+.hdr{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.hdr .t{flex:1;min-width:0}
+.hdr h1{font-size:21px}
+.hdr p{font-size:12.5px;color:var(--muted)}
+
+/* แถบสัดส่วน + รายการ */
+.segb{display:flex;gap:2px;height:28px;margin-bottom:10px}
+.segb i{border-radius:4px;color:#fff;font-size:12px;font-weight:700;font-style:normal;display:flex;align-items:center;padding-left:8px;white-space:nowrap;overflow:hidden}
+.kl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.kl li{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.kl li > i{width:11px;height:11px;border-radius:3px;flex:none}
+.kl li span{flex:1;min-width:0}
+.kl li small{color:var(--muted);width:72px;text-align:right}
+.kl li b{font-variant-numeric:tabular-nums;width:84px;text-align:right}
+/* แท่งแนวนอนเรียงลำดับ (สีเดียว) */
+.hb{display:flex;flex-direction:column;gap:8px}
+.hb div{display:grid;grid-template-columns:110px minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:13.5px}
+.hb .tr{height:14px;background:var(--line-subtle);border-radius:3px;overflow:hidden}
+.hb .tr i{display:block;height:100%;background:var(--primary);border-radius:0 4px 4px 0}
+.hb b{text-align:right;font-variant-numeric:tabular-nums}
+.hb small{color:var(--muted);font-weight:400}
+
+/* ตารางรถ (ป้ายแบบ A) */
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--hover);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--line-subtle);white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle}
+td.r,th.r{text-align:right}
+.vrow{display:flex;align-items:center;gap:10px}
+.pt{width:44px;height:34px;border-radius:4px;flex:none;display:grid;place-items:center;position:relative;border:0;padding:0}
+.pt svg{width:36px;opacity:.8}
+.pt .ii{position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;background:#fff;border:1px solid var(--line-strong);color:var(--primary);font-size:9px;font-weight:700;display:grid;place-items:center}
+.vrow .m{line-height:1.3}
+.vrow .m b{font-size:13.5px;display:block}
+.vrow .m span{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.sw{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(42,33,27,.28);display:inline-block}
+.ut{display:inline-flex;align-items:center;gap:8px}
+.ut .tr{width:70px;height:8px;background:var(--line-subtle);border-radius:3px;overflow:hidden}
+.ut .tr i{display:block;height:100%;background:var(--primary)}
+.neg{color:var(--danger-text);font-weight:700}
+
+
+/* ===== ตั้งค่า ===== */
+.dd{display:inline-flex;align-items:center;gap:6px;height:34px;border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:0 11px;font-size:13px;font-weight:600;white-space:nowrap}
+.ref{color:var(--primary);font-weight:600;white-space:nowrap}
+.P{flex:1;min-height:0;display:flex}
+.snav{width:250px;flex:none;border-right:1px solid var(--line);background:#fff;overflow-y:auto;padding:14px 10px 20px}
+.snav h1{font-size:19px;padding:0 8px 10px}
+.snav .gh{font-size:11.5px;font-weight:700;color:var(--faint);padding:10px 8px 4px}
+.snav button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;text-align:left;padding:7px 8px;border-radius:4px;font-size:13.5px;color:var(--ink-soft)}
+.snav button:hover{background:var(--hover)}
+.snav button[aria-current="true"]{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.snav button .t{flex:1;min-width:0}
+.snav button small{display:block;font-size:11.5px;color:var(--muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.own{font-size:10.5px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 5px;white-space:nowrap}
+.newb{font-size:10.5px;font-weight:700;color:#fff;background:var(--accent);border-radius:3px;padding:0 5px}
+.cnt{font-size:11px;font-weight:700;background:var(--warn-soft);color:var(--warn-text);border-radius:3px;padding:0 6px}
+.sc{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column}
+.sc > *{flex:none}
+.st .inp.w{width:100%;min-width:150px}
+.sc .in{max-width:860px;width:100%;padding:18px 28px 90px;display:flex;flex-direction:column;gap:12px}
+.ph{display:flex;flex-direction:column;gap:2px}
+.ph .crumb{font-size:12.5px;color:var(--muted)}
+.ph .crumb button{border:0;background:transparent;padding:0;color:var(--primary);font-weight:600;font-size:12.5px}
+.ph h2{font-size:21px;display:flex;align-items:center;gap:8px}
+.ph p{font-size:13px;color:var(--muted)}
+.sec{background:#fff;border:1px solid var(--line);border-radius:6px}
+.sec > h3{font-size:14.5px;padding:11px 16px;border-bottom:1px solid var(--line-subtle);display:flex;align-items:baseline;gap:8px}
+.sec > h3 small{font-weight:400;font-size:12px;color:var(--muted);flex:1}
+.fr{display:grid;grid-template-columns:240px minmax(0,1fr);gap:4px 16px;padding:11px 16px;border-bottom:1px solid var(--line-subtle);align-items:center}
+.fr:last-child{border-bottom:0}
+.fr .l b{font-size:13.5px;font-weight:600;display:block}
+.fr .l small{font-size:12px;color:var(--muted);display:block;line-height:1.4}
+.fr .v{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.inp{height:34px;border:1px solid var(--line-strong);border-radius:4px;padding:0 10px;background:#fff;font:inherit;font-size:13.5px;width:120px}
+.inp.w{width:260px;max-width:100%}
+.inp.s{width:76px;text-align:right}
+.inp:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+.ex{background:var(--sunk);border-radius:4px;padding:9px 12px;font-size:12.5px;color:var(--ink-soft);display:flex;flex-wrap:wrap;gap:4px 16px}
+.ex b{color:var(--ink)}
+.tg{width:34px;height:20px;border-radius:10px;background:var(--primary);position:relative;display:inline-block;flex:none;border:0;padding:0}
+.tg::after{content:'';position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.tg.off{background:var(--line-strong)}
+.tg.off::after{right:auto;left:2px}
+.st td{white-space:normal;font-size:13.5px}
+.st td .inp{height:30px}
+.drag{color:var(--faint);cursor:grab;letter-spacing:-2px;font-weight:700}
+.add{border:1px dashed var(--line-strong);background:transparent;border-radius:4px;height:34px;padding:0 12px;font-weight:600;font-size:13px;color:var(--primary);margin:10px 16px}
+.savebar{position:sticky;bottom:0;margin-top:auto;background:var(--topbar);color:var(--topbar-ink);display:none;align-items:center;gap:10px;padding:10px 28px;z-index:5}
+.savebar.on{display:flex}
+.savebar p{flex:1;font-size:13px}
+.savebar .btn{height:32px;color:var(--ink)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.savebar .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.note2{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.later{opacity:.75}
+/* แบบ 2 หน้ารวมการ์ด */
+.home{padding:18px 28px 28px;max-width:1180px;width:100%;display:flex;flex-direction:column;gap:16px}
+.home h1{font-size:21px}
+.hg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.hc{background:#fff;border:1px solid var(--line);border-radius:6px}
+.hc h3{font-size:12.5px;font-weight:700;color:var(--muted);padding:10px 14px 6px}
+.hc button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;border:0;border-top:1px solid var(--line-subtle);background:transparent;text-align:left;padding:9px 14px;align-items:center}
+.hc button:hover{background:var(--hover)}
+.hc button b{font-size:14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hc button small{grid-column:1;font-size:12.5px;color:var(--muted)}
+.hc button .go{grid-row:1 / span 2;grid-column:2;color:var(--primary);font-weight:700}
+/* แบบ 3 แท็บกลุ่ม */
+.gt{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;padding:0 28px;background:var(--bg);position:sticky;top:0;z-index:4}
+.gt button{border:0;background:transparent;padding:12px 14px 10px;border-bottom:2.5px solid transparent;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap}
+.gt button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.v3h{padding:16px 28px 0}
+.v3h h1{font-size:21px}
+.jump{display:flex;gap:6px;flex-wrap:wrap}
+.jump a{font-size:12.5px;font-weight:600;color:var(--primary);padding:3px 8px;border-radius:3px;background:var(--primary-soft)}
+.ptitle{font-size:17px;margin-top:10px;display:flex;align-items:center;gap:8px}
+@container app (max-width:600px){
+  .rail{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px}
+  .snav{width:100%;border-right:0}
+  .P.inpage .snav{display:none}
+  .P:not(.inpage) .sc{display:none}
+  .sc .in{padding:12px 12px 90px}
+  .fr{grid-template-columns:minmax(0,1fr)}
+  .home{padding:12px}
+  .hg{grid-template-columns:minmax(0,1fr)}
+  .gt{padding:0 12px}
+  .v3h{padding:12px 12px 0}
+  .savebar{padding:10px 12px}
+  .hide-s{display:none}
+  .inp.w{width:100%}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>ตั้งค่า · รวมเป็นเมนูเดียว 3 แบบ</h1>
+    <p>ตอนนี้ตั้งค่ากระจายอยู่ในเมนูหลัก 7–8 ปุ่ม (กฎและข้อมูลร้าน · ประเภทของให้เช่า · พนักงานและเครื่อง · บัญชีของฉัน · การแจ้งเตือน · ค่าบริการระบบ · ข้อความ WhatsApp · โปสเตอร์ QR) ตามที่ตกลงกันไว้ จะรวมเป็นปุ่ม <b>ตั้งค่า</b> ปุ่มเดียว แล้วข้างในมีเมนูย่อยของตัวเอง เพิ่มหน้าใหม่ที่ตกลงกันในรอบก่อนอีก 3 หน้า: <b>เหตุผลจ่ายภายหลัง · ที่พักคู่ค้า · เกณฑ์ความเสี่ยง</b></p>
+    <p>จัดใหม่เป็น 5 กลุ่ม 12 หน้า · ทุกแบบกดได้จริง (เปลี่ยนหน้า · ลองพิมพ์แก้ตัวเลข แถบ "บันทึก" จะขึ้นด้านล่าง) · ตัวเลขเป็นตัวอย่าง</p>
+    <nav class="toc"><a href="#v1" class="rec">แบบ 1 · เมนูย่อยซ้าย (แนะนำ)</a><a href="#v2">แบบ 2 · หน้ารวมเป็นการ์ด</a><a href="#v3">แบบ 3 · แท็บตามกลุ่ม</a><a href="#ia">กลุ่มและหน้าทั้งหมด</a></nav>
+  </header>
+
+  <section class="ver" id="v1">
+    <div class="ver-head"><h2>แบบ 1 · เมนูย่อยซ้าย เนื้อหาขวา</h2><span class="tag rec">แนะนำ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="1" data-init='{"page":"rules"}'></div></div>
+    <div class="below"><div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px · หน้าแรกเป็นรายการ กดแล้วเข้าหน้าย่อย มี ‹ กลับ</span></div>
+      <div class="notes"><p><b>เรื่องเล่า:</b> กดปุ่ม ตั้งค่า (ฟันเฟือง) ที่เมนูหลัก ซ้ายมือเป็นเมนูย่อยแบ่ง 5 กลุ่ม ใต้ชื่อแต่ละหน้ามี<b>ค่าปัจจุบันย่อๆ</b> เช่น "ผ่อนผัน 30 นาที · มัดจำ ฿1,000" ไม่ต้องเปิดก็รู้ว่าตั้งอะไรไว้ หน้าที่มีเรื่องรอ เช่น เครื่องรออนุมัติ มีตัวเลขเหลือง หน้าที่เห็นเฉพาะเจ้าของมีป้าย "เจ้าของ"</p>
+        <ul><li>ขวาเป็นฟอร์มของหน้านั้น จัดเป็นหัวข้อ ซ้ายชื่อช่อง+คำอธิบาย ขวาช่องกรอก</li><li><b>ปุ่มบันทึกเหลือที่เดียว</b>: แก้ช่องไหนก็ได้ แถบดำ "แก้ 1 ช่อง · ยกเลิก · บันทึก" ขึ้นด้านล่าง (หน้าเดิมมีปุ่มบันทึกทุกหัวข้อ)</li><li>ทรงเดียวกับแอปตั้งค่าในมือถือ/คอม คนคุ้นอยู่แล้ว</li></ul></div></div>
+  </section>
+
+  <section class="ver" id="v2">
+    <div class="ver-head"><h2>แบบ 2 · หน้ารวมเป็นการ์ด</h2></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below"><div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes"><p><b>เรื่องเล่า:</b> เปิดตั้งค่าแล้วเห็นการ์ด 5 กลุ่ม ทุกหน้าโชว์ค่าปัจจุบัน กดหน้าไหนเข้าไปแก้ มีลิงก์ "‹ ตั้งค่า" กลับ</p>
+        <ul><li>ดี: เห็นค่าทั้งร้านในจอเดียว</li><li>เสีย: จะแก้หลายหน้าต้องกดเข้าออกบ่อย</li></ul></div></div>
+  </section>
+
+  <section class="ver" id="v3">
+    <div class="ver-head"><h2>แบบ 3 · แท็บตามกลุ่ม หน้าเดียวยาว</h2></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below"><div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px · แท็บปัดซ้ายขวา</span></div>
+      <div class="notes"><p><b>เรื่องเล่า:</b> ด้านบนเป็นแท็บ 5 กลุ่ม กดกลุ่มไหน ทุกหน้าในกลุ่มนั้นเรียงต่อกันลงมา (มีปุ่มกระโดดไปหัวข้อ)</p>
+        <ul><li>ดี: กลุ่ม "ร้านและกฎ" ตั้งครบได้ในการเลื่อนครั้งเดียว</li><li>เสีย: หน้ายาวมาก หาช่องที่ต้องการยาก</li></ul></div></div>
+  </section>
+
+  <section class="shared" id="ia">
+    <h2>กลุ่มและหน้าทั้งหมด (เหมือนกันทุกแบบ)</h2>
+    <ul>
+      <li><b>ร้านและกฎ:</b> ข้อมูลร้าน (+ เวลาเปิดร้าน <i>ใหม่</i>) · กฎเช่าและเงิน (ค่าคืนช้า มัดจำ ส่วนลด + เพดานเงินสดในลิ้นชัก <i>ใหม่</i>) · เหตุผลจ่ายภายหลัง <i>ใหม่</i> · ที่พักคู่ค้า <i>ใหม่</i> · เกณฑ์ความเสี่ยง <i>ใหม่</i></li>
+      <li><b>รถและของ:</b> ประเภทและราคา (เดิมชื่อ "ประเภทของให้เช่า")</li>
+      <li><b>คนและเครื่อง:</b> พนักงานและเครื่อง · บัญชีของฉัน</li>
+      <li><b>คุยกับลูกค้า:</b> ข้อความ WhatsApp</li>
+      <li><b>ระบบ:</b> การแจ้งเตือน · เอกสารและความปลอดภัย (ย้ายออกมาจากกฎร้าน) · ค่าบริการระบบ</li>
+      <li><b>ยังไม่เปิด</b> (พับไว้ล่างสุด): หน้าจองออนไลน์ + โปสเตอร์ QR · Marketplace · ตาม ADR 0002</li>
+      <li><b>สิทธิ์ไม่เปลี่ยน:</b> ผู้จัดการเห็นเฉพาะหน้าที่เห็นอยู่แล้ว (ประเภทและราคา · พนักงานและเครื่อง · ข้อความ WhatsApp · การแจ้งเตือน · ค่าบริการระบบ) · 3 หน้าใหม่ เห็นเฉพาะเจ้าของ</li>
+    </ul>
+  </section>
+</div>
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',menu:'M4 6h16M4 12h16M4 18h16',back:'M15 18l-6-6 6-6'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="av">จ</span></header>`;
+const bnav=()=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#">${ic('plus')}ปล่อยเช่า</a><a href="#">${ic('bike')}รถ</a><a href="#">${ic('bill')}บิล</a><a href="#" class="on">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>(n<0?'−':'')+'฿'+Math.abs(n).toLocaleString('en-US');
+const B=(t,c)=>`<span class="badge ${c}">${t}</span>`;
+
+P.gear='M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z';
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']],[['gear','ตั้งค่า',1]]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}</nav>`;
+const I=(v,c='',a='')=>`<input class="inp ${c}" value="${v}" ${a}>`;
+const fr=(l,h,v)=>`<div class="fr"><div class="l"><b>${l}</b>${h?`<small>${h}</small>`:''}</div><div class="v">${v}</div></div>`;
+const sec=(t,h,body)=>`<section class="sec"><h3>${t}${h?` <small>${h}</small>`:'<small></small>'}</h3>${body}</section>`;
+const NEW='<span class="newb">ใหม่</span>';
+const tg=(on=true)=>`<button class="tg${on?'':' off'}" data-act="tg" aria-pressed="${on}" aria-label="เปิด/ปิด"></button>`;
+const tbl=(head,rows,cls='st')=>`<div style="overflow-x:auto"><table class="${cls}"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+const G=[['shop','ร้านและกฎ'],['veh','รถและของ'],['ppl','คนและเครื่อง'],['cust','คุยกับลูกค้า'],['sys','ระบบ']];
+const PG=[
+ {id:'info',g:'shop',t:'ข้อมูลร้าน',sum:'ร้านทดลอง เกาะเต่า · เปิด 08:00–20:00',own:1,
+  body:()=>sec('ข้อมูลร้าน','ที่อยู่หน้าจอง: koh-tao-test · สกุลเงิน THB',fr('ชื่อร้าน','',I('ร้านทดลอง เกาะเต่า','w'))+fr('เขตเวลา','ใช้นับ "วันนี้" ในรายงานและการปิดยอด',`<button class="dd">Asia/Bangkok ▾</button>`)+fr('เวลาเปิดร้าน '+NEW,'ใช้กับรายงานความเสี่ยง "ทำรายการนอกเวลา"',`${I('08:00','s')} ถึง ${I('20:00','s')}`))+sec('ช่องทางติดต่อ','แสดงบนหน้าสแกน QR ติดรถและหน้าเซ็นสัญญา · ไม่ใส่ = ไม่แสดง',fr('เบอร์โทรร้าน','',I('+6677456789','w'))+fr('WhatsApp','ลูกค้าต่างชาติเห็นเป็นปุ่มแรก',I('+66812345678','w'))+fr('LINE '+NEW,'LINE Official Account (@...) ใส่ข้อความรหัสรถให้ลูกค้าได้ · LINE ส่วนตัวใส่ ID ได้ แต่ลูกค้าต้องพิมพ์เอง · ลูกค้าคนไทยเห็นเป็นปุ่มแรก',I('@kohtaotest','w'))+fr('Facebook Messenger '+NEW,'ชื่อเพจ',I('kohtaotestrental','w'))+fr('Instagram '+NEW,'',I('','w','placeholder="ไม่ใส่ = ไม่แสดง"')))},
+ {id:'rules',g:'shop',t:'กฎเช่าและเงิน',sum:'ผ่อนผัน 30 นาที · มัดจำ ฿1,000 · ส่วนลด ≤ ฿150',own:1,
+  body:()=>sec('เวลาและค่าคืนช้า','ระบบเสนอค่าคืนช้าตามกฎนี้ตอนรับคืน · พนักงานแก้ได้แต่ต้องใส่เหตุผล',fr('ผ่อนผัน','คืนช้าไม่เกินนี้ ไม่คิดเงิน',`${I('30','s')} นาที`)+fr('คิดครึ่งวันถึง','เลยผ่อนผันแต่ไม่เกินนี้ คิดครึ่งวัน · เกินนี้คิดเต็มวัน',`${I('180','s')} นาที`)+fr('เช่าได้นานสุด','ว่าง = ไม่จำกัด',`${I('30','s')} วัน`)+`<div style="padding:0 16px 12px"><div class="ex">ตัวอย่าง Click 125 ฿250/วัน: <span>เลย 0:20 → <b>฿0</b></span><span>เลย 2:00 → <b>฿125</b></span><span>เลย 4:00 → <b>฿250</b></span></div></div>`)
+   +sec('มัดจำ','',fr('มัดจำเงินสด','ลูกค้าที่ไม่ได้พักที่พักคู่ค้า · ที่พักคู่ค้าตั้ง "ไม่ต้องมัดจำ" ได้ในหน้าที่พักคู่ค้า',`${I('1,000','s')} บาท`))
+   +sec('ส่วนลด','ส่วนลดเกินเพดาน พนักงานทำเองไม่ได้ ต้องให้เจ้าของอนุมัติ',fr('เพดานส่วนลดพนักงาน','ต่อสัญญา · ใช้กับทุกคนที่ไม่ได้ตั้งรายคน',`${I('150','s')} บาท`)+`<div style="padding:4px 0 0">${tbl(['พนักงาน','สิทธิ์','เพดานรายคน'],[['<b>นิด</b>','พนักงาน',I('','s','placeholder="฿150"')+' <small class="muted">ใช้ค่าร้าน</small>'],['<b>ต้น</b>','ผู้จัดการ',I('200','s')+' บาท'],['<b>แอน</b>','พนักงาน',I('','s','placeholder="฿150"')+' <small class="muted">ใช้ค่าร้าน</small>'],['<b>จ</b>','เจ้าของ','<span class="muted">ไม่มีเพดาน</span>']])}</div>`)
+   +sec('เงินสด '+NEW,'',fr('เงินสดในลิ้นชักไม่ควรเกิน','เกินแล้วรายงานความเสี่ยงจะนับ · ควรนำฝาก',`${I('20,000','s')} บาท`))},
+ {id:'reasons',g:'shop',t:'เหตุผลจ่ายภายหลัง',sum:'4 เหตุผล + อื่นๆ',own:1,nw:1,
+  body:()=>sec('รายการเหตุผล','พนักงานเลือกจากรายการนี้ตอนกด "จ่ายภายหลัง" · ลากเพื่อเรียงลำดับ',tbl(['','เหตุผล','ใช้เดือนนี้','แสดง'],[['<span class="drag">⋮⋮</span>',I('แขกที่พักคู่ค้า · จ่ายตอนเช็คเอาท์','w')+' <small class="muted">เลือกให้อัตโนมัติเมื่อพักที่พักคู่ค้า</small>','31 ครั้ง',tg()],['<span class="drag">⋮⋮</span>',I('ลูกค้าประจำ','w'),'2 ครั้ง',tg()],['<span class="drag">⋮⋮</span>',I('รอโอนจากต่างประเทศ','w'),'2 ครั้ง',tg()],['<span class="drag">⋮⋮</span>',I('ลืมกระเป๋าเงิน','w'),'1 ครั้ง',tg()],['<span class="drag">⋮⋮</span>',I('จ่ายรวมตอนคืนอุปกรณ์ดำน้ำ','w'),'0 ครั้ง',tg(false)],['','<b>อื่นๆ (กรอกเอง)</b> <small class="muted">อยู่ท้ายสุดเสมอ ลบไม่ได้</small>','1 ครั้ง','<span class="muted">—</span>']])+`<button class="add">+ เพิ่มเหตุผล</button>`)+`<p class="note2">ปิด = ซ่อนจากตัวเลือก แต่สัญญาเก่าที่ใช้เหตุผลนั้นยังแสดงครบ</p>`},
+ {id:'partner',g:'shop',t:'ที่พักคู่ค้า',sum:'2 แห่ง',own:1,nw:1,
+  body:()=>sec('ที่พักคู่ค้า','ลูกค้าที่พักที่นี่ ได้เงื่อนไขพิเศษตามที่ติ๊ก · ที่พักอื่นพิมพ์เองตอนปล่อยเช่าได้',tbl(['ชื่อที่พัก','จ่ายภายหลังได้','ไม่ต้องมัดจำ','ลูกค้าเดือนนี้',''],[['<b>Sairee Cottage</b>',tg(),tg(),'31 คน','<a href="#" class="ref">แก้</a>'],["<b>Ban's Diving Resort</b>",tg(),tg(false),'12 คน','<a href="#" class="ref">แก้</a>']])+`<button class="add">+ เพิ่มที่พักคู่ค้า</button>`)+sec('ที่พักที่ลูกค้าพิมพ์บ่อย','กด "ทำเป็นคู่ค้า" ถ้าตกลงกับที่พักแล้ว',tbl(['ชื่อที่พัก','ลูกค้าเดือนนี้',''],[['Koh Tao Hillside','9 คน','<button class="btn sm">ทำเป็นคู่ค้า</button>'],['Chalok Bay Resort','6 คน','<button class="btn sm">ทำเป็นคู่ค้า</button>']]))},
+ {id:'risk',g:'shop',t:'เกณฑ์ความเสี่ยง',sum:'19 เรื่อง · เปิด 19',own:1,nw:1,
+  body:()=>sec('ค่าของร้านที่ใช้ร่วม','',fr('เวลาเปิดร้าน','ตั้งที่หน้าข้อมูลร้าน','08:00–20:00 <a href="#" class="ref" data-act="page:info">แก้</a>')+fr('เงินสดในลิ้นชักไม่ควรเกิน','ตั้งที่หน้ากฎเช่าและเงิน','฿20,000 <a href="#" class="ref" data-act="page:rules">แก้</a>')+fr('เตือน พ.ร.บ./ภาษีล่วงหน้า','',`${I('30','s')} วัน`))+sec('เกณฑ์ 19 เรื่อง','ค่าตั้งต้นใช้ได้เลย · หน้าเต็มดูใน mock รายงาน จอ 3',tbl(['','เรื่อง','● กลาง เมื่อ','▲ สูง เมื่อ'],[[tg(),'<b>ปิดกะยอดไม่ตรง</b>',`ขาด ≥ ${I('100','s')} บาท`,`ขาด ≥ ${I('200','s')} บาท`],[tg(),'<b>แก้ค่าคืนช้าลง</b>',`≥ ${I('4','s')} ครั้ง`,`≥ ${I('8','s')} ครั้ง`],[tg(),'<b>ยกเลิกหลังปล่อยรถ</b>',`${I('1','s')} ครั้ง`,`≥ ${I('2','s')} ครั้ง`],[tg(),'<b>พ.ร.บ./ภาษีหมด</b>','ใกล้หมด','ปล่อยเช่าทั้งที่หมด (เสมอ)'],['','<span class="muted">… อีก 15 เรื่อง</span>','','']]))},
+ {id:'assets',g:'veh',t:'ประเภทและราคา',sum:'5 ประเภท · รถ 30 คัน',
+  body:()=>sec('ประเภทของให้เช่า','แก้ราคาแล้วมีผลกับสัญญาใหม่เท่านั้น',tbl(['ประเภท','แบบ','จำนวน','ราคา/วัน','รอบน้ำมันเครื่อง',''],[['<b>Honda Click 125</b>','รายชิ้น','16 คัน','฿250','1,000 กม.','<a href="#" class="ref">แก้</a>'],['<b>Honda PCX 160</b>','รายชิ้น','6 คัน','฿400','1,000 กม.','<a href="#" class="ref">แก้</a>'],['<b>ATV</b>','รายชิ้น','4 คัน','฿900','500 กม.','<a href="#" class="ref">แก้</a>'],['<b>Honda Scoopy</b>','รายชิ้น','4 คัน','฿250','1,000 กม.','<a href="#" class="ref">แก้</a>'],['<b>ตีนกบ</b>','นับจำนวน','S/M/L 24 ชิ้น','฿50','—','<a href="#" class="ref">แก้</a>']])+`<button class="add">+ เพิ่มประเภท</button>`)},
+ {id:'staff',g:'ppl',t:'พนักงานและเครื่อง',sum:'4 คน · 5 เครื่อง',cnt:1,
+  body:()=>sec('เครื่องรออนุมัติ','',`<div class="fr"><div class="l"><b>มือถือ แอน (ใหม่)</b><small>ขอเมื่อ 25 พ.ย. 09:12 · iPhone · Safari</small></div><div class="v"><button class="btn pri">อนุมัติ</button><button class="btn">ไม่อนุมัติ</button></div></div>`)+sec('พนักงาน','',tbl(['ชื่อ','ชื่อผู้ใช้','สิทธิ์','สถานะ',''],[['<b>จ</b>','owner','เจ้าของ',B('ใช้งาน','k-o'),''],['<b>ต้น</b>','ton','ผู้จัดการ',B('ใช้งาน','k-o'),'<a href="#" class="ref">จัดการ</a>'],['<b>นิด</b>','nid','พนักงาน',B('ใช้งาน','k-o'),'<a href="#" class="ref">จัดการ</a>'],['<b>แอน</b>','ann','พนักงาน',B('ใช้งาน','k-o'),'<a href="#" class="ref">จัดการ</a>']])+`<button class="add">+ เพิ่มพนักงาน (ส่งลิงก์ทาง WhatsApp)</button>`)+sec('เครื่องที่อนุญาต','เข้าระบบได้เฉพาะเครื่องในรายการนี้',tbl(['เครื่อง','ขอโดย','อนุมัติเมื่อ',''],[['<b>iPad หน้าร้าน</b> <small class="muted">เครื่องนี้</small>','จ','1 ต.ค.','<a href="#" class="ref">ตัดสิทธิ์</a>'],['<b>iPhone จ</b>','จ','1 ต.ค.','<a href="#" class="ref">ตัดสิทธิ์</a>'],['<b>มือถือ ต้น</b>','ต้น','3 ต.ค.','<a href="#" class="ref">ตัดสิทธิ์</a>'],['<b>มือถือ นิด</b>','นิด','3 ต.ค.','<a href="#" class="ref">ตัดสิทธิ์</a>']]))},
+ {id:'account',g:'ppl',t:'บัญชีของฉัน',sum:'อีเมลยืนยันแล้ว · 2 ชั้นเปิดอยู่',own:1,
+  body:()=>sec('เข้าระบบ','',fr('อีเมลสำหรับกู้บัญชี','ถ้าลืมรหัสหรือมือถือหาย ใช้อีเมลนี้กู้','owner@example.com '+B('ยืนยันแล้ว','k-o')+' <button class="btn sm">เปลี่ยน</button>')+fr('ยืนยันตัวตน 2 ชั้น','รหัส 6 หลักจากแอป',B('เปิดอยู่','k-o')+' <button class="btn sm">สร้างรหัสสำรองใหม่</button>')+fr('รหัสผ่าน','','<button class="btn sm">เปลี่ยนรหัสผ่าน</button>'))},
+ {id:'msg',g:'cust',t:'ข้อความ WhatsApp',sum:'4 ข้อความ · ภาษาอังกฤษ',
+  body:()=>sec('ข้อความส่งลูกค้า','ภาษาอังกฤษสำหรับลูกค้าต่างชาติ · กดใส่ตัวแปรได้',fr('เลือกข้อความ','',`<button class="dd">ยืนยันการเช่า ▾</button>`)+fr('ข้อความ','ตัวแปร: {name} {vehicle} {due}',`<textarea class="inp w" style="height:90px;width:100%;padding:8px 10px">Hi {name}! Your {vehicle} is due back {due}. Enjoy Koh Tao 🌴</textarea>`)+fr('ตัวอย่างที่ลูกค้าเห็น','','<div class="ex" style="width:100%">Hi Lukas! Your Click 125 (C04) is due back 27 Nov 18:00. Enjoy Koh Tao 🌴</div>'))},
+ {id:'notify',g:'sys',t:'การแจ้งเตือน',sum:'ในแอป + บนเครื่องนี้',
+  body:()=>sec('ช่องทาง','',fr('กล่องแจ้งเตือนในแอป','',B('ใช้อยู่','k-o'))+fr('แจ้งเตือนบนเครื่องนี้','',tg()))+sec('เรื่องที่จะแจ้ง','ตัวอย่าง',fr('เครื่องใหม่รออนุมัติ','',tg())+fr('รถเลยกำหนดคืน','',tg())+fr('ปิดกะยอดไม่ตรง','',tg()))},
+ {id:'sec',g:'sys',t:'เอกสารและความปลอดภัย',sum:'ลบรูปเอกสาร 30 วัน · ล็อกจอ 5 นาที',own:1,
+  body:()=>sec('เอกสารลูกค้า (PDPA)','รูปพาสปอร์ต/ใบขับขี่ลบเองเมื่อครบกำหนด · ลบแล้วกู้คืนไม่ได้',fr('ลบรูปเอกสารหลังคืนรถ','พาสปอร์ตลบภายใน 30 วันเสมอ แม้ตั้งนานกว่า',`${I('30','s')} วัน`))+sec('หน้าจอ','',fr('ล็อกหน้าจอเมื่อไม่ได้แตะ','',`${I('5','s')} นาที`))},
+ {id:'bill',g:'sys',t:'ค่าบริการระบบ',sum:'พ.ย. ฿648 · 108 คัน',
+  body:()=>sec('เดือนนี้ (1–25 พ.ย.)','คิด ฿6 ต่อการปล่อยรถ · ต่อเวลาและยกเลิกใน 15 นาทีไม่คิด',fr('ปล่อยรถที่นับ','','<b>108 คัน × ฿6 = ฿648</b>')+fr('ไม่คิด','','ต่อเวลา 14 ครั้ง · ยกเลิกใน 15 นาที 1 ครั้ง'))+sec('บิลที่ออกแล้ว','',tbl(['เดือน','ปล่อยรถ','ยอด','สถานะ'],[['ต.ค. 2569','97 คัน','฿582',B('จ่ายแล้ว','k-o')]]))},
+];
+const PI=Object.fromEntries(PG.map(p=>[p.id,p]));
+const tags=(p)=>`${p.nw?NEW:''}${p.own?'<span class="own">เจ้าของ</span>':''}${p.cnt?`<span class="cnt">${p.cnt}</span>`:''}`;
+const navList=(st)=>`<h1>ตั้งค่า</h1>${G.map(g=>`<div class="gh">${g[1]}</div>`+PG.filter(p=>p.g===g[0]).map(p=>`<button data-act="page:${p.id}" aria-current="${st.page===p.id}"><span class="t">${p.t}<small>${p.sum}</small></span>${tags(p)}</button>`).join('')).join('')}<div class="gh">ยังไม่เปิด</div><button class="later"><span class="t">หน้าจองออนไลน์ · โปสเตอร์ QR<small>เลื่อนไปก่อน (ADR 0002)</small></span></button><button class="later"><span class="t">Marketplace<small>ยังไม่เปิดให้บริการ</small></span></button>`;
+const pageHead=(p,back)=>`<div class="ph"><span class="crumb">${back?`<button data-act="home">‹ ตั้งค่า</button>`:'ตั้งค่า'} · ${G.find(g=>g[0]===p.g)[1]}</span><h2>${p.t} ${tags(p)}</h2></div>`;
+const saveBar=()=>`<div class="savebar"><p>แก้แล้ว ยังไม่บันทึก · ทุกการเปลี่ยนแปลงเข้าประวัติการใช้งาน</p><button class="btn" data-act="cancel">ยกเลิก</button><button class="btn pri" data-act="save">บันทึก</button></div>`;
+const V={
+ 1:(st)=>`<div class="P${st.page?' inpage':''}"><nav class="snav">${navList(st)}</nav><div class="sc">${st.page?`<div class="in">${pageHead(PI[st.page],st.phone)}${PI[st.page].body()}<p class="note2">${ic('shield')} ทุกการเปลี่ยนแปลงเข้าประวัติการใช้งาน</p></div>${saveBar()}`:''}</div></div>`,
+ 2:(st)=>st.page?`<div class="P inpage"><div class="sc"><div class="in">${pageHead(PI[st.page],1)}${PI[st.page].body()}</div>${saveBar()}</div></div>`:`<div class="P"><div class="sc"><div class="home"><h1>ตั้งค่า</h1><div class="hg">${G.map(g=>`<div class="hc"><h3>${g[1]}</h3>${PG.filter(p=>p.g===g[0]).map(p=>`<button data-act="page:${p.id}"><b>${p.t} ${tags(p)}</b><small>${p.sum}</small><span class="go">›</span></button>`).join('')}</div>`).join('')}<div class="hc later"><h3>ยังไม่เปิด</h3><button><b>หน้าจองออนไลน์ · โปสเตอร์ QR</b><small>เลื่อนไปก่อน (ADR 0002)</small></button><button><b>Marketplace</b><small>ยังไม่เปิดให้บริการ</small></button></div></div></div></div></div>`,
+ 3:(st)=>{const ps=PG.filter(p=>p.g===st.grp);return `<div class="P"><div class="sc"><div class="v3h"><h1>ตั้งค่า</h1></div><div class="gt" role="tablist">${G.map(g=>`<button role="tab" data-act="grp:${g[0]}" aria-selected="${st.grp===g[0]}">${g[1]}</button>`).join('')}</div><div class="in"><div class="jump">${ps.map(p=>`<a href="#">${p.t}</a>`).join('')}</div>${ps.map(p=>`<h2 class="ptitle">${p.t} ${tags(p)}</h2>${p.body()}`).join('')}</div>${saveBar()}</div></div>`;},
+};
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.sc,.snav')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>${bnav()}`;
+  [...el.querySelectorAll('.sc,.snav')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app').forEach(el=>{const ph=el.classList.contains('phone');const init=el.dataset.init?JSON.parse(el.dataset.init):{};S.set(el,Object.assign({page:null,grp:'shop',phone:ph},init));render(el)});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#"]');if(a)e.preventDefault();const b=e.target.closest('[data-act]');if(!b)return;const el=b.closest('.app');if(!el)return;const st=S.get(el);
+  const act=b.dataset.act,i=act.indexOf(':'),k=i<0?act:act.slice(0,i),v=i<0?'':act.slice(i+1);
+  if(k==='tg'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);b.classList.toggle('off',!on);el.querySelector('.savebar')?.classList.add('on');return;}
+  if(k==='cancel'||k==='save'){render(el);return;}
+  if(k==='page'){st.page=v;const s=el.querySelector('.sc');if(s)s.scrollTop=0;}
+  else if(k==='home')st.page=null;
+  else if(k==='grp')st.grp=v;
+  render(el);if(k==='page'||k==='grp'){const s=el.querySelector('.sc');if(s)s.scrollTop=0;}});
+document.addEventListener('input',e=>{const el=e.target.closest('.app');el?.querySelector('.savebar')?.classList.add('on');});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

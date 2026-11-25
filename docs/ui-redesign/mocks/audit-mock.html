@@ -1,0 +1,384 @@
+<title>ประวัติการใช้งาน จัดใหม่</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock · แต่ละแบบ = จอคอม 1440×900 ย่อลง + มือถือ 375 + เรื่องเล่า · เนื้อรายงานชุดเดียวกัน (เงิน · รถ · ลูกค้า · ค่าใช้จ่าย) ต่างกันที่วิธีจัดหน้า · กราฟสีเดียว + สีช่องทางที่ผ่านเครื่องตรวจแล้ว · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-text:#24563A; --warn-soft:#F6EBCB; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-text:#244E75; --danger:#B83A26; --danger-soft:#FDE4DF; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --ch-cash:#1BAF7A; --ch-pp:#6250D6; --ch-card:#E87BA4; --ch-tr:#2A78D6; --g-for:#2A78D6; --g-th:#1BAF7A;
+  --grid:#EFE6D8;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:82ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:12px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* เปลือก */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px}
+.tb .sp{flex:1}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.bnav{display:none;flex:none;height:56px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+
+/* ชิ้นส่วน */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:baseline;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);flex-wrap:wrap}
+.ch h2{font-size:14.5px;flex:1}
+.ch .note{font-size:12px;color:var(--muted)}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap}
+.k-d{background:var(--danger-soft);color:var(--danger-text)}
+.k-w{background:var(--warn-soft);color:var(--warn-text)}
+.k-o{background:var(--ok-soft);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.muted{color:var(--muted)}
+.seg{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:3px;padding:4px 12px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.period{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.period .rng{font-size:13px;color:var(--ink-soft)}
+.hdr{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.hdr .t{flex:1;min-width:0}
+.hdr h1{font-size:21px}
+.hdr p{font-size:12.5px;color:var(--muted)}
+
+/* แถบสัดส่วน + รายการ */
+.segb{display:flex;gap:2px;height:28px;margin-bottom:10px}
+.segb i{border-radius:4px;color:#fff;font-size:12px;font-weight:700;font-style:normal;display:flex;align-items:center;padding-left:8px;white-space:nowrap;overflow:hidden}
+.kl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.kl li{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.kl li > i{width:11px;height:11px;border-radius:3px;flex:none}
+.kl li span{flex:1;min-width:0}
+.kl li small{color:var(--muted);width:72px;text-align:right}
+.kl li b{font-variant-numeric:tabular-nums;width:84px;text-align:right}
+/* แท่งแนวนอนเรียงลำดับ (สีเดียว) */
+.hb{display:flex;flex-direction:column;gap:8px}
+.hb div{display:grid;grid-template-columns:110px minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:13.5px}
+.hb .tr{height:14px;background:var(--line-subtle);border-radius:3px;overflow:hidden}
+.hb .tr i{display:block;height:100%;background:var(--primary);border-radius:0 4px 4px 0}
+.hb b{text-align:right;font-variant-numeric:tabular-nums}
+.hb small{color:var(--muted);font-weight:400}
+
+/* ตารางรถ (ป้ายแบบ A) */
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--hover);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--line-subtle);white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle}
+td.r,th.r{text-align:right}
+.vrow{display:flex;align-items:center;gap:10px}
+.pt{width:44px;height:34px;border-radius:4px;flex:none;display:grid;place-items:center;position:relative;border:0;padding:0}
+.pt svg{width:36px;opacity:.8}
+.pt .ii{position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;background:#fff;border:1px solid var(--line-strong);color:var(--primary);font-size:9px;font-weight:700;display:grid;place-items:center}
+.vrow .m{line-height:1.3}
+.vrow .m b{font-size:13.5px;display:block}
+.vrow .m span{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.sw{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(42,33,27,.28);display:inline-block}
+.ut{display:inline-flex;align-items:center;gap:8px}
+.ut .tr{width:70px;height:8px;background:var(--line-subtle);border-radius:3px;overflow:hidden}
+.ut .tr i{display:block;height:100%;background:var(--primary)}
+.neg{color:var(--danger-text);font-weight:700}
+
+
+/* ===== ประวัติการใช้งาน ===== */
+.P{flex:1;min-height:0;display:flex;flex-direction:column}
+.pg{flex:1;overflow-y:auto;padding:16px 24px 28px}
+.pg .in{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.tool{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tool h1{font-size:21px}
+.tool .lk{font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;flex:1;min-width:0}
+.dd{display:inline-flex;align-items:center;gap:6px;height:34px;border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:0 11px;font-size:13px;font-weight:600;white-space:nowrap}
+.dd small{font-weight:400;color:var(--muted)}
+.srch{white-space:nowrap;overflow:hidden;display:inline-flex;align-items:center;gap:6px;height:34px;border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:0 10px;font-size:13px;color:var(--faint);min-width:220px}
+.tgl{display:inline-flex;align-items:center;gap:8px;height:34px;border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:0 11px;font-size:13px;font-weight:600}
+.tgl[aria-pressed="true"]{border-color:var(--accent);background:var(--peach-soft);color:var(--accent-text)}
+.tgl .n{background:var(--warn-soft);color:var(--warn-text);border-radius:3px;padding:0 6px;font-size:12px}
+.fbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.av2{width:26px;height:26px;border-radius:50%;background:var(--sunk);color:var(--ink-soft);display:inline-grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.av2.sys{background:var(--primary-soft);color:var(--primary)}
+.dayh{font-size:12px;font-weight:700;color:var(--muted);padding:7px 14px;background:var(--hover);border-bottom:1px solid var(--line-subtle)}
+.vc{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:3px;padding:0 6px;font-size:12.5px;background:#fff;white-space:nowrap;vertical-align:1px;line-height:1.5}
+.vc .ii{width:14px;height:14px;border-radius:50%;border:1px solid var(--line-strong);color:var(--primary);font-size:8.5px;font-weight:700;display:grid;place-items:center}
+.ref{color:var(--primary);font-weight:600;white-space:nowrap}
+s{color:var(--muted)}
+.rk{background:var(--warn-soft);color:var(--warn-text)}
+/* แบบ 1 ตาราง */
+.at td{white-space:normal;vertical-align:top}
+.at tr.row{cursor:pointer}
+.at tr.row:hover td{background:var(--hover)}
+.at tr.row.risk td:first-child{box-shadow:inset 3px 0 0 #D9A21B}
+.at .who{display:flex;gap:8px;align-items:flex-start}
+.at .who small{display:block;font-size:11.5px;color:var(--muted)}
+.at .ev b{display:block}
+.at .df2{font-size:13px}
+.at td.tm{color:var(--muted);width:60px;font-variant-numeric:tabular-nums}
+/* แบบ 2 รายการ + แผงขวา */
+.two{flex:1;min-height:0;display:grid;grid-template-columns:540px minmax(0,1fr)}
+.lpane{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:#fff}
+.lpane .lh{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.ll{overflow-y:auto;flex:1}
+.it{display:grid;grid-template-columns:44px 26px minmax(0,1fr);gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:10px 14px;border-bottom:1px solid var(--line-subtle);align-items:start;font-size:13.5px;line-height:1.45}
+.it:hover{background:var(--hover)}
+.it[aria-current="true"]{background:var(--peach-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.it .tm{color:var(--muted);font-size:12.5px;padding-top:3px;font-variant-numeric:tabular-nums}
+.it .tx small{display:block;color:var(--muted);font-size:12px}
+.rpane{overflow-y:auto;padding:18px 24px 28px;display:flex;flex-direction:column;gap:12px;min-width:0}
+/* รายละเอียดเหตุการณ์ (ใช้ทั้งแผงขวาและ popup) */
+.dt{display:flex;flex-direction:column;gap:12px}
+.dt .hd{display:flex;flex-direction:column;gap:6px}
+.dt .hd h2{font-size:19px;line-height:1.35}
+.dt .why{background:var(--warn-soft);color:var(--warn-text);border-radius:4px;padding:8px 12px;font-size:13px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:6px}
+.facts div{padding:9px 13px;border-right:1px solid var(--line-subtle);line-height:1.35;min-width:0}
+.facts div:last-child{border-right:0}
+.facts span{display:block;font-size:12px;color:var(--muted)}
+.facts b{font-size:14px}
+.dft{width:100%}
+.dft td{white-space:normal}
+.rel{list-style:none;margin:0;padding:4px 14px 10px}
+.rel li{display:grid;grid-template-columns:96px 14px minmax(0,1fr);gap:8px;padding:6px 0;font-size:13px;align-items:start}
+.rel li .d{width:9px;height:9px;border-radius:50%;background:var(--line-strong);margin-top:6px}
+.rel li.cur{font-weight:700}
+.rel li.cur .d{background:var(--accent)}
+.rel li span:first-child{color:var(--muted);font-variant-numeric:tabular-nums}
+.lock{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+/* แบบ 3 ประโยค + ชิป */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line-strong);background:#fff;border-radius:4px;height:30px;padding:0 11px;font-size:13px;font-weight:600;color:var(--ink-soft);white-space:nowrap}
+.chips button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff}
+.feed{display:flex;flex-direction:column}
+.fi2{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line-subtle);align-items:start;width:100%;border-left:0;border-right:0;border-top:0;background:transparent;text-align:left;font-size:14px;line-height:1.5}
+.fi2:hover{background:var(--hover)}
+.fi2 .meta{font-size:12px;color:var(--muted);margin-top:2px}
+.fi2 .tm{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:3px}
+.fi2 .rs{font-size:12.5px;color:var(--ink-soft);margin-top:3px;font-style:italic}
+/* popup */
+.ovl{position:absolute;inset:0;background:rgba(42,33,27,.42);display:flex;align-items:center;justify-content:center;z-index:30;padding:28px}
+.dlg{background:#fff;border-radius:6px;width:min(680px,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(42,33,27,.25);min-height:0}
+.dlg .top{display:flex;justify-content:flex-end;padding:10px 12px 0}
+.dlg .x{border:0;background:var(--sunk);width:30px;height:30px;border-radius:4px;font-size:16px}
+.dlg .bd2{overflow:auto;padding:0 20px 16px}
+.dlg .ft{border-top:1px solid var(--line);padding:10px 20px;display:flex;gap:10px;align-items:center;justify-content:flex-end}
+.dlg .ft .lock{flex:1}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+@container app (max-width:600px){
+  .rail{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px}
+  .pg{padding:12px}
+  .srch{min-width:0;flex:1 1 100%}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .rpane{display:none}
+  .lpane .lh{padding:12px}
+  .facts{grid-template-columns:minmax(0,1fr)}
+  .facts div{border-right:0;border-bottom:1px solid var(--line-subtle)}
+  .at thead{display:none}
+  .at tr:not(.row){display:block}
+  .at tr:not(.row) td{display:block}
+  .at tr.row{display:grid;grid-template-columns:48px minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--line-subtle)}
+  .at tr.row td{border:0;padding:2px 10px}
+  .at tr.row td{grid-column:2}
+  .at tr.row td.tm{grid-column:1;grid-row:1 / span 4;padding-top:3px}
+  .at tr.row td.c-who .av2{display:none}
+  .at tr.row td.c-rs:empty{display:none}
+  .at .c-go{display:none}
+  .ovl{padding:0;align-items:flex-end}
+  .dlg{width:100%;max-height:94%;border-radius:6px 6px 0 0}
+  .tool .lk{display:none}
+  .hide-s{display:none}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>ประวัติการใช้งาน · จัดใหม่ 3 แบบ</h1>
+    <p>หน้านี้บันทึกทุกอย่างที่สำคัญ (เงิน ส่วนลด ยกเลิก ราคา เครื่อง เข้าระบบ เปิดดูเอกสาร) <b>ไม่มีใครลบหรือแก้ได้ รวมถึงเจ้าของ</b> หน้าเดิมเป็นตาราง 5 ช่องกับตัวกรอง 5 ช่องเรียงกันในกล่องใหญ่ อ่านยากเพราะ (1) ค่าเดิม→ค่าใหม่เป็นรหัสภาษาอังกฤษปนไทย (2) ไม่แบ่งวัน (3) ไม่รู้ว่าทำไมรายการนั้นเสี่ยง (4) ดูต่อไม่ได้ว่าเกิดอะไรกับสัญญานั้นก่อนและหลัง</p>
+    <p>ทั้ง 3 แบบ: ตัวกรองเหลือแถวเดียว · แบ่งตามวัน · รายการเสี่ยงบอกเหตุผล · กดรายการเห็น <b>"เรื่องเดียวกันก่อน–หลัง"</b> · กดได้จริง (ปุ่ม "เฉพาะรายการเสี่ยง" และชิปใช้ได้) · ตัวเลขเป็นตัวอย่าง</p>
+    <nav class="toc"><a href="#v1">แบบ 1 · ตาราง + popup</a><a href="#v2" class="rec">แบบ 2 · รายการซ้าย รายละเอียดขวา (แนะนำ)</a><a href="#v3">แบบ 3 · อ่านเป็นประโยค</a></nav>
+  </header>
+
+  <section class="ver" id="v1">
+    <div class="ver-head"><h2>แบบ 1 · ตาราง + popup</h2></div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+    <div class="below"><div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px · แถวกลายเป็น 2–3 บรรทัด</span></div>
+      <div class="notes"><p><b>เรื่องเล่า:</b> ใกล้กับหน้าเดิมที่สุด เป็นตาราง เวลา · ใคร · เกิดอะไร · เปลี่ยนอะไร · เหตุผล แต่แบ่งหัวตามวัน คอลัมน์ "เปลี่ยนอะไร" เขียนเป็นภาษาคน เช่น "ค่าคืนช้า <s>฿400</s> → ฿0" แถวเสี่ยงมีเส้นเหลืองซ้ายและป้าย "เสี่ยง" กดแถวเปิด popup รายละเอียด</p>
+        <ul><li>ดี: เห็นได้หลายแถวที่สุดในจอเดียว เหมาะไล่ดูทั้งวัน</li><li>เสีย: บนมือถือตารางต้องแปลงเป็นแถวซ้อน อ่านยากขึ้น</li></ul></div></div>
+  </section>
+
+  <section class="ver" id="v2">
+    <div class="ver-head"><h2>แบบ 2 · รายการซ้าย รายละเอียดขวา</h2><span class="tag rec">แนะนำ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below"><div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px · กดรายการเปิดรายละเอียดเต็มจอ</span></div>
+      <div class="notes"><p><b>เรื่องเล่า:</b> ทรงเดียวกับหน้าบิลที่เลือกไปแล้ว ซ้ายเป็นรายการแบ่งตามวัน แต่ละแถวอ่านเป็นประโยคสั้น ขวาเป็นรายละเอียดของรายการที่เลือก: ใคร · เครื่องไหน · เวลา · <b>เปลี่ยนอะไร (ค่าเดิม → ค่าใหม่)</b> · เหตุผล · ปุ่มเปิดสัญญา/บิลต้นทาง และ <b>"สัญญานี้ก่อน–หลัง"</b> เป็นเส้นเวลาสั้นๆ เช่น ปล่อยเช่า → ลูกค้าเซ็น → ปล่อยรถ → รับคืน → แก้ค่าคืนช้า → รับเงิน</p>
+        <ul><li>ดี: กดไล่ทีละรายการได้เร็ว ไม่ต้องเปิดปิด popup · ทรงเดียวกับหน้าบิล</li><li>ดี: เส้นเวลา "ก่อน–หลัง" ช่วยตอบว่าเรื่องนี้ผิดปกติไหม โดยไม่ต้องไปเปิดหลายหน้า</li><li>เสีย: รายการซ้ายแคบกว่าแบบ 1 ข้อความยาวจะตัดบรรทัด</li></ul></div></div>
+  </section>
+
+  <section class="ver" id="v3">
+    <div class="ver-head"><h2>แบบ 3 · อ่านเป็นประโยค</h2></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below"><div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px · ชิปปัดซ้ายขวา</span></div>
+      <div class="notes"><p><b>เรื่องเล่า:</b> ทุกรายการเป็นประโยคเต็ม เหมือนอ่านสมุดบันทึก "<b>ต้น</b> แก้ค่าคืนช้า #R-1182 จาก ฿400 เป็น ฿0" ใต้ประโยคเป็นเครื่องที่ใช้และเหตุผล ตัวกรองเป็นชิปกดเลือกเรื่อง (เงิน · สัญญา · กะและนับรถ · รถและราคา · ลูกค้าและเอกสาร · เข้าระบบและเครื่อง · ตั้งค่า) กดประโยคเปิด popup</p>
+        <ul><li>ดี: อ่านง่ายที่สุดสำหรับคนไม่ชอบตาราง ใช้บนมือถือสบาย</li><li>เสีย: กินที่ต่อรายการมากที่สุด ไล่ดูทั้งวันต้องเลื่อนยาว</li></ul></div></div>
+  </section>
+
+  <section class="shared">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>ตัวกรองแถวเดียว: ช่วงเวลา ▾ · ใครทำ ▾ · เรื่อง ▾ · ช่องค้นหาเลขสัญญา/บิล/รหัสรถ · ปุ่ม "เฉพาะรายการเสี่ยง" พร้อมจำนวน</li>
+      <li>รายการเสี่ยง <b>บอกเหตุผล</b> เช่น "ลดค่าคืนช้าจนเหลือ ฿0" · "ปล่อยรถที่ พ.ร.บ. หมด" · "ยกเลิกหลังรถออกไปแล้ว"</li>
+      <li>รายการที่มีรถ ใช้ป้ายรหัสรถแบบมี i (กดดูรายละเอียดรถได้ตามกติกาที่ตกลงไว้)</li>
+      <li>ปุ่ม "เปิด ›" ในรายงานความเสี่ยง พามาหน้านี้พร้อมตัวกรองของเรื่องนั้น</li>
+      <li>ส่งออก CSV เหมือนเดิม · เห็นเฉพาะเจ้าของและผู้จัดการ เหมือนเดิม</li>
+    </ul>
+  </section>
+</div>
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',menu:'M4 6h16M4 12h16M4 18h16',back:'M15 18l-6-6 6-6'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ',1]]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}</nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="av">จ</span></header>`;
+const bnav=()=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#">${ic('plus')}ปล่อยเช่า</a><a href="#">${ic('bike')}รถ</a><a href="#">${ic('bill')}บิล</a><a href="#" class="on">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>(n<0?'−':'')+'฿'+Math.abs(n).toLocaleString('en-US');
+const B=(t,c)=>`<span class="badge ${c}">${t}</span>`;
+const BIKE=`<svg viewBox="0 0 340 200" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="80" cy="150" r="34"/><circle cx="262" cy="150" r="34"/><path d="M80 150 L128 96 H206 L236 58 H262 M206 96 L262 150 M128 96 L112 62 H150 M150 120 H210"/></svg>`;
+const COL={ขาว:['#FFFFFF','#C9C3B8,#8E877C'],ดำ:['#2A2A2A','#5a5a5a,#222'],แดง:['#C8392B','#C8392B,#6e1d15'],ฟ้า:['#5AA3D8','#5AA3D8,#2b5a80'],เทา:['#9A9A9A','#9A9A9A,#555'],เขียว:['#3F8F5A','#3F8F5A,#1f4a2e']};
+
+const VCOL={C04:'ขาว',A02:'แดง',P01:'ดำ',C07:'เทา',C09:'ขาว',S03:'แดง',P05:'แดง',C12:'เทา'};
+const vc=(c)=>`<span class="vc"><i class="sw" style="background:${COL[VCOL[c]][0]}"></i><b>${c}</b><span class="ii">i</span></span>`;
+const fx=(s)=>s.replace(/\{([A-Z]\d\d)\}/g,(m,c)=>vc(c)).replace(/(#[RB]-\d{4})/g,'<span class="ref">$1</span>');
+const CAT=[['','ทั้งหมด'],['money','เงิน'],['rent','สัญญา'],['shift','กะและนับรถ'],['veh','รถและราคา'],['cust','ลูกค้าและเอกสาร'],['auth','เข้าระบบและเครื่อง'],['set','ตั้งค่า']];
+/* id, วัน, เวลา, ใคร, เครื่อง, หมวด, ชื่อเหตุการณ์, ประโยค, เปลี่ยนอะไร[[ช่อง,เดิม,ใหม่]], เหตุผล, เหตุที่เสี่ยง, อ้างอิง */
+const E=[
+ ['e1','25','20:05','นิด','iPad หน้าร้าน','shift','ส่งปิดยอดกะ','ส่งปิดยอดกะเย็น · นับเงินสดได้ ฿7,820 ตรงกับระบบ',[['ควรมี','','฿7,820'],['นับได้','','฿7,820']],'','',''],
+ ['e2','25','19:40','นิด','iPad หน้าร้าน','rent','รับคืน','รับคืน #R-1185 {C09} ตรงเวลา',[['สถานะ','ออกเช่า','คืนแล้ว']],'','','#R-1185'],
+ ['e3','25','18:12','ต้น','มือถือ ต้น','money','รับเงิน','รับเงิน #B-2270 ฿1,050 ทาง PromptPay',[['ยอดรับ','','฿1,050'],['ช่องทาง','','PromptPay']],'','','#B-2270'],
+ ['e4','25','17:30','จ','iPhone จ','veh','เปลี่ยนราคา','เปลี่ยนราคา Click 125 จาก ฿250 เป็น ฿300 ต่อวัน',[['ราคา/วัน','฿250','฿300']],'"ช่วงไฮซีซั่น"','',''],
+ ['e5','25','16:02','ต้น','มือถือ ต้น','money','ให้ส่วนลด','ให้ส่วนลด #R-1188 ฿100 (อยู่ในเพดาน ฿150)',[['ส่วนลด','฿0','฿100']],'"เช่า 5 วัน"','','#R-1188'],
+ ['e6','25','15:44','แอน','มือถือ แอน','cust','เปิดดูรูปเอกสาร','เปิดดูรูปพาสปอร์ตของ Lukas M.',[],'','','Lukas M.'],
+ ['e7','25','14:20','ต้น','iPad หน้าร้าน','rent','ปล่อยรถออก','ปล่อยรถออก #R-1188 {C04} · ถ่ายรูปครบ 4 มุม',[['สถานะ','รอปล่อย','ออกเช่า']],'','','#R-1188'],
+ ['e8','25','08:02','นิด','iPad หน้าร้าน','shift','เปิดกะเงินสด','เปิดกะเช้า เงินทอนตั้งต้น ฿2,000',[['เงินทอน','','฿2,000']],'','',''],
+ ['e9','25','07:58','นิด','iPad หน้าร้าน','auth','เข้าระบบ','เข้าระบบ',[],'','',''],
+ ['e10','24','21:05','จ','iPhone จ','cust','เปิดดูรูปเอกสาร','เปิดดูรูปพาสปอร์ตของ Lukas M.',[],'','ลูกค้าไม่มีสัญญาค้าง · นอกเวลาเปิดร้าน','Lukas M.'],
+ ['e11','24','20:10','นิด','iPad หน้าร้าน','rent','รับคืน','รับคืน #R-1172 {C04} เลยกำหนด 26 ชม. · ค่าคืนช้า ฿600',[['สถานะ','ออกเช่า','คืนแล้ว'],['ค่าคืนช้า','','฿600']],'','','#R-1172'],
+ ['e12','24','19:50','ต้น','มือถือ ต้น','money','แก้ค่าคืนช้า','แก้ค่าคืนช้า #R-1182 จาก <s>฿400</s> เป็น <b>฿0</b>',[['ค่าคืนช้า','฿400','฿0']],'"ลูกค้ามาก่อนเวลาแต่รอคิว"','ลดค่าคืนช้าจนเหลือ ฿0','#R-1182'],
+ ['e13','24','18:30','แอน','มือถือ แอน','rent','ปล่อยรถออก','ปล่อยรถออก #R-1179 {P01}',[['สถานะ','รอปล่อย','ออกเช่า']],'"ลูกค้ารีบ จะเปลี่ยนน้ำมันเครื่องพรุ่งนี้"','รถเกินรอบน้ำมันเครื่อง 120 กม. · ระบบเตือนแล้ว','#R-1179'],
+ ['e14','24','17:10','ต้น','iPad หน้าร้าน','rent','ปล่อยรถออก','ปล่อยรถออก #R-1180 {S03}',[['สถานะ','รอปล่อย','ออกเช่า']],'—','พ.ร.บ. ของรถหมดแล้ว (20 พ.ย.)','#R-1180'],
+ ['e15','24','12:00','จ','iPhone จ','auth','อนุมัติเครื่อง','อนุมัติเครื่องใหม่ "มือถือ แอน"',[['เครื่อง','','มือถือ แอน']],'','',''],
+ ['e16','24','10:15','นิด','iPad หน้าร้าน','money','ให้ส่วนลด','ให้ส่วนลด #R-1181 ฿150 (เต็มเพดาน)',[['ส่วนลด','฿0','฿150']],'"ลูกค้าประจำ"','','#R-1181'],
+ ['e17','23','09:40','ต้น','iPad หน้าร้าน','rent','ยกเลิกสัญญา','ยกเลิกสัญญา #R-1175 {C04} หลังปล่อยรถออกไป 28 นาที',[['สถานะ','ออกเช่า','ยกเลิก'],['ยอดบิล','฿750','฿0']],'"ลูกค้าเปลี่ยนใจ"','ยกเลิกหลังรถออกไปแล้ว · ไม่มีเงินเข้า','#R-1175'],
+ ['e18','23','09:12','ต้น','iPad หน้าร้าน','rent','ปล่อยรถออก','ปล่อยรถออก #R-1175 {C04}',[['สถานะ','รอปล่อย','ออกเช่า']],'','','#R-1175'],
+ ['e19','23','08:30','แอน','มือถือ แอน','money','ให้ส่วนลด','ให้ส่วนลด #R-1176 ฿250 เกินเพดาน · จ อนุมัติ',[['ส่วนลด','฿0','฿250']],'"กรุ๊ป 4 คน"','เกินเพดานส่วนลด ฿150','#R-1176'],
+ ['e20','23','08:05','แอน','มือถือ แอน','set','แก้กฎของร้าน','แก้ผ่อนผันคืนช้า จาก 30 เป็น 60 นาที',[['ผ่อนผัน (นาที)','30','60']],'','',''],
+];
+const EV=E.map(e=>({id:e[0],day:e[1],tm:e[2],who:e[3],dev:e[4],cat:e[5],act:e[6],s:e[7],df:e[8],rs:e[9],rk:e[10],ref:e[11]}));
+const DAYL={'25':'วันนี้ · พ. 25 พ.ย.','24':'เมื่อวาน · อ. 24 พ.ย.','23':'จ. 23 พ.ย.'};
+const NRISK=EV.filter(e=>e.rk).length;
+const REL={
+ '#R-1182':[['21 พ.ย. 10:02','ต้น','ปล่อยเช่า · เซ็นสัญญา'],['21 พ.ย. 10:15','ต้น','ปล่อยรถออก {C07}'],['24 พ.ย. 19:42','ต้น','รับคืน เลยกำหนด 1 ชม. 40 นาที · ระบบคิด ฿400'],['24 พ.ย. 19:50','ต้น','แก้ค่าคืนช้า ฿400 → ฿0','e12'],['24 พ.ย. 19:52','ต้น','รับเงินสด ฿1,200 · ปิดบิล']],
+ '#R-1175':[['23 พ.ย. 09:05','ต้น','ปล่อยเช่า · เซ็นสัญญา'],['23 พ.ย. 09:12','ต้น','ปล่อยรถออก {C04}','e18'],['23 พ.ย. 09:40','ต้น','ยกเลิกสัญญา · ยอดบิล ฿750 → ฿0','e17'],['23 พ.ย. 11:30','นิด','นับรถ: {C04} อยู่ในลาน']],
+ '#R-1180':[['24 พ.ย. 17:02','ต้น','ปล่อยเช่า · ระบบเตือน "พ.ร.บ. หมด"'],['24 พ.ย. 17:10','ต้น','ปล่อยรถออก {S03}','e14'],['ยังไม่คืน','','กำหนดคืน 27 พ.ย.']],
+ '#R-1179':[['24 พ.ย. 18:25','แอน','ปล่อยเช่า · ระบบเตือน "เกินรอบน้ำมันเครื่อง"'],['24 พ.ย. 18:30','แอน','ปล่อยรถออก {P01}','e13'],['ยังไม่คืน','','กำหนดคืน 26 พ.ย.']],
+ '#R-1188':[['25 พ.ย. 14:10','ต้น','ปล่อยเช่า · เซ็นสัญญา'],['25 พ.ย. 14:20','ต้น','ปล่อยรถออก {C04}','e7'],['25 พ.ย. 16:02','ต้น','ให้ส่วนลด ฿100','e5']],
+ '#R-1172':[['22 พ.ย. 18:05','นิด','ปล่อยรถออก {C04}'],['24 พ.ย. 20:10','นิด','รับคืน เลยกำหนด 26 ชม.','e11'],['24 พ.ย. 20:14','นิด','รับเงินสด ฿600 · ปิดบิล']],
+ 'Lukas M.':[['4 พ.ย. 11:30','จ','เปิดดูรูปพาสปอร์ต'],['22 พ.ย. 18:40','ต้น','ยกเลิกเช็คเอาท์ · บิลค้าง ฿1,650'],['24 พ.ย. 21:05','จ','เปิดดูรูปพาสปอร์ต','e10'],['25 พ.ย. 15:44','แอน','เปิดดูรูปพาสปอร์ต','e6']],
+};
+const sel=(st)=>EV.find(e=>e.id===st.sel)||EV[0];
+const list=(st)=>EV.filter(e=>(!st.risk||e.rk)&&(!st.cat||e.cat===st.cat));
+const byDay=(arr,fn)=>['25','24','23'].map(d=>{const g=arr.filter(e=>e.day===d);return g.length?fn(d,g):''}).join('')||`<p class="empty">ไม่มีรายการตามตัวกรองนี้</p>`;
+const avt=(w)=>`<span class="av2">${w[0]}</span>`;
+const LOCK=`<span class="lock">${ic('shield')} บันทึกนี้ลบหรือแก้ไม่ได้ ทุกคนรวมถึงเจ้าของ</span>`;
+const riskB=`<span class="badge rk">เสี่ยง</span>`;
+const detail=(e)=>{const rel=REL[e.ref];
+ return `<div class="dt"><div class="hd"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${B(e.act,'k-n')}${e.rk?riskB:''}</div><h2><b>${e.who}</b> ${fx(e.s)}</h2>${e.rk?`<p class="why"><b>ทำไมเสี่ยง:</b> ${e.rk}</p>`:''}</div>
+ <div class="facts"><div><span>ใครทำ</span><b>${e.who}</b></div><div><span>เครื่อง</span><b>${e.dev}</b></div><div><span>เวลา</span><b>${DAYL[e.day].split(' · ').pop()} · ${e.tm}</b></div></div>
+ ${e.df.length?`<section class="card"><div class="ch"><h2>เปลี่ยนอะไร</h2></div><table class="dft"><thead><tr><th>ช่อง</th><th>ค่าเดิม</th><th>ค่าใหม่</th></tr></thead><tbody>${e.df.map(d=>`<tr><td>${d[0]}</td><td>${d[1]?`<s>${d[1]}</s>`:'<span class="muted">—</span>'}</td><td><b>${d[2]}</b></td></tr>`).join('')}</tbody></table></section>`:''}
+ <section class="card"><div class="ch"><h2>เหตุผลที่กรอก</h2></div><div class="cb">${e.rs?e.rs:'<span class="muted">ไม่ได้กรอก</span>'}</div></section>
+ ${rel?`<section class="card"><div class="ch"><h2>${e.ref.startsWith('#')?'สัญญานี้ก่อน–หลัง':'ลูกค้านี้ก่อน–หลัง'} · ${e.ref}</h2>${e.ref.startsWith('#')?`<a href="#" class="btn sm">เปิด${e.ref.startsWith('#B')?'บิล':'สัญญา'} ›</a>`:`<a href="#" class="btn sm">เปิดลูกค้า ›</a>`}</div><ul class="rel">${rel.map(r=>`<li class="${r[3]===e.id?'cur':''}"><span>${r[0]}</span><i class="d"></i><span>${r[1]?r[1]+' · ':''}${fx(r[2])}</span></li>`).join('')}</ul></section>`:''}
+ </div>`;};
+const tool=(st,h)=>`<div class="tool"><h1>ประวัติการใช้งาน</h1>${h?`<span class="lk">${ic('shield')} ลบหรือแก้ไม่ได้ ทุกคนรวมถึงเจ้าของ</span>`:'<span style="flex:1"></span>'}<a href="#" class="btn">ส่งออก CSV</a></div>`;
+const fbar=(st,withCat)=>`<div class="fbar"><button class="dd">3 วันล่าสุด ▾</button><button class="dd">ทุกคน ▾</button>${withCat?'<button class="dd">ทุกเรื่อง ▾</button>':''}<span class="srch">${ic('eye')} ค้นหาเลขสัญญา บิล รหัสรถ</span><button class="tgl" data-act="risk" aria-pressed="${!!st.risk}">เฉพาะรายการเสี่ยง <span class="n">${NRISK}</span></button></div>`;
+const pop=(st)=>st.pop?`<div class="ovl" data-act="close"><div class="dlg" role="dialog" aria-modal="true" data-act="noop"><div class="top"><button class="x" data-act="close" aria-label="ปิด">✕</button></div><div class="bd2">${detail(EV.find(e=>e.id===st.pop))}</div><div class="ft">${LOCK}<button class="btn pri" data-act="close">ปิด</button></div></div></div>`:'';
+const V={
+ 1:(st)=>`<div class="P"><div class="pg"><div class="in">${tool(st,1)}${fbar(st,1)}
+  <section class="card" style="overflow:hidden"><table class="at"><thead><tr><th>เวลา</th><th>ใคร · เครื่อง</th><th>เกิดอะไร</th><th>เปลี่ยนอะไร</th><th>เหตุผล</th><th></th></tr></thead><tbody>
+  ${byDay(list(st),(d,g)=>`<tr><td colspan="6" class="dayh">${DAYL[d]} · ${g.length} รายการ</td></tr>`+g.map(e=>`<tr class="row${e.rk?' risk':''}" data-act="pop:${e.id}"><td class="tm">${e.tm}</td><td class="c-who"><span class="who">${avt(e.who)}<span><b>${e.who}</b><small>${e.dev}</small></span></span></td><td class="ev"><b>${e.act} ${e.rk?riskB:''}</b><span class="muted" style="font-size:12.5px">${fx(e.ref&&e.ref.startsWith('#')?e.ref:'')}${e.s.match(/\{[A-Z]\d\d\}/)?' '+fx(e.s.match(/\{[A-Z]\d\d\}/)[0]):''}</span>${e.rk?`<small style="display:block;color:var(--warn-text);font-size:12px">${e.rk}</small>`:''}</td><td class="c-df df2">${e.df.length?e.df.map(x=>`${x[0]} ${x[1]?`<s>${x[1]}</s> → `:''}<b>${x[2]}</b>`).join('<br>'):'<span class="muted">—</span>'}</td><td class="c-rs" style="font-size:13px;color:var(--ink-soft)">${e.rs}</td><td class="c-go" style="color:var(--primary);font-weight:700">›</td></tr>`).join(''))}
+  </tbody></table></section></div></div>${pop(st)}</div>`,
+ 2:(st)=>{const L=list(st);const cur=L.find(e=>e.id===st.sel)||L[0];return `<div class="P"><div class="two"><div class="lpane"><div class="lh">${tool(st,0)}${fbar(st,1).replace('class="srch"','class="srch" style="min-width:0;flex:1 1 100%"')}</div>
+  <div class="ll">${byDay(L,(d,g)=>`<div class="dayh">${DAYL[d]} · ${g.length} รายการ</div>`+g.map(e=>`<button class="it" data-act="sel:${e.id}" aria-current="${cur&&cur.id===e.id}"><span class="tm">${e.tm}</span>${avt(e.who)}<span class="tx"><b>${e.who}</b> ${fx(e.s)} ${e.rk?riskB:''}<small>${e.rk?`<span style="color:var(--warn-text)">${e.rk}</span>`:e.dev}</small></span></button>`).join(''))}</div></div>
+  <div class="rpane">${cur?detail(cur)+LOCK:''}</div></div>${pop(st)}</div>`;},
+ 3:(st)=>`<div class="P"><div class="pg"><div class="in" style="max-width:980px">${tool(st,1)}${fbar(st,0)}
+  <div class="chips">${CAT.map(c=>`<button data-act="cat:${c[0]}" aria-pressed="${(st.cat||'')===c[0]}">${c[1]}</button>`).join('')}</div>
+  <section class="card" style="overflow:hidden"><div class="feed">${byDay(list(st),(d,g)=>`<div class="dayh">${DAYL[d]} · ${g.length} รายการ</div>`+g.map(e=>`<button class="fi2" data-act="pop:${e.id}">${avt(e.who)}<span><span><b>${e.who}</b> ${fx(e.s)} ${e.rk?riskB:''}</span><div class="meta">${e.dev}${e.rk?` · <span style="color:var(--warn-text);font-weight:600">${e.rk}</span>`:''}</div>${e.rs&&e.rs!=='—'?`<div class="rs">เหตุผล: ${e.rs}</div>`:''}</span><span class="tm">${e.tm}</span></button>`).join(''))}</div></section></div></div>${pop(st)}</div>`,
+};
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.pg,.ll,.rpane')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>${bnav()}`;
+  [...el.querySelectorAll('.pg,.ll,.rpane')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app').forEach(el=>{S.set(el,{sel:'e12',risk:false,cat:'',pop:null});render(el)});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#"]');if(a)e.preventDefault();const b=e.target.closest('[data-act]');if(!b)return;const el=b.closest('.app');if(!el)return;const st=S.get(el);
+  const act=b.dataset.act,i=act.indexOf(':'),k=i<0?act:act.slice(0,i),v=i<0?'':act.slice(i+1);
+  if(k==='noop')return;
+  if(k==='risk')st.risk=!st.risk;
+  else if(k==='cat')st.cat=v;
+  else if(k==='pop')st.pop=v;
+  else if(k==='close')st.pop=null;
+  else if(k==='sel'){st.sel=v;if(el.classList.contains('phone'))st.pop=v;}
+  render(el);});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

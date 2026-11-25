@@ -1,0 +1,363 @@
+<title>หน้าปล่อยรถ 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แต่ละแบบ = มือถือ 375 (ใช้จริงหน้านี้) + จอคอม 1440×900 ย่อลง · เปลือกตามที่ตกลง · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป (จอกล้องมืดโดยตั้งใจ) */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --cam:#151A19; --cam-2:#2B3532; --cam-ink:#F4F1EC;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+
+/* ===== เอกสาร ===== */
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:80ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.top{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.top .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:14px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* ===== เปลือก ===== */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink)}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .online{font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:6px}
+.tb .online i{width:7px;height:7px;border-radius:50%;background:#6FCF97}
+.tb .ib{position:relative;width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.main{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column}
+
+/* ===== ชิ้นส่วน ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.go{height:50px;font-size:16px;width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;border:1px solid transparent}
+.k-ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-text)}
+.k-warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-text)}
+.k-info{background:var(--info-soft);border-color:var(--info-line);color:var(--info-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.back{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--primary)}
+.miss{font-size:12.5px;color:var(--muted);text-align:center}
+
+/* ภาพกล้อง (จำลอง) */
+.view{position:relative;background:radial-gradient(120% 90% at 50% 60%,var(--cam-2),var(--cam));color:var(--cam-ink);overflow:hidden;display:grid;place-items:center}
+.view svg.bike{width:62%;max-width:420px;opacity:.38}
+.view .frame{position:absolute;inset:14% 10%;pointer-events:none}
+.view .frame i{position:absolute;width:22px;height:22px;border:2.5px solid rgba(255,255,255,.75)}
+.view .frame i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}
+.view .frame i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
+.view .frame i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}
+.view .frame i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
+.target{position:absolute;left:50%;transform:translateX(-50%);top:12px;background:rgba(0,0,0,.55);color:#fff;border-radius:3px;padding:4px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.target b{color:#FFC9B5}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.on{animation:fl .25s ease-out}
+@keyframes fl{from{opacity:.75}to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.flash.on{animation:none}}
+.shutter{width:66px;height:66px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25);box-shadow:0 0 0 2px rgba(0,0,0,.25);flex:none;display:grid;place-items:center}
+.shutter::after{content:"";width:50px;height:50px;border-radius:50%;background:#fff}
+.shutter:active::after{transform:scale(.9)}
+.shutter.light{border-color:var(--primary);background:#fff}
+.shutter.light::after{background:var(--primary)}
+
+/* มุมรูป */
+.slots{display:flex;gap:6px}
+.slot{position:relative;flex:1;min-width:0;aspect-ratio:1;border-radius:4px;border:1.5px dashed rgba(255,255,255,.45);background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:3px;font-size:11px;font-weight:600;overflow:hidden}
+.slot.done{border:1.5px solid transparent}
+.slot.next{border:2px solid var(--accent)}
+.slot .ph{position:absolute;inset:0}
+.slot span{position:relative;background:rgba(0,0,0,.5);border-radius:3px;padding:0 5px;line-height:1.5}
+.slot .ck{position:absolute;top:3px;right:3px;width:15px;height:15px;border-radius:50%;background:var(--primary);color:#fff;font-size:9px;display:grid;place-items:center}
+.slots.light .slot{border-color:var(--line-strong);color:var(--ink-soft);background:var(--sunk)}
+.slots.light .slot.next{border-color:var(--accent);background:var(--peach-soft)}
+.slots.light .slot.done{border-color:transparent}
+.slots.light .slot span{background:rgba(255,255,255,.85);color:var(--ink)}
+
+/* ป้ายคัน */
+.units{display:flex;gap:6px;flex-wrap:wrap}
+.unit{border:1.5px solid var(--line);background:#fff;border-radius:4px;padding:4px 10px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.unit[aria-selected="true"]{border-color:var(--accent);background:var(--peach-soft)}
+.unit small{font-weight:600;font-size:11px}
+.units.dark .unit{background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.25);color:#fff}
+.units.dark .unit[aria-selected="true"]{border-color:#fff;background:rgba(0,0,0,.7)}
+
+/* ===== แบบ 1: กล้องเต็มจอ ===== */
+.v1{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.v1 .stage{position:relative;background:var(--cam);display:flex;flex-direction:column;min-height:0}
+.v1 .stage .head{display:flex;align-items:center;gap:10px;padding:10px 14px;color:var(--cam-ink)}
+.v1 .stage .head .back{color:#BFE3DE}
+.v1 .stage .head b{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v1 .stage .view{flex:1;min-height:0}
+.v1 .stage .ctl{padding:12px 14px 14px;display:flex;flex-direction:column;gap:12px;background:var(--cam)}
+.v1 .stage .row{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--cam-ink)}
+.v1 .stage .row .gal{width:66px;font-size:11.5px;text-align:center;line-height:1.3;opacity:.85;border:0;background:transparent;color:inherit}
+.v1 .stage .row .cnt{width:66px;font-size:12px;text-align:center;opacity:.85;line-height:1.3}
+.v1 .side{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.v1 .side .sb{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.v1 .side .sf{border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.kv{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.kv div{display:flex;justify-content:space-between;gap:10px}
+.kv span{color:var(--muted)}
+.prog{display:flex;flex-direction:column;gap:10px}
+.prog .pu{display:flex;flex-direction:column;gap:6px}
+.prog .pu .h{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.v1 .mfoot{display:none}
+
+/* ===== แบบ 2: ตารางมุม ===== */
+.v2{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.v2 .left{overflow-y:auto;padding:16px 22px 24px;display:flex;flex-direction:column;gap:14px}
+.v2 .ph1 h1{font-size:21px}
+.ucard .uh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle)}
+.ucard .uh b{font-size:15px}
+.ucard .uh .sp{flex:1}
+.grid5{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:14px}
+.tile{position:relative;aspect-ratio:4/3;border-radius:4px;border:1.5px dashed var(--line-strong);background:var(--sunk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);font-size:12.5px;font-weight:600;overflow:hidden;padding:0}
+.tile .ico{width:22px;height:22px}
+.tile.done{border:0;color:#fff;justify-content:flex-end;padding:6px}
+.tile.done .ph{position:absolute;inset:0}
+.tile.done span{position:relative;background:rgba(0,0,0,.5);border-radius:3px;padding:0 6px}
+.tile.done .ck{position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:var(--primary);color:#fff;font-size:10px;display:grid;place-items:center}
+.tile.next{border-color:var(--accent);background:var(--peach-soft);color:var(--accent-text)}
+.tile.extra{border-style:dashed;background:#fff}
+.v2 .side{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.v2 .side .sb{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.v2 .side .sf{border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.sheet{position:absolute;inset:auto 0 0 0;background:var(--cam);border-radius:6px 6px 0 0;display:none;flex-direction:column;z-index:5;box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+.sheet.open{display:flex}
+.sheet .sh{display:flex;align-items:center;gap:10px;padding:10px 14px;color:var(--cam-ink)}
+.sheet .sh b{flex:1}
+.sheet .sh button{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:4px;height:30px;padding:0 10px;font-size:12.5px;font-weight:600}
+.sheet .view{height:330px}
+.sheet .sc{display:flex;justify-content:center;padding:14px}
+.v2wrap{position:relative;flex:1;min-height:0;display:flex}
+
+/* ===== แบบ 3: ไล่ทีละคัน (เดิมที่เก็บให้แน่น) ===== */
+.v3{max-width:720px;width:100%;margin:0 auto;padding:16px 24px 0;display:flex;flex-direction:column;gap:12px;flex:1}
+.v3 .info{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px}
+.v3 .info b{flex:1;min-width:0}
+.v3 .view{aspect-ratio:4/3;border-radius:6px}
+.v3 .ctl{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.v3 .ctl .btn{width:120px}
+.v3 .ctl .cnt{width:120px;text-align:right;font-size:12.5px;color:var(--muted)}
+.v3 .foot{position:sticky;bottom:0;margin:auto -24px 0;background:#fff;border-top:1px solid var(--line);padding:10px 24px 12px;display:flex;flex-direction:column;gap:6px}
+
+/* ===== มือถือ ===== */
+@container app (max-width:600px){
+  .rail,.tb .online,.tb .me .nm{display:none}
+  .tb{padding:0 12px}
+  /* แบบ 1: ซ่อนแถบบน ใช้ทั้งจอเป็นกล้อง */
+  .app[data-v="1"] .tb{display:none}
+  .v1{grid-template-columns:minmax(0,1fr)}
+  .v1 .side{display:none}
+  .v1 .mfoot{display:flex;flex-direction:column;gap:6px;padding:0 14px 14px;background:var(--cam)}
+  .v1 .mfoot .miss{color:rgba(255,255,255,.7)}
+  .v1 .stage .head{flex-wrap:wrap}
+  .v2{grid-template-columns:minmax(0,1fr)}
+  .v2 .side{display:none}
+  .v2 .left{padding:12px}
+  .grid5{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px}
+  .v2 .mfoot2{display:flex}
+  .sheet .view{height:300px}
+  .v3{padding:12px 12px 0}
+  .v3 .ctl .btn{width:auto;font-size:12px;padding:0 10px}
+  .v3 .ctl .cnt{width:auto}
+  .v3 .foot{margin:auto -12px 0;padding:10px 12px 12px}
+}
+.mfoot2{display:none;flex-direction:column;gap:6px;padding:10px 12px 12px;background:#fff;border-top:1px solid var(--line)}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าปล่อยรถ (ถ่ายรูปรอบคัน) จัดหน้าใหม่ 3 แบบ</h1>
+    <p>ต่อจากหน้าปล่อยเช่าแบบ 2 กดยืนยันสัญญาแล้วมาหน้านี้ ถ่ายรูปคันละ 5 มุม (หน้า ขวา ซ้าย หลัง ไมล์) ครบทุกคันแล้วปุ่ม "ปล่อยรถ" ถึงจะกดได้ ส่วนรูปเพิ่ม (รอย รายละเอียด) ไม่บังคับ กติกาเดิมทุกข้อ</p>
+    <p>หน้านี้ใช้บนมือถือเป็นหลัก เพราะพนักงานเดินถ่ายรอบรถ ภาพมือถือจึงอยู่ซ้าย จอคอมอยู่ข้างล่าง ตัวอย่าง: C04 ถ่ายครบ 5 มุมแล้ว C06 ถ่ายไป 3 มุม ขาดหลังกับไมล์ <b>กดปุ่มชัตเตอร์หรือช่องมุมเพื่อถ่ายได้</b> ครบแล้วปุ่มปล่อยรถจะกดได้ (ภาพกล้องเป็นภาพจำลอง)</p>
+    <nav class="toc"><a href="#r1" class="rec">แบบ 1 · กล้องเต็มจอ (เลือกแล้ว)</a><a href="#r2">แบบ 2 · ตารางมุม</a><a href="#r3">แบบ 3 · เดิมที่เก็บให้แน่น</a></nav>
+  </header>
+
+  <section class="ver" id="r1">
+    <div class="ver-head"><h2>แบบ 1 · กล้องเต็มจอ</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569</span></div>
+    <div class="top">
+      <div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px · ซ่อนแถบบน ใช้ทั้งจอเป็นกล้อง</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> พอกดยืนยันสัญญา หน้าจอกลายเป็นกล้องเต็มจอเหมือนแอปกล้องในมือถือ ด้านบนบอกว่ากำลังถ่ายคันไหน มุมไหน ("C06 · มุมหลัง") ด้านล่างมีช่องมุม 5 ช่อง ช่องที่ถ่ายแล้วขึ้นรูปเล็กพร้อมเครื่องหมายถูก ช่องถัดไปมีกรอบส้ม พนักงานถือมือถือมือเดียว เดินรอบรถ กดชัตเตอร์ทีละมุม ระบบเลื่อนไปมุมถัดไปเอง ครบคันนี้แล้วจะสลับไปคันถัดไปเอง ครบทุกคันแล้วปุ่ม "ปล่อยรถ" ข้างล่างเปลี่ยนเป็นสีเขียวกดได้</p>
+        <h3>ทำไมแนะนำ</h3>
+        <ul>
+          <li>หน้าจอเดิมมีแถบบน หัวหน้า การ์ดลูกค้า ป้ายคัน แล้วค่อยเป็นกล้อง ภาพกล้องจึงเหลือราวครึ่งจอ แบบนี้ภาพกล้องได้เกือบทั้งจอ เล็งมุมง่ายกลางแดด</li>
+          <li>ชัตเตอร์อยู่ตรงนิ้วโป้ง ตำแหน่งเดียวกับแอปกล้องที่ทุกคนคุ้น</li>
+          <li>บนจอคอม/แท็บเล็ต ภาพกล้องอยู่ซ้าย สรุปสัญญาและความคืบหน้าอยู่ขวา หน้าตาเดียวกับหน้าปล่อยเช่า</li>
+        </ul>
+      </div>
+    </div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+  </section>
+
+  <section class="ver" id="r2">
+    <div class="ver-head"><h2>แบบ 2 · ตารางมุม</h2><span class="tag">เห็นภาพรวมก่อน</span></div>
+    <div class="top">
+      <div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px · กดช่อง "หลัง" เพื่อเปิดกล้อง</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> หน้าจอเป็นรายการคันละการ์ด แต่ละการ์ดมีช่องรูป 5 มุมกับช่อง "+ รูปเพิ่ม" ช่องที่ยังไม่มีรูปเป็นกรอบประ พนักงานกดช่องไหน กล้องก็เลื่อนขึ้นมาจากด้านล่างให้ถ่ายมุมนั้น ถ่ายเสร็จกล้องเลื่อนไปมุมที่ยังขาดถัดไปเอง ปิดกล้องแล้วจะเห็นภาพรวมทุกคันในหน้าเดียว</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: เห็นชัดว่ายังขาดรูปไหน กดถ่ายใหม่เฉพาะมุมที่ไม่ชัดได้ง่าย เหมาะกับร้านที่ปล่อยทีละหลายคัน</li>
+          <li>เสีย: ต้องกดเปิดกล้องอีกครั้ง และภาพกล้องเล็กกว่าแบบ 1</li>
+        </ul>
+      </div>
+    </div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+  </section>
+
+  <section class="ver" id="r3">
+    <div class="ver-head"><h2>แบบ 3 · เดิมที่เก็บให้แน่น</h2><span class="tag">เปลี่ยนน้อยสุด</span></div>
+    <div class="top">
+      <div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> ลำดับเหมือนหน้าเดิม แต่หัวหน้า การ์ดลูกค้า และป้ายคันรวมเป็นแถวเดียว ภาพกล้องเป็นสัดส่วน 4:3 ใต้กล้องเป็นช่องมุม 5 ช่อง แล้วเป็นแถวปุ่ม (ถ่ายด้วยแอปกล้อง · ชัตเตอร์ · จำนวนรูปเพิ่ม) ปุ่มปล่อยรถติดอยู่ล่างจอ</p>
+        <h3>เปลี่ยนจากเดิม</h3>
+        <ul>
+          <li>ตัดการ์ดลูกค้าแยก กับคำอธิบายวิธีใช้ชัตเตอร์ที่ขึ้นตลอด (ย้ายไปเป็นคำแนะนำครั้งแรกครั้งเดียว)</li>
+          <li>ปุ่มปล่อยรถเตี้ยลงจาก 56 เป็น 50 px</li>
+        </ul>
+      </div>
+    </div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+  </section>
+
+  <section class="shared">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>แตะชัตเตอร์ = 1 รูป แล้วเลื่อนไปมุมถัดไปเอง · กดค้าง = ถ่ายต่อเนื่องเป็นรูปเพิ่ม · ใช้แอปกล้องของเครื่องได้ถ้าเปิดกล้องในหน้าไม่ได้ เหมือนเดิม</li>
+      <li>กดช่องมุมที่มีรูปแล้ว = ถ่ายมุมนั้นใหม่</li>
+      <li>เน็ตหลุด: รูปเก็บรอส่งในเครื่อง ช่องมุมมีจุดเหลือง กดปล่อยรถได้ ระบบส่งตามทีหลังตามลำดับ เหมือนเดิม</li>
+      <li>ปุ่มปล่อยรถบอกเสมอว่ายังขาดอะไร เช่น "ยังขาด: C06 หลัง, ไมล์"</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',back:'M15 18l-6-6 6-6',img:'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า',1],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="online"><i></i>ออนไลน์</span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}</button><button class="me"><span class="av">จ</span><span class="nm">เจ้าของ</span></button></header>`;
+
+/* ---------- ข้อมูล ---------- */
+const SLOTS=[['front','หน้า'],['right','ขวา'],['left','ซ้าย'],['back','หลัง'],['odo','ไมล์']];
+const UNITS=['C04','C06'];
+const TONE={front:['#7B8F86','#3E4E48'],right:['#8C7F6E','#4A4036'],left:['#6F8499','#33424F'],back:['#90806F','#4B3F33'],odo:['#5D6B66','#232B28']};
+const phStyle=(s)=>`background:linear-gradient(135deg,${TONE[s][0]},${TONE[s][1]})`;
+const init=()=>({u:1,shots:{C04:new Set(SLOTS.map(s=>s[0])),C06:new Set(['front','right','left'])},extra:{C04:2,C06:0},sheet:false,flash:0});
+const left=(st,u)=>SLOTS.filter(s=>!st.shots[u].has(s[0]));
+const nextSlot=(st)=>{const u=UNITS[st.u];return left(st,u)[0]||null;};
+const complete=(st)=>UNITS.every(u=>left(st,u).length===0);
+const missText=(st)=>UNITS.map(u=>{const l=left(st,u);return l.length?`${u} ${l.map(x=>x[1]).join(', ')}`:''}).filter(Boolean).join(' · ');
+const bike=()=>`<svg class="bike" viewBox="0 0 340 200" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="80" cy="150" r="34"/><circle cx="262" cy="150" r="34"/><path d="M80 150 L128 96 H206 L236 58 H262 M206 96 L262 150 M128 96 L112 62 H150 M150 120 H210"/></svg>`;
+const view=(st,cls='')=>{const n=nextSlot(st),u=UNITS[st.u];return `<div class="view ${cls}">${bike()}<span class="frame"><i></i><i></i><i></i><i></i></span>
+  <span class="target">${n?`${u} · <b>มุม${n[1]}</b>`:`${u} ครบแล้ว · กดค้างเพื่อถ่ายรูปเพิ่ม`}</span><span class="flash ${st.flash?'on':''}" data-f="${st.flash}"></span></div>`;};
+const slotRow=(st,light=false)=>{const u=UNITS[st.u],n=nextSlot(st);return `<div class="slots${light?' light':''}" role="list" aria-label="มุมที่ต้องถ่าย">${SLOTS.map(([k,l])=>{const d=st.shots[u].has(k);
+  return `<button class="slot ${d?'done':''} ${n&&n[0]===k?'next':''}" data-act="slot:${k}" aria-label="${l} ${d?'มีแล้ว แตะเพื่อถ่ายใหม่':'ยังไม่มี'}">${d?`<span class="ph" style="${phStyle(k)}"></span><span class="ck">✓</span>`:''}<span>${l}</span></button>`}).join('')}</div>`;};
+const unitTabs=(st,dark=false)=>`<div class="units${dark?' dark':''}" role="tablist">${UNITS.map((u,i)=>{const l=left(st,u).length;return `<button class="unit" role="tab" data-act="unit:${i}" aria-selected="${i===st.u}">${u}<small style="color:${l?(dark?'#FFC9B5':'var(--warn-text)'):(dark?'#BDEBC9':'var(--ok-text)')}">${l?`ขาด ${l}`:'ครบ ✓'}</small></button>`}).join('')}</div>`;
+const goBtn=(st)=>`<button class="btn pri go" ${complete(st)?'':'disabled'} data-act="go">ปล่อยรถ</button>${complete(st)?'':`<span class="miss">ยังขาด: ${missText(st)}</span>`}`;
+const summary=(st)=>`<h2 style="font-size:16px">สรุปสัญญา</h2>
+  <div class="kv"><div><span>ลูกค้า</span><b>Oliver Brandt</b></div><div><span>เช่า</span><b>3 วัน · คืน ส. 28 พ.ย. 10:42</b></div><div><span>จ่าย</span><b>จ่ายภายหลัง · ลูกค้าประจำ</b></div><div><span>มัดจำ</span><b>พาสปอร์ต · ช่อง A-07</b></div><div><span>รวม</span><b>฿1,620</b></div></div>
+  <div class="prog"><span class="lbl" style="font-size:12px;font-weight:600;color:var(--ink-soft)">รูปรอบคัน</span>${UNITS.map((u,i)=>{const l=left(st,u).length;return `<div class="pu"><div class="h"><span>${u} · Click 125</span><span class="badge ${l?'k-warn':'k-ok'}">${l?`ขาด ${l} มุม`:'ครบ 5 มุม'}</span></div>${slotRow({...st,u:i},true)}</div>`}).join('')}
+  <span class="miss" style="text-align:left">หมวกกันน็อก M × 2 ไม่ต้องถ่ายรูป</span></div>`;
+
+/* ---------- แต่ละแบบ ---------- */
+const V={
+ 1:(st)=>`<div class="v1"><div class="stage">
+   <div class="head"><a href="#" class="back">${ic('back')}สัญญา</a><b>ปล่อยรถ · Oliver Brandt</b>${unitTabs(st,true)}</div>
+   ${view(st)}
+   <div class="ctl">${slotRow(st)}<div class="row"><button class="gal">${ic('img')}<br>ใช้แอปกล้อง</button><button class="shutter" data-act="shoot" aria-label="ถ่าย"></button><span class="cnt">รูปเพิ่ม<br><b>${st.extra[UNITS[st.u]]}</b></span></div></div>
+   <div class="mfoot">${goBtn(st)}</div>
+  </div><aside class="side"><div class="sb">${summary(st)}</div><div class="sf">${goBtn(st)}</div></aside></div>`,
+ 2:(st)=>`<div class="v2wrap"><div class="v2" style="flex:1"><div class="left">
+   <a href="#" class="back">${ic('back')}สัญญา</a><div class="ph1"><h1>ปล่อยรถ · ถ่ายรูปรอบคัน</h1><p style="font-size:12.5px;color:var(--muted)">Oliver Brandt · พาสปอร์ต ช่อง A-07 · กดช่องเพื่อถ่าย</p></div>
+   ${UNITS.map((u,i)=>{const l=left(st,u).length,n=left(st,u)[0];return `<section class="card ucard"><div class="uh"><b>${u}</b><span style="color:var(--muted);font-size:12.5px">Click 125 · ขาว</span><span class="sp"></span><span class="badge ${l?'k-warn':'k-ok'}">${l?`ขาด ${l} มุม`:'ครบ 5 มุม'}</span></div>
+     <div class="grid5">${SLOTS.map(([k,lb])=>{const d=st.shots[u].has(k);return d?`<button class="tile done" data-act="open:${i}:${k}"><span class="ph" style="${phStyle(k)}"></span><span class="ck">✓</span><span>${lb}</span></button>`:`<button class="tile ${n&&n[0]===k?'next':''}" data-act="open:${i}:${k}">${ic('cam')}${lb}</button>`}).join('')}
+     <button class="tile extra" data-act="open:${i}:extra">${ic('plus')}รูปเพิ่ม${st.extra[u]?` (${st.extra[u]})`:''}</button></div></section>`}).join('')}
+  </div><aside class="side"><div class="sb">${summary(st)}</div><div class="sf">${goBtn(st)}</div></aside></div>
+  <div class="sheet ${st.sheet?'open':''}"><div class="sh"><b>${UNITS[st.u]} · ${nextSlot(st)?`มุม${nextSlot(st)[1]}`:'รูปเพิ่ม'}</b><button data-act="close">ปิดกล้อง</button></div>${view(st)}<div class="sc"><button class="shutter" data-act="shoot" aria-label="ถ่าย"></button></div></div>
+  </div><div class="mfoot2">${goBtn(st)}</div>`,
+ 3:(st)=>`<div class="v3"><a href="#" class="back">${ic('back')}สัญญา</a>
+   <section class="card info"><b>ปล่อยรถ · Oliver Brandt</b>${unitTabs(st)}<span class="badge k-info">พาสปอร์ต A-07</span></section>
+   ${view(st)}${slotRow(st,true)}
+   <div class="ctl"><button class="btn">${ic('img')}ใช้แอปกล้อง</button><button class="shutter light" data-act="shoot" aria-label="ถ่าย"></button><span class="cnt">รูปเพิ่ม ${st.extra[UNITS[st.u]]}</span></div>
+   <div class="foot">${goBtn(st)}</div></div>`,
+};
+
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.left,.sb,.main')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>`;
+  [...el.querySelectorAll('.left,.sb,.main')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app').forEach(el=>{S.set(el,init());render(el)});
+
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href="#"]'); if(a) e.preventDefault();
+  const b=e.target.closest('[data-act]'); if(!b) return;
+  const el=b.closest('.app'), st=S.get(el); const [k,x,y]=b.dataset.act.split(':');
+  const u=()=>UNITS[st.u];
+  if(k==='unit') st.u=+x;
+  else if(k==='shoot'){const n=nextSlot(st); if(n) st.shots[u()].add(n[0]); else st.extra[u()]++;
+    st.flash++; if(!nextSlot(st)){const j=UNITS.findIndex(z=>left(st,z).length); if(j>=0) st.u=j; else st.sheet=false;}}
+  else if(k==='slot'){st.shots[u()].delete(x);}
+  else if(k==='open'){st.u=+x; if(y!=='extra') st.shots[u()].delete(y); st.sheet=true;}
+  else if(k==='close') st.sheet=false;
+  else if(k==='go'){b.textContent='ปล่อยแล้ว ✓ (ตัวอย่าง)'; return;}
+  render(el);
+});
+
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

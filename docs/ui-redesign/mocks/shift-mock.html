@@ -1,0 +1,400 @@
+<title>หน้าปิดยอดเงินสด 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แต่ละแบบ = จอคอม 1440×900 ย่อลง + มือถือ 375 + เรื่องเล่า · เปลือกที่ตกลง · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --b1000:#B9A37E; --b500:#9C7FB4; --b100:#D98C7A; --b50:#7FA3C8; --b20:#8DB58A;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:80ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:14px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* เปลือก */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .online{font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:6px}
+.tb .online i{width:7px;height:7px;border-radius:50%;background:#6FCF97}
+.tb .ib{width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.bnav{display:none;flex:none;height:58px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+
+/* ชิ้นส่วน */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px}
+.btn.go{height:48px;font-size:15.5px;width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);flex-wrap:wrap}
+.ch h2{font-size:14.5px;flex:1;min-width:0}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;border:1px solid transparent;font-variant-numeric:tabular-nums}
+.k-danger{background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger-text)}
+.k-warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-text)}
+.k-info{background:var(--info-soft);border-color:var(--info-line);color:var(--info-text)}
+.k-ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.muted{color:var(--muted)}
+.ph{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.ph .t{flex:1;min-width:0}
+.ph .t p{font-size:12.5px;color:var(--muted)}
+.ph h1{font-size:21px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--ink-soft);min-width:0}
+.fld input,.fld textarea{border:1px solid var(--line-strong);border-radius:4px;padding:7px 10px;font-size:13.5px;font-weight:500;background:#fff;min-width:0;width:100%;font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--muted)}
+
+/* บัญชีเงินสด */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11.5px;font-weight:600;color:var(--muted);padding:7px 14px;border-bottom:1px solid var(--line);background:var(--hover)}
+td{padding:7px 14px;border-bottom:1px solid var(--line-subtle);font-variant-numeric:tabular-nums}
+td.r,th.r{text-align:right}
+td a{color:var(--primary);font-weight:600}
+.pos{color:var(--ok-text)}
+.neg{color:var(--danger-text)}
+tfoot td{font-weight:700;border-bottom:0;background:var(--hover)}
+
+/* นับแบงก์ */
+.den{display:grid;grid-template-columns:84px minmax(0,1fr) 92px;gap:10px;align-items:center}
+.bill{height:30px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 1px rgba(0,0,0,.25)}
+.bill.coin{background:#B8B0A2;border-radius:15px}
+.stp{display:inline-flex;align-items:center;border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;background:#fff;width:fit-content}
+.stp button{border:0;background:transparent;width:38px;height:36px;font-size:18px;font-weight:600;color:var(--primary)}
+.stp button:hover{background:var(--hover)}
+.stp input{width:54px;height:36px;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.den .amt{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.cnt{display:flex;flex-direction:column;gap:8px}
+.diff{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:4px;padding:10px 14px;border:1px solid}
+.diff b{font-size:22px;font-variant-numeric:tabular-nums}
+.diff span{font-size:12.5px}
+.diff.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-text)}
+.diff.bad{background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger-text)}
+.sumrow{display:flex;justify-content:space-between;font-size:13px;padding-top:6px;border-top:1px solid var(--line-subtle)}
+.sumrow b{font-variant-numeric:tabular-nums}
+
+/* กะของวัน */
+.shifts{list-style:none;margin:0;padding:0}
+.shifts li{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line-subtle);font-size:13px}
+.shifts li:last-child{border-bottom:0}
+.shifts .av2{width:28px;height:28px;border-radius:50%;background:var(--sunk);display:grid;place-items:center;font-weight:700;font-size:12px;color:var(--ink-soft);flex:none}
+.shifts .sm2{flex:1;min-width:0;line-height:1.35}
+.shifts .sm2 span{display:block;font-size:12px;color:var(--muted)}
+
+/* แบบ 1 */
+.v1{max-width:1240px;width:100%;margin:0 auto;padding:16px 24px 28px;display:flex;flex-direction:column;gap:12px}
+.v1 .g{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;align-items:start}
+/* แบบ 2 */
+.v2{max-width:1100px;width:100%;margin:0 auto;padding:16px 24px 0;display:flex;flex-direction:column;gap:12px;flex:1}
+.v2 .g{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.exp{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.exp div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-variant-numeric:tabular-nums}
+.exp div.t{border-top:1px solid var(--line);margin-top:4px;padding-top:7px;font-weight:700;font-size:14px}
+.exp div span{color:var(--muted)}
+.v2 .den{grid-template-columns:96px auto minmax(0,1fr)}
+.v2 .bill{height:38px;font-size:15px}
+.v2 .bill.coin{border-radius:19px}
+.v2 .stp button{width:46px;height:44px;font-size:21px}
+.v2 .stp input{width:64px;height:44px;font-size:17px}
+.v2 .foot{position:sticky;bottom:0;margin:auto -24px 0;background:#fff;border-top:1px solid var(--line);padding:10px 24px 12px;display:flex;align-items:center;gap:14px}
+.v2 .foot .fs{display:flex;gap:18px;flex:1;min-width:0;flex-wrap:wrap}
+.v2 .foot .fs div{display:flex;flex-direction:column;line-height:1.2}
+.v2 .foot .fs small{font-size:11.5px;color:var(--muted)}
+.v2 .foot .fs b{font-size:19px;font-variant-numeric:tabular-nums}
+.v2 .foot .btn{width:220px}
+.togl{border:0;background:transparent;color:var(--primary);font-weight:600;font-size:12.5px;padding:0}
+/* แบบ 3 */
+.v3{max-width:1240px;width:100%;margin:0 auto;padding:16px 24px 28px;display:flex;flex-direction:column;gap:12px}
+.mine{display:flex;align-items:center;gap:14px;background:var(--primary);color:#fff;border-radius:6px;padding:12px 16px;flex-wrap:wrap}
+.mine .mt{flex:1;min-width:0;line-height:1.35}
+.mine .mt span{display:block;font-size:12.5px;color:#d7e7e4}
+.mine .mt b{font-size:17px}
+.mine .btn{background:var(--bg);border-color:var(--bg);color:var(--primary)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.sc{display:flex;flex-direction:column;gap:8px;padding:12px 14px}
+.sc .h{display:flex;align-items:center;gap:8px}
+.sc .h b{flex:1}
+.sc .kv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.sc .kv span{color:var(--muted)}
+.drawer{position:absolute;inset:0;background:rgba(42,33,27,.45);display:flex;justify-content:flex-end;z-index:20}
+.drawer .dp{width:460px;max-width:100%;background:#fff;height:100%;display:flex;flex-direction:column}
+.drawer .dh{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.drawer .dh b{flex:1;font-size:16px}
+.drawer .db{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.drawer .df{border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+
+/* แบบ 2 + 3 */
+.v4{max-width:1100px}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.scard{border:1.5px solid var(--line);background:#fff;border-radius:6px;padding:9px 12px;display:flex;flex-direction:column;gap:3px;text-align:left;min-width:0}
+.scard:hover{border-color:var(--line-strong)}
+.scard[aria-current="true"]{border-color:var(--accent);background:var(--peach-soft)}
+.scard .h{display:flex;align-items:center;gap:8px;min-width:0}
+.scard .h b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
+.scard .av2{width:24px;height:24px;border-radius:50%;background:var(--sunk);display:grid;place-items:center;font-weight:700;font-size:11px;color:var(--ink-soft);flex:none}
+.scard small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ro{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.mix{font-size:12px;font-weight:600;color:var(--primary);background:var(--primary-soft);border-radius:3px;padding:2px 8px}
+
+@container app (max-width:600px){
+  .strip{display:flex;overflow-x:auto;margin:0 -12px;padding:0 12px 2px;scrollbar-width:none}
+  .strip .scard{flex:0 0 200px}
+  .ro{grid-template-columns:minmax(0,1fr)}
+}
+@container app (max-width:600px){
+  .rail,.tb .online,.tb .me .nm{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px}
+  .v1,.v3{padding:12px}
+  .v1 .g,.v2 .g{grid-template-columns:minmax(0,1fr)}
+  .v1 .g .ledger{order:2}
+  .v2{padding:12px 12px 0}
+  .v2 .foot{margin:auto -12px 0;padding:10px 12px;flex-wrap:wrap}
+  .v2 .foot .btn{width:100%}
+  .v2 .den{grid-template-columns:74px auto minmax(0,1fr)}
+  .v2 .stp button{width:40px}
+  .v2 .stp input{width:50px}
+  .ph h1{font-size:18px}
+  .app[data-v="2"] .bnav,.app[data-v="4"] .bnav{display:none}
+  .drawer .dp{width:100%;height:92%;margin-top:auto;border-radius:6px 6px 0 0}
+  .cards{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าปิดยอดเงินสด จัดหน้าใหม่ 3 แบบ</h1>
+    <p>ของเดิม: ยังไม่เปิดกะจะเห็นช่องนับเงินทอนเปิดกะ พอเปิดกะแล้วเห็นตารางเงินสดเข้า–ออกกับฟอร์มนับแบงก์ (1000 / 500 / 100 / 50 / 20 + เหรียญ) ระบบบอกว่าตรง ขาด หรือเกิน ถ้าไม่ตรงต้องเขียนเหตุผล แล้วใส่เงินทอนที่เหลือไว้ให้กะถัดไป ส่งแล้วแก้ไม่ได้ ต้องให้เจ้าของเปิดใหม่ เจ้าของและผู้จัดการยังเห็นทุกกะของวันอยู่ล่างหน้า</p>
+    <p>ตัวอย่าง: กะของนิด เปิด 08:00 เงินทอน ฿2,000 ระหว่างวันมีรับเงิน รับมัดจำ คืนมัดจำ และคืนเงิน ลิ้นชักควรมี ฿5,500 ตอนนี้นับได้ ฿5,400 (ขาด ฿100) <b>ลองกด + / − จำนวนแบงก์ได้</b> ยอดและผลต่างเปลี่ยนตามทันที ข้อมูลเป็นตัวอย่าง</p>
+    <nav class="toc"><a href="#s23" class="rec">แบบ 2 + 3</a><a href="#s1">แบบ 1 · สองคอลัมน์แน่น</a><a href="#s2">แบบ 2 · นับก่อน เห็นผลทันที</a><a href="#s3">แบบ 3 · ทุกกะเป็นการ์ด</a></nav>
+  </header>
+
+  <section class="ver" id="s23">
+    <div class="ver-head"><h2>แบบ 2 + 3 · แถบกะด้านบน นับเงินด้านล่าง</h2><span class="mix">การ์ดทุกกะจากแบบ 3 · การนับแบบปุ่มใหญ่และแถบผลต่างจากแบบ 2</span></div>
+    <div class="screen" data-scale><div class="app" data-v="4"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="4"></div><span class="cap">มือถือ 375 px · แถบกะเลื่อนซ้ายขวาได้ · ซ่อนเมนูล่างตอนนับ</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> บนสุดเป็นแถบการ์ดกะของวัน การ์ดละกะ บอกชื่อ เวลา สถานะ และยอดที่ควรมี กะของเราถูกเลือกไว้ (กรอบส้ม) ใต้แถบจึงเป็นหน้านับเงินแบบปุ่มใหญ่ และแถบล่างจอบอกผลต่างตลอด ถ้าเป็นเจ้าของ กดการ์ดของคนอื่นแล้วใต้แถบเปลี่ยนเป็นสรุปกะนั้นแบบอ่านอย่างเดียว พร้อมรายการเงินเข้า–ออก ส่วนกะที่ปิดแล้วมีปุ่ม "เปิดกะใหม่" (ลองกดการ์ด "ต้น" หรือ "เมย์" ดู)</p>
+        <h3>ได้อะไรจากแต่ละแบบ</h3>
+        <ul>
+          <li>จากแบบ 2: พนักงานเปิดหน้ามาแล้วนับได้ทันที ไม่ต้องกดเพิ่ม และเห็นผลต่างตลอด</li>
+          <li>จากแบบ 3: เจ้าของเห็นทุกกะเป็นการ์ดในแถวเดียว กดสลับดูได้ ไม่ต้องเปิดหน้าต่างซ้อน</li>
+          <li>สิทธิ์เหมือนเดิม: พนักงานเห็นแค่การ์ดของตัวเองใบเดียว (ภาพนี้วาดมุมเจ้าของ จึงเห็นครบ 4 ใบ)</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <h2 style="font-size:18px;color:var(--muted);border-top:1px solid var(--line);padding-top:24px">3 แบบแรก (ไว้เทียบ)</h2>
+
+  <section class="ver" id="s1">
+    <div class="ver-head"><h2>แบบ 1 · สองคอลัมน์แน่น</h2><span class="tag">เปลี่ยนน้อยสุด</span></div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px · ฟอร์มนับขึ้นก่อนตาราง</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> (ภาพนี้วาดส่วน "กะวันนี้" ไว้ให้เห็น แม้แถบบนจะเป็นพนักงาน ของจริงพนักงานไม่เห็นส่วนนี้) ซ้ายเป็นตารางเงินสดเข้า–ออกของกะ กดชื่อรายการแล้วไปบิลหรือสัญญานั้นได้ แถวล่างสุดคือ "เงินสดที่ควรมี" ขวาเป็นฟอร์มนับแบงก์ ใส่จำนวนใบ ระบบคูณให้และบอกผลต่างเป็นแถบสี ใต้ทั้งสองส่วนเป็นตารางกะของวันนี้ (เห็นเฉพาะเจ้าของและผู้จัดการ)</p>
+        <h3>เปลี่ยนจากเดิม</h3>
+        <ul>
+          <li>แต่ละแบงก์มีป้ายสีตามสีแบงก์จริง หาแถวง่ายตอนนับ</li>
+          <li>ช่องใส่จำนวนมีปุ่ม + / − ใช้นิ้วกดได้</li>
+          <li>กะของวันนี้เปลี่ยนจากการ์ดยาวเป็นรายการเตี้ย</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="s2">
+    <div class="ver-head"><h2>แบบ 2 · นับก่อน เห็นผลทันที</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569</span></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px · ซ่อนแถบเมนูล่างตอนนับ</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> พนักงานยืนนับเงินหน้าลิ้นชัก งานหลักบนจอคือนับ แถวแบงก์ใหญ่ มีปุ่ม + / − ขนาดนิ้ว นับแบงก์ไหนก็กดเพิ่มทีละใบ แถบล่างจอบอก "นับได้ · ควรมี · ผลต่าง" ตลอดเวลา ถ้าขาดหรือเกิน ผลต่างเป็นสีแดงและช่องเหตุผลขึ้นมาเอง ฝั่งขวาสรุปว่าเงินที่ควรมีมาจากไหน (เงินทอนตอนเปิด + รับ − จ่ายออก) อยากดูทีละรายการก็กด "ดูรายการ" ได้</p>
+        <h3>ทำไมแนะนำ</h3>
+        <ul>
+          <li>ตอนปิดกะ คนทำคือคนที่ถือเงินอยู่ ปุ่มใหญ่กับผลต่างที่เห็นตลอดช่วยให้นับซ้ำแค่แบงก์ที่น่าสงสัย</li>
+          <li>ตารางเงินเข้า–ออกเต็มๆ เป็นของที่เจ้าของอยากดู ไม่ใช่ของที่พนักงานต้องดู จึงพับไว้เป็นสรุป</li>
+          <li>บนมือถือใช้งานจริงได้ เพราะร้านเล็กมักนับเงินกับโทรศัพท์</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="s3">
+    <div class="ver-head"><h2>แบบ 3 · ทุกกะเป็นการ์ด</h2><span class="tag">เหมาะกับเจ้าของ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> หน้าเปิดมาด้วยแถบเขียว "กะของคุณ" พร้อมปุ่ม "ปิดยอดกะนี้" ใต้แถบเป็นการ์ดทุกกะของวัน แต่ละใบบอกเงินทอนเปิด รับ จ่ายออก และผล (ตรง / ขาด / เกิน / เปิดอยู่) กดปิดยอดแล้วแผงนับเงินเลื่อนออกมาจากขวา</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: เจ้าของเห็นทุกกะในจอเดียว เทียบกันง่าย</li>
+          <li>เสีย: พนักงานต้องกดเพิ่มอีกครั้งถึงจะได้นับ และสิทธิ์ยังเหมือนเดิม คือพนักงานเห็นแค่การ์ดของตัวเอง หน้านี้จึงโล่งสำหรับพนักงาน (ภาพนี้วาดการ์ดทุกกะเพื่อให้เห็นมุมเจ้าของ)</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="shared">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>ยังไม่เปิดกะ: เห็นช่องเดียว "เงินทอนในลิ้นชักตอนเริ่ม" (ระบบเติมยอดที่กะก่อนเหลือไว้ให้) แล้วกดเปิดกะ</li>
+      <li>เงินสดที่ควรมี = เงินทอนเปิดกะ + เงินสดที่รับ (ค่าเช่า มัดจำ) − เงินสดที่จ่ายออก (คืนมัดจำ คืนเงิน)</li>
+      <li>ยอดไม่ตรงต้องเขียนเหตุผล ส่งแล้วเจ้าของเห็นทันที แก้ไม่ได้ ต้องให้เจ้าของเปิดกะใหม่พร้อมเหตุผล เหมือนเดิม</li>
+      <li>ส่งแล้วเน็ตหลุด: มีปุ่มตรวจผล ส่งซ้ำได้ ระบบไม่ปิดกะสองครั้ง เหมือนเดิม</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',menu:'M4 6h16M4 12h16M4 18h16',back:'M15 18l-6-6 6-6'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด',1],['chart','รายงาน'],['shield','ประวัติ']]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="online"><i></i>ออนไลน์</span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}</button><button class="me"><span class="av">น</span><span class="nm">นิด · พนักงาน</span></button></header>`;
+const bnav=()=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#">${ic('plus')}ปล่อยเช่า</a><a href="#">${ic('bike')}รถ</a><a href="#">${ic('bill')}บิล</a><a href="#" class="on">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>(n<0?'−':'')+'฿'+Math.abs(n).toLocaleString('en-US');
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+const FLOAT=2000;
+const LEDGER=[['08:00','เปิดกะ · เงินทอน',2000,null],['08:42','รับเงิน · Mia Svensson','1000','bill'],['09:15','รับมัดจำเงินสด · Emma Rossi (A02)',3000,'rent'],['10:41','รับเงิน · Sophie Laurent',1200,'bill'],['11:20','คืนมัดจำ · Daniel Kim (C10)',-2000,'rent'],['13:05','รับเงิน · Tom Walker',400,'bill'],['14:30','คืนเงิน · Hana Sato (ค่าน้ำมันเกิน)',-100,'bill']].map(r=>[r[0],r[1],+r[2],r[3]]);
+const EXPECTED=LEDGER.reduce((s,r)=>s+r[2],0);
+const IN=LEDGER.slice(1).filter(r=>r[2]>0).reduce((s,r)=>s+r[2],0);
+const OUTV=LEDGER.filter(r=>r[2]<0).reduce((s,r)=>s+r[2],0);
+const DEN=[[1000,'var(--b1000)'],[500,'var(--b500)'],[100,'var(--b100)'],[50,'var(--b50)'],[20,'var(--b20)']];
+const init=()=>({c:{1000:3,500:3,100:7,50:3,20:2},coins:10,ledger:false,drawer:false});
+const counted=(st)=>DEN.reduce((s,[d])=>s+d*(st.c[d]||0),0)+(+st.coins||0);
+const diff=(st)=>counted(st)-EXPECTED;
+const diffBox=(st)=>{const d=diff(st);return `<div class="diff ${d===0?'ok':'bad'}" role="status"><div style="display:flex;flex-direction:column"><span>${d===0?'ยอดตรง':d<0?'ขาด':'เกิน'}</span><b>${d===0?'✓ '+baht(counted(st)):baht(Math.abs(d))}</b></div><span style="text-align:right">นับได้ ${baht(counted(st))}<br>ควรมี ${baht(EXPECTED)}</span></div>`;};
+const denRows=(st)=>DEN.map(([d,c])=>`<div class="den"><span class="bill" style="background:${c}">${d.toLocaleString('en-US')}</span><span class="stp"><button data-act="d-:${d}" aria-label="ลดแบงก์ ${d}">−</button><input value="${st.c[d]||0}" inputmode="numeric" aria-label="แบงก์ ${d} จำนวนใบ" data-in="${d}"><button data-act="d+:${d}" aria-label="เพิ่มแบงก์ ${d}">+</button></span><span class="amt" data-amt="${d}">${baht(d*(st.c[d]||0))}</span></div>`).join('')
+  +`<div class="den"><span class="bill coin">เหรียญ</span><span class="stp"><input value="${st.coins}" inputmode="decimal" aria-label="เหรียญรวม บาท" data-in="coins" style="width:${'92px'};border-left:0"></span><span class="amt">${baht(+st.coins||0)}</span></div>`;
+const reason=(st)=>diff(st)!==0?`<label class="fld">เหตุผลที่ยอดไม่ตรง <span style="color:var(--danger-text)">*</span><textarea rows="2" placeholder="เช่น ทอนลูกค้าเกิน คัน C-09"></textarea></label>`:'';
+const floatF=()=>`<label class="fld">เงินทอนที่เหลือไว้ให้กะถัดไป (บาท)<input value="2,000" inputmode="decimal"></label>`;
+const ledgerTable=()=>`<table><thead><tr><th>เวลา</th><th>รายการ</th><th class="r">บาท</th></tr></thead><tbody>${LEDGER.map(r=>`<tr><td>${r[0]}</td><td>${r[3]?`<a href="#">${r[1]}</a>`:r[1]}</td><td class="r ${r[2]<0?'neg':r[0]==='08:00'?'':'pos'}">${r[2]>0&&r[0]!=='08:00'?'+':''}${baht(r[2])}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><td>เงินสดที่ควรมี</td><td class="r">${baht(EXPECTED)}</td></tr></tfoot></table>`;
+const SHIFTS=[['น','นิด (คุณ)','08:00 – เปิดอยู่','k-info','เปิดอยู่',FLOAT,IN,OUTV],['ต','ต้น','07:00 – 15:00','k-ok','ปิดแล้ว · ตรง',1500,4200,-1000],['ฝ','ฝน','15:00 – เปิดอยู่','k-info','เปิดอยู่',2000,650,0],['ม','เมย์ (เมื่อวาน)','15:00 – 23:00','k-danger','ขาด ฿100',2000,5300,-1500]];
+const shiftList=()=>`<ul class="shifts">${SHIFTS.slice(0,3).map(s=>`<li><span class="av2">${s[0]}</span><span class="sm2"><b>${s[1]}</b><span>${s[2]} · เปิด ${baht(s[5])} · รับ ${baht(s[6])} · จ่ายออก ${baht(Math.abs(s[7]))}</span></span><span class="badge ${s[3]}">${s[4]}</span><button class="btn sm">ดู</button></li>`).join('')}</ul>`;
+
+const V={
+ 1:(st)=>`<div class="v1"><div class="ph"><div class="t"><p>หน้าร้าน · เปิดกะ 08:00 · เงินทอน ${baht(FLOAT)}</p><h1>ปิดยอด · นิด</h1></div></div>
+  <div class="g"><section class="card ledger"><div class="ch"><h2>เงินสดเข้า–ออก กะนี้</h2><span class="note">${LEDGER.length} รายการ</span></div>${ledgerTable()}</section>
+   <section class="card"><div class="ch"><h2>นับเงินในลิ้นชัก</h2><span class="note">นับตามแบงก์</span></div><div class="cb cnt">${denRows(st)}<div class="sumrow"><span>นับได้</span><b>${baht(counted(st))}</b></div>${diffBox(st)}${reason(st)}${floatF()}<button class="btn pri go">ส่งปิดยอด</button><span class="note" style="text-align:center">เจ้าของเห็นทันที · ส่งแล้วแก้ไม่ได้ ต้องให้เจ้าของเปิดใหม่</span></div></section></div>
+  <section class="card"><div class="ch"><h2>กะวันนี้</h2><span class="note">เห็นเฉพาะเจ้าของและผู้จัดการ</span><input type="date" value="2026-11-25" style="border:1px solid var(--line-strong);border-radius:4px;padding:4px 8px;font-size:12.5px"></div>${shiftList()}</section></div>`,
+ 2:(st)=>`<div class="v2"><div class="ph"><div class="t"><p>กะของนิด · เปิด 08:00</p><h1>นับเงินปิดกะ</h1></div></div>
+  <div class="g"><section class="card"><div class="ch"><h2>นับเงินในลิ้นชัก</h2><span class="note">กด + ทีละใบ หรือพิมพ์จำนวน</span></div><div class="cb cnt" style="gap:10px">${denRows(st)}${reason(st)}${floatF()}</div></section>
+   <section class="card"><div class="ch"><h2>ควรมีในลิ้นชัก</h2></div><div class="cb"><div class="exp"><div><span>เงินทอนตอนเปิดกะ</span><b>${baht(FLOAT)}</b></div><div><span>รับเงินสด (${LEDGER.filter(r=>r[2]>0).length-1} รายการ)</span><b class="pos">+${baht(IN)}</b></div><div><span>จ่ายออก (${LEDGER.filter(r=>r[2]<0).length} รายการ)</span><b class="neg">${baht(OUTV)}</b></div><div class="t"><span style="color:var(--ink)">ควรมี</span><b>${baht(EXPECTED)}</b></div></div>
+    <button class="togl" data-act="ledger" style="margin-top:8px">${st.ledger?'ซ่อนรายการ':'ดูรายการ →'}</button></div>${st.ledger?ledgerTable():''}</section></div>
+  <div class="foot"><div class="fs"><div><small>นับได้</small><b>${baht(counted(st))}</b></div><div><small>ควรมี</small><b>${baht(EXPECTED)}</b></div><div><small>ผลต่าง</small><b class="${diff(st)===0?'pos':'neg'}">${diff(st)===0?'ตรง ✓':(diff(st)<0?'ขาด ':'เกิน ')+baht(Math.abs(diff(st)))}</b></div></div><button class="btn pri" style="height:46px;font-size:15px">ส่งปิดยอด</button></div></div>`,
+ 3:(st)=>`<div class="v3"><div class="ph"><div class="t"><p>วันพุธที่ 25 พฤศจิกายน 2569</p><h1>ปิดยอดเงินสด</h1></div><input type="date" value="2026-11-25" style="border:1px solid var(--line-strong);border-radius:4px;padding:6px 8px;font-size:13px"></div>
+  <div class="mine"><div class="mt"><span>กะของคุณ · เปิด 08:00</span><b>ควรมีในลิ้นชัก ${baht(EXPECTED)}</b></div><button class="btn" data-act="drawer">ปิดยอดกะนี้</button></div>
+  <div class="cards">${SHIFTS.map(s=>`<section class="card sc"><div class="h"><span class="shifts"><span class="av2" style="display:grid">${s[0]}</span></span><b>${s[1]}</b><span class="badge ${s[3]}">${s[4]}</span></div><span class="note">${s[2]}</span><div class="kv"><span>เงินทอนเปิด</span><b>${baht(s[5])}</b><span>รับเงินสด</span><b class="pos">+${baht(s[6])}</b><span>จ่ายออก</span><b class="neg">${baht(s[7])}</b><span>ควรมี</span><b>${baht(s[5]+s[6]+s[7])}</b></div><button class="btn sm" style="align-self:flex-start">ดูรายการ</button></section>`).join('')}</div></div>
+  ${st.drawer?`<div class="drawer" data-act="drawer"><div class="dp" data-stop><div class="dh"><b>ปิดยอด · นิด</b><button class="btn sm" data-act="drawer">ปิด</button></div><div class="db cnt">${denRows(st)}<div class="sumrow"><span>นับได้</span><b>${baht(counted(st))}</b></div>${diffBox(st)}${reason(st)}${floatF()}</div><div class="df"><button class="btn pri go">ส่งปิดยอด</button></div></div></div>`:''}`,
+};
+
+const SH4=[{id:'me',av:'น',n:'นิด (คุณ)',t:'08:00 – เปิดอยู่',k:'k-info',st:'เปิดอยู่',f:FLOAT,i:IN,o:OUTV},{id:'ton',av:'ต',n:'ต้น',t:'07:00 – 15:00',k:'k-ok',st:'ปิดแล้ว · ตรง',f:1500,i:4200,o:-1000,closed:'15:00',cnt:4700},{id:'fon',av:'ฝ',n:'ฝน',t:'15:00 – เปิดอยู่',k:'k-info',st:'เปิดอยู่',f:2000,i:650,o:0},{id:'may',av:'ม',n:'เมย์',t:'เมื่อวาน 15:00 – 23:00',k:'k-danger',st:'ขาด ฿100',f:2000,i:5300,o:-1500,closed:'23:00',cnt:5700,note:'ทอนลูกค้าเกิน คัน C-09'}];
+V[4]=(st)=>{const cur=SH4.find(s=>s.id===(st.sh||'me'));const exp=cur.f+cur.i+cur.o;
+ const strip=`<div class="strip">${SH4.map(s=>`<button class="scard" data-act="sh:${s.id}" aria-current="${cur.id===s.id}"><span class="h"><span class="av2">${s.av}</span><b>${s.n}</b><span class="badge ${s.k}">${s.st}</span></span><small>${s.t} · ควรมี ${baht(s.f+s.i+s.o)}</small></button>`).join('')}</div>`;
+ const head=`<div class="ph"><div class="t"><p>วันพุธที่ 25 พฤศจิกายน 2569</p><h1>ปิดยอดเงินสด</h1></div><input type="date" value="2026-11-25" style="border:1px solid var(--line-strong);border-radius:4px;padding:6px 8px;font-size:13px"></div>`;
+ if(cur.id==='me') return `<div class="v2 v4">${head}${strip}
+  <div class="g"><section class="card"><div class="ch"><h2>นับเงินในลิ้นชัก · กะของคุณ</h2><span class="note">กด + ทีละใบ หรือพิมพ์จำนวน</span></div><div class="cb cnt" style="gap:10px">${denRows(st)}${reason(st)}${floatF()}</div></section>
+   <section class="card"><div class="ch"><h2>ควรมีในลิ้นชัก</h2></div><div class="cb"><div class="exp"><div><span>เงินทอนตอนเปิดกะ</span><b>${baht(FLOAT)}</b></div><div><span>รับเงินสด (${LEDGER.filter(r=>r[2]>0).length-1} รายการ)</span><b class="pos">+${baht(IN)}</b></div><div><span>จ่ายออก (${LEDGER.filter(r=>r[2]<0).length} รายการ)</span><b class="neg">${baht(OUTV)}</b></div><div class="t"><span style="color:var(--ink)">ควรมี</span><b>${baht(EXPECTED)}</b></div></div>
+    <button class="togl" data-act="ledger" style="margin-top:8px">${st.ledger?'ซ่อนรายการ':'ดูรายการ →'}</button></div>${st.ledger?ledgerTable():''}</section></div>
+  <div class="foot"><div class="fs"><div><small>นับได้</small><b>${baht(counted(st))}</b></div><div><small>ควรมี</small><b>${baht(EXPECTED)}</b></div><div><small>ผลต่าง</small><b class="${diff(st)===0?'pos':'neg'}">${diff(st)===0?'ตรง ✓':(diff(st)<0?'ขาด ':'เกิน ')+baht(Math.abs(diff(st)))}</b></div></div><button class="btn pri" style="height:46px;font-size:15px">ส่งปิดยอด</button></div></div>`;
+ const d=cur.cnt!=null?cur.cnt-exp:null;
+ return `<div class="v2 v4">${head}${strip}
+  <div class="ro"><section class="card"><div class="ch"><h2>กะของ${cur.n} · ${cur.t}</h2><span class="badge ${cur.k}">${cur.st}</span></div>
+   <table><thead><tr><th>เวลา</th><th>รายการ</th><th class="r">บาท</th></tr></thead><tbody><tr><td>${cur.t.split(' ')[0]==='เมื่อวาน'?'15:00':cur.t.slice(0,5)}</td><td>เปิดกะ · เงินทอน</td><td class="r">${baht(cur.f)}</td></tr><tr><td>—</td><td class="muted">รับเงินสด (รวม)</td><td class="r pos">+${baht(cur.i)}</td></tr><tr><td>—</td><td class="muted">จ่ายออก (รวม)</td><td class="r neg">${baht(cur.o)}</td></tr></tbody><tfoot><tr><td></td><td>เงินสดที่ควรมี</td><td class="r">${baht(exp)}</td></tr></tfoot></table></section>
+   <section class="card"><div class="ch"><h2>${cur.closed?'ผลการปิดยอด':'ยังไม่ปิดยอด'}</h2></div><div class="cb" style="display:flex;flex-direction:column;gap:10px">
+    ${cur.closed?`<div class="diff ${d===0?'ok':'bad'}"><div style="display:flex;flex-direction:column"><span>${d===0?'ยอดตรง':d<0?'ขาด':'เกิน'}</span><b>${d===0?'✓ '+baht(cur.cnt):baht(Math.abs(d))}</b></div><span style="text-align:right">นับได้ ${baht(cur.cnt)}<br>ควรมี ${baht(exp)}</span></div>
+     ${cur.note?`<p style="font-size:13px"><span class="muted">เหตุผล:</span> ${cur.note}</p>`:''}<p class="note">ปิดเมื่อ ${cur.closed} · เหลือเงินทอนให้กะถัดไป ฿2,000</p>
+     <button class="btn">เปิดกะใหม่ (เจ้าของ · ต้องใส่เหตุผล)</button>`
+    :`<p style="font-size:13px">${cur.n} ยังทำงานอยู่ เป็นคนนับและปิดยอดเอง · เจ้าของดูยอดสดได้จากตรงนี้</p>`}
+   </div></section></div></div>`;};
+
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.main,.db')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>${bnav()}`;
+  [...el.querySelectorAll('.main,.db')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app').forEach(el=>{S.set(el,init());render(el)});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href="#"]'); if(a) e.preventDefault();
+  const b=e.target.closest('[data-act]'); if(!b) return; const el=b.closest('.app'), st=S.get(el);
+  const [k,v]=b.dataset.act.split(':');
+  if(k==='drawer'&&b.classList.contains('drawer')&&e.target.closest('[data-stop]')) return;
+  if(k==='d+') st.c[v]=(st.c[v]||0)+1;
+  else if(k==='d-') st.c[v]=Math.max(0,(st.c[v]||0)-1);
+  else if(k==='ledger') st.ledger=!st.ledger;
+  else if(k==='sh') st.sh=v;
+  else if(k==='drawer') st.drawer=!st.drawer;
+  render(el);
+});
+document.addEventListener('change',e=>{
+  const i=e.target.closest('[data-in]'); if(!i) return; const el=i.closest('.app'), st=S.get(el);
+  if(i.dataset.in==='coins') st.coins=i.value.replace(/[^\d.]/g,''); else st.c[i.dataset.in]=parseInt(i.value)||0;
+  render(el);
+});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

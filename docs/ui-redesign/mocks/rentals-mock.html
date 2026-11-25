@@ -1,0 +1,445 @@
+<title>หน้าสัญญาและรับคืน 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แต่ละแบบ = จอคอม 1440×900 ย่อลง + มือถือ 375 + เรื่องเล่า · เปลือกที่ตกลง · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+
+/* ===== เอกสาร ===== */
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:80ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:14px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* ===== เปลือก ===== */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .online{font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:6px}
+.tb .online i{width:7px;height:7px;border-radius:50%;background:#6FCF97}
+.tb .ib{width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.bnav{display:none;flex:none;height:58px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column}
+
+/* ===== ชิ้นส่วน ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13.5px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px}
+.btn.go{height:48px;font-size:15.5px;width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);flex-wrap:wrap}
+.ch h2{font-size:14.5px;flex:1;min-width:0}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;border:1px solid transparent;font-variant-numeric:tabular-nums}
+.k-danger{background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger-text)}
+.k-warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-text)}
+.k-info{background:var(--info-soft);border-color:var(--info-line);color:var(--info-text)}
+.k-ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.back{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--primary)}
+.muted{color:var(--muted)}
+.seg{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:3px;padding:4px 12px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.search{display:flex;align-items:center;gap:8px;height:34px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:0 10px;color:var(--muted);font-size:13px;min-width:0;flex:1}
+.search input{border:0;outline:0;background:transparent;flex:1;min-width:0;font-size:13px}
+
+/* รายการสัญญา */
+.rlist{list-style:none;margin:0;padding:0}
+.rlist li{border-bottom:1px solid var(--line-subtle)}
+.rrow{display:flex;align-items:center;gap:10px;padding:9px 14px;min-height:52px;width:100%;border:0;background:transparent;text-align:left}
+.rrow:hover{background:var(--hover)}
+.rrow[aria-current="true"]{background:var(--peach-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.rrow .bar{width:3px;align-self:stretch;border-radius:2px;flex:none}
+.rrow .rm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.rrow .rm b{font-size:13.5px}
+.rrow .rm span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* หัวสัญญา */
+.rh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rh .who{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.rh .who h1{font-size:20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rh .who span{font-size:12.5px;color:var(--muted)}
+.rh .acts{display:flex;gap:6px;flex-wrap:wrap}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:#fff;border:1px solid var(--line);border-radius:6px}
+.facts div{padding:9px 12px;border-right:1px solid var(--line-subtle);display:flex;flex-direction:column;min-width:0}
+.facts div:last-child{border-right:0}
+.facts span{font-size:11.5px;color:var(--muted)}
+.facts b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.facts b.late{color:var(--danger-text)}
+.alertbar{display:flex;align-items:center;gap:10px;background:var(--danger-soft);border:1px solid var(--danger-line);color:var(--danger-text);border-radius:6px;padding:8px 10px 8px 12px;font-size:13px}
+.alertbar span{flex:1;min-width:0}
+
+/* ฟอร์มรับคืน */
+.retf{display:flex;flex-direction:column;gap:12px}
+.slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.slot{position:relative;aspect-ratio:1;border-radius:4px;border:1.5px dashed var(--line-strong);background:var(--sunk);color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;font-weight:600;overflow:hidden;padding:0}
+.slot .ico{width:18px;height:18px}
+.slot.next{border-color:var(--accent);background:var(--peach-soft);color:var(--accent-text)}
+.slot.done{border:0;color:#fff;justify-content:flex-end;padding:3px}
+.slot.done .ph{position:absolute;inset:0}
+.slot.done .was{position:absolute;right:3px;top:3px;width:34%;aspect-ratio:1;border-radius:3px;border:1.5px solid #fff}
+.slot.done span{position:relative;background:rgba(0,0,0,.5);border-radius:3px;padding:0 4px}
+.sub{font-size:12px;font-weight:600;color:var(--ink-soft);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.sub small{font-weight:400;color:var(--muted)}
+.fee{display:flex;align-items:center;gap:10px;font-size:13px}
+.fee span{flex:1;min-width:0}
+.fee b{font-variant-numeric:tabular-nums}
+.check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.check input{width:16px;height:16px;accent-color:var(--primary)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--ink-soft);min-width:0}
+.fld small{font-weight:400;color:var(--faint)}
+.fld input{height:34px;border:1px solid var(--line-strong);border-radius:4px;padding:0 10px;font-size:13.5px;font-weight:500;background:#fff;min-width:0;width:100%;font-variant-numeric:tabular-nums}
+.tot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line-subtle);padding-top:10px}
+.tot span{font-size:13px;color:var(--muted)}
+.tot b{font-size:20px;font-variant-numeric:tabular-nums}
+.dep{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line-strong);border-radius:4px;padding:10px 12px;cursor:pointer;background:#fff}
+.dep input{width:18px;height:18px;margin-top:2px;accent-color:var(--primary);flex:none}
+.dep b{font-size:13.5px}
+.dep small{display:block;font-size:12px;color:var(--muted)}
+.dep.on{border-color:var(--primary);background:var(--primary-soft)}
+.why{font-size:12px;color:var(--muted);text-align:center}
+
+/* เมนูเพิ่มเติม */
+.more{position:relative}
+.menu{position:absolute;right:0;top:40px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(42,33,27,.14);padding:4px;display:none;min-width:220px;z-index:10}
+.menu.open{display:block}
+.menu button{display:flex;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:4px;font-size:13px;gap:8px;align-items:center}
+.menu button:hover{background:var(--hover)}
+.menu button.d{color:var(--danger-text)}
+.menu small{color:var(--faint);margin-left:auto;font-size:11px}
+
+/* บรรทัดในสัญญา */
+.lines{list-style:none;margin:0;padding:0}
+.lines li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-subtle);font-size:13px}
+.lines li span{flex:1;min-width:0}
+.lines li b{font-variant-numeric:tabular-nums}
+.dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;font-size:13px;margin:0}
+.dl dt{color:var(--muted)}
+.dl dd{margin:0;font-weight:600}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 6px}
+.tabs button{border:0;background:transparent;padding:11px 12px 9px;border-bottom:2.5px solid transparent;font-size:13.5px;font-weight:600;color:var(--muted);display:flex;gap:6px;align-items:center}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+
+/* ===== แบบ 1: รายการซ้าย รายละเอียดขวา ===== */
+.v1{flex:1;min-height:0;display:grid;grid-template-columns:420px minmax(0,1fr)}
+.v1 .lp{border-right:1px solid var(--line);background:#fff;display:flex;flex-direction:column;min-height:0}
+.v1 .lp .lh{padding:14px 14px 10px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
+.v1 .lp .lh .t{display:flex;align-items:center;gap:10px}
+.v1 .lp .lh h1{font-size:19px;flex:1}
+.v1 .lp .lh .t2{display:flex;gap:8px}
+.v1 .lp .sc{flex:1;overflow-y:auto}
+.v1 .dp{overflow-y:auto;padding:16px 22px 24px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.v1 .rcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.v1 .mback{display:none}
+
+/* ===== แบบ 2: หน้าสัญญาเต็ม ===== */
+.v2{max-width:1240px;width:100%;margin:0 auto;padding:16px 24px 32px;display:flex;flex-direction:column;gap:12px}
+.v2 .cols{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+.v2 .side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ext{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stp{display:inline-flex;align-items:center;border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;background:#fff}
+.stp button{border:0;background:transparent;width:32px;height:32px;font-size:16px;font-weight:600;color:var(--primary)}
+.stp b{min-width:54px;text-align:center;font-size:13.5px}
+details.cancel{border:1px solid var(--line);border-radius:6px;background:#fff}
+details.cancel summary{padding:10px 14px;font-size:13px;font-weight:600;color:var(--danger-text);cursor:pointer}
+
+/* ===== แบบ 3: รับคืนเป็นขั้น ===== */
+.v3{max-width:780px;width:100%;margin:0 auto;padding:16px 24px 0;display:flex;flex-direction:column;gap:12px;flex:1}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;margin:0;padding:0}
+.steps li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;color:var(--muted);text-align:center}
+.steps li::before{content:"";position:absolute;top:12px;right:50%;width:100%;height:2px;background:var(--line)}
+.steps li:first-child::before{display:none}
+.steps li.done::before,.steps li.cur::before{background:var(--primary)}
+.steps .c{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid var(--line-strong);display:grid;place-items:center;font-weight:700;font-size:12px;box-shadow:0 0 0 3px var(--bg)}
+.steps li.done .c{background:var(--primary);border-color:var(--primary);color:#fff}
+.steps li.cur .c{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--peach)}
+.steps li.cur{color:var(--ink);font-weight:600}
+.foot{position:sticky;bottom:0;margin:auto -24px 0;padding:12px 24px;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px}
+.foot .fs{flex:1;min-width:0;line-height:1.3}
+.foot .fs small{display:block;font-size:12px;color:var(--muted)}
+.foot .fs b{font-size:19px;font-variant-numeric:tabular-nums}
+.big .fee{font-size:14px}
+.big .fld input{height:40px;font-size:15px}
+
+/* ===== มือถือ ===== */
+@container app (max-width:600px){
+  .rail,.tb .online,.tb .me .nm{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px}
+  .v1{grid-template-columns:minmax(0,1fr)}
+  .v1 .lp{display:none}
+  .v1 .dp{padding:12px}
+  .v1 .mback{display:inline-flex}
+  .v1 .rcols{grid-template-columns:minmax(0,1fr)}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts div:nth-child(2){border-right:0}
+  .facts div:nth-child(-n+2){border-bottom:1px solid var(--line-subtle)}
+  .rh .who h1{font-size:18px}
+  .rh .acts{width:100%}
+  .rh .acts .btn:not(.ib2){flex:1}
+  .v2{padding:12px}
+  .v2 .cols{grid-template-columns:minmax(0,1fr)}
+  .v2 .side{order:-1}
+  .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .v3{padding:12px 12px 0}
+  .foot{margin:auto -12px 0;padding:10px 12px}
+  .app[data-v="3"] .bnav{display:none}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าสัญญา / รับคืน จัดหน้าใหม่ 3 แบบ</h1>
+    <p>ของเดิมมี 2 หน้า คือรายการสัญญา (แท็บ เช่าอยู่ / คืนแล้ว / ยกเลิก) กับหน้าสัญญาแต่ละใบ ในหน้าสัญญามีการ์ดรับคืน การ์ดต่อวัน และการยกเลิกอยู่ด้านขวา ทุกแบบใช้ข้อมูลและกติกาเดิมทั้งหมด</p>
+    <p>ตัวอย่างคือ Lukas Becker ห้อง 112 เช่า C07 มา 2 วัน เลยกำหนดคืน 1:34 ชม. ยึดพาสปอร์ตไว้ช่อง B-03 ถ่ายรูปตอนรับคืนไปแล้ว 3 มุม <b>ลองกดช่องรูป ติ๊กคืนพาสปอร์ต แก้ค่าคืนช้า หรือใส่ค่าน้ำมันดูได้</b> ปุ่มยืนยันรับคืนกดได้เมื่อติ๊กคืนพาสปอร์ตแล้ว เหมือนเดิม</p>
+    <nav class="toc"><a href="#k1" class="rec">แบบ 1 · รายการซ้าย รายละเอียดขวา (เลือกแล้ว)</a><a href="#k2">แบบ 2 · หน้าสัญญาเต็ม</a><a href="#k3">แบบ 3 · รับคืนเป็นขั้น</a></nav>
+  </header>
+
+  <section class="ver" id="k1">
+    <div class="ver-head"><h2>แบบ 1 · รายการซ้าย รายละเอียดขวา</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569</span></div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px · กดสัญญาจากรายการแล้วมาหน้านี้</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> พนักงานเปิดเมนูสัญญา จะเห็นรายการทั้งหมดอยู่ฝั่งซ้าย คนที่เลยกำหนดอยู่บนสุดและมีแถบแดง กดชื่อไหน รายละเอียดกับฟอร์มรับคืนก็ขึ้นที่ฝั่งขวาทันทีโดยไม่เปลี่ยนหน้า (ลองกดชื่ออื่นในรายการได้) บนสุดของฝั่งขวาคือข้อมูลสำคัญ 4 ช่อง คือ ครบคืน ของ มัดจำ และการจ่าย ถัดลงมาเป็นรับคืน ซ้ายเป็นรูป ขวาเป็นค่าใช้จ่ายและคืนมัดจำ ส่วนต่อวัน ยกเลิก และให้ลูกค้าเซ็น อยู่ในปุ่ม "⋯" ไม่วางเป็นการ์ดใหญ่</p>
+        <h3>ทำไมแนะนำ</h3>
+        <ul>
+          <li>ช่วงเช้าที่รถทยอยคืนหลายคัน กดรับคืนคันต่อคันได้โดยไม่ต้องกดย้อนกลับไปรายการทุกครั้ง</li>
+          <li>ใช้ทรงเดียวกับหน้าปล่อยเช่า (เลือกซ้าย ทำงานขวา) พนักงานไม่ต้องเรียนสองแบบ</li>
+          <li>หน้าเดิมเอาต่อวันกับยกเลิกมาวางเป็นการ์ดเต็มทุกครั้ง ทั้งที่นานๆ ใช้ที แบบนี้ย้ายเข้าเมนู หน้าจึงเหลือแค่งานรับคืน</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="k2">
+    <div class="ver-head"><h2>แบบ 2 · หน้าสัญญาเต็ม</h2><span class="tag">เปลี่ยนน้อยสุด</span></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px · รับคืนขึ้นก่อน ข้อมูลสัญญาอยู่ล่าง</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> ยังเป็นสองหน้าเหมือนเดิม คือรายการกับหน้าสัญญา แต่หน้าสัญญาเก็บให้แน่นขึ้น การ์ดเขียว "ตอนนี้" เปลี่ยนเป็นแถบแดงบางที่มีปุ่มทัก WhatsApp ข้อมูลหลักรวมเป็นแถบ 4 ช่อง ฝั่งซ้ายเป็นแท็บ สัญญา / รูป / บิล ฝั่งขวาเป็นรับคืน ต่อวันเหลือแถวเดียว ส่วนยกเลิกพับเก็บไว้ล่างสุด</p>
+        <h3>เปลี่ยนจากเดิม</h3>
+        <ul>
+          <li>การ์ด "ตอนนี้" สูงราว 150 px เหลือแถบแดง 40 px</li>
+          <li>ต่อวันจากการ์ดเต็มเหลือแถวเดียว (ปุ่มลบ/บวกวัน + ปุ่มต่อ)</li>
+          <li>บนมือถือเอารับคืนขึ้นก่อนข้อมูลสัญญา เพราะคนเปิดหน้านี้ส่วนใหญ่มารับคืน</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="k3">
+    <div class="ver-head"><h2>แบบ 3 · รับคืนเป็นขั้น</h2><span class="tag">เหมือนตอนปล่อยรถ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px · ขั้น 2 ค่าใช้จ่าย</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> กดรับคืนแล้วทำไปทีละขั้น ขั้น 1 ถ่ายรูปด้วยกล้องเต็มจอแบบเดียวกับตอนปล่อยรถ และมีรูปตอนปล่อยมุมเดียวกันขึ้นเทียบที่มุมจอ ขั้น 2 ค่าคืนช้า ไมล์ ค่าน้ำมัน ค่าเสียหาย (ภาพนี้คือขั้นนี้) ขั้น 3 คืนพาสปอร์ตแล้วยืนยัน แถบล่างบอกยอดที่จะเพิ่มเข้าบิลตลอด</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: ลืมคืนพาสปอร์ตหรือลืมถ่ายรูปยาก ใช้บนมือถือสบาย และเหมือนตอนปล่อยรถ</li>
+          <li>เสีย: รถคืนตรงเวลา สภาพดี (ซึ่งคือส่วนใหญ่) ก็ยังต้องกดผ่าน 3 ขั้น ช้ากว่าแบบ 1</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="shared">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>รูปตอนรับคืนมี 6 ช่อง (หน้า หลัง ซ้าย ขวา ไมล์ น้ำมัน) แต่ละช่องมีรูปตอนปล่อยมุมเดียวกันเป็นรูปเล็กที่มุมขวาบน ใช้เทียบรอยใหม่ ไม่ครบก็รับคืนได้ แต่มีป้ายเตือน เหมือนเดิม</li>
+      <li>กดช่องรูปเพื่อถ่าย ใช้กล้องเต็มจอตัวเดียวกับหน้าปล่อยรถ (แบบ 1 ที่เลือกแล้ว)</li>
+      <li>ค่าคืนช้าระบบคิดให้ ถ้าจะแก้ต้องใส่เหตุผล และเจ้าของเห็นในประวัติ เหมือนเดิม</li>
+      <li>ร้านถือพาสปอร์ตหรือเงินมัดจำอยู่ = ต้องติ๊ก "คืนแล้ว" ก่อน ปุ่มยืนยันถึงจะกดได้ และใต้ปุ่มบอกว่ายังขาดอะไร</li>
+      <li>ต่อวัน ยกเลิก (เจ้าของเท่านั้นหลัง 15 นาที) และให้ลูกค้าเซ็น ยังทำงานเหมือนเดิม ย้ายแค่ที่วาง</li>
+      <li>ในรายการ: คนเลยกำหนดอยู่บนสุดเสมอ ค้นหาได้ด้วยชื่อ ห้อง หรือรหัสรถ และสแกน QR ที่ตัวรถเพื่อเปิดสัญญาที่คันนั้นเช่าอยู่ได้</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',back:'M15 18l-6-6 6-6',search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',menu:'M4 6h16M4 12h16M4 18h16',dots:'M5 12h.01M12 12h.01M19 12h.01',wa:'M4 20l1.5-4A8 8 0 1 1 8 18.5zM9 9c0 3 3 6 6 6l1.5-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา',1],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="online"><i></i>ออนไลน์</span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}</button><button class="me"><span class="av">จ</span><span class="nm">เจ้าของ</span></button></header>`;
+const bnav=()=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#">${ic('plus')}ปล่อยเช่า</a><a href="#" class="on">${ic('ret')}สัญญา</a><a href="#">${ic('bill')}บิล</a><a href="#">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>'฿'+n.toLocaleString('en-US');
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+const R=[
+ {id:'lb',n:'Lukas Becker',room:'ห้อง 112',it:'C07 · Click 125',due:'เลย 1:34 ชม.',k:'danger',dueAt:'พ. 25 พ.ย. 08:58',start:'จ. 23 พ.ย. 08:58',days:2,price:250,unit:'C07',dep:'passport',slot:'B-03',pname:'LUKAS BECKER',pay:'จ่ายภายหลัง · แขกโรงแรม',late:125,lateTxt:'เลย 1:34 ชม. · คิดครึ่งวัน'},
+ {id:'er',n:'Emma Rossi',room:'ห้อง 204',it:'A02 · ATV',due:'เลย 0:20 ชม.',k:'danger',dueAt:'พ. 25 พ.ย. 10:12',start:'อ. 24 พ.ย. 10:12',days:1,price:900,unit:'A02',dep:'cash',cash:3000,pay:'จ่ายเลย · จ่ายแล้ว',late:0,lateTxt:'เลย 0:20 ชม. · ยังอยู่ในเวลาผ่อนผัน'},
+ {id:'ms',n:'Mia Svensson',room:'ห้อง 31',it:'C03 · Click 125',due:'คืน 12:30',k:'info',dueAt:'พ. 25 พ.ย. 12:30',start:'ส. 21 พ.ย. 12:30',days:4,price:250,unit:'C03',dep:'none',pay:'จ่ายภายหลัง · แขกโรงแรม',late:0,lateTxt:'ยังไม่ถึงเวลาคืน'},
+ {id:'tw',n:'Tom Walker',room:'ห้อง 9',it:'P02 · PCX 160',due:'คืน 13:00',k:'info',dueAt:'พ. 25 พ.ย. 13:00',start:'อ. 24 พ.ย. 13:00',days:1,price:400,unit:'P02',dep:'passport',slot:'A-02',pname:'THOMAS WALKER',pay:'จ่ายภายหลัง · แขกโรงแรม',late:0,lateTxt:'ยังไม่ถึงเวลาคืน'},
+ {id:'at',n:'Aiko Tanaka',room:'นอกโรงแรม',it:'A01 · ATV',due:'คืน 14:15',k:'info'},
+ {id:'nf',n:'Noah Fischer',room:'ห้อง 118',it:'C11 · Click 125',due:'คืน 16:00',k:'info'},
+ {id:'lm',n:'Lea Martin',room:'ห้อง 5',it:'S02 · Scoopy',due:'คืน 17:30',k:'info'},
+ {id:'jw',n:'Jonas Weber',room:'ห้อง 40',it:'C14, C15 · Click 125',due:'คืน พรุ่งนี้ 10:00',k:'n'},
+ {id:'cd',n:'Chloé Dubois',room:'ห้อง 2',it:'S01 · Scoopy',due:'คืน พรุ่งนี้ 18:00',k:'n'},
+ {id:'ob',n:'Oliver Brandt',room:'นอกโรงแรม',it:'C04, C06 · หมวก M ×2',due:'คืน 28 พ.ย.',k:'n'},
+ {id:'rc',n:'Ryan Cole',room:'ห้อง 77',it:'P04 · PCX 160',due:'คืน 28 พ.ย.',k:'n'},
+ {id:'hs',n:'Hana Sato',room:'ห้อง 15',it:'C09 · Click 125',due:'คืน 29 พ.ย.',k:'n'},
+];
+const SLOTS=[['front','หน้า','#7B8F86,#3E4E48'],['back','หลัง','#90806F,#4B3F33'],['left','ซ้าย','#6F8499,#33424F'],['right','ขวา','#8C7F6E,#4A4036'],['odo','ไมล์','#5D6B66,#232B28'],['fuel','น้ำมัน','#9A8A5E,#4F4528']];
+const init=()=>({sel:'lb',tab:'active',shots:new Set(['front','back','left']),override:false,lateAmt:'',lateWhy:'',fuel:0,damage:0,km:'',depBack:false,menu:false,itab:'contract',step:2});
+const rent=(st)=>{const r=R.find(x=>x.id===st.sel);return r.dueAt?r:{...R[2],...r,dueAt:'พ. 25 พ.ย. '+r.due.replace('คืน ',''),start:'-',days:1,price:250,unit:r.it.split(' ')[0],dep:'none',pay:'จ่ายภายหลัง · แขกโรงแรม',late:0,lateTxt:'ยังไม่ถึงเวลาคืน'};};
+const lateFee=(st,r)=>st.override?(parseInt(st.lateAmt)||0):r.late;
+const extra=(st,r)=>lateFee(st,r)+(+st.fuel||0)+(+st.damage||0);
+const holds=(r)=>r.dep!=='none';
+const depLabel=(r)=>r.dep==='passport'?`พาสปอร์ต · ช่อง ${r.slot}`:r.dep==='cash'?`เงินสด ${baht(r.cash)}`:'ไม่มีมัดจำ';
+
+/* ---------- ชิ้นส่วน ---------- */
+const listRows=(st,link=true)=>`<ul class="rlist">${R.map(r=>`<li><button class="rrow" data-act="sel:${r.id}" aria-current="${st.sel===r.id}"><span class="bar" style="background:${r.k==='danger'?'var(--danger)':r.k==='info'?'var(--info-text)':'var(--line)'}"></span><span class="rm"><b>${r.n}</b><span>${r.room} · ${r.it}</span></span><span class="badge k-${r.k}">${r.due}</span></button></li>`).join('')}</ul>`;
+const head=(st,r,{back=false}={})=>`<div class="rh">${back?`<a href="#" class="back mback" style="width:100%">${ic('back')}สัญญาทั้งหมด</a>`:''}
+  <div class="who"><h1>${r.n}<span class="badge ${r.k==='danger'?'k-danger':'k-info'}">${r.k==='danger'?r.due:'เช่าอยู่'}</span></h1><span>${r.room} · WhatsApp +49 151 8822 104 · เซ็นสัญญาแล้ว ✓</span></div>
+  <div class="acts"><a href="#" class="btn">${ic('wa')}ทัก WhatsApp</a><a href="#" class="btn">ดูบิล</a>
+   <span class="more"><button class="btn ib2" data-act="menu" aria-label="เพิ่มเติม" aria-expanded="${st.menu}">${ic('dots')}</button>
+    <div class="menu ${st.menu?'open':''}"><button>ต่อวัน<small>เปลี่ยนวันคืน</small></button><button>ให้ลูกค้าเซ็นใหม่</button><button>พิมพ์ / ส่งสัญญา</button><button class="d">ยกเลิกสัญญา<small>เจ้าของ</small></button></div></span></div></div>`;
+const facts=(r)=>`<div class="facts"><div><span>ครบคืน</span><b class="${r.k==='danger'?'late':''}">${r.dueAt}</b></div><div><span>ของ</span><b>${r.unit} · ${r.days} วัน · ${baht(r.price*r.days)}</b></div><div><span>มัดจำ</span><b>${depLabel(r)}</b></div><div><span>การจ่าย</span><b>${r.pay}</b></div></div>`;
+const slots=(st)=>{const nx=SLOTS.find(s=>!st.shots.has(s[0]));return `<div class="slots">${SLOTS.map(([k,l,g])=>st.shots.has(k)
+  ?`<button class="slot done" data-act="shot:${k}" aria-label="${l} มีแล้ว แตะเพื่อถ่ายใหม่"><span class="ph" style="background:linear-gradient(135deg,${g})"></span><span class="was" style="background:linear-gradient(135deg,${g});filter:saturate(.6) brightness(1.15)" title="รูปตอนปล่อย"></span><span>${l}</span></button>`
+  :`<button class="slot ${nx&&nx[0]===k?'next':''}" data-act="shot:${k}">${ic('cam')}${l}</button>`).join('')}</div>`;};
+const photoBlock=(st)=>`<div class="sub">รูปตอนรับคืน <span class="badge ${st.shots.size<6?'k-warn':'k-ok'}">${st.shots.size}/6</span><small>รูปเล็กมุมขวาบน = ตอนปล่อย ใช้เทียบรอยใหม่</small></div>${slots(st)}`;
+const feeBlock=(st,r)=>`<div class="fee"><span>ค่าคืนช้าที่ระบบคิด <small class="muted">· ${r.lateTxt}</small></span><b style="${st.override?'text-decoration:line-through;color:var(--faint)':''}">${baht(r.late)}</b></div>
+  <label class="check"><input type="checkbox" data-act="ovr" ${st.override?'checked':''}>แก้ค่าคืนช้า <span class="muted">(ต้องใส่เหตุผล · เจ้าของเห็นในประวัติ)</span></label>
+  ${st.override?`<div class="g2"><label class="fld">ค่าคืนช้าใหม่ (บาท)<input data-in="lateAmt" value="${st.lateAmt}" inputmode="decimal" placeholder="0"></label><label class="fld">เหตุผล<input data-in="lateWhy" value="${st.lateWhy}" placeholder="เช่น เรือเลื่อน"></label></div>`:''}
+  <div class="g3"><label class="fld">เลขไมล์ <small>ไม่บังคับ</small><input data-in="km" value="${st.km}" inputmode="numeric" placeholder="12,480"></label><label class="fld">ค่าน้ำมัน <small>บาท</small><input data-in="fuel" value="${st.fuel||''}" inputmode="decimal" placeholder="0"></label><label class="fld">ค่าเสียหาย <small>บาท</small><input data-in="damage" value="${st.damage||''}" inputmode="decimal" placeholder="0"></label></div>
+  ${+st.damage>0?`<label class="fld">รายละเอียดความเสียหาย<input placeholder="เช่น รอยขีดบังโคลนซ้าย"></label>`:''}
+  <div class="tot"><span>ยอดเพิ่มเข้าบิล</span><b data-extra>${baht(extra(st,r))}</b></div>`;
+const depBlock=(st,r)=>holds(r)?`<label class="dep ${st.depBack?'on':''}"><input type="checkbox" data-act="dep" ${st.depBack?'checked':''}><span>${r.dep==='passport'?`<b>คืนพาสปอร์ตช่อง ${r.slot} ให้ ${r.pname} แล้ว</b><small>เทียบหน้ากับรูปในพาสปอร์ตก่อนยื่น · บันทึกว่าใครคืน</small>`:`<b>คืนเงินมัดจำ ${baht(r.cash)} แล้ว</b><small>เงินออกจากลิ้นชักกะของคุณ</small>`}</span></label>`:'<p class="muted" style="font-size:12.5px">สัญญานี้ไม่มีมัดจำ</p>';
+const why=(st,r)=>holds(r)&&!st.depBack?(r.dep==='passport'?'ยังยืนยันไม่ได้: ติ๊กคืนพาสปอร์ตก่อน':'ยังยืนยันไม่ได้: ติ๊กคืนเงินมัดจำก่อน'):st.shots.size<6?`รูปยังไม่ครบ (${st.shots.size}/6) · รับคืนได้ แต่ถ้ามีรอยใหม่ต้องมีรูปเป็นหลักฐาน`:'';
+const goBtn=(st,r)=>`<button class="btn pri go" ${holds(r)&&!st.depBack?'disabled':''} data-act="done">ยืนยันรับคืน</button>${why(st,r)?`<span class="why">${why(st,r)}</span>`:''}`;
+const lines=(r)=>`<ul class="lines"><li><span>ค่าเช่า ${r.unit} · ${r.days} วัน × ${baht(r.price)}</span><b>${baht(r.price*r.days)}</b></li><li><span class="muted">ค่าคืนช้า / น้ำมัน / เสียหาย จะเพิ่มตอนรับคืน</span><b class="muted">—</b></li></ul>`;
+
+/* ---------- แต่ละแบบ ---------- */
+const V={
+ 1:(st)=>{const r=rent(st);return `<div class="v1">
+  <div class="lp"><div class="lh"><div class="t"><h1>สัญญา / รับคืน</h1><a href="#" class="btn pri sm">+ ปล่อยเช่า</a></div>
+   <div class="t2"><div class="seg"><button aria-pressed="true">เช่าอยู่ 23</button><button>คืนแล้ว</button><button>ยกเลิก</button></div></div>
+   <div class="t2"><label class="search">${ic('search')}<input placeholder="ชื่อ ห้อง รหัสรถ"></label><button class="btn sm" aria-label="สแกน QR ที่รถ">${ic('qr')}</button></div></div>
+   <div class="sc">${listRows(st)}<p class="muted" style="text-align:center;font-size:12px;padding:10px">แสดง 12 จาก 23 · เลื่อนเพื่อดูเพิ่ม</p></div></div>
+  <div class="dp">${head(st,r,{back:true})}${facts(r)}
+   <section class="card"><div class="ch"><h2>รับคืน</h2><span class="muted" style="font-size:12.5px">ตอนนี้ พ. 25 พ.ย. 10:32</span></div>
+    <div class="cb rcols"><div class="retf">${photoBlock(st)}</div><div class="retf">${feeBlock(st,r)}${depBlock(st,r)}${goBtn(st,r)}</div></div></section>
+   <section class="card"><div class="ch"><h2>รายการในสัญญา</h2><span class="muted" style="font-size:12.5px">เริ่ม ${r.start}</span></div><div class="cb">${lines(r)}</div></section>
+  </div></div>`;},
+ 2:(st)=>{const r=rent(st);return `<div class="v2"><a href="#" class="back">${ic('back')}สัญญาทั้งหมด</a>${head(st,r)}
+  ${r.k==='danger'?`<div class="alertbar"><span><b>${r.due}</b> · ครบคืน ${r.dueAt} · ${r.room}</span><a href="#" class="btn sm">${ic('wa')}ทัก WhatsApp</a></div>`:''}
+  ${facts(r)}
+  <div class="cols"><section class="card"><div class="tabs" role="tablist">${[['contract','สัญญา'],['photos','รูป 5/5'],['bill','บิล '+baht(r.price*r.days)]].map(([k,l])=>`<button role="tab" data-act="itab:${k}" aria-selected="${st.itab===k}">${l}</button>`).join('')}</div>
+    <div class="cb">${st.itab==='contract'?`<dl class="dl"><dt>ลูกค้า</dt><dd>${r.n} · ${r.room}</dd><dt>เริ่ม</dt><dd>${r.start}</dd><dt>ครบคืน</dt><dd>${r.dueAt}</dd><dt>ปล่อยรถ</dt><dd>${r.start} · รูปครบ 5 มุม</dd><dt>มัดจำ</dt><dd>${depLabel(r)} <span class="badge k-info">ร้านถืออยู่</span></dd><dt>การจ่าย</dt><dd>${r.pay}</dd><dt>ลายเซ็น</dt><dd>เซ็นแล้ว ✓</dd></dl>`:st.itab==='photos'?`<div class="sub" style="margin-bottom:8px">รูปตอนปล่อย</div><div class="slots">${SLOTS.slice(0,5).map(([k,l,g])=>`<span class="slot done"><span class="ph" style="background:linear-gradient(135deg,${g})"></span><span>${l}</span></span>`).join('')}</div>`:lines(r)}</div></section>
+   <div class="side"><section class="card" id="return"><div class="ch"><h2>รับคืน</h2>${r.k==='danger'?`<span class="badge k-danger">${r.due}</span>`:''}</div><div class="cb retf">${photoBlock(st)}${feeBlock(st,r)}${depBlock(st,r)}${goBtn(st,r)}</div></section>
+    <section class="card"><div class="cb ext"><b style="font-size:13.5px;flex:1">ต่อวัน</b><span class="stp"><button>−</button><b>1 วัน</b><button>+</button></span><button class="btn sm">ต่อ</button></div></section>
+    <details class="cancel"><summary>ยกเลิกสัญญา (เจ้าของ)</summary><div class="cb muted" style="font-size:12.5px">ปล่อยไปแล้วเกิน 15 นาที เจ้าของเท่านั้นที่ยกเลิกได้ · คืนพาสปอร์ตก่อนกดยกเลิก</div></details>
+   </div></div></div>`;},
+ 3:(st)=>{const r=rent(st);return `<div class="v3"><a href="#" class="back">${ic('back')}สัญญา ${r.n}</a>
+  <div class="rh"><div class="who"><h1>รับคืน ${r.unit}<span class="badge k-danger">${r.due}</span></h1><span>${r.n} · ${r.room} · ${depLabel(r)}</span></div></div>
+  <ol class="steps">${[['รูปรอบคัน',1],['ค่าใช้จ่าย',2],['คืนมัดจำ · ยืนยัน',3]].map(([l,n])=>`<li class="${n<st.step?'done':n===st.step?'cur':''}"><span class="c">${n<st.step?'✓':n}</span><span>${l}</span></li>`).join('')}</ol>
+  ${st.step===1?`<section class="card"><div class="cb retf">${photoBlock(st)}<p class="muted" style="font-size:12.5px">กดช่องเพื่อเปิดกล้องเต็มจอ (ตัวเดียวกับตอนปล่อยรถ) มีรูปตอนปล่อยมุมเดียวกันขึ้นเทียบที่มุมจอ</p></div></section>`
+   :st.step===2?`<section class="card"><div class="ch"><h2>ค่าใช้จ่ายตอนรับคืน</h2><span class="badge ${st.shots.size<6?'k-warn':'k-ok'}">รูป ${st.shots.size}/6</span></div><div class="cb retf big">${feeBlock(st,r)}</div></section>`
+   :`<section class="card"><div class="cb retf">${depBlock(st,r)}<div class="tot"><span>ยอดเพิ่มเข้าบิล</span><b>${baht(extra(st,r))}</b></div></div></section>`}
+  <div class="foot"><button class="btn" data-act="step:-1" ${st.step===1?'disabled':''}>${ic('back')}ย้อน</button><div class="fs"><small>ยอดเพิ่มเข้าบิล · ${depLabel(r)}</small><b data-extra>${baht(extra(st,r))}</b></div>
+   ${st.step<3?`<button class="btn pri" style="height:44px;font-size:15px" data-act="step:1">ถัดไป</button>`:`<button class="btn pri" style="height:44px;font-size:15px" ${holds(r)&&!st.depBack?'disabled':''}>ยืนยันรับคืน</button>`}</div></div>`;},
+};
+
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.main,.sc,.dp')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>${bnav()}`;
+  [...el.querySelectorAll('.main,.sc,.dp')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app').forEach(el=>{S.set(el,init());render(el)});
+
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href="#"]'); if(a) e.preventDefault();
+  const b=e.target.closest('[data-act]'); const el=e.target.closest('.app'); if(!el) return; const st=S.get(el);
+  if(!b){ if(st.menu){st.menu=false;render(el);} return; }
+  const [k,v]=b.dataset.act.split(':');
+  if(k==='sel'){st.sel=v;Object.assign(st,{shots:new Set(['front','back','left']),override:false,lateAmt:'',lateWhy:'',fuel:0,damage:0,km:'',depBack:false,menu:false});}
+  else if(k==='menu') st.menu=!st.menu;
+  else if(k==='shot'){st.shots.has(v)?st.shots.delete(v):st.shots.add(v);}
+  else if(k==='ovr') st.override=b.checked;
+  else if(k==='dep') st.depBack=b.checked;
+  else if(k==='itab') st.itab=v;
+  else if(k==='step') st.step=Math.min(3,Math.max(1,st.step+(+v)));
+  else if(k==='done'){b.textContent='รับคืนแล้ว ✓ (ตัวอย่าง)';return;}
+  else return;
+  render(el);
+});
+document.addEventListener('input',e=>{
+  const i=e.target.closest('[data-in]'); if(!i) return; const el=i.closest('.app'), st=S.get(el);
+  st[i.dataset.in]=i.value; const r=rent(st);
+  el.querySelectorAll('[data-extra]').forEach(x=>x.textContent=baht(extra(st,r)));
+});
+document.addEventListener('focusout',e=>{
+  const i=e.target.closest('[data-in="damage"]'); if(!i) return; const el=i.closest('.app'); render(el);
+});
+
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

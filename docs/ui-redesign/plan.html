@@ -1,0 +1,226 @@
+<title>แผนเขียนโค้ด UI ใหม่</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสารแผนคอลัมน์เดียว · สารบัญด้านบน · แต่ละช่วงเป็นบล็อกที่มีแถบสถานะ (เห็นอะไร / ระบบเปลี่ยนอะไร / ตรวจอย่างไร) · สีตามแอป ครีม/เขียวหัวเป็ด/ส้ม · มุม 6/4/3 */
+:root{
+  --bg:#FBF5EC; --card:#FFFFFF; --sunk:#F4ECDF; --ink:#2A211B; --soft:#4A3C33; --muted:#7A6A5C;
+  --line:#EADFCF; --line2:#C9BBA8; --pri:#0F4C4A; --pri-soft:#DDEBE8; --acc:#E2603B; --acc-text:#B5441F; --peach:#FCEBE3;
+  --warn:#F6EBCB; --warn-text:#6B5212; --risk:#FDE4DF; --risk-text:#8E2216; --ok:#DCEAD9; --ok-text:#24563A;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#1D1815; --card:#27201C; --sunk:#2F2722; --ink:#F3EADF; --soft:#D9CCBE; --muted:#A8998A;
+  --line:#3B322C; --line2:#55493F; --pri:#7CC3BE; --pri-soft:#1F3735; --acc:#F08360; --acc-text:#F5A383; --peach:#3A2620;
+  --warn:#3A3220; --warn-text:#E7CF86; --risk:#3E2420; --risk-text:#F3A99A; --ok:#22352A; --ok-text:#A8D7B6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1D1815; --card:#27201C; --sunk:#2F2722; --ink:#F3EADF; --soft:#D9CCBE; --muted:#A8998A;
+  --line:#3B322C; --line2:#55493F; --pri:#7CC3BE; --pri-soft:#1F3735; --acc:#F08360; --acc-text:#F5A383; --peach:#3A2620;
+  --warn:#3A3220; --warn-text:#E7CF86; --risk:#3E2420; --risk-text:#F3A99A; --ok:#22352A; --ok-text:#A8D7B6; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15.5px;line-height:1.65;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:36px 80px}
+h1,h2,h3,p{margin:0}
+a{color:var(--pri);font-weight:600}
+.wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:34px}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.06em;color:var(--acc-text);text-transform:uppercase}
+h1{font-size:30px;line-height:1.25;text-wrap:balance}
+.lead{font-size:16.5px;color:var(--soft);max-width:68ch}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:600}
+.toc{display:flex;flex-wrap:wrap;gap:6px}
+.toc a{font-size:13px;border:1px solid var(--line2);background:var(--card);border-radius:4px;padding:4px 10px;text-decoration:none;color:var(--ink)}
+h2{font-size:21px;text-wrap:balance}
+section{display:flex;flex-direction:column;gap:12px;scroll-margin-top:16px}
+p,li{color:var(--soft);max-width:72ch}
+ul,ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:5px}
+b,strong{color:var(--ink)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em;background:var(--sunk);border-radius:3px;padding:1px 5px;color:var(--ink);word-break:break-word}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.rules li::marker{color:var(--acc)}
+.phase{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.ph-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:baseline;padding:14px 18px;border-bottom:1px solid var(--line)}
+.ph-no{font-size:13px;font-weight:700;color:#fff;background:var(--pri);border-radius:3px;padding:1px 8px;align-self:center}
+:root[data-theme="dark"] .ph-no{color:#10201F}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .ph-no{color:#10201F}}
+.ph-head h3{font-size:17.5px}
+.ph-head .why{grid-column:2 / -1;font-size:13.5px;color:var(--muted)}
+.tag{font-size:12px;font-weight:700;border-radius:3px;padding:2px 8px;white-space:nowrap}
+.t-s{background:var(--ok);color:var(--ok-text)}
+.t-m{background:var(--warn);color:var(--warn-text)}
+.t-l{background:var(--risk);color:var(--risk-text)}
+.ph-body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ph-body > div{padding:12px 16px 14px;border-right:1px solid var(--line);min-width:0;display:flex;flex-direction:column;gap:6px}
+.ph-body > div:last-child{border-right:0}
+.ph-body h4{margin:0;font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.03em}
+.ph-body ul{padding-left:18px;gap:4px}
+.ph-body li{font-size:14px;line-height:1.55}
+.ph-foot{padding:9px 18px;border-top:1px solid var(--line);background:var(--sunk);font-size:13px;color:var(--soft)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:700;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--sunk);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--soft)}
+tr:last-child td{border-bottom:0}
+td b{color:var(--ink)}
+.q{border-left:3px solid var(--acc);background:var(--peach);border-radius:0 4px 4px 0;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.q h3{font-size:15.5px}
+.q p{font-size:14.5px}
+.q .rec{font-size:13.5px;color:var(--acc-text);font-weight:600}
+.small{font-size:13px;color:var(--muted)}
+@media (max-width:720px){
+  h1{font-size:25px}
+  .ph-body{grid-template-columns:minmax(0,1fr)}
+  .ph-body > div{border-right:0;border-bottom:1px solid var(--line)}
+  .ph-body > div:last-child{border-bottom:0}
+  .ph-head{grid-template-columns:auto minmax(0,1fr)}
+  .ph-head .tag{grid-column:2;justify-self:start}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="wrap">
+<header>
+  <p class="eyebrow">แผนก่อนเขียนโค้ด · ยังไม่ได้เริ่มเขียน</p>
+  <h1>แผนเขียนโค้ดหน้าตาใหม่ทั้งระบบ ตาม mock ที่เลือกไว้</h1>
+  <p class="lead">mock ครบทุกหน้าและเลือกแบบแล้ว รอบนี้คือแผนว่าจะเขียนโค้ดอะไร เรียงลำดับอย่างไร และตรวจอย่างไร แบ่งเป็น 7 ช่วง แต่ละช่วงทดสอบจบในตัวและให้ Codex ตรวจก่อนไปช่วงต่อไป ทุกอย่างอยู่ในเครื่องนี้ ไม่ push ไม่ merge ไม่ขึ้น VPS จนกว่าจะสั่ง</p>
+  <div class="meta"><span>ฐาน: <b>feat/moto-shop-readiness @ 7624e69</b></span><span>branch ใหม่: <b>feat/ui-redesign</b></span><span>เขียนเมื่อ: <b>25 พ.ย. 2569</b></span></div>
+  <nav class="toc" aria-label="สารบัญ"><a href="#rules">กติกา</a><a href="#phases">7 ช่วง</a><a href="#data">ข้อมูลใหม่</a><a href="#checks">วิธีตรวจ</a><a href="#ask">ต้องตัดสินใจ 3 ข้อ</a><a href="#out">ไม่อยู่ในแผนนี้</a></nav>
+</header>
+
+<section id="rules">
+  <h2>กติกาที่ใช้ตลอดงาน</h2>
+  <div class="box"><ul class="rules">
+    <li><b>ทำใน worktree ใหม่ที่เดียว</b> <code>Motocycle-ui-redesign</code> แตกจาก <code>feat/moto-shop-readiness</code> ไม่แตะ checkout เดิม (<code>owner-control</code>) และไม่แตะไฟล์ค้างใน worktree P02</li>
+    <li><b>ข้อมูลเดิมไม่หาย:</b> migration เป็นแบบเพิ่มอย่างเดียว คอลัมน์เก่า (เช่น ห้องโรงแรมในตารางลูกค้า) เก็บไว้จนย้ายข้อมูลและตรวจเสร็จ ห้ามแก้ migration ที่รันไปแล้ว</li>
+    <li><b>ตารางใหม่ทุกตาราง</b> มี <code>org_id</code> + RLS + เทสต์ข้ามร้าน · API ใช้ <code>withTenant</code> · เปลี่ยนเงิน ส่วนลด สิทธิ์ ตั้งค่า เรียก <code>audit()</code></li>
+    <li><b>ไม่เพิ่มสิทธิ์ผู้จัดการ</b> · 3 หน้าตั้งค่าใหม่และการ์ดความเสี่ยงเห็นเฉพาะเจ้าของ · ไม่ลด TOTP</li>
+    <li><b>เครื่องช้า:</b> รันงานหนัก (เทสต์ทั้งชุด, build, เบราว์เซอร์) ทีละอย่าง ไม่รันซ้อนกับ session อื่น</li>
+    <li><b>Claude เขียน · Codex ตรวจอิสระ</b> ทุกช่วง รายงานแยก: ทำเสร็จในเครื่อง / ผ่านเทสต์ / Codex ผ่าน / push / merge / deploy</li>
+  </ul></div>
+</section>
+
+<section id="phases">
+  <h2>7 ช่วง เรียงตามลำดับที่ต้องทำ</h2>
+  <p>ลำดับนี้วางให้ของที่หน้าอื่นใช้ร่วม (สี เมนู ป้ายรถ ข้อมูลใหม่) เสร็จก่อน แล้วค่อยเปลี่ยนหน้าทีละกลุ่ม ขนาด: <span class="tag t-s">เล็ก</span> <span class="tag t-m">กลาง</span> <span class="tag t-l">ใหญ่ / เสี่ยง</span></p>
+
+  <article class="phase">
+    <div class="ph-head"><span class="ph-no">0</span><h3>เตรียมที่ทำงาน</h3><span class="tag t-s">เล็ก</span><p class="why">ให้ทุกคนเริ่มจากจุดเดียวกัน และมีผลเทสต์ก่อนแก้ไว้เทียบ</p></div>
+    <div class="ph-body">
+      <div><h4>เห็นอะไร</h4><ul><li>ยังไม่มีอะไรเปลี่ยนบนจอ</li></ul></div>
+      <div><h4>ทำอะไร</h4><ul><li>สร้าง worktree + branch ใหม่ ติดตั้ง dependencies ของตัวเอง</li><li>คัดลอก mock 17 หน้าเข้า <code>docs/ui-redesign/</code> พร้อมสรุปแบบที่เลือก</li><li>แก้ CLAUDE.md: มุม 6/4/3</li></ul></div>
+      <div><h4>ตรวจอย่างไร</h4><ul><li>รัน typecheck + เทสต์ทั้งชุดก่อนแก้ จดจำนวนที่ผ่าน</li></ul></div>
+    </div>
+  </article>
+
+  <article class="phase">
+    <div class="ph-head"><span class="ph-no">1</span><h3>โครงหน้าตาและชิ้นส่วนที่ใช้ร่วม</h3><span class="tag t-m">กลาง</span><p class="why">ทุกหน้าใช้ของชุดนี้ ทำก่อนจะได้ไม่ต้องแก้ซ้ำ</p></div>
+    <div class="ph-body">
+      <div><h4>เห็นอะไร</h4><ul><li>มุมการ์ด/ปุ่ม/ป้ายเล็กลง (6/4/3)</li><li>เมนูซ้ายเป็นแถบไอคอน · มือถือมีปุ่มล่าง 5 ปุ่ม</li><li>ล็อกจอ/ออก ย้ายไปเมนูชื่อ · แถบยืนยันอีเมลบางลง</li><li>"ตาเจ้าของร้าน" → <b>ภาพรวมร้าน</b></li><li>ตั้งค่ารวมเป็นปุ่มเดียว มีเมนูย่อยซ้าย (ยังใช้เนื้อหาหน้าเดิม)</li></ul></div>
+      <div><h4>ทำอะไร</h4><ul><li>ปรับ token ใน <code>globals.css</code> และเปลือก <code>shell.tsx</code></li><li>ชิ้นส่วนใหม่: <b>ป้ายรถ</b> 3 ทรง (แถว · ไทล์มี i · รหัสในบรรทัด) + popup รถตัวเดียวใช้ทุกหน้า · popup/แผ่นเลื่อนขึ้นบนมือถือ · แถบบันทึกด้านล่าง</li><li>ย้ายหน้า <code>/settings/*</code> เข้า <code>/settings</code> ลิงก์เก่ายังใช้ได้</li></ul></div>
+      <div><h4>ตรวจอย่างไร</h4><ul><li>เทสต์เว็บ + typecheck</li><li>เบราว์เซอร์ 390/1440: เมนูครบตามสิทธิ์ เจ้าของ/ผู้จัดการ/พนักงาน</li><li>Codex ตรวจ</li></ul></div>
+    </div>
+  </article>
+
+  <article class="phase">
+    <div class="ph-head"><span class="ph-no">2</span><h3>ข้อมูลใหม่ฝั่งระบบ</h3><span class="tag t-l">ใหญ่ / เสี่ยง</span><p class="why">แตะฐานข้อมูล สิทธิ์ และกฎเงิน ทำแยกก่อนหน้าจอ เพื่อตรวจเรื่องร้านไม่เห็นข้อมูลกันได้ชัด</p></div>
+    <div class="ph-body">
+      <div><h4>เห็นอะไร</h4><ul><li>ยังเห็นน้อย หน้าจอส่วนใหญ่มาในช่วง 3–5</li></ul></div>
+      <div><h4>ทำอะไร</h4><ul><li><b>2a ที่พักและลูกค้าไทย/ต่างชาติ</b> (ใหญ่สุด: จุดที่ใช้ห้องโรงแรมมี 108 ไฟล์)</li><li><b>2b เหตุผลจ่ายภายหลัง</b> (แทน "จ่ายตอนเช็คเอาท์" 65 ไฟล์)</li><li><b>2c ค่าร้านใหม่</b> เวลาเปิดร้าน เพดานลิ้นชัก ช่องทางติดต่อ จุดสังเกตรถ</li><li><b>2d เกณฑ์ความเสี่ยง</b> สูตรคำนวณ 19 เรื่อง + "ตรวจแล้ว"</li><li><b>2e</b> เงินเข้าแยกช่องทางในภาพรวมร้าน</li><li>รายละเอียดอยู่ในตาราง <a href="#data">ข้อมูลใหม่</a></li></ul></div>
+      <div><h4>ตรวจอย่างไร</h4><ul><li>เทสต์กฎใน <code>packages/core</code> (ทริป ≤7 วัน, เงื่อนไขที่พักคู่ค้า, ระดับความเสี่ยง)</li><li>เทสต์ RLS ข้ามร้านทุกตารางใหม่</li><li>เทสต์ API กับฐานข้อมูลจริง + ย้ายข้อมูลเก่าไม่หาย</li><li>Codex ตรวจแบบละเอียด (ระดับ medium)</li></ul></div>
+    </div>
+    <p class="ph-foot">ช่วงนี้แบ่งส่งตรวจ 2 รอบ: (2a+2b) แล้ว (2c+2d+2e) เพราะ 2a/2b เปลี่ยนกฎเงื่อนไขการเช่าที่มีอยู่</p>
+  </article>
+
+  <article class="phase">
+    <div class="ph-head"><span class="ph-no">3</span><h3>หน้างานประจำวัน</h3><span class="tag t-l">ใหญ่</span><p class="why">หน้าที่พนักงานใช้ทุกวัน เปลี่ยนแล้วต้องเดินงานหนึ่งวันได้ครบ</p></div>
+    <div class="ph-body">
+      <div><h4>เห็นอะไร</h4><ul><li><b>หน้าหลัก</b> คิวงานคู่กระดานรถ</li><li><b>ปล่อยเช่า</b> เลือกรถซ้าย สัญญาขวา · ที่พัก · จ่ายภายหลังพร้อมเหตุผล</li><li><b>ถ่ายรูปปล่อยรถ</b> แบบ 1</li><li><b>สัญญา</b> แบบ 1 · <b>รถ</b> กระดาน + แผงขวา</li><li><b>บิล</b> รายการซ้าย บิลขวา (มือถือแบบ 2)</li><li><b>ปิดยอด</b> แบบ 2 · <b>นับรถ</b> นับก่อนเห็นผลทันที + ยืนยันก่อนจบถ้ามีรถหาย</li></ul></div>
+      <div><h4>ทำอะไร</h4><ul><li>เขียนหน้าใหม่ทับหน้าเดิม ใช้ API เดิม + ของใหม่จากช่วง 2</li><li>ไม่เปลี่ยนกฎเงินหรือสิทธิ์ในช่วงนี้</li></ul></div>
+      <div><h4>ตรวจอย่างไร</h4><ul><li>เทสต์เว็บ + build</li><li>เบราว์เซอร์ 390/1440 เดินหนึ่งวัน: เปิดกะ → ปล่อยเช่า → ถ่ายรูป → เซ็น → รับคืน → รับเงิน → นับรถ → ปิดกะ</li><li>เทียบภาพกับ mock</li><li>Codex ตรวจ</li></ul></div>
+    </div>
+  </article>
+
+  <article class="phase">
+    <div class="ph-head"><span class="ph-no">4</span><h3>หน้าเจ้าของและการจัดการ</h3><span class="tag t-m">กลาง</span><p class="why">หน้าที่เจ้าของใช้ดูและตัดสินใจ</p></div>
+    <div class="ph-body">
+      <div><h4>เห็นอะไร</h4><ul><li><b>ภาพรวมร้าน</b> รอบ 3</li><li><b>ลูกค้า</b> แบบ 1 + ที่พัก ทริป กลับมาเช่า</li><li><b>ซ่อมบำรุง</b> แบบ 1 + ค่าซ่อมรายเดือน</li><li><b>รายงาน</b> การ์ดคำถาม 5 ใบ (รวม "มีอะไรน่าห่วง?")</li><li><b>ประวัติการใช้งาน</b> รายการซ้าย รายละเอียดขวา + สัญญานี้ก่อน–หลัง</li></ul></div>
+      <div><h4>ทำอะไร</h4><ul><li>API อ่านข้อมูลรายงานใหม่ (ความเสี่ยง ลูกค้า ค่าซ่อม)</li><li>แปลงค่าเดิม→ใหม่ ในประวัติเป็นภาษาคน</li></ul></div>
+      <div><h4>ตรวจอย่างไร</h4><ul><li>เทสต์ตัวเลขรายงานตรงกับข้อมูลทดสอบ</li><li>เทสต์สิทธิ์: ผู้จัดการไม่เห็นการ์ดความเสี่ยง</li><li>เบราว์เซอร์ + Codex</li></ul></div>
+    </div>
+  </article>
+
+  <article class="phase">
+    <div class="ph-head"><span class="ph-no">5</span><h3>ตั้งค่า และหน้าลูกค้า</h3><span class="tag t-m">กลาง</span><p class="why">ใส่เนื้อหาตั้งค่าแบบใหม่ และหน้าที่ลูกค้าเห็น</p></div>
+    <div class="ph-body">
+      <div><h4>เห็นอะไร</h4><ul><li><b>ตั้งค่า</b> 12 หน้า มีค่าปัจจุบันใต้ชื่อ · ปุ่มบันทึกจุดเดียว · หน้าใหม่: เหตุผลจ่ายภายหลัง ที่พักคู่ค้า เกณฑ์ความเสี่ยง</li><li><b>เซ็นสัญญา</b> ทีละ 3 ขั้น · EN/ไทย</li><li><b>หน้า QR ติดรถ</b> 5 ช่องทาง เรียงตามภาษา</li></ul></div>
+      <div><h4>ทำอะไร</h4><ul><li>ข้อความภาษาไทยของหน้าเซ็นสัญญา (ข้อความ PDPA ยังเป็นร่าง)</li><li>ลิงก์ LINE OA / WhatsApp ใส่รหัสรถให้</li></ul></div>
+      <div><h4>ตรวจอย่างไร</h4><ul><li>เทสต์หน้าเซ็นยังล็อกเครื่อง ออกได้ด้วยรหัสพนักงานเท่านั้น</li><li>หน้า QR ไม่มีข้อมูลลูกค้า</li><li>เบราว์เซอร์ + Codex</li></ul></div>
+    </div>
+  </article>
+
+  <article class="phase">
+    <div class="ph-head"><span class="ph-no">6</span><h3>ตรวจรวมทั้งระบบ</h3><span class="tag t-m">กลาง</span><p class="why">ยืนยันว่าทุกช่วงรวมกันแล้วไม่พัง ก่อนส่งให้ดู</p></div>
+    <div class="ph-body">
+      <div><h4>เห็นอะไร</h4><ul><li>รายงานผลภาษาไทย + ภาพหน้าจอทุกหน้าเทียบ mock</li></ul></div>
+      <div><h4>ทำอะไร</h4><ul><li>รันทุกอย่างครั้งเดียวบนโค้ดที่ล็อกแล้ว</li><li>Codex ตรวจทั้ง branch</li><li>อัปเดตเอกสารส่งต่องาน</li></ul></div>
+      <div><h4>ตรวจอย่างไร</h4><ul><li>typecheck · core · db/RLS · api · web · build</li><li>เบราว์เซอร์ 390/1440 ทุกหน้า</li><li>จบที่ commit ในเครื่อง รอคำสั่ง push/merge</li></ul></div>
+    </div>
+  </article>
+</section>
+
+<section id="data">
+  <h2>ข้อมูลใหม่ในระบบ (ช่วง 2)</h2>
+  <p>ทุกแถวที่เป็นตารางใหม่มี <code>org_id</code> + RLS + เทสต์ข้ามร้าน ชื่อในวงเล็บเป็นชื่อร่าง อาจเปลี่ยนตอนเขียนจริง</p>
+  <div class="tbl"><table>
+    <thead><tr><th>เรื่อง</th><th>เปลี่ยนอะไร</th><th>ผลกับของเดิม</th></tr></thead>
+    <tbody>
+      <tr><td><b>ที่พักต่อสัญญา</b></td><td>สัญญาเก็บ ที่พัก (จากรายการหรือพิมพ์เอง) · ห้อง · วันเช็คเอาท์ · เติมให้จากครั้งก่อน</td><td>ห้องโรงแรมในตารางลูกค้ายังเก็บไว้ ย้ายค่าไปสัญญาที่ยังเปิด แล้วเลิกใช้ทีละจุด</td></tr>
+      <tr><td><b>ที่พักคู่ค้า</b> (<code>accommodations</code>)</td><td>ชื่อ · จ่ายภายหลังได้ · ไม่ต้องมัดจำ · เปิด/ปิด</td><td>เงื่อนไขเช่าเปลี่ยนจาก "มีเลขห้อง" เป็น "พักที่พักคู่ค้า" แก้ใน <code>rental-terms</code> พร้อมเทสต์</td></tr>
+      <tr><td><b>ลูกค้าไทย/ต่างชาติ</b></td><td>กลุ่มลูกค้า · ไทย: เลขบัตร เบอร์ LINE จังหวัด · ต่างชาติ: พาสปอร์ต WhatsApp อีเมล · หาลูกค้าซ้ำจากเลขเอกสารและเบอร์</td><td>ลูกค้าเดิมเป็น "ต่างชาติ" ไว้ก่อน แก้ได้ภายหลัง · ไม่ยึดบัตรประชาชนเป็นมัดจำ</td></tr>
+      <tr><td><b>ทริป</b></td><td>คำนวณใน <code>packages/core</code>: เช่าห่างกันไม่เกิน 7 วัน = ทริปเดียว · กลับมาเช่า = มากกว่า 1 ทริป</td><td>ไม่เก็บเป็นตาราง คำนวณจากสัญญา</td></tr>
+      <tr><td><b>เหตุผลจ่ายภายหลัง</b> (<code>pay_later_reasons</code>)</td><td>รายการของร้าน เรียงลำดับได้ ซ่อนได้ · "อื่นๆ" กรอกเอง · สัญญาเก็บเหตุผลที่เลือก + audit</td><td>คำว่า "จ่ายตอนเช็คเอาท์" (<code>at_checkout</code>) ยังเป็นค่าเดิมในฐานข้อมูล เปลี่ยนแค่คำบนจอ</td></tr>
+      <tr><td><b>ค่าร้าน</b></td><td>เวลาเปิด–ปิดร้าน · เพดานเงินสดในลิ้นชัก · เตือน พ.ร.บ. ล่วงหน้า · LINE · Messenger · Instagram</td><td>เพิ่มคอลัมน์ใน <code>org_settings</code> ค่าว่าง = ไม่ใช้</td></tr>
+      <tr><td><b>จุดสังเกตรถ</b></td><td>รอยเดิมของรถ แสดงตอนปล่อยเช่า หน้าเซ็น และ popup รถ</td><td>เพิ่มช่องใน <code>assets</code></td></tr>
+      <tr><td><b>เกณฑ์ความเสี่ยง</b> (<code>risk_thresholds</code>, <code>risk_reviews</code>)</td><td>ค่าตั้งต้น 19 เรื่องอยู่ใน core · ร้านแก้ได้ · "ตรวจแล้ว" ต่อเรื่องต่อเดือน + audit</td><td>ข้อมูลที่ใช้คำนวณมีอยู่แล้ว รวมการเปิดดูเอกสาร (<code>document.viewed</code>)</td></tr>
+      <tr><td><b>เงินเข้าแยกช่องทาง</b></td><td>API ภาพรวมร้านส่งยอดแยก เงินสด/PromptPay/โอน/บัตร</td><td>ใช้ข้อมูลชุดเดียวกับหน้าหลัก</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="checks">
+  <h2>ตรวจอย่างไรในทุกช่วง</h2>
+  <div class="box"><ol>
+    <li><b>เทสต์ที่มีอยู่ทั้งหมดต้องผ่านเหมือนเดิม</b> เทียบกับจำนวนที่จดไว้ในช่วง 0 ถ้าเทสต์เก่าพังเพราะคำบนจอเปลี่ยน แก้เทสต์ได้ แต่ห้ามแก้เพื่อให้กฎเงินหรือสิทธิ์ผ่าน</li>
+    <li><b>เทสต์ใหม่</b>สำหรับทุกกฎใหม่และทุกตารางใหม่ (ข้ามร้าน)</li>
+    <li><b>ดูบนเบราว์เซอร์จริง</b> ที่ความกว้าง 390 และ 1440 เทียบกับ mock</li>
+    <li><b>Codex ตรวจอิสระ</b> ส่งโค้ดที่ล็อกแล้ว แก้ตามที่ทักจนได้ผลสะอาด แล้วค่อยไปช่วงต่อไป</li>
+    <li><b>รายงานทุกช่วง</b>: commit ไหน เทสต์กี่ข้อผ่าน Codex ว่าอย่างไร อะไรยังไม่ได้ตรวจ</li>
+  </ol></div>
+</section>
+
+<section id="ask">
+  <h2>ต้องตัดสินใจก่อนเริ่ม 3 ข้อ</h2>
+  <div class="q"><h3>1. ทำแผนนี้ก่อน หรือปิดงานตรวจ P02 ก่อน</h3>
+    <p>บันทึกส่งต่องานบอกว่างานถัดไปคือ P02 ตรวจหน้าตั้งค่า/พนักงาน/เครื่องบนเบราว์เซอร์ให้ครบ แต่แผนนี้จะเปลี่ยนหน้าเหล่านั้นทั้งหมด ถ้าตรวจก่อน ต้องตรวจซ้ำหลังเปลี่ยน</p>
+    <p class="rec">แนะนำ: ทำแผนนี้ก่อน แล้วใช้รายการตรวจ P02 เป็นส่วนหนึ่งของช่วง 6 บนหน้าใหม่</p></div>
+  <div class="q"><h3>2. ลูกค้าเดิมที่ไม่รู้กลุ่ม</h3>
+    <p>ลูกค้าที่มีอยู่ไม่มีข้อมูลว่าเป็นคนไทยหรือต่างชาติ</p>
+    <p class="rec">แนะนำ: ตั้งเป็น "ต่างชาติ" ไว้ก่อน (ร้านต้นแบบลูกค้าส่วนใหญ่ต่างชาติ) และแสดงป้าย "ยังไม่ระบุ" ให้แก้ตอนลูกค้ามาเช่าครั้งถัดไป</p></div>
+  <div class="q"><h3>3. ลิงก์หน้าตั้งค่าเดิม</h3>
+    <p>ลิงก์เดิม เช่น <code>/settings/shop</code> อาจถูกบันทึกไว้ในมือถือพนักงาน</p>
+    <p class="rec">แนะนำ: ลิงก์เดิมยังใช้ได้ พาไปหน้าย่อยใหม่ที่ตรงกัน</p></div>
+  <p class="small">ตัวเลขในหน้าตั้งค่าที่ใช้ใน mock (เช่น ผ่อนผัน 30 นาที) เป็นตัวอย่าง ค่าตั้งต้นจริงยังเป็นค่าเดิมของระบบ (ผ่อนผัน 60 นาที ครึ่งวันถึง 240 นาที) ไม่เปลี่ยน</p>
+</section>
+
+<section id="out">
+  <h2>ไม่อยู่ในแผนนี้</h2>
+  <div class="box"><ul>
+    <li>หน้าจองออนไลน์ · Marketplace · WhatsApp API (เลื่อนตาม ADR 0002)</li>
+    <li>ใครเปิดร้านใหม่ และการกู้บัญชีเมื่อเจ้าของเข้าไม่ได้ทุกเครื่อง (ยังรอคำตอบ ไม่เดา)</li>
+    <li>push · merge · ขึ้น VPS · แตะ Friday Manage ทุกอย่าง</li>
+    <li>ส่งแจ้งเตือนเจ้าของผ่านช่องทางจริง (P06) · บิลค่าระบบและ PromptPay (P08–P09)</li>
+    <li>ข้อความ PDPA ฉบับจริง (ใช้ร่างเดิม รอตรวจ)</li>
+  </ul></div>
+</section>
+</div>

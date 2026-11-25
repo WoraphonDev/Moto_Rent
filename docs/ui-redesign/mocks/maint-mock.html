@@ -1,0 +1,458 @@
+<title>หน้าซ่อมบำรุง 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock · แต่ละแบบ = จอคอม 1440×900 ย่อลง + มือถือ 375 + เรื่องเล่า · เปลือกที่ตกลง · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:82ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:12px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* เปลือก */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .ib{width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.bnav{display:none;flex:none;height:56px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+
+/* ชิ้นส่วน */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.btn.lg{height:44px;font-size:15px;width:100%}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);flex-wrap:wrap}
+.ch h2{font-size:14.5px;flex:1}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.k-d{background:var(--danger-soft);color:var(--danger-text)}
+.k-w{background:var(--warn-soft);color:var(--warn-text)}
+.k-i{background:var(--info-soft);color:var(--info-text)}
+.k-o{background:var(--ok-soft);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.muted{color:var(--muted)}
+.note{font-size:12px;color:var(--muted)}
+.ph{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.ph .t{flex:1;min-width:0}
+.ph .t p{font-size:12.5px;color:var(--muted)}
+.ph h1{font-size:21px}
+.seg{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:3px;padding:4px 10px;font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button small{margin-left:4px;font-weight:600}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--ink-soft);min-width:0}
+.fld input,.fld select{height:36px;border:1px solid var(--line-strong);border-radius:4px;padding:0 10px;font-size:13.5px;font-weight:500;background:#fff;min-width:0;width:100%}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1.5px solid var(--line-strong);background:#fff;border-radius:4px;padding:4px 10px;font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+.chips button[aria-pressed="true"]{border-color:var(--primary);background:var(--primary);color:#fff}
+.code{min-width:46px;height:30px;border-radius:4px;display:grid;place-items:center;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;flex:none}
+.u-d{background:var(--danger-soft);color:var(--danger-text);box-shadow:inset 0 0 0 1.5px var(--danger)}
+.u-r{background:var(--sunk);color:var(--ink-soft)}
+.u-w{background:var(--warn-soft);color:var(--warn-text)}
+.u-o{background:var(--ok-soft);color:var(--ok-text)}
+
+/* คิวงาน */
+.ql{list-style:none;margin:0;padding:0}
+.gh{padding:9px 14px 5px;font-size:12px;font-weight:700;color:var(--muted);background:var(--hover);border-bottom:1px solid var(--line-subtle);display:flex;gap:8px;align-items:center}
+.qr{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:9px 14px;border-bottom:1px solid var(--line-subtle);min-height:58px}
+.qr:hover{background:var(--hover)}
+.qr[aria-current="true"]{background:var(--peach-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.qr .m{flex:1;min-width:0;line-height:1.35}
+.qr .m b{font-size:14px}
+.qr .m span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* แผงรายละเอียด */
+.det{display:flex;flex-direction:column;gap:12px}
+.dh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dh .who{flex:1;min-width:0;line-height:1.3}
+.dh .who h1{font-size:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dh .who span{font-size:13px;color:var(--muted)}
+.dues{list-style:none;margin:0;padding:0}
+.dues li{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line-subtle);font-size:13.5px}
+.dues li:last-child{border-bottom:0}
+.dues .k{width:120px;flex:none;color:var(--muted)}
+.dues .v{flex:1;min-width:0;font-weight:600}
+.meter{display:block;height:6px;background:var(--line-subtle);border-radius:3px;overflow:hidden;width:100%;margin-top:4px}
+.meter i{display:block;height:100%;border-radius:3px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line-subtle);font-size:13px;align-items:center}
+.hist li:last-child{border-bottom:0}
+.hist .d{width:72px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.hist .u{flex:1;min-width:0}
+.hist .a{font-weight:600;font-variant-numeric:tabular-nums}
+.inrent{background:var(--info-soft);color:var(--info-text);border-radius:4px;padding:8px 12px;font-size:13px}
+.sum{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.sum div{display:flex;justify-content:space-between;gap:10px}
+.sum div span{color:var(--muted)}
+.sum div.t{border-top:1px solid var(--line);padding-top:6px;font-weight:700;font-size:14px}
+.sum div.t span{color:var(--ink)}
+
+/* แบบ 1 */
+.v1{flex:1;min-height:0;display:grid;grid-template-columns:420px minmax(0,1fr)}
+.v1 .lp{border-right:1px solid var(--line);background:#fff;display:flex;flex-direction:column;min-height:0}
+.v1 .lh{padding:14px 14px 10px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
+.v1 .lh .t{display:flex;align-items:center;gap:10px}
+.v1 .lh h1{font-size:19px;flex:1}
+.v1 .sc{flex:1;overflow-y:auto}
+.v1 .dp{overflow-y:auto;padding:16px 22px 24px;min-width:0}
+.v1 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+.v1 .mback{display:none}
+/* แบบ 2 */
+.v2{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 400px}
+.v2 .lc{overflow-y:auto;padding:16px 22px 24px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.vt{border:0;border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;line-height:1.3;min-width:0}
+.vt b{font-size:14.5px}
+.vt small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.vt[aria-current="true"]{outline:2px solid var(--accent);outline-offset:1px}
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp h3{font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:11px;height:11px;border-radius:3px}
+.v2 .panel{background:#fff;border-left:1px solid var(--line);overflow-y:auto;padding:16px}
+/* แบบ 3 */
+.v3{flex:1;overflow-y:auto;padding:16px 24px 28px}
+.v3 .in{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--hover);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line-subtle);white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.r{cursor:pointer}
+tr.r:hover td{background:var(--hover)}
+td.r,th.r{text-align:right}
+.cd{font-weight:600}
+.cd.d{color:var(--danger-text)}
+.cd.w{color:var(--warn-text)}
+.scrim{position:absolute;inset:0;background:rgba(42,33,27,.42);display:grid;place-items:center;z-index:30;padding:28px}
+.pop{background:var(--bg);border-radius:6px;width:min(760px,100%);max-height:90%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.28)}
+.pop .top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.pop .top span{flex:1;font-size:13px;font-weight:600}
+.xb{width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:4px;font-size:17px;color:var(--ink-soft);flex:none}
+.pop .body{overflow-y:auto;padding:14px 16px 18px}
+
+
+/* ค่าซ่อมรายเดือน */
+.qs2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:6px;background:#fff}
+.qs2 div{padding:6px 10px;border-right:1px solid var(--line-subtle);display:flex;flex-direction:column;line-height:1.25}
+.qs2 div:last-child{border-right:0}
+.qs2 span{font-size:11.5px;color:var(--muted)}
+.qs2 b{font-size:15px}
+.mk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:6px}
+.mk div{padding:10px 14px;border-right:1px solid var(--line-subtle);display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.mk div:last-child{border-right:0}
+.mk span{font-size:12px;color:var(--muted)}
+.mk b{font-size:20px}
+.mk small{font-size:11.5px;color:var(--ink-soft)}
+.segb{display:flex;gap:2px;height:14px;margin-bottom:10px}
+.segb i{border-radius:3px}
+.kl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.kl li{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.kl li > i{width:11px;height:11px;border-radius:3px;flex:none}
+.kl li span{flex:1;min-width:0}
+.kl li small{color:var(--muted);width:40px;text-align:right}
+.kl li b{font-variant-numeric:tabular-nums;width:72px;text-align:right}
+.tr2{height:12px;background:var(--line-subtle);border-radius:3px;overflow:hidden;flex:1}
+.tr2 i{display:block;height:100%;background:var(--primary);border-radius:0 3px 3px 0}
+.trend{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;height:150px;align-items:end}
+.trend button{border:0;background:transparent;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;padding:0}
+.trend i{width:24px;max-width:70%;background:var(--line-strong);border-radius:4px 4px 0 0}
+.trend button.on i{background:var(--primary)}
+.trend .v{font-size:12px;font-weight:700;min-height:16px}
+.trend .l{font-size:12px;color:var(--muted)}
+@container app (max-width:600px){
+  .mk{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mk div:nth-child(2){border-right:0}
+  .mk div:nth-child(-n+2){border-bottom:1px solid var(--line-subtle)}
+  .rail,.tb .me .nm{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px}
+  .v1{grid-template-columns:minmax(0,1fr)}
+  .v1 .dp{display:none}
+  .v1.showd .lp{display:none}
+  .v1.showd .dp{display:block;padding:12px}
+  .v1 .mback{display:inline-flex}
+  .v1 .two{grid-template-columns:minmax(0,1fr)}
+  .v2{grid-template-columns:minmax(0,1fr)}
+  .v2 .panel{display:none}
+  .v2 .lc,.v3{padding:12px}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
+  .col-h{display:none}
+  .scrim{padding:0;place-items:end stretch}
+  .pop{width:100%;max-height:92%;border-radius:6px 6px 0 0}
+  .pop .body{padding:12px}
+  .dues .k{width:96px}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าซ่อมบำรุง จัดหน้าใหม่ 3 แบบ</h1>
+    <p>ของเดิม: การ์ดรถทีละคัน แบ่งตามความเร่งด่วน (ต้องทำเลย / ใกล้ถึง / ปกติ) แต่ละคันบอกรอบน้ำมันเครื่อง (ตามไมล์) วันหมด พ.ร.บ./ประกัน และภาษี มีปุ่ม บันทึกงานซ่อม · ส่งซ่อม / ซ่อมเสร็จ · แก้กำหนด ด้านขวามีฟอร์มบันทึกงานซ่อม ประวัติงานซ่อม และค่าซ่อมเดือนนี้ (ค่าซ่อมเข้ารายงานกำไรต่อคัน)</p>
+    <p>ตัวอย่าง: รถ 30 คัน · ต้องทำเลย 2 · กำลังซ่อม 2 · ใกล้ถึง 5 · ปกติ 21 <b>กดรถคันไหนก็ได้</b> (ข้อมูลเป็นตัวอย่าง)</p>
+    <nav class="toc"><a href="#m1" class="rec">แบบ 1 · คิวงานซ้าย รายละเอียดขวา (เลือกแล้ว)</a><a href="#m1c" class="rec">แบบ 1 · ค่าซ่อมรายเดือน</a><a href="#m2">แบบ 2 · กระดานรถตามความเร่งด่วน</a><a href="#m3">แบบ 3 · ตารางกำหนดทุกคัน</a></nav>
+  </header>
+
+  <section class="ver" id="m1">
+    <div class="ver-head"><h2>แบบ 1 · คิวงานซ้าย รายละเอียดขวา</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569</span></div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px · กดงานแล้วเปิดรายละเอียดเต็มจอ</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> ช่างหรือเจ้าของเปิดหน้านี้ตอนเช้า ฝั่งซ้ายเป็น<b>คิวงาน</b>เรียงตามความด่วน: ต้องทำเลย → กำลังซ่อม → ใกล้ถึง แต่ละแถวบอกว่าคันไหนต้องทำอะไร เช่น "C03 · เปลี่ยนน้ำมันเครื่อง · เกินรอบ 120 กม." รถที่ปกติพับไว้ด้านล่าง กดงานแล้วฝั่งขวาแสดงกำหนดทุกเรื่องของคันนั้น (น้ำมันเครื่องเป็นแถบตามไมล์) ฟอร์ม <b>"บันทึกว่าทำแล้ว"</b> ที่เลือกงานให้แล้ว และประวัติของคันนั้น</p>
+        <h3>ทำไมแนะนำ</h3>
+        <ul>
+          <li>คำถามแรกของหน้านี้คือ "วันนี้ต้องทำอะไร" คิวงานตอบตรงๆ ไม่ต้องไล่อ่านการ์ดทุกคัน</li>
+          <li>ทรงเดียวกับหน้าสัญญา บิล และลูกค้าที่เลือกแล้ว</li>
+          <li>รถที่เช่าอยู่บอกชัดว่า "เช่าอยู่ คืน 14:15 · ทำได้หลังรับคืน" ไม่ให้ช่างรอเปล่า</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="ver" id="m1c">
+    <div class="ver-head"><h2>แบบ 1 · แท็บค่าซ่อมรายเดือน</h2><span class="tag rec">เพิ่มตามที่ขอ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="1c"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="1c"></div><span class="cap">มือถือ 375 px · หลังกดเดือน พ.ย.</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> เจ้าของกดแท็บ <b>"ค่าซ่อมรายเดือน"</b> ฝั่งซ้ายเป็นรายการเดือน พร้อมยอดรวม จำนวนงาน และลูกศรบอกว่ามากหรือน้อยกว่าเดือนก่อน กดเดือนไหน ฝั่งขวาแสดงสรุปของเดือนนั้น:</p>
+        <ul>
+          <li><b>ตัวเลข 4 ช่อง:</b> รวมเดือนนี้ (เทียบเดือนก่อน) · จำนวนงานและจำนวนคัน · เฉลี่ยต่อคันทั้งร้าน · ค่าเสียหายที่เรียกเก็บลูกค้าได้</li>
+          <li><b>แยกตามประเภทงาน:</b> แถบสัดส่วน + ยอดและเปอร์เซ็นต์ของแต่ละประเภท</li>
+          <li><b>คันที่ค่าซ่อมสูงสุด</b> 5 คันแรก เห็นว่าคันไหนกินเงิน</li>
+          <li><b>6 เดือนล่าสุด:</b> แท่งเข้มคือเดือนที่เลือก กดแท่งเพื่อเปลี่ยนเดือน</li>
+          <li><b>รายการทั้งหมด</b> ของเดือน พร้อมยอดรวมท้ายตาราง และปุ่มส่งออก CSV</li>
+        </ul>
+        <p>ในแท็บคิวงานก็เพิ่มแถบสรุปเล็กใต้แท็บด้วย: งานค้าง 9 · ค่าซ่อม พ.ย. ฿4,950 · ส่งซ่อมอยู่ 2 คัน</p>
+      </div>
+    </div>
+  </section>
+  <section class="ver" id="m2">
+    <div class="ver-head"><h2>แบบ 2 · กระดานรถตามความเร่งด่วน</h2><span class="tag">เหมือนหน้ารถและของ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> กระดานรถแบบเดียวกับหน้ารถและของ แต่สีบอกความเร่งด่วนของงานซ่อมแทนสถานะเช่า แดง = ต้องทำเลย เหลือง = ใกล้ถึง เทา = กำลังซ่อม เขียว = ปกติ กดคันไหน แผงขวาแสดงกำหนดและฟอร์มบันทึก</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: เห็นสภาพรถทั้งร้านในจอเดียว</li>
+          <li>เสีย: กระดานแบบเดียวกันแต่สีมีความหมายต่างจากหน้าอื่น พนักงานอาจสับสน และไม่บอกว่าต้องทำอะไรจนกว่าจะกด</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="m3">
+    <div class="ver-head"><h2>แบบ 3 · ตารางกำหนดทุกคัน</h2><span class="tag">เหมือนตารางในสมุด</span></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px · ซ่อนคอลัมน์รอง</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> ตารางรถหนึ่งคันต่อหนึ่งแถว คอลัมน์ ไมล์ · น้ำมันเครื่อง (อีกกี่ กม.) · พ.ร.บ. · ภาษี · สถานะ · ค่าซ่อมเดือนนี้ ช่องที่ต้องทำเป็นตัวแดง ใกล้ถึงเป็นตัวเหลือง กดแถวแล้วรายละเอียดเปิดเป็น popup</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: เห็นกำหนดทุกเรื่องของทุกคันพร้อมกัน เหมาะกับเจ้าของที่วางแผนต่อ พ.ร.บ. ทีละหลายคัน</li>
+          <li>เสีย: ตารางกว้าง บนมือถือต้องซ่อนหลายคอลัมน์</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="shared">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>งานซ่อม 7 ประเภทเดิม: เปลี่ยนน้ำมันเครื่อง · ยาง · เบรก · ซ่อม · ต่อ พ.ร.บ./ประกัน · ต่อภาษี · อื่นๆ</li>
+      <li>บันทึกเปลี่ยนน้ำมันเครื่องแล้ว ระบบตั้งรอบถัดไปให้เอง (ไมล์ตอนทำ + รอบของประเภทรถ) · ต่อ พ.ร.บ./ภาษีแล้ว ใส่วันหมดอายุใหม่</li>
+      <li>ส่งซ่อม = รถหายจากรายการให้เช่าทันที · ซ่อมเสร็จ = กลับมาพร้อมใช้ (เจ้าของ/ผู้จัดการ)</li>
+      <li>ค่าซ่อมเดือนนี้แยกตามประเภทงาน และเข้ารายงานกำไรต่อคันเหมือนเดิม</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',menu:'M4 6h16M4 12h16M4 18h16',back:'M15 18l-6-6 6-6'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม',1]],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}</button><button class="me"><span class="av">จ</span><span class="nm">เจ้าของ</span></button></header>`;
+const bnav=()=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#">${ic('plus')}ปล่อยเช่า</a><a href="#">${ic('bike')}รถ</a><a href="#">${ic('bill')}บิล</a><a href="#" class="on">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>'฿'+n.toLocaleString('en-US');
+const B=(t,c)=>`<span class="badge ${c}">${t}</span>`;
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+// u: d=ต้องทำเลย r=กำลังซ่อม w=ใกล้ถึง o=ปกติ
+const V0=[
+ {c:'C03',m:'Click 125',u:'d',task:'เปลี่ยนน้ำมันเครื่อง',why:'เกินรอบ 120 กม.',km:10620,next:10500,ins:'14 มี.ค. 2570',tax:'2 ก.พ. 2570',rent:'เช่าอยู่ · คืน 12:30 · ทำได้หลังรับคืน'},
+ {c:'P02',m:'PCX 160',u:'d',task:'ต่อ พ.ร.บ./ประกัน',why:'หมดแล้ว 20 พ.ย.',km:7340,next:8000,ins:'20 พ.ย. 2569',tax:'5 ม.ค. 2570',rent:'เช่าอยู่ · คืน 13:00'},
+ {c:'C12',m:'Click 125',u:'r',task:'ซ่อม · เปลี่ยนยางหลัง',why:'ส่งซ่อม 24 พ.ย. · เสร็จ 26 พ.ย.',km:12100,next:12500,ins:'8 ส.ค. 2570',tax:'8 ส.ค. 2570'},
+ {c:'P05',m:'PCX 160',u:'r',task:'ซ่อม · ไฟหน้าเสีย',why:'ส่งซ่อม 22 พ.ย. · รออะไหล่',km:9050,next:10000,ins:'1 ธ.ค. 2570',tax:'1 ธ.ค. 2570'},
+ {c:'A01',m:'ATV',u:'w',task:'เปลี่ยนน้ำมันเครื่อง',why:'อีก 90 กม.',km:3410,next:3500,ins:'9 ก.ย. 2570',tax:'9 ก.ย. 2570',rent:'เช่าอยู่ · คืน 14:15 · ทำได้หลังรับคืน'},
+ {c:'C08',m:'Click 125',u:'w',task:'เปลี่ยนน้ำมันเครื่อง',why:'อีก 180 กม.',km:8320,next:8500,ins:'3 เม.ย. 2570',tax:'3 เม.ย. 2570'},
+ {c:'S02',m:'Scoopy',u:'w',task:'ต่อภาษี',why:'หมด 3 ธ.ค. (อีก 8 วัน)',km:5600,next:6500,ins:'3 ธ.ค. 2570',tax:'3 ธ.ค. 2569',rent:'เช่าอยู่ · คืน 17:30'},
+ {c:'C14',m:'Click 125',u:'w',task:'เปลี่ยนน้ำมันเครื่อง',why:'อีก 260 กม.',km:11240,next:11500,ins:'19 ม.ค. 2570',tax:'19 ม.ค. 2570',rent:'เช่าอยู่ · คืน พรุ่งนี้'},
+ {c:'P04',m:'PCX 160',u:'w',task:'ต่อ พ.ร.บ./ประกัน',why:'หมด 10 ธ.ค. (อีก 15 วัน)',km:6900,next:8000,ins:'10 ธ.ค. 2569',tax:'10 ธ.ค. 2570',rent:'เช่าอยู่ · คืน 28 พ.ย.'},
+];
+const OKC=['C01','C02','C04','C05','C06','C07','C09','C10','C11','C13','C15','C16','P01','P03','P06','S01','S03','S04','A02','A03','A04'];
+const ALL=[...V0,...OKC.map((c,i)=>({c,m:c[0]==='C'?'Click 125':c[0]==='P'?'PCX 160':c[0]==='S'?'Scoopy':'ATV',u:'o',task:'ปกติ',why:`น้ำมันเครื่องอีก ${600+i*37} กม.`,km:5000+i*311,next:5000+i*311+600+i*37,ins:'มี.ค. 2570',tax:'มี.ค. 2570'}))];
+const UL={d:'ต้องทำเลย',r:'กำลังซ่อม',w:'ใกล้ถึง',o:'ปกติ'};
+const UB={d:'k-d',r:'k-n',w:'k-w',o:'k-o'};
+const KINDS=['เปลี่ยนน้ำมันเครื่อง','ยาง','เบรก','ซ่อม','ต่อ พ.ร.บ./ประกัน','ต่อภาษี','อื่นๆ'];
+const HIST=[['24 พ.ย.','C12','ซ่อม · เปลี่ยนยางหลัง','กำลังทำ',null],['22 พ.ย.','P01','ยาง · เปลี่ยนยางหน้า','ต้น',1400],['20 พ.ย.','A03','เบรก · เปลี่ยนผ้าเบรก','ต้น',600],['18 พ.ย.','C12','ซ่อม · ล้ม (Kevin Doyle) บังโคลน + กระจก','เจ้าของ',1800],['15 พ.ย.','C01','เปลี่ยนน้ำมันเครื่อง','ต้น',250],['12 พ.ย.','C03','เปลี่ยนน้ำมันเครื่อง','ต้น',250],['5 พ.ย.','P04','ต่อภาษี','เจ้าของ',650]];
+const MONTH=[['ซ่อม',1800],['ยาง',1400],['ต่อภาษี',650],['เบรก',600],['เปลี่ยนน้ำมันเครื่อง',500]];
+const MTOT=MONTH.reduce((s,x)=>s+x[1],0);
+const init=()=>({sel:'C03',kind:0,f:'all',showd:false,open:false,tab:'q',mon:0});
+const find=(c)=>ALL.find(x=>x.c===c);
+
+/* ---------- ชิ้นส่วน ---------- */
+const meter=(v)=>{const left=v.next-v.km;const used=Math.min(100,Math.max(0,(1-left/1000)*100));const col=left<0?'var(--danger)':left<300?'#C9A227':'var(--primary)';return `<span class="meter"><i style="width:${used}%;background:${col}"></i></span>`;};
+function detail(v,st,{back=false}={}){const left=v.next-v.km;const kidx=KINDS.findIndex(k=>v.task.startsWith(k.split('/')[0]));const k=st.kind??(kidx<0?3:kidx);
+ return `<div class="det">${back?`<a href="#" class="back mback" data-act="backl" style="display:none;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--primary)">${ic('back')}คิวงาน</a>`:''}
+ <div class="dh"><span class="code u-${v.u}" style="min-width:56px;height:40px;font-size:16px">${v.c}</span><div class="who"><h1>${v.c} · ${v.m}${B(UL[v.u],UB[v.u])}</h1><span>ไมล์ ${v.km.toLocaleString()} กม. · ${v.u==='r'?'ส่งซ่อมอยู่ (ไม่ขึ้นในรายการให้เช่า)':'สภาพพร้อมใช้'}</span></div>
+  <div style="display:flex;gap:6px">${v.u==='r'?'<a href="#" class="btn pri">ซ่อมเสร็จ พร้อมใช้</a>':'<a href="#" class="btn">ส่งซ่อม</a>'}<a href="#" class="btn">แก้กำหนด</a></div></div>
+ ${v.rent?`<div class="inrent">${v.rent}</div>`:''}
+ <div class="two"><div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+  <section class="card"><div class="ch"><h2>กำหนดของคันนี้</h2></div><ul class="dues">
+   <li><span class="k">น้ำมันเครื่อง</span><span class="v">${left<0?`<span style="color:var(--danger-text)">เกินรอบ ${-left} กม.</span>`:`อีก ${left} กม.`} <small class="muted" style="font-weight:400">· ครบที่ ${v.next.toLocaleString()}</small>${meter(v)}</span></li>
+   <li><span class="k">พ.ร.บ./ประกัน</span><span class="v" style="${v.task.startsWith('ต่อ พ.ร.บ')?'color:'+(v.u==='d'?'var(--danger-text)':'var(--warn-text)'):''}">หมด ${v.ins}</span></li>
+   <li><span class="k">ภาษี</span><span class="v" style="${v.task.startsWith('ต่อภาษี')?'color:var(--warn-text)':''}">หมด ${v.tax}</span></li></ul></section>
+  <section class="card"><div class="ch"><h2>ประวัติของคันนี้</h2></div><ul class="hist">${(HIST.filter(h=>h[1]===v.c).length?HIST.filter(h=>h[1]===v.c):[['12 ส.ค.',v.c,'เปลี่ยนน้ำมันเครื่อง','ต้น',250]]).map(h=>`<li><span class="d">${h[0]}</span><span class="u">${h[2]}</span><span class="note">${h[3]}</span><span class="a">${h[4]?baht(h[4]):'—'}</span></li>`).join('')}</ul></section></div>
+  <section class="card"><div class="ch"><h2>บันทึกว่าทำแล้ว</h2></div><div class="cb" style="display:flex;flex-direction:column;gap:10px">
+   <div class="fld">งาน<div class="chips">${KINDS.map((kk,i)=>`<button data-act="kind:${i}" aria-pressed="${i===k}">${kk}</button>`).join('')}</div></div>
+   <label class="fld">รายละเอียด<input placeholder="${KINDS[k]}"></label>
+   <div class="g2"><label class="fld">ค่าใช้จ่าย (บาท)<input inputmode="decimal" placeholder="0"></label><label class="fld">ไมล์ตอนทำ<input inputmode="numeric" placeholder="${v.km.toLocaleString()}"></label></div>
+   <div class="g2"><label class="fld">วันที่ทำ<input value="25 พ.ย. 2569"></label>${k===4||k===5?'<label class="fld">วันหมดอายุใหม่<input placeholder="วว/ดด/ปปปป"></label>':'<span></span>'}</div>
+   <p class="note">${k===0?`รอบถัดไปตั้งให้เองที่ไมล์ตอนทำ + 1,000 กม. (ตั้งรอบที่ ประเภทของให้เช่า)`:k===4||k===5?'ใส่วันหมดอายุใหม่ ระบบเตือนก่อนถึงกำหนด 30 วัน':'ค่าใช้จ่ายเข้ารายงานกำไรต่อคัน'}</p>
+   <button class="btn pri lg">บันทึก</button></div></section></div></div>`;}
+const monthCard=()=>`<section class="card"><div class="ch"><h2>ค่าซ่อมเดือนนี้</h2><b>${baht(MTOT)}</b></div><div class="cb sum">${MONTH.map(m=>`<div><span>${m[0]}</span><b>${baht(m[1])}</b></div>`).join('')}<div class="t"><span>รวม พ.ย. 2569</span><b>${baht(MTOT)}</b></div></div></section>`;
+const counts=()=>({d:ALL.filter(x=>x.u==='d').length,r:ALL.filter(x=>x.u==='r').length,w:ALL.filter(x=>x.u==='w').length,o:ALL.filter(x=>x.u==='o').length});
+
+/* ---------- ค่าซ่อมรายเดือน ---------- */
+const MONTHS=[
+ {m:'พ.ย. 2569',note:'ถึง 25 พ.ย.',jobs:[['22 พ.ย.','P01','ยาง','เปลี่ยนยางหน้า','ต้น',1400],['20 พ.ย.','A03','เบรก','เปลี่ยนผ้าเบรก','ต้น',600],['18 พ.ย.','C12','ซ่อม','ล้ม (Kevin Doyle) บังโคลน + กระจก','เจ้าของ',1800],['15 พ.ย.','C01','เปลี่ยนน้ำมันเครื่อง','—','ต้น',250],['12 พ.ย.','C03','เปลี่ยนน้ำมันเครื่อง','—','ต้น',250],['5 พ.ย.','P04','ต่อภาษี','—','เจ้าของ',650]],charged:1800},
+ {m:'ต.ค. 2569',jobs:[['28 ต.ค.','C05','ซ่อม','สตาร์ทไม่ติด เปลี่ยนแบต','ต้น',950],['21 ต.ค.','A01','เปลี่ยนน้ำมันเครื่อง','—','ต้น',350],['14 ต.ค.','P03','ยาง','ยางหลัง','ต้น',1300],['9 ต.ค.','C10','เบรก','—','ต้น',600],['3 ต.ค.','S02','ต่อ พ.ร.บ./ประกัน','—','เจ้าของ',1100]],charged:0},
+ {m:'ก.ย. 2569',jobs:[['30 ก.ย.','C01–C08','ต่อ พ.ร.บ./ประกัน','8 คัน','เจ้าของ',5600],['18 ก.ย.','C11','ซ่อม','ไฟท้าย','ต้น',450],['6 ก.ย.','A02','เปลี่ยนน้ำมันเครื่อง','—','ต้น',350]],charged:0},
+ {m:'ส.ค. 2569',jobs:[['25 ส.ค.','C13','ยาง','ยางหน้า','ต้น',1200],['12 ส.ค.','C03','เปลี่ยนน้ำมันเครื่อง','—','ต้น',250],['4 ส.ค.','P02','เบรก','—','ต้น',700]],charged:0},
+ {m:'ก.ค. 2569',jobs:[['27 ก.ค.','A04','ซ่อม','โช้คหน้า','เจ้าของ',2400],['19 ก.ค.','C09','ยาง','—','ต้น',1200],['8 ก.ค.','P05','เปลี่ยนน้ำมันเครื่อง','—','ต้น',300],['2 ก.ค.','S01','ซ่อม','กระจกข้าง','ต้น',450]],charged:2400},
+ {m:'มิ.ย. 2569',jobs:[['22 มิ.ย.','C02','ยาง','—','ต้น',1200],['10 มิ.ย.','C14','เบรก','—','ต้น',600],['3 มิ.ย.','A03','เปลี่ยนน้ำมันเครื่อง','—','ต้น',350]],charged:0},
+];
+MONTHS.forEach(x=>x.tot=x.jobs.reduce((s,j)=>s+j[5],0));
+const KCOL={'เปลี่ยนน้ำมันเครื่อง':'#1BAF7A','ยาง':'#6250D6','เบรก':'#E87BA4','ซ่อม':'#2A78D6','ต่อ พ.ร.บ./ประกัน':'#C98A3A','ต่อภาษี':'#8A7F72','อื่นๆ':'#A89A8C'};
+function costDetail(i){const M=MONTHS[i];const prev=MONTHS[i+1];const diff=prev?M.tot-prev.tot:0;
+ const byKind={};M.jobs.forEach(j=>byKind[j[2]]=(byKind[j[2]]||0)+j[5]);const kinds=Object.entries(byKind).sort((a,b)=>b[1]-a[1]);
+ const byCar={};M.jobs.forEach(j=>byCar[j[1]]=(byCar[j[1]]||0)+j[5]);const cars=Object.entries(byCar).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const trend=MONTHS.slice().reverse();const mx=Math.max(...trend.map(t=>t.tot));
+ return `<div class="det"><div class="dh"><div class="who"><h1>ค่าซ่อม ${M.m}${M.note?B(M.note,'k-n'):''}</h1><span>${M.jobs.length} งาน · ทุกคัน · ค่าซ่อมเข้ารายงานกำไรต่อคัน</span></div>
+  <div style="display:flex;gap:6px"><button class="btn" data-act="mon:${Math.min(i+1,MONTHS.length-1)}" ${i>=MONTHS.length-1?'disabled':''}>‹ เดือนก่อน</button><button class="btn" data-act="mon:${Math.max(i-1,0)}" ${i<=0?'disabled':''}>เดือนถัดไป ›</button></div></div>
+ <div class="mk"><div><span>รวมเดือนนี้</span><b>${baht(M.tot)}</b><small>${prev?(diff>=0?'มากกว่า':'น้อยกว่า')+` ${prev.m} ${baht(Math.abs(diff))}`:'—'}</small></div><div><span>จำนวนงาน</span><b>${M.jobs.length} งาน</b><small>${new Set(M.jobs.map(j=>j[1])).size} คัน</small></div><div><span>เฉลี่ยต่อคันทั้งร้าน</span><b>${baht(Math.round(M.tot/30))}</b><small>รถ 30 คัน</small></div><div><span>เรียกเก็บลูกค้าได้</span><b>${baht(M.charged)}</b><small>${M.charged?'ค่าเสียหายที่ลงบิลลูกค้า':'ไม่มีในเดือนนี้'}</small></div></div>
+ <div class="two"><section class="card"><div class="ch"><h2>แยกตามประเภทงาน</h2></div><div class="cb"><div class="segb" role="img" aria-label="ค่าซ่อมแยกตามประเภท">${kinds.map(k=>`<i style="flex:${k[1]} 0 0;background:${KCOL[k[0]]}" title="${k[0]} ${baht(k[1])}"></i>`).join('')}</div>
+   <ul class="kl">${kinds.map(k=>`<li><i style="background:${KCOL[k[0]]}"></i><span>${k[0]}</span><small>${Math.round(k[1]/M.tot*100)}%</small><b>${baht(k[1])}</b></li>`).join('')}</ul></div></section>
+  <section class="card"><div class="ch"><h2>คันที่ค่าซ่อมสูงสุด</h2></div><div class="cb"><ul class="kl">${cars.map(c=>`<li><span class="code u-r" style="min-width:58px;height:24px;font-size:12px">${c[0]}</span><span class="tr2"><i style="width:${c[1]/cars[0][1]*100}%"></i></span><b>${baht(c[1])}</b></li>`).join('')}</ul></div></section></div>
+ <section class="card"><div class="ch"><h2>6 เดือนล่าสุด</h2><span class="note">แท่งเข้ม = เดือนที่เลือก · กดแท่งเพื่อเปลี่ยนเดือน</span></div><div class="cb"><div class="trend">${trend.map((t,k)=>{const idx=MONTHS.length-1-k;return `<button data-act="mon:${idx}" class="${idx===i?'on':''}" title="${t.m} ${baht(t.tot)}"><span class="v">${idx===i?baht(t.tot):''}</span><i style="height:${t.tot/mx*100}%"></i><span class="l">${t.m.split(' ')[0]}</span></button>`}).join('')}</div></div></section>
+ <section class="card"><div class="ch"><h2>รายการทั้งหมด ${M.m}</h2><a href="#" class="btn sm">ส่งออก CSV</a></div><div style="overflow-x:auto"><table><thead><tr><th>วันที่</th><th>รถ</th><th>งาน</th><th class="col-h">รายละเอียด</th><th class="col-h">บันทึกโดย</th><th class="r">บาท</th></tr></thead><tbody>${M.jobs.map(j=>`<tr><td>${j[0]}</td><td><b>${j[1]}</b></td><td><span style="display:inline-flex;align-items:center;gap:6px"><i style="width:9px;height:9px;border-radius:2px;background:${KCOL[j[2]]}"></i>${j[2]}</span></td><td class="col-h muted">${j[3]}</td><td class="col-h">${j[4]}</td><td class="r">${baht(j[5])}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="5" style="font-weight:700;background:var(--hover)">รวม ${M.m}</td><td class="r" style="font-weight:700;background:var(--hover)">${baht(M.tot)}</td></tr></tfoot></table></div></section></div>`;}
+const monthList=(st)=>`<ul class="ql">${MONTHS.map((M,i)=>{const prev=MONTHS[i+1];const d=prev?M.tot-prev.tot:0;return `<li><button class="qr" data-act="mon:${i}" aria-current="${st.mon===i}"><span class="m"><b>${M.m}</b><span>${M.jobs.length} งาน · ${new Set(M.jobs.map(j=>j[1])).size} คัน${M.note?' · '+M.note:''}</span></span><span style="text-align:right;line-height:1.3"><b style="font-size:15px;font-variant-numeric:tabular-nums">${baht(M.tot)}</b><br><small style="font-size:11.5px;color:${d>0?'var(--danger-text)':'var(--ok-text)'}">${prev?(d>0?'▲ ':'▼ ')+baht(Math.abs(d)):''}</small></span></button></li>`}).join('')}</ul>`;
+const queueSummary=()=>`<div class="qs2"><div><span>งานค้าง</span><b>9</b></div><div><span>ค่าซ่อม พ.ย.</span><b>${baht(MONTHS[0].tot)}</b></div><div><span>ส่งซ่อมอยู่</span><b>2 คัน</b></div></div>`;
+
+const V={
+ 1:(st)=>{if(st.tab==='cost') return `<div class="v1 ${st.showd?'showd':''}"><div class="lp"><div class="lh"><div class="t"><h1>ซ่อมบำรุง</h1><a href="#" class="btn pri sm">+ บันทึกงานซ่อม</a></div>
+   <div class="seg"><button data-act="tab:q">คิวงาน<small>9</small></button><button data-act="tab:h">ประวัติ</button><button data-act="tab:cost" aria-pressed="true">ค่าซ่อมรายเดือน</button></div></div>
+   <div class="sc">${monthList(st)}<p class="note" style="padding:10px 14px">ดูย้อนหลังได้ทุกเดือน · กดเดือนเพื่อดูรายละเอียด</p></div></div>
+  <div class="dp"><a href="#" class="back mback" data-act="backl" style="display:none;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--primary);margin-bottom:8px">${ic('back')}ค่าซ่อมรายเดือน</a>${costDetail(st.mon)}</div></div>`;
+  const c=counts();const qr=(v)=>`<button class="qr" data-act="sel:${v.c}" aria-current="${st.sel===v.c}"><span class="code u-${v.u}">${v.c}</span><span class="m"><b>${v.task}</b><span>${v.why}${v.rent?' · '+v.rent.split(' · ').slice(0,2).join(' '):''}</span></span>${B(UL[v.u],UB[v.u])}</button>`;
+  return `<div class="v1 ${st.showd?'showd':''}"><div class="lp"><div class="lh"><div class="t"><h1>ซ่อมบำรุง</h1><a href="#" class="btn pri sm">+ บันทึกงานซ่อม</a></div>
+   <div class="seg"><button data-act="tab:q" aria-pressed="true">คิวงาน<small>${c.d+c.r+c.w}</small></button><button data-act="tab:h">ประวัติ</button><button data-act="tab:cost">ค่าซ่อมรายเดือน</button></div>${queueSummary()}</div>
+   <div class="sc"><ul class="ql">${[['d','ต้องทำเลย'],['r','กำลังซ่อม'],['w','ใกล้ถึง (ภายใน 300 กม. หรือ 30 วัน)']].map(([u,l])=>`<li class="gh">${l} · ${ALL.filter(x=>x.u===u).length}</li>`+ALL.filter(x=>x.u===u).map(v=>`<li>${qr(v)}</li>`).join('')).join('')}
+   <li class="gh">ปกติ · ${c.o} คัน <a href="#" style="margin-left:auto;color:var(--primary)">แสดง ▾</a></li></ul></div></div>
+  <div class="dp">${detail(find(st.sel),st,{back:true})}</div></div>`;},
+ 2:(st)=>{const groups=[['Honda Click 125','C'],['Honda PCX 160','P'],['Honda Scoopy','S'],['ATV','A']];
+  return `<div class="v2"><div class="lc"><div class="ph"><div class="t"><p>ต้องทำเลย 2 · กำลังซ่อม 2 · ใกล้ถึง 5 · ปกติ 21</p><h1>ซ่อมบำรุง</h1></div><a href="#" class="btn pri">+ บันทึกงานซ่อม</a></div>
+   <div class="legend"><span><i class="u-d"></i>ต้องทำเลย</span><span><i class="u-w"></i>ใกล้ถึง</span><span><i class="u-r"></i>กำลังซ่อม</span><span><i class="u-o"></i>ปกติ</span></div>
+   <section class="card cb" style="display:flex;flex-direction:column;gap:12px">${groups.map(([n,p])=>`<div class="grp"><h3>${n}</h3><div class="tiles">${ALL.filter(x=>x.c[0]===p).sort((a,b)=>a.c.localeCompare(b.c)).map(v=>`<button class="vt u-${v.u}" data-act="sel:${v.c}" aria-current="${st.sel===v.c}"><b>${v.c}</b><small>${v.u==='o'?v.why.replace('น้ำมันเครื่อง','น้ำมัน'):v.task.replace('เปลี่ยนน้ำมันเครื่อง','น้ำมัน').replace('ต่อ พ.ร.บ./ประกัน','พ.ร.บ.').replace('ซ่อม · ','')}</small></button>`).join('')}</div></div>`).join('')}</section>
+   ${monthCard()}</div><aside class="panel">${detail(find(st.sel),st)}</aside></div>`;},
+ 3:(st)=>`<div class="v3"><div class="in"><div class="ph"><div class="t"><p>ต้องทำเลย 2 · กำลังซ่อม 2 · ใกล้ถึง 5 · ปกติ 21</p><h1>ซ่อมบำรุง</h1></div><a href="#" class="btn pri">+ บันทึกงานซ่อม</a></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg"><button aria-pressed="true">ทุกคัน 30</button><button>ต้องทำเลย 2</button><button>ใกล้ถึง 5</button><button>กำลังซ่อม 2</button></div></div>
+  <section class="card tw"><table><thead><tr><th>รถ</th><th class="col-h">รุ่น</th><th class="r col-h">ไมล์</th><th>น้ำมันเครื่อง</th><th class="col-h">พ.ร.บ./ประกัน</th><th class="col-h">ภาษี</th><th>สถานะ</th><th class="r col-h">ค่าซ่อม พ.ย.</th></tr></thead><tbody>
+  ${ALL.slice().sort((a,b)=>'drwo'.indexOf(a.u)-'drwo'.indexOf(b.u)).slice(0,16).map(v=>{const left=v.next-v.km;return `<tr class="r" data-act="pop:${v.c}"><td><b>${v.c}</b></td><td class="col-h">${v.m}</td><td class="r col-h">${v.km.toLocaleString()}</td><td class="cd ${left<0?'d':left<300?'w':''}">${left<0?'เกิน '+(-left):'อีก '+left} กม.</td><td class="col-h cd ${v.task.startsWith('ต่อ พ.ร.บ')?(v.u==='d'?'d':'w'):''}">${v.ins}</td><td class="col-h cd ${v.task.startsWith('ต่อภาษี')?'w':''}">${v.tax}</td><td>${B(UL[v.u],UB[v.u])}</td><td class="r col-h">${({C12:'฿1,800',P01:'฿1,400',A03:'฿600',C01:'฿250',C03:'฿250'})[v.c]||'—'}</td></tr>`}).join('')}
+  <tr><td colspan="8" class="note" style="text-align:center">แสดง 16 จาก 30 คัน · เลื่อนเพื่อดูเพิ่ม</td></tr></tbody></table></section></div></div>
+  ${st.open?`<div class="scrim" data-act="close"><div class="pop" data-stop><div class="top"><span>รายละเอียดงานซ่อม</span><button class="xb" data-act="close" aria-label="ปิด">×</button></div><div class="body">${detail(find(st.sel),st).replace('class="two"','class="two" style="grid-template-columns:minmax(0,1fr)"')}</div></div></div>`:''}`,
+};
+
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.sc,.dp,.lc,.panel,.v3,.body')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>${bnav()}`;
+  if(el.classList.contains('phone')) el.querySelectorAll('.mback').forEach(m=>m.style.display='inline-flex');
+  [...el.querySelectorAll('.sc,.dp,.lc,.panel,.v3,.body')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app').forEach(el=>{const st=init();st.kind=null;if(el.dataset.v==='1c'){el.dataset.v='1';st.tab='cost';if(el.classList.contains('phone'))st.showd=true;}S.set(el,st);render(el)});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#"]');if(a)e.preventDefault();
+ const b=e.target.closest('[data-act]');if(!b)return;const el=b.closest('.app'),st=S.get(el);if(!st)return;const [k,v]=b.dataset.act.split(':');
+ if(k==='close'&&b.classList.contains('scrim')&&e.target.closest('[data-stop]'))return;
+ if(k==='sel'){st.sel=v;st.kind=null;st.showd=true;}else if(k==='tab'){st.tab=v==='h'?'q':v;st.showd=false;}else if(k==='mon'){st.mon=+v;st.showd=true;}else if(k==='kind')st.kind=+v;else if(k==='pop'){st.sel=v;st.kind=null;st.open=true;}else if(k==='close')st.open=false;else if(k==='backl')st.showd=false;
+ render(el);});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

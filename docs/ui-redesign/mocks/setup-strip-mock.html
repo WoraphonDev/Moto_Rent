@@ -1,0 +1,303 @@
+<title>แถบเตรียมร้าน 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แต่ละแบบมีจอคอม + จอมือถือวางข้างกัน (ล็อกความสูงเท่าจอแรก) · ใช้สีจริงของแอป (โทนสว่างอย่างเดียวเหมือนแอป) */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-soft:#DDEBE8; --on-primary:#fff;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- หัวเอกสาร ---------- */
+.doc-head{display:flex;flex-direction:column;gap:10px;max-width:70ch}
+.doc-head h1{margin:0;font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{margin:0;color:var(--ink-soft)}
+.pick{display:inline-flex;gap:8px;align-items:center;background:var(--primary-soft);color:var(--primary);border-radius:8px;padding:8px 12px;font-weight:600;width:fit-content}
+
+/* ---------- ส่วนแต่ละแบบ ---------- */
+.ver{display:flex;flex-direction:column;gap:14px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px}
+.ver-head h2{margin:0;font-size:21px}
+.tag{font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.hgt{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.story{margin:0;max-width:75ch;color:var(--ink-soft)}
+.story b{color:var(--ink)}
+.frames{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media (max-width:1000px){.frames{grid-template-columns:minmax(0,1fr)}.frames .app.phone{justify-self:center}}
+.cap{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* ---------- เปลือกแอปจำลอง ---------- */
+.app{container-type:inline-size;border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;background:var(--bg);
+  height:600px;display:flex;flex-direction:column;font-size:14px;box-shadow:0 1px 2px rgba(42,33,27,.06)}
+.app.phone{width:340px;max-width:100%;height:680px}
+.tb{background:var(--topbar);color:var(--topbar-ink);height:46px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30}
+.tb .shop{font-weight:600}
+.tb .sp{flex:1}
+.tb .pill{background:var(--topbar-field);border-radius:8px;padding:4px 10px;font-size:12px}
+.tb .who{font-size:12px;opacity:.85}
+.mail{flex:none;margin:8px 10px 0;background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--warn-text);border-radius:8px;
+  padding:7px 10px;font-size:12.5px;display:flex;align-items:center;gap:10px}
+.mail span{flex:1;min-width:0}
+.mail button{background:#fff;border:1px solid var(--warn-line);border-radius:6px;padding:3px 9px;font-size:12px;color:var(--ink)}
+.bd{flex:1;min-height:0;display:grid;grid-template-columns:172px minmax(0,1fr)}
+.side{border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink-soft);overflow:hidden}
+.side div{padding:7px 10px;border-radius:8px;white-space:nowrap}
+.side .on{background:var(--hover);outline:1.5px solid var(--accent);color:var(--ink);font-weight:600}
+.main{padding:14px 18px;display:flex;flex-direction:column;gap:12px;overflow:hidden;min-width:0}
+.hello{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.hello .t{flex:1;min-width:0}
+.hello .d{font-size:12px;color:var(--muted)}
+.hello h3{margin:0;font-size:22px;line-height:1.2}
+.btn{border-radius:8px;border:1px solid var(--line-strong);background:#fff;color:var(--ink);padding:8px 14px;font-weight:600;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.sm{padding:6px 12px;font-size:13px}
+.now{background:var(--primary);color:#fff;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.now .chip{background:#fff;color:var(--primary);border-radius:6px;font-size:12px;font-weight:700;padding:2px 8px;width:fit-content}
+.now b{font-size:20px}
+.now .s{opacity:.85;font-size:13px}
+.now .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.now .acts .btn{background:#fff;border-color:#fff;color:var(--primary)}
+.now .acts .btn.o{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.list{background:#fff;border:1px solid var(--line);border-radius:12px}
+.list h4{margin:0;padding:10px 14px;font-size:14px;border-bottom:1px solid var(--line-subtle)}
+.list .r{display:flex;gap:10px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line-subtle);font-size:13px}
+.list .r:last-child{border-bottom:0}
+.list .r .n{flex:1;min-width:0;font-weight:600}
+.list .r .m{color:var(--muted);font-variant-numeric:tabular-nums}
+@container (max-width:560px){
+  .bd{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .tb .who,.tb .pill.hide-s{display:none}
+  .main{padding:12px}
+  .hello h3{font-size:19px}
+  .hello .btns{display:flex;gap:8px;width:100%}
+  .hello .btns .btn{flex:1}
+}
+
+/* ---------- ชิ้นส่วนร่วม ---------- */
+.w{background:#fff;border:1px solid var(--line);border-radius:12px;flex:none}
+.ck{width:20px;height:20px;border-radius:50%;background:var(--primary);color:#fff;display:inline-grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+.ck.cur{background:var(--peach);color:var(--accent-text)}
+.xbtn{border:0;background:transparent;color:var(--faint);font-size:18px;line-height:1;padding:4px 6px;border-radius:6px}
+.xbtn:hover{background:var(--hover);color:var(--ink)}
+.lnk{border:0;background:transparent;color:var(--primary);font-weight:600;font-size:13px;padding:4px 6px;border-radius:6px;white-space:nowrap}
+.lnk:hover{background:var(--hover)}
+.seg{display:flex;gap:3px}
+.seg i{width:16px;height:6px;border-radius:3px;background:var(--line)}
+.seg i.d{background:var(--primary)}
+.seg i.c{background:var(--accent)}
+
+/* ---------- แบบเดิม ---------- */
+.w0 .h{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.w0 .h b{font-size:15px;white-space:nowrap}
+.w0 .bar{flex:1;height:8px;border-radius:4px;background:var(--line-subtle);overflow:hidden;max-width:260px}
+.w0 .bar i{display:block;height:100%;width:80%;background:var(--primary)}
+.w0 .r{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--line)}
+.w0 .r:last-child{border-bottom:0}
+.w0 .ck{width:30px;height:30px;font-size:13px}
+.w0 .r .tx{flex:1;min-width:0}
+.w0 .r .tx b{display:block;font-size:14.5px}
+.w0 .r .tx span{font-size:12.5px;color:var(--muted)}
+.badge{font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 8px;background:var(--ok-soft);border:1px solid var(--ok-line);color:var(--ok-text);white-space:nowrap}
+.badge.todo{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-text)}
+
+/* ---------- แบบ A: แถบบาง ---------- */
+.wa-bar{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;min-height:52px}
+.wa-msg{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.wa-msg b{font-size:14px}
+.wa-msg span{font-size:12.5px;color:var(--muted)}
+.wa-msg span em{font-style:normal;color:var(--accent-text);font-weight:600}
+.wa-list{list-style:none;margin:0;padding:4px 14px 10px;border-top:1px solid var(--line-subtle);display:flex;flex-direction:column}
+.wa-list li{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;color:var(--muted)}
+.wa-list li.cur{color:var(--ink);font-weight:600}
+.wa-list li .ex{margin-left:auto;font-size:12px;color:var(--faint);font-weight:400}
+.wa:not(.open) .wa-list{display:none}
+@container (max-width:560px){
+  .wa-bar{flex-wrap:wrap;gap:8px 10px;padding:10px 8px 10px 12px}
+  .wa-bar .seg{order:0}
+  .wa-msg{order:1;flex-basis:calc(100% - 120px)}
+  .wa-bar .xbtn{order:2;margin-left:auto}
+  .wa-bar .btn{order:3;flex:1}
+  .wa-bar .lnk{order:4}
+}
+
+/* ---------- แบบ B: ขั้นถัดไป ---------- */
+.wb-main{display:flex;align-items:center;gap:14px;padding:12px 10px 12px 14px}
+.ring{--p:80;width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:conic-gradient(var(--primary) calc(var(--p)*1%),var(--line-subtle) 0)}
+.ring span{width:36px;height:36px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.wb-tx{flex:1;min-width:0;line-height:1.35}
+.wb-tx .ey{font-size:11.5px;font-weight:600;color:var(--accent-text);letter-spacing:.02em}
+.wb-tx b{display:block;font-size:15.5px}
+.wb-tx span{font-size:12.5px;color:var(--muted)}
+.wb-done{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 14px;border-top:1px solid var(--line-subtle);background:var(--hover);border-radius:0 0 12px 12px;font-size:12px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 8px;color:var(--ink-soft)}
+.chip::before{content:"✓";color:var(--primary);font-weight:700}
+@container (max-width:560px){
+  .wb-main{flex-wrap:wrap;gap:10px 12px}
+  .wb-tx{flex-basis:calc(100% - 110px)}
+  .wb-main .btn{order:5;flex:1 1 100%}
+}
+
+/* ---------- แบบ C: ไล่ขั้นแนวนอน ---------- */
+.wc{padding:10px 10px 12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+.wc-h{grid-column:1/-1;display:flex;align-items:center;gap:10px}
+.wc-h b{font-size:14px}
+.wc-h .c{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wc-h .xbtn{margin-left:auto}
+.wc-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.wc-steps li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:12px;color:var(--muted);line-height:1.25;padding:0 2px}
+.wc-steps li::before{content:"";position:absolute;top:10px;right:50%;width:100%;height:2px;background:var(--primary);z-index:0}
+.wc-steps li:first-child::before{display:none}
+.wc-steps li.cur::before{background:linear-gradient(90deg,var(--primary),var(--accent))}
+.wc-steps .ck{position:relative;z-index:1;box-shadow:0 0 0 3px #fff}
+.wc-steps li.cur .ck{background:var(--accent);color:#fff;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--peach)}
+.wc-steps li.cur{color:var(--ink);font-weight:600}
+.wc-cta{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.wc-cta small{font-size:11.5px;color:var(--muted);white-space:nowrap}
+@container (max-width:560px){
+  .wc{grid-template-columns:minmax(0,1fr);padding:10px 12px 12px}
+  .wc-steps li:not(.cur) span{display:none}
+  .wc-steps li.cur span{white-space:nowrap}
+  .wc-cta{align-items:stretch}
+  .wc-cta .btn{width:100%}
+  .wc-cta small{text-align:center}
+}
+
+/* ---------- ข้อสรุป ---------- */
+.rules{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:8px;max-width:80ch}
+.rules h2{margin:0;font-size:18px}
+.rules ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px}
+@media (prefers-reduced-motion:no-preference){.wa-list{animation:none}}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>แถบ “เตรียมร้านให้พร้อมปล่อยรถ” ทำให้เล็กลง 3 แบบ</h1>
+    <p>ตอนนี้แถบนี้กินที่ครึ่งจอแรก ทั้งที่เหลืองานแค่ข้อเดียว ทำให้การ์ด “ตอนนี้ · เลยกำหนดคืน” ที่สำคัญกว่าถูกดันลงไปข้างล่าง ทุกแบบด้านล่างใช้ข้อมูลเดียวกัน (ทำไปแล้ว 4 จาก 5 ขั้น) และล็อกความสูงเท่าจอแรก จะได้เห็นว่าเหลือที่ให้เนื้อหาอื่นเท่าไร</p>
+    <div class="pick">แนะนำ: แบบ A แถบบาง</div>
+  </header>
+
+  <section class="ver" data-v="0">
+    <div class="ver-head"><h2>ตอนนี้ (แบบเดิม)</h2><span class="tag">ไว้เทียบ</span><span class="hgt"></span></div>
+    <p class="story">ทุกขั้นเป็นแถวสูง มีวงกลม หัวข้อ คำอธิบาย และป้าย “เสร็จแล้ว” ซ้ำกัน 4 ครั้ง เจ้าของต้องเลื่อนลงไปถึงจะเห็นลูกค้าที่เลยกำหนดคืน</p>
+    <div class="frames"><div><div class="app" data-w="0"></div></div><div><div class="app phone" data-w="0"></div></div></div>
+  </section>
+
+  <section class="ver" data-v="a">
+    <div class="ver-head"><h2>แบบ A · แถบบาง</h2><span class="tag rec">แนะนำ</span><span class="hgt"></span></div>
+    <p class="story"><b>เรื่องเล่า:</b> เจ้าของเปิดหน้าหลัก เห็นแถบบรรทัดเดียวว่า “เตรียมร้าน 4/5 · เหลือขั้นเดียว เชิญพนักงาน” พร้อมปุ่มทำต่อได้ทันที อยากดูว่าทำอะไรไปแล้วบ้างก็กด “ดูทั้งหมด” รายการจะกางเป็นบรรทัดเล็กๆ ใต้แถบ ไม่อยากเห็นก็กด × ซ่อนไว้ก่อน พอครบ 5 ขั้นแถบหายไปเอง (ลองกด “ดูทั้งหมด” ได้)</p>
+    <div class="frames"><div><div class="app" data-w="a"></div></div><div><div class="app phone" data-w="a"></div></div></div>
+  </section>
+
+  <section class="ver" data-v="b">
+    <div class="ver-head"><h2>แบบ B · บอกแค่ขั้นถัดไป</h2><span class="tag">ชัดสำหรับร้านใหม่</span><span class="hgt"></span></div>
+    <p class="story"><b>เรื่องเล่า:</b> เจ้าของเห็นการ์ดเดียวที่บอกว่า “ขั้นต่อไป: เชิญพนักงาน” พร้อมคำอธิบายสั้นๆ และวงความคืบหน้า 4/5 ขั้นที่ทำแล้วยุบเหลือเป็นป้ายเล็กแถวล่าง กดป้ายไหนก็กลับไปแก้ขั้นนั้นได้ เหมาะกับร้านที่เพิ่งสมัครแล้วยังไม่รู้ว่าต้องทำอะไร เพราะเห็นคำอธิบายขั้นถัดไปโดยไม่ต้องกด</p>
+    <div class="frames"><div><div class="app" data-w="b"></div></div><div><div class="app phone" data-w="b"></div></div></div>
+  </section>
+
+  <section class="ver" data-v="c">
+    <div class="ver-head"><h2>แบบ C · ไล่ขั้นแนวนอน</h2><span class="tag">เห็นภาพรวมทั้ง 5 ขั้น</span><span class="hgt"></span></div>
+    <p class="story"><b>เรื่องเล่า:</b> เจ้าของเห็นเส้นขั้นตอน 5 จุดเรียงซ้ายไปขวา จุดที่ทำแล้วเป็นเขียวมีเครื่องหมายถูก จุดที่ต้องทำเป็นส้ม ปุ่มทำต่ออยู่ด้านขวา บนมือถือชื่อขั้นที่เสร็จแล้วจะซ่อน เหลือแค่ชื่อขั้นที่ต้องทำ</p>
+    <div class="frames"><div><div class="app" data-w="c"></div></div><div><div class="app phone" data-w="c"></div></div></div>
+  </section>
+
+  <section class="rules">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>ครบ 5 ขั้นแล้วแถบหายเอง ไม่ต้องกดปิด</li>
+      <li>กด × หรือ “ซ่อน” แล้วจะไม่ขึ้นอีกจนกว่าจะเปิดจากหน้า กฎและข้อมูลร้าน</li>
+      <li>ปุ่มหลักเป็นขั้นที่ต้องทำต่อเสมอ (ตอนนี้คือ เชิญพนักงาน) · ขั้นที่ต้องทำใช้สีส้ม ขั้นที่เสร็จใช้สีเขียวหัวเป็ด</li>
+      <li>ไม่มีป้าย “เสร็จแล้ว” ซ้ำทุกแถวอีก เครื่องหมายถูกบอกพอแล้ว</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const STEPS=[
+  ['สร้างร้านและบัญชีเจ้าของ','สร้างร้าน','สมัครร้านเรียบร้อย'],
+  ['ตั้งประเภทรถและราคา','ตั้งราคา','เช่น Honda Click 125 · ราคาต่อวัน · มัดจำ'],
+  ['เพิ่มรถและพิมพ์สติกเกอร์ QR','เพิ่มรถ + QR','ใส่ทะเบียนทีละคัน แล้วพิมพ์สติกเกอร์ติดรถ'],
+  ['เปิดยืนยันตัวตน 2 ชั้น','ยืนยัน 2 ชั้น','ต้องเปิดก่อนเชิญพนักงาน · ใช้แอปยืนยันตัวตนในมือถือ'],
+  ['เชิญพนักงาน','เชิญพนักงาน','ส่งลิงก์ให้พนักงานตั้งรหัสเอง แล้วอนุมัติเครื่อง'],
+];
+const DONE=4;
+const ck=(i)=>i<DONE?'<span class="ck">✓</span>':`<span class="ck cur">${i+1}</span>`;
+const seg=()=>'<div class="seg" aria-hidden="true">'+STEPS.map((_,i)=>`<i class="${i<DONE?'d':'c'}"></i>`).join('')+'</div>';
+
+const W={
+  0:()=>`<section class="w w0">
+    <div class="h"><b>เตรียมร้านให้พร้อมปล่อยรถ</b><div class="bar"><i></i></div><b>4 / 5</b><span style="flex:1"></span><button class="lnk">ซ่อนไว้ก่อน</button></div>
+    ${STEPS.map((s,i)=>`<div class="r">${ck(i)}<div class="tx"><b>${s[0]}</b><span>${s[2]}</span></div>${i<DONE?'<span class="badge">เสร็จแล้ว</span>':'<span class="badge todo">ต้องทำ</span><button class="btn pri sm">เชิญพนักงาน</button>'}</div>`).join('')}
+  </section>`,
+  a:()=>`<section class="w wa">
+    <div class="wa-bar">${seg()}
+      <div class="wa-msg"><b>เตรียมร้าน 4/5</b><span>เหลือขั้นเดียว · <em>เชิญพนักงาน</em></span></div>
+      <button class="lnk" data-toggle aria-expanded="false">ดูทั้งหมด</button>
+      <button class="btn pri sm">เชิญพนักงาน</button>
+      <button class="xbtn" aria-label="ซ่อนไว้ก่อน">×</button>
+    </div>
+    <ol class="wa-list">${STEPS.map((s,i)=>`<li class="${i<DONE?'':'cur'}">${ck(i)}${s[0]}${i<DONE?'<span class="ex">แก้</span>':''}</li>`).join('')}</ol>
+  </section>`,
+  b:()=>`<section class="w wb">
+    <div class="wb-main"><div class="ring" style="--p:80"><span>4/5</span></div>
+      <div class="wb-tx"><div class="ey">ขั้นต่อไปของการเตรียมร้าน</div><b>${STEPS[4][0]}</b><span>${STEPS[4][2]}</span></div>
+      <button class="btn pri">เชิญพนักงาน</button>
+      <button class="xbtn" aria-label="ซ่อนไว้ก่อน">×</button>
+    </div>
+    <div class="wb-done">ทำแล้ว ${STEPS.slice(0,DONE).map(s=>`<span class="chip">${s[1]}</span>`).join('')}</div>
+  </section>`,
+  c:()=>`<section class="w wc">
+    <div class="wc-h"><b>เตรียมร้านให้พร้อมปล่อยรถ</b><span class="c">4 จาก 5 ขั้น</span><button class="xbtn" aria-label="ซ่อนไว้ก่อน">×</button></div>
+    <ol class="wc-steps">${STEPS.map((s,i)=>`<li class="${i<DONE?'':'cur'}">${ck(i)}<span>${s[1]}</span></li>`).join('')}</ol>
+    <div class="wc-cta"><button class="btn pri sm">เชิญพนักงาน</button><small>ส่งลิงก์ให้พนักงานตั้งรหัสเอง</small></div>
+  </section>`,
+};
+
+const SIDE=['หน้าหลัก','ภาพรวมร้าน','ปล่อยเช่า','สัญญา / รับคืน','รถและของ','บิล','ลูกค้า','ปิดยอดเงินสด','นับรถเช้า/เย็น','ซ่อมบำรุง','รายงาน','ประวัติการใช้งาน'];
+const RET=[['Mia Svensson','Click 125 · กข 1234','10:30'],['Tom Walker','PCX 160 · กค 552','11:00'],['Aiko Tanaka','ATV · ATV-03','12:15'],['Noah Fischer','Click 125 · กข 1290','14:00'],['Lea Martin','Scoopy · กง 881','15:30']];
+
+function shell(w){
+  return `<div class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="who">เจ้าของ</span><span class="pill">🔔 1</span><span class="pill hide-s">ล็อกจอ</span></div>
+  <div class="mail"><span><b>ยังไม่ได้ยืนยันอีเมล</b> ลืมรหัสหรือมือถือหาย จะกู้บัญชีเองไม่ได้</span><button>ยืนยันอีเมล</button></div>
+  <div class="bd"><nav class="side">${SIDE.map((s,i)=>`<div class="${i?'':'on'}">${s}</div>`).join('')}</nav>
+  <div class="main">
+    <div class="hello"><div class="t"><div class="d">วันพุธที่ 25 พฤศจิกายน 2569</div><h3>สวัสดีตอนเช้า เจ้าของ</h3></div><div class="btns" style="display:flex;gap:8px"><button class="btn pri">+ ปล่อยเช่า</button><button class="btn">รับคืน</button></div></div>
+    ${W[w]()}
+    <div class="now"><span class="chip">ตอนนี้ · เลยกำหนดคืน 1:34 ชม.</span><b>Lukas Becker</b><span class="s">ห้อง 112 · ครบคืน 08:58 · Click 125 · กข 1187</span>
+      <div class="acts"><button class="btn sm">โทรหาลูกค้า</button><button class="btn sm o">รับคืน</button></div></div>
+    <div class="list"><h4>ครบคืนวันนี้ (ตัวอย่าง)</h4>${RET.map(r=>`<div class="r"><span class="n">${r[0]}</span><span class="m">${r[1]}</span><span class="m">${r[2]}</span></div>`).join('')}</div>
+  </div></div>`;
+}
+document.querySelectorAll('.app').forEach(el=>{el.innerHTML=shell(el.dataset.w)});
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-toggle]'); if(!t) return;
+  const w=t.closest('.wa'); const open=w.classList.toggle('open');
+  t.textContent=open?'ย่อ':'ดูทั้งหมด'; t.setAttribute('aria-expanded',open);
+});
+
+function measure(){
+  document.querySelectorAll('.ver').forEach(v=>{
+    const desk=v.querySelector('.app:not(.phone) .w'), ph=v.querySelector('.app.phone .w');
+    if(desk&&ph) v.querySelector('.hgt').textContent=`สูง ~${Math.round(desk.offsetHeight)} px บนคอม · ~${Math.round(ph.offsetHeight)} px บนมือถือ`;
+  });
+}
+(document.fonts?document.fonts.ready:Promise.resolve()).then(measure);
+</script>

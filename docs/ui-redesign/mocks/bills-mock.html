@@ -1,0 +1,429 @@
+<title>หน้าบิล 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แต่ละแบบ = จอคอม 1440×900 ย่อลง + มือถือ 375 + เรื่องเล่า · เปลือกที่ตกลง · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:80ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:14px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* เปลือก */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .online{font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:6px}
+.tb .online i{width:7px;height:7px;border-radius:50%;background:#6FCF97}
+.tb .ib{width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.bnav{display:none;flex:none;height:58px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+
+/* ชิ้นส่วน */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px}
+.btn.go{height:48px;font-size:15.5px;width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);flex-wrap:wrap}
+.ch h2{font-size:14.5px;flex:1;min-width:0}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;border:1px solid transparent;font-variant-numeric:tabular-nums}
+.k-danger{background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger-text)}
+.k-warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-text)}
+.k-info{background:var(--info-soft);border-color:var(--info-line);color:var(--info-text)}
+.k-ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.muted{color:var(--muted)}
+.back{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--primary)}
+.seg{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:3px;padding:4px 12px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.search{display:flex;align-items:center;gap:8px;height:34px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:0 10px;color:var(--muted);font-size:13px;min-width:0;flex:1}
+.search input{border:0;outline:0;background:transparent;flex:1;min-width:0;font-size:13px}
+
+/* รายการบิล */
+.blist{list-style:none;margin:0;padding:0}
+.blist li{border-bottom:1px solid var(--line-subtle)}
+.brow{display:flex;align-items:center;gap:10px;padding:9px 14px;min-height:54px;width:100%;border:0;background:transparent;text-align:left}
+.brow:hover{background:var(--hover)}
+.brow[aria-current="true"]{background:var(--peach-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.brow .room{width:42px;height:34px;flex:none;border-radius:4px;background:var(--sunk);display:grid;place-items:center;font-size:12.5px;font-weight:700;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.brow .room.out{font-size:10.5px;font-weight:600;color:var(--muted)}
+.brow .bm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.brow .bm b{font-size:13.5px}
+.brow .bm span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .amt{text-align:right;line-height:1.3;font-variant-numeric:tabular-nums}
+.brow .amt b{font-size:14px;display:block}
+.brow .amt small{font-size:11px;color:var(--muted)}
+.brow .bdg{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+
+/* บิล */
+.bh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bh .who{flex:1;min-width:0;line-height:1.3}
+.bh .who h1{font-size:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bh .who span{font-size:12.5px;color:var(--muted)}
+.bh .acts{display:flex;gap:6px}
+.more{position:relative}
+.menu{position:absolute;right:0;top:40px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(42,33,27,.14);padding:4px;display:none;min-width:220px;z-index:10}
+.menu.open{display:block}
+.menu button{display:flex;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:4px;font-size:13px;gap:8px;align-items:center}
+.menu button:hover{background:var(--hover)}
+.menu button.d{color:var(--danger-text)}
+.menu small{color:var(--faint);margin-left:auto;font-size:11px}
+.lines{list-style:none;margin:0;padding:0}
+.lines li{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line-subtle);font-size:13px}
+.lines li .d{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.lines li .d small{color:var(--muted);font-size:11.5px}
+.lines li .d a{color:var(--primary);font-weight:600}
+.lines li b{font-variant-numeric:tabular-nums}
+.lines li b.neg{color:var(--ok-text)}
+.lk{width:64px;flex:none}
+.totals{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:10px 14px;font-size:13px;font-variant-numeric:tabular-nums}
+.totals span{color:var(--muted)}
+.totals .big{font-size:15px;font-weight:700;color:var(--ink)}
+.addl{display:grid;grid-template-columns:130px minmax(0,1fr) 110px;gap:8px;padding:12px 14px;border-top:1px solid var(--line-subtle);background:var(--hover)}
+.addl .full{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--ink-soft);min-width:0}
+.fld input,.fld select{height:34px;border:1px solid var(--line-strong);border-radius:4px;padding:0 10px;font-size:13.5px;font-weight:500;background:#fff;min-width:0;width:100%;font-variant-numeric:tabular-nums}
+
+/* รับเงิน */
+.pay{display:flex;flex-direction:column;gap:12px}
+.due{display:flex;flex-direction:column;line-height:1.2}
+.due span{font-size:12.5px;color:var(--muted)}
+.due b{font-size:30px;font-variant-numeric:tabular-nums}
+.due small{font-size:12px;color:var(--muted);margin-top:4px}
+.methods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.methods button{height:40px;border:1.5px solid var(--line-strong);background:#fff;border-radius:4px;font-size:13px;font-weight:600;color:var(--ink-soft)}
+.methods button[aria-pressed="true"]{border-color:var(--primary);background:var(--primary);color:#fff}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick button{height:32px;padding:0 10px;border:1px solid var(--line-strong);background:#fff;border-radius:4px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.quick button[aria-pressed="true"]{border-color:var(--accent);background:var(--peach-soft);color:var(--accent-text)}
+.chg{display:flex;justify-content:space-between;align-items:baseline;background:var(--ok-soft);border:1px solid var(--ok-line);color:var(--ok-text);border-radius:4px;padding:8px 12px;font-size:13px}
+.chg b{font-size:20px;font-variant-numeric:tabular-nums}
+.chg.short{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-text)}
+.split{font-size:12.5px;color:var(--primary);font-weight:600;border:0;background:transparent;padding:0;text-align:left}
+.paid{display:flex;flex-direction:column;gap:10px;background:var(--primary);color:#fff;border-radius:6px;padding:14px 16px}
+.paid .lbl{background:var(--bg);color:var(--primary);font-size:11.5px;font-weight:700;border-radius:3px;padding:1px 8px;width:fit-content}
+.paid b{font-size:20px}
+.paid span{font-size:12.5px;color:#d7e7e4}
+.paid .btn{background:var(--bg);border-color:var(--bg);color:var(--primary)}
+
+/* แบบ 1 */
+.v1{flex:1;min-height:0;display:grid;grid-template-columns:400px minmax(0,1fr)}
+.v1 .lp{border-right:1px solid var(--line);background:#fff;display:flex;flex-direction:column;min-height:0}
+.v1 .lh{padding:14px 14px 10px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
+.v1 .lh .t{display:flex;align-items:baseline;gap:10px}
+.v1 .lh h1{font-size:19px;flex:1}
+.v1 .lh .t2{display:flex;gap:8px}
+.v1 .sc{flex:1;overflow-y:auto}
+.v1 .dp{overflow-y:auto;padding:16px 22px 24px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-content:start}
+.v1 .dp .bh{grid-column:1/-1}
+.v1 .dl{display:flex;flex-direction:column;gap:12px;min-width:0}
+.v1 .mback{display:none}
+
+/* แบบ 2 */
+.v2{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 420px}
+.v2 .left{overflow-y:auto;padding:16px 28px 28px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.v2 .left > *{width:100%;max-width:640px}
+.receipt{background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 1px 0 var(--line);padding:18px 0 8px;position:relative}
+.receipt .rt{padding:0 18px 12px;display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line-strong)}
+.receipt .rt b{font-size:15px}
+.receipt .rt span{font-size:12px;color:var(--muted);display:block}
+.receipt .lines li{padding:8px 18px}
+.receipt .totals{padding:10px 18px}
+.v2 .side{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.v2 .side .sb{flex:1;overflow-y:auto;padding:16px 18px}
+.v2 .side .sf{border-top:1px solid var(--line);padding:12px 18px;display:flex;flex-direction:column;gap:6px}
+
+/* แบบ 3 */
+.v3{flex:1;overflow-y:auto;padding:16px 24px 24px;max-width:980px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:12px}
+.acc{border-bottom:1px solid var(--line-subtle)}
+.acc .brow[aria-expanded="true"]{background:var(--peach-soft)}
+.acc .ex{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:4px 14px 14px;background:var(--peach-soft)}
+.acc .ex .card{box-shadow:none}
+
+.why{font-size:12px;color:var(--muted);text-align:center}
+
+/* แบบ 2 + 1 */
+.v1.v4{grid-template-columns:360px minmax(0,1fr) 380px}
+.v4 .mid{overflow-y:auto;padding:16px 24px 28px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.v4 .mid .receipt{width:100%}
+.v4 .side{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
+.v4 .side .sh2{padding:12px 18px 0;font-size:14.5px;font-weight:700}
+.v4 .side .sb{flex:1;overflow-y:auto;padding:10px 18px 16px}
+.v4 .side .sf{border-top:1px solid var(--line);padding:12px 18px;display:flex;flex-direction:column;gap:6px}
+.mix{font-size:12px;font-weight:600;color:var(--primary);background:var(--primary-soft);border-radius:3px;padding:2px 8px}
+
+@container app (max-width:600px){
+  .rail,.tb .online,.tb .me .nm{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px}
+  .v1{grid-template-columns:minmax(0,1fr)}
+  .v1 .lp{display:none}
+  .v1 .dp{grid-template-columns:minmax(0,1fr);padding:12px}
+  .v1 .mback{display:inline-flex}
+  .v1 .paycol{order:-1}
+  .v2{grid-template-columns:minmax(0,1fr);overflow-y:auto;display:block}
+  .v2 .left{overflow:visible;padding:12px}
+  .v2 .side{border-left:0;border-top:1px solid var(--line)}
+  .v2 .side .sb{overflow:visible;padding:14px 12px}
+  .v3{padding:12px}
+  .acc .ex{grid-template-columns:minmax(0,1fr);padding:4px 10px 12px}
+  .addl{grid-template-columns:1fr 1fr}
+  .addl .fld:nth-child(2){grid-column:1/-1;order:-1}
+  .bh .who h1{font-size:18px}
+  .methods{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .v1.v4{display:flex;flex-direction:column;overflow-y:auto}
+  .v4 .mid{overflow:visible;padding:12px}
+  .v4 .side{border-left:0;border-top:1px solid var(--line);flex:none}
+  .v4 .side .sb{overflow:visible;padding:10px 12px 14px}
+  .v4 .side .sh2{padding:12px 12px 0}
+  .v4 .side .sf{position:sticky;bottom:0;background:#fff;padding:10px 12px}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าบิล จัดหน้าใหม่ 3 แบบ</h1>
+    <p>ของเดิมมีหน้ารายการบิล (ค้างจ่าย / จ่ายแล้ว) กับหน้าบิลแต่ละใบ ลูกค้าหนึ่งคนมีบิลเดียว รวมทุกสัญญา หน้าบิลมีรายการ ยอดรวม ประวัติรับเงิน การ์ดเพิ่มรายการหรือส่วนลด การ์ดรับเงิน (แยกจ่ายหลายวิธีได้ คิดเงินทอน) การ์ดคืนเงิน และการ์ดยกเลิกบิล (เจ้าของ) ทุกแบบใช้กติกาเดิม</p>
+    <p>ตัวอย่างคือบิลของ Sophie Laurent ห้อง 7 ที่เช็คเอาท์วันนี้ ค้าง ฿1,200 <b>ลองเลือกวิธีจ่าย กดปุ่มจำนวนเงินที่รับมา แล้วกดรับเงินได้</b> ระบบจะแสดงหน้าจ่ายครบพร้อมปุ่มส่งใบเสร็จ (ข้อมูลเป็นตัวอย่าง)</p>
+    <nav class="toc"><a href="#b21" class="rec">แบบ 2 + 1</a><a href="#b1">แบบ 1 · รายการซ้าย บิลขวา</a><a href="#b2">แบบ 2 · ใบเสร็จ + แผงรับเงิน</a><a href="#b3">แบบ 3 · กางในรายการ</a></nav>
+  </header>
+
+  <section class="ver" id="b21">
+    <div class="ver-head"><h2>แบบ 2 + 1 · รายการซ้าย ใบเสร็จกลาง รับเงินขวา</h2><span class="mix">รายการบิลจากแบบ 1 · ใบเสร็จและแผงรับเงินเต็มความสูงจากแบบ 2</span></div>
+    <div class="screen" data-scale><div class="app" data-v="4"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="4"></div><span class="cap">มือถือ 375 px · ใบเสร็จอยู่บน รับเงินอยู่ล่าง ปุ่มรับเงินติดล่างจอ</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> จอแบ่งเป็น 3 ส่วน ซ้ายเป็นรายการบิลค้างจ่าย (คนที่เช็คเอาท์วันนี้อยู่บนสุด และมีเลขห้องเป็นป้ายใหญ่) กลางเป็นบิลที่เลือก หน้าตาเหมือนใบเสร็จกระดาษ หันจอให้ลูกค้าอ่านได้ ขวาเป็นแผงรับเงินเต็มความสูงจอ ปุ่ม "รับ ฿1,200 · ปิดบิล" อยู่ล่างสุดตลอด รับเสร็จแล้วกดบิลถัดไปทางซ้ายได้เลย</p>
+        <h3>ได้อะไรจากแต่ละแบบ</h3>
+        <ul>
+          <li>จากแบบ 1: รายการบิลอยู่ข้างๆ ตลอด รับเงินหลายบิลต่อกันได้โดยไม่ต้องย้อนกลับ ทรงเดียวกับหน้าสัญญา</li>
+          <li>จากแบบ 2: บิลหน้าตาเป็นใบเสร็จที่ลูกค้าอ่านง่าย และปุ่มรับเงินไม่เคยหลุดจอ</li>
+          <li>ข้อแลกเปลี่ยน: ใบเสร็จตรงกลางแคบกว่าแบบ 2 (ราว 620 px) แต่บิลส่วนใหญ่มีไม่กี่บรรทัดจึงพอ บนแท็บเล็ตแนวตั้ง รายการบิลจะพับเป็นปุ่ม "บิลทั้งหมด"</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <h2 style="font-size:18px;color:var(--muted);border-top:1px solid var(--line);padding-top:24px">3 แบบแรก (ไว้เทียบ)</h2>
+
+  <section class="ver" id="b1">
+    <div class="ver-head"><h2>แบบ 1 · รายการซ้าย บิลขวา</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569 · จอคอม</span></div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px · กดบิลจากรายการแล้วมาหน้านี้ รับเงินขึ้นก่อน</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> ทรงเดียวกับหน้าสัญญาที่เลือกแล้ว ฝั่งซ้ายเป็นบิลค้างจ่าย เรียงคนที่เช็คเอาท์วันนี้ไว้บนสุด มีเลขห้องเป็นป้ายใหญ่ทางซ้ายของแต่ละแถว เพราะพนักงานโรงแรมมักถามด้วยเลขห้อง กดบิลไหน ฝั่งขวาก็แสดงรายการและยอดรวม คอลัมน์ขวาสุดเป็นรับเงิน เลือกวิธีจ่ายด้วยปุ่มใหญ่ 4 ปุ่ม ถ้าเป็นเงินสดก็กดปุ่มจำนวนที่ลูกค้ายื่นมา ระบบบอกเงินทอนเป็นตัวใหญ่สีเขียว</p>
+        <h3>ทำไมแนะนำ</h3>
+        <ul>
+          <li>ทรงเดียวกับหน้าสัญญา / รับคืน รับเงินหลายบิลต่อกันได้โดยไม่ต้องกดย้อนกลับ</li>
+          <li>ปุ่มจำนวนเงินที่ใช้บ่อย (พอดี ฿1,200 · ฿1,500 · ฿2,000) ทำให้ไม่ต้องพิมพ์ตัวเลข</li>
+          <li>เพิ่มรายการ/ส่วนลดอยู่ในการ์ดรายการ ส่วนคืนเงินกับยกเลิกบิลย้ายไปปุ่ม "⋯" เพราะนานๆ ใช้ที</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="b2">
+    <div class="ver-head"><h2>แบบ 2 · ใบเสร็จ + แผงรับเงิน</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569 · มือถือ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px · ใบเสร็จอยู่บน รับเงินอยู่ล่าง</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> หน้าบิลหน้าตาเหมือนใบเสร็จกระดาษ หันจอให้ลูกค้าดูรายการได้เลย ฝั่งขวาเป็นแผงรับเงินเต็มความสูงจอ ปุ่มรับเงินอยู่ล่างสุดตลอด รายการบิลยังเป็นหน้าแยกเหมือนเดิม</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: ลูกค้าอ่านรายการง่าย หน้าตาคุ้นเหมือนใบเสร็จ</li>
+          <li>เสีย: ต้องกดย้อนกลับไปรายการทุกครั้ง และไม่เหมือนหน้าสัญญา</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="b3">
+    <div class="ver-head"><h2>แบบ 3 · กางในรายการ</h2><span class="tag">หน้าเดียวจบ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> มีแค่หน้าเดียว กดแถวบิลแล้วแถวนั้นกางออกให้เห็นรายการกับช่องรับเงินในที่เดิม รับเงินเสร็จแถวก็พับกลับ แล้วบิลย้ายไปแท็บจ่ายแล้ว</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: เร็วสำหรับบิลเล็ก (ค่าเช่าอย่างเดียว) เห็นบิลอื่นรอบๆ ตลอด</li>
+          <li>เสีย: บิลยาวหรือต้องเพิ่มส่วนลดทำให้แถวกางยาวมาก รายการกระโดดขึ้นลง</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="shared">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>รับเงินแยกได้หลายวิธีในครั้งเดียว ("+ แยกจ่ายอีกวิธี") เช่น เงินสด ฿1,000 + โอน ฿200 · รับไม่ครบก็ได้ บิลจะค้างส่วนที่เหลือ</li>
+      <li>เงินสด: กรอกหรือกดจำนวนที่รับมา แล้วระบบบอกเงินทอน · เงินเข้าลิ้นชักของกะคนที่รับ</li>
+      <li>ส่วนลดและรายการ "อื่นๆ" ต้องใส่เหตุผล · ส่วนลดเกินเพดานของพนักงานต้องให้เจ้าของทำ เหมือนเดิม</li>
+      <li>จ่ายครบแล้วขึ้นเลขใบเสร็จ และปุ่มส่งใบเสร็จทาง WhatsApp</li>
+      <li>เน็ตหลุดตอนรับเงิน: เก็บรอส่งในเครื่องและกันรับซ้ำ เหมือนเดิม (ข้อความเตือนเหล่านี้ไม่ได้วาดใน mock)</li>
+      <li>บิลที่ลูกค้าเช็คเอาท์วันนี้มีป้ายเหลือง "เช็คเอาท์วันนี้" และอยู่บนสุด</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',back:'M15 18l-6-6 6-6',search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',menu:'M4 6h16M4 12h16M4 18h16',dots:'M5 12h.01M12 12h.01M19 12h.01',wa:'M4 20l1.5-4A8 8 0 1 1 8 18.5zM9 9c0 3 3 6 6 6l1.5-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล',1],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="online"><i></i>ออนไลน์</span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}</button><button class="me"><span class="av">จ</span><span class="nm">เจ้าของ</span></button></header>`;
+const bnav=()=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#">${ic('plus')}ปล่อยเช่า</a><a href="#">${ic('bike')}รถ</a><a href="#" class="on">${ic('bill')}บิล</a><a href="#">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>(n<0?'−':'')+'฿'+Math.abs(n).toLocaleString('en-US');
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+const BILLS=[
+ {id:'sl',n:'Sophie Laurent',room:'7',note:'เช็คเอาท์วันนี้ 11:00',today:1,bal:1200,tot:1200},
+ {id:'dk',n:'Daniel Kim',room:null,note:'นอกโรงแรม',bal:650,tot:650},
+ {id:'ms',n:'Mia Svensson',room:'31',note:'เช็คเอาท์ 26 พ.ย.',bal:1000,tot:1000},
+ {id:'lb',n:'Lukas Becker',room:'112',note:'เช็คเอาท์ 27 พ.ย.',bal:500,tot:500},
+ {id:'jw',n:'Jonas Weber',room:'40',note:'เช็คเอาท์ 27 พ.ย.',bal:1500,tot:2500},
+ {id:'tw',n:'Tom Walker',room:'9',note:'เช็คเอาท์ 28 พ.ย.',bal:400,tot:400},
+ {id:'nf',n:'Noah Fischer',room:'118',note:'เช็คเอาท์ 28 พ.ย.',bal:1250,tot:1250},
+ {id:'lm',n:'Lea Martin',room:'5',note:'เช็คเอาท์ 29 พ.ย.',bal:750,tot:750},
+ {id:'hs',n:'Hana Sato',room:'15',note:'เช็คเอาท์ 30 พ.ย.',bal:1250,tot:1250},
+ {id:'rc',n:'Ryan Cole',room:'77',note:'ยังไม่ระบุวันเช็คเอาท์',bal:1600,tot:1600},
+];
+const OUT=BILLS.reduce((s,b)=>s+b.bal,0);
+const LINES=[['ค่าเช่า','S04 Scoopy · 4 วัน × ฿250',1000,'สัญญา 21 พ.ย.'],['อุปกรณ์','หมวกกันน็อก M × 1 · 4 วัน',80,'สัญญา 21 พ.ย.'],['คืนช้า','เลย 2:10 ชม. · คิดครึ่งวัน',125,'สัญญา 21 พ.ย.'],['น้ำมัน','เติมคืนไม่เต็ม',100,null],['ส่วนลด','ลูกค้าประจำ',-105,null,'เหตุผล: มาเช่าครั้งที่ 3 · โดย เจ้าของ']];
+const METHODS=[['cash','เงินสด'],['promptpay','PromptPay'],['transfer','โอน'],['card','บัตร']];
+const init=()=>({sel:'sl',open:'sl',m:'cash',recv:1200,paid:false,menu:false,add:false});
+
+/* ---------- ชิ้นส่วน ---------- */
+const brow=(b,st,attr='aria-current')=>`<button class="brow" data-act="sel:${b.id}" ${attr}="${(attr==='aria-current'?st.sel:st.open)===b.id}"><span class="room ${b.room?'':'out'}">${b.room??'นอก'}</span><span class="bm"><b>${b.n}</b><span>${b.note}</span></span><span class="bdg">${b.today?'<span class="badge k-warn">เช็คเอาท์วันนี้</span>':''}</span><span class="amt"><b>${baht(b.bal)}</b><small>${b.bal===b.tot?'ค้าง':'ค้าง จาก '+baht(b.tot)}</small></span></button>`;
+const listHead=(st)=>`<div class="t"><h1>บิล</h1><span class="muted" style="font-size:12.5px">ค้างรวม ${baht(OUT)} · ${BILLS.length} บิล</span></div><div class="t2"><div class="seg"><button aria-pressed="true">ค้างจ่าย ${BILLS.length}</button><button>จ่ายแล้ว</button></div><label class="search">${ic('search')}<input placeholder="ชื่อ ห้อง เลขใบเสร็จ"></label></div>`;
+const bill=(st)=>BILLS.find(b=>b.id===st.sel);
+const bh=(st,{back=false}={})=>{const b=bill(st);return `<div class="bh">${back?`<a href="#" class="back mback" style="width:100%">${ic('back')}บิลทั้งหมด</a>`:''}<div class="who"><h1>${b.n}<span class="badge ${st.paid?'k-ok':'k-warn'}">${st.paid?'จ่ายแล้ว':'ค้างจ่าย'}</span>${b.today&&!st.paid?'<span class="badge k-warn">เช็คเอาท์วันนี้ 11:00</span>':''}</h1><span>${b.room?'ห้อง '+b.room:'นอกโรงแรม'} · WhatsApp +33 6 12 34 56 78 · 1 สัญญา</span></div>
+  <div class="acts"><a href="#" class="btn">${ic('wa')}ทัก</a><span class="more"><button class="btn" data-act="menu" aria-label="เพิ่มเติม">${ic('dots')}</button><div class="menu ${st.menu?'open':''}"><button>คืนเงินให้ลูกค้า</button><button>พิมพ์ใบแจ้งยอด</button><button class="d">ยกเลิกบิล<small>เจ้าของ</small></button></div></span></div></div>`;};
+const tot=()=>LINES.reduce((s,l)=>s+l[2],0);
+const linesCard=(st)=>`<section class="card"><div class="ch"><h2>รายการ</h2><button class="btn sm" data-act="add">+ เพิ่มรายการ / ส่วนลด</button></div>
+  <ul class="lines">${LINES.map(l=>`<li><span class="lk"><span class="badge ${l[0]==='ส่วนลด'?'k-ok':'k-n'}">${l[0]}</span></span><span class="d">${l[1]}${l[3]?`<small><a href="#">${l[3]}</a></small>`:''}${l[4]?`<small>${l[4]}</small>`:''}</span><b class="${l[2]<0?'neg':''}">${baht(l[2])}</b></li>`).join('')}</ul>
+  ${st.add?`<div class="addl"><label class="fld">ประเภท<select><option>ส่วนลด</option><option>น้ำมัน</option><option>ค่าเสียหาย</option><option>อุปกรณ์</option><option>อื่นๆ</option></select></label><label class="fld">รายละเอียด<input placeholder="เช่น ส่วนลดลูกค้าประจำ"></label><label class="fld">บาท<input inputmode="decimal" placeholder="0"></label><label class="fld" style="grid-column:1/-1">เหตุผล (ส่วนลดและอื่นๆ ต้องใส่ · เจ้าของเห็นในประวัติ)<input placeholder="เช่น ลูกค้าประจำ"></label><div class="full"><button class="btn sm" data-act="add">ยกเลิก</button><button class="btn sm pri">เพิ่ม</button></div></div>`:''}
+  <div class="totals"><span>รวม</span><b>${baht(tot())}</b><span>จ่ายแล้ว</span><b>${baht(st.paid?tot():0)}</b><span class="big">คงค้าง</span><b class="big">${baht(st.paid?0:tot())}</b></div></section>`;
+function payBlock(st,{foot=true}={}){const due=tot();
+  if(st.paid) return `<div class="paid"><span class="lbl">จ่ายครบแล้ว</span><b>ใบเสร็จ R-2569-00412</b><span>${METHODS.find(m=>m[0]===st.m)[1]} ${baht(due)}${st.m==='cash'&&st.recv>due?` · ทอน ${baht(st.recv-due)}`:''} · 25 พ.ย. 10:41 · รับโดย เจ้าของ</span><a href="#" class="btn">${ic('wa')}ส่งใบเสร็จทาง WhatsApp</a><button class="btn" data-act="reset" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">ดูตัวอย่างอีกครั้ง</button></div>`;
+  const ch=st.recv-due;
+  return `<div class="pay"><div class="due"><span>คงค้าง</span><b>${baht(due)}</b><small>รวม ${baht(due)} · จ่ายแล้ว ฿0 · ${LINES.length} รายการ</small></div>
+   <div class="fld">วิธีจ่าย<div class="methods" role="radiogroup">${METHODS.map(([k,l])=>`<button data-act="m:${k}" aria-pressed="${st.m===k}">${l}</button>`).join('')}</div></div>
+   <label class="fld">รับครั้งนี้ (บาท)<input value="${due.toLocaleString('en-US')}" inputmode="decimal"></label>
+   ${st.m==='cash'?`<div class="fld">ลูกค้ายื่นมา<div class="quick">${[due,1500,2000,'อื่น'].map(v=>`<button data-act="recv:${v}" aria-pressed="${st.recv===v}">${typeof v==='number'?(v===due?'พอดี '+baht(v):baht(v)):'จำนวนอื่น'}</button>`).join('')}</div></div>
+    ${typeof st.recv==='number'?`<div class="chg ${ch<0?'short':''}"><span>${ch<0?'ยังขาด':'เงินทอน'}</span><b>${baht(Math.abs(ch))}</b></div>`:`<label class="fld">จำนวนที่ลูกค้ายื่นมา (บาท)<input inputmode="decimal" placeholder="เช่น 1300"></label>`}`:st.m==='promptpay'?`<p class="muted" style="font-size:12.5px">ให้ลูกค้าสแกน QR PromptPay ของร้าน แล้วเช็คยอดเข้าก่อนกดรับ</p>`:''}
+   <button class="split">+ แยกจ่ายอีกวิธี</button>
+   ${foot?`<button class="btn pri go" data-act="pay">รับ ${baht(due)} · ปิดบิล</button><span class="why">${st.m==='cash'?'เงินสดเข้าลิ้นชักกะของคุณ':'บันทึกพร้อมชื่อคนรับเงิน'}</span>`:''}</div>`;}
+
+const V={
+ 1:(st)=>`<div class="v1"><div class="lp"><div class="lh">${listHead(st)}</div><div class="sc"><ul class="blist">${BILLS.map(b=>`<li>${brow(b,st)}</li>`).join('')}</ul></div></div>
+  <div class="dp">${bh(st,{back:true})}<div class="dl">${linesCard(st)}</div><div class="paycol"><section class="card"><div class="ch"><h2>รับเงิน</h2></div><div class="cb">${payBlock(st)}</div></section></div></div></div>`,
+ 2:(st)=>`<div class="v2"><div class="left"><a href="#" class="back">${ic('back')}บิลทั้งหมด</a>${bh(st)}
+   <div class="receipt"><div class="rt"><div><b>ร้านทดลอง เกาะเต่า</b><span>ใบแจ้งยอด · ${bill(st).n} · ห้อง ${bill(st).room}</span></div><div style="text-align:right"><b>${st.paid?'R-2569-00412':'ค้างจ่าย'}</b><span>25 พ.ย. 2569</span></div></div>
+   <ul class="lines">${LINES.map(l=>`<li><span class="d">${l[0]} · ${l[1]}${l[4]?`<small>${l[4]}</small>`:''}</span><b class="${l[2]<0?'neg':''}">${baht(l[2])}</b></li>`).join('')}</ul>
+   <div class="totals"><span>รวม</span><b>${baht(tot())}</b><span>จ่ายแล้ว</span><b>${baht(st.paid?tot():0)}</b><span class="big">คงค้าง</span><b class="big">${baht(st.paid?0:tot())}</b></div></div>
+   <button class="btn" style="width:auto;align-self:center" data-act="add">+ เพิ่มรายการ / ส่วนลด</button></div>
+  <aside class="side"><div class="sb">${payBlock(st,{foot:false})}</div>${st.paid?'':`<div class="sf"><button class="btn pri go" data-act="pay">รับ ${baht(tot())} · ปิดบิล</button><span class="why">${st.m==='cash'?'เงินสดเข้าลิ้นชักกะของคุณ':'บันทึกพร้อมชื่อคนรับเงิน'}</span></div>`}</aside></div>`,
+ 3:(st)=>`<div class="v3"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h1 style="font-size:21px;flex:1">บิล</h1><span class="muted" style="font-size:12.5px">ค้างรวม ${baht(OUT)} · ${BILLS.length} บิล</span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="seg"><button aria-pressed="true">ค้างจ่าย ${BILLS.length}</button><button>จ่ายแล้ว</button></div><label class="search" style="max-width:320px">${ic('search')}<input placeholder="ชื่อ ห้อง เลขใบเสร็จ"></label></div>
+  <section class="card"><ul class="blist">${BILLS.map(b=>`<li class="acc">${brow(b,st,'aria-expanded').replace('data-act="sel:','data-act="open:')}${st.open===b.id?`<div class="ex">${linesCard(st)}<section class="card"><div class="cb">${payBlock(st)}</div></section></div>`:''}</li>`).join('')}</ul></section></div>`,
+};
+
+const receipt=(st)=>`<div class="receipt"><div class="rt"><div><b>ร้านทดลอง เกาะเต่า</b><span>ใบแจ้งยอด · ${bill(st).n} · ${bill(st).room?'ห้อง '+bill(st).room:'นอกโรงแรม'}</span></div><div style="text-align:right"><b>${st.paid?'R-2569-00412':'ค้างจ่าย'}</b><span>25 พ.ย. 2569</span></div></div>
+  <ul class="lines">${LINES.map(l=>`<li><span class="lk"><span class="badge ${l[0]==='ส่วนลด'?'k-ok':'k-n'}">${l[0]}</span></span><span class="d">${l[1]}${l[3]?`<small><a href="#">${l[3]}</a></small>`:''}${l[4]?`<small>${l[4]}</small>`:''}</span><b class="${l[2]<0?'neg':''}">${baht(l[2])}</b></li>`).join('')}</ul>
+  ${st.add?`<div class="addl"><label class="fld">ประเภท<select><option>ส่วนลด</option><option>น้ำมัน</option><option>ค่าเสียหาย</option><option>อุปกรณ์</option><option>อื่นๆ</option></select></label><label class="fld">รายละเอียด<input placeholder="เช่น ส่วนลดลูกค้าประจำ"></label><label class="fld">บาท<input inputmode="decimal" placeholder="0"></label><label class="fld" style="grid-column:1/-1">เหตุผล (ส่วนลดและอื่นๆ ต้องใส่ · เจ้าของเห็นในประวัติ)<input placeholder="เช่น ลูกค้าประจำ"></label><div class="full"><button class="btn sm" data-act="add">ยกเลิก</button><button class="btn sm pri">เพิ่ม</button></div></div>`:''}
+  <div class="totals"><span>รวม</span><b>${baht(tot())}</b><span>จ่ายแล้ว</span><b>${baht(st.paid?tot():0)}</b><span class="big">คงค้าง</span><b class="big">${baht(st.paid?0:tot())}</b></div></div>`;
+V[4]=(st)=>`<div class="v1 v4"><div class="lp"><div class="lh">${listHead(st)}</div><div class="sc"><ul class="blist">${BILLS.map(b=>`<li>${brow(b,st)}</li>`).join('')}</ul></div></div>
+  <div class="mid">${bh(st,{back:true})}${receipt(st)}${st.paid||st.add?'':'<button class="btn" style="align-self:center" data-act="add">+ เพิ่มรายการ / ส่วนลด</button>'}</div>
+  <aside class="side"><div class="sh2">รับเงิน</div><div class="sb">${payBlock(st,{foot:false})}</div>${st.paid?'':`<div class="sf"><button class="btn pri go" data-act="pay">รับ ${baht(tot())} · ปิดบิล</button><span class="why">${st.m==='cash'?'เงินสดเข้าลิ้นชักกะของคุณ':'บันทึกพร้อมชื่อคนรับเงิน'}</span></div>`}</aside></div>`;
+
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.sc,.dp,.left,.mid,.sb,.v3,.v2,.v4')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>${bnav()}`;
+  [...el.querySelectorAll('.sc,.dp,.left,.mid,.sb,.v3,.v2,.v4')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app').forEach(el=>{S.set(el,init());render(el)});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href="#"]'); if(a) e.preventDefault();
+  const el=e.target.closest('.app'); if(!el) return; const st=S.get(el);
+  const b=e.target.closest('[data-act]'); if(!b){if(st.menu){st.menu=false;render(el);}return;}
+  const [k,v]=b.dataset.act.split(':');
+  if(k==='sel'){st.sel=v;st.paid=false;}
+  else if(k==='open'){st.open=st.open===v?null:v;st.sel=v;st.paid=false;}
+  else if(k==='m') st.m=v;
+  else if(k==='recv') st.recv=v==='อื่น'?'อื่น':+v;
+  else if(k==='pay') st.paid=true;
+  else if(k==='reset') st.paid=false;
+  else if(k==='menu') st.menu=!st.menu;
+  else if(k==='add') st.add=!st.add;
+  render(el);
+});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

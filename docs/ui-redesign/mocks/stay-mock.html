@@ -1,0 +1,407 @@
+<title>ลูกค้า ที่พัก และการกลับมาเช่า</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock 4 ส่วนเรียงลง (ปล่อยเช่า · โปรไฟล์ · ตั้งค่าที่พัก · ตัวอย่างรายงาน) · กรอบจอคอม 1440×900 ย่อลง + มือถือ 375 · เปลือกที่ตกลง · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --g-for:#2A78D6; --g-th:#1BAF7A;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:82ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:12px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul,.notes ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.box{background:#fff;border:1px solid var(--line);border-radius:6px;padding:18px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.box h2{font-size:18px}
+.box ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+.box b{color:var(--ink)}
+.warnbox{border-color:var(--warn-line);background:var(--warn-soft)}
+.warnbox p,.warnbox li{color:var(--warn-text)}
+
+/* เปลือก */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .ib{width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.bnav{display:none;flex:none;height:56px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+
+/* ชิ้นส่วน */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.btn.lg{height:46px;font-size:15px;width:100%}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);flex-wrap:wrap}
+.ch h2{font-size:14.5px;flex:1}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.k-d{background:var(--danger-soft);color:var(--danger-text)}
+.k-w{background:var(--warn-soft);color:var(--warn-text)}
+.k-i{background:var(--info-soft);color:var(--info-text)}
+.k-o{background:var(--ok-soft);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.k-p{background:var(--primary-soft);color:var(--primary)}
+.muted{color:var(--muted)}
+.note{font-size:12px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:3px;padding:5px 14px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--ink-soft);min-width:0}
+.fld small{font-weight:400;color:var(--faint)}
+.fld input,.fld select{height:36px;border:1px solid var(--line-strong);border-radius:4px;padding:0 10px;font-size:13.5px;font-weight:500;background:#fff;min-width:0;width:100%}
+.fld select{appearance:none;-webkit-appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237A6A5C' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;padding-right:30px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g3{display:grid;grid-template-columns:1.6fr .7fr 1fr;gap:10px}
+.full{grid-column:1/-1}
+.avt{width:40px;height:40px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.avt.big{width:52px;height:52px;font-size:18px}
+.hint{display:flex;gap:8px;align-items:flex-start;border-radius:4px;padding:8px 10px;font-size:12.5px;line-height:1.45}
+.hint.ok{background:var(--ok-soft);color:var(--ok-text)}
+.hint.w{background:var(--warn-soft);color:var(--warn-text)}
+.hint.i{background:var(--info-soft);color:var(--info-text)}
+.sec{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line-subtle)}
+.sec:last-child{border-bottom:0}
+.sec > .lbl{font-size:12.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
+.sec > .lbl .n{width:20px;height:20px;border-radius:50%;background:var(--primary);color:#fff;display:inline-grid;place-items:center;font-size:11px}
+
+/* ===== 1 ปล่อยเช่า: แผงสัญญา ===== */
+.co{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 440px}
+.co .board{overflow:hidden;padding:16px 22px;display:flex;flex-direction:column;gap:10px;opacity:.55}
+.co .board .tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px}
+.co .board .tl span{height:44px;border-radius:4px;background:#fff;border:1.5px solid var(--line)}
+.co .board .tl span.s{border-color:var(--accent);background:var(--peach-soft)}
+.co .panel{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.co .panel .pb{flex:1;overflow-y:auto}
+.co .panel .pf{border-top:1px solid var(--line);padding:12px 16px}
+.cust{display:flex;align-items:center;gap:10px}
+.cust .m{flex:1;min-width:0;line-height:1.35}
+.cust .m b{font-size:14.5px}
+.cust .m span{display:block;font-size:12.5px;color:var(--muted)}
+.back-chip{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.star{color:#C98A3A}
+
+/* ===== 2 โปรไฟล์ ===== */
+.pf2{flex:1;min-height:0;display:grid;grid-template-columns:360px minmax(0,1fr)}
+.pf2 .lp{border-right:1px solid var(--line);background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.pf2 .lh{padding:14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.pf2 .lh h1{font-size:19px}
+.cl{list-style:none;margin:0;padding:0}
+.cr{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:9px 14px;border-bottom:1px solid var(--line-subtle)}
+.cr:hover{background:var(--hover)}
+.cr[aria-current="true"]{background:var(--peach-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.cr .m{flex:1;min-width:0;line-height:1.35}
+.cr .m b{font-size:14px}
+.cr .m span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr .bdg{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.pf2 .dp{overflow-y:auto;padding:16px 22px 24px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.phd{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.phd .who{flex:1;min-width:0;line-height:1.3}
+.phd .who h1{font-size:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.phd .who span{font-size:13px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:6px}
+.stats div{padding:10px 14px;border-right:1px solid var(--line-subtle);display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.stats div:last-child{border-right:0}
+.stats span{font-size:12px;color:var(--muted)}
+.stats b{font-size:20px}
+.stats small{font-size:11.5px;color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13.5px;margin:0}
+.dl dt{color:var(--muted)}
+.dl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.trip{border-bottom:1px solid var(--line-subtle);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.trip:last-child{border-bottom:0}
+.trip .th{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.trip .th b{font-size:14.5px}
+.trip .th .sum{margin-left:auto;font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.trip .stay{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-soft)}
+.trip ul{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.trip li{display:flex;gap:10px;font-size:13px;align-items:center}
+.trip li .d{width:130px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.trip li .u{flex:1;min-width:0}
+.trip li .a{font-variant-numeric:tabular-nums;font-weight:600}
+
+/* ===== 3 ตั้งค่าที่พัก ===== */
+.set{flex:1;overflow-y:auto;padding:16px 24px 28px}
+.set .in{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.acc{width:100%;border-collapse:collapse;font-size:13.5px}
+.acc th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--hover);white-space:nowrap}
+.acc td{padding:10px 12px;border-bottom:1px solid var(--line-subtle);vertical-align:middle}
+.acc td.r,.acc th.r{text-align:right}
+.tg{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.tg input{width:16px;height:16px;accent-color:var(--primary)}
+.sugg{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line-subtle);font-size:13px;background:var(--hover)}
+.sugg span{flex:1}
+
+/* ===== 4 รายงาน ===== */
+.rp{flex:1;overflow-y:auto;padding:16px 24px 28px}
+.rp .in{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;line-height:1.3}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.kpi b{font-size:24px}
+.kpi small{font-size:12px;color:var(--ink-soft)}
+.bars{display:flex;flex-direction:column;gap:10px}
+.br{display:grid;grid-template-columns:150px minmax(0,1fr) 120px;gap:10px;align-items:center;font-size:13.5px}
+.br .tr{height:14px;background:var(--line-subtle);border-radius:3px;overflow:hidden;display:flex}
+.br .tr i{display:block;height:100%;border-radius:0 3px 3px 0}
+.br b{text-align:right;font-variant-numeric:tabular-nums}
+.br small{color:var(--muted);font-weight:400}
+.lgd{display:flex;gap:14px;font-size:12.5px;color:var(--ink-soft)}
+.lgd span{display:inline-flex;align-items:center;gap:6px}
+.lgd i{width:11px;height:11px;border-radius:3px}
+
+@container app (max-width:600px){
+  .rail,.tb .me .nm{display:none}
+  .bnav{display:flex}
+  .app[data-v="co"] .bnav{display:none}
+  .tb{padding:0 12px}
+  .co{grid-template-columns:minmax(0,1fr)}
+  .co .board{display:none}
+  .co .panel{border-left:0}
+  .pf2{grid-template-columns:minmax(0,1fr)}
+  .pf2 .lp{display:none}
+  .pf2 .dp{padding:12px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats div:nth-child(2){border-right:0}
+  .stats div:nth-child(-n+2){border-bottom:1px solid var(--line-subtle)}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .phd .acts{width:100%;display:flex;gap:6px}
+  .phd .acts .btn{flex:1}
+  .trip li .d{width:96px}
+  .g3{grid-template-columns:1fr 1fr}
+  .g3 .fld:first-child{grid-column:1/-1}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>ลูกค้า ที่พัก และการกลับมาเช่า</h1>
+    <p>ระบบเลิกผูกกับโรงแรมใดโรงแรมหนึ่ง <b>ที่พักบันทึกตอนปล่อยเช่าทุกสัญญา</b> (ที่พัก · ห้อง · วันเช็คเอาท์) ร้านตั้ง <b>"ที่พักคู่ค้า"</b> เองว่าแขกที่ไหนไม่ต้องมัดจำและจ่ายภายหลังได้ ลูกค้ามี 2 กลุ่ม คือ <b>ต่างชาติ</b> กับ <b>คนไทย</b> ใช้เอกสารและช่องทางติดต่อต่างกัน ทุกการเช่าเก็บเป็นประวัติ เพื่อดูว่าลูกค้ากลับมาเช่าซ้ำไหม</p>
+    <p>เอกสารนี้มี 4 ส่วน กดสลับลูกค้า เปลี่ยนประเภท หรือเลือกที่พักในภาพได้จริง (ข้อมูลเป็นตัวอย่าง)</p>
+    <nav class="toc"><a href="#s1">1 · ปล่อยเช่า: ลูกค้าและที่พัก</a><a href="#s2">2 · โปรไฟล์ลูกค้า: ประวัติการพักและการเช่า</a><a href="#s3">3 · ตั้งค่า: ที่พัก</a><a href="#s4">4 · ตัวอย่างรายงาน: ลูกค้ากลับมาเช่า</a></nav>
+  </header>
+
+  <section class="ver" id="s1">
+    <div class="ver-head"><h2>1 · ปล่อยเช่า: ลูกค้าและที่พัก</h2><span class="tag">แผงสัญญาขวาของหน้าปล่อยเช่าแบบ 2 ที่เลือกแล้ว</span></div>
+    <div class="screen" data-scale><div class="app" data-v="co"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="co"></div><span class="cap">มือถือ 375 px · ลองกด "ลูกค้าใหม่" แล้วสลับ ต่างชาติ / คนไทย</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> พนักงานค้นชื่อแล้วเลือก Lukas Becker ระบบบอกทันทีว่า <b>"กลับมาครั้งที่ 2 · ครั้งก่อน ก.พ. 2569 · พัก Sairee Cottage"</b> แล้วเติมที่พักครั้งก่อนให้ พร้อมเตือนให้ถามลูกค้าว่ายังพักที่เดิมไหม Lukas บอกว่าครั้งนี้พักที่เดิมแต่ห้อง 112 พนักงานแก้เลขห้องกับวันเช็คเอาท์ ระบบเห็นว่า Sairee Cottage เป็น<b>ที่พักคู่ค้า</b> จึงตั้งค่าเริ่มต้นเป็นจ่ายภายหลังและไม่มัดจำ (ลองเปลี่ยนที่พักเป็น "ที่อื่น" แล้วดูค่าเริ่มต้นเปลี่ยน)</p>
+        <h3>ลูกค้าใหม่</h3>
+        <ul>
+          <li>เลือกก่อนว่า <b>ต่างชาติ</b> หรือ <b>คนไทย</b> ช่องในฟอร์มเปลี่ยนตาม</li>
+          <li>ต่างชาติ: ชื่อตามพาสปอร์ต · สัญชาติ · เลขพาสปอร์ต · WhatsApp · อีเมล</li>
+          <li>คนไทย: ชื่อ-นามสกุล · เลขบัตรประชาชน · เบอร์โทร · LINE · จังหวัด (สัญชาติไทยใส่ให้เอง)</li>
+          <li>ระบบใช้เลขพาสปอร์ต เลขบัตร และเบอร์โทร ค้นว่าเคยเป็นลูกค้าแล้วหรือยัง กันสร้างลูกค้าซ้ำ ข้อมูลกลับมาเช่าจึงนับถูก</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="s2">
+    <div class="ver-head"><h2>2 · โปรไฟล์ลูกค้า: ประวัติการพักและการเช่า</h2><span class="tag">ต่อยอดหน้าลูกค้าแบบ 1 ที่เลือกแล้ว</span></div>
+    <div class="screen" data-scale><div class="app" data-v="pf"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="pf2"></div><span class="cap">มือถือ 375 px · ลูกค้าคนไทย</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> เปิดโปรไฟล์แล้วเห็นตัวเลข 4 ช่องบนสุด: <b>มากี่ทริป · เช่ากี่ครั้ง · รวมกี่วัน · ใช้จ่ายรวม</b> ใต้ลงมาเป็นประวัติแบ่งตาม<b>ทริป</b> ทริปละกล่อง บอกช่วงวันที่ พักที่ไหน ห้องอะไร และสัญญาในทริปนั้น (รถ วัน ยอด) กดสลับไปดูคุณสมชาย ลูกค้าคนไทยที่มา 3 ทริปแล้วได้ ข้อมูลติดต่อและเอกสารเปลี่ยนตามประเภทลูกค้า</p>
+        <h3>"ทริป" นับอย่างไร (ข้อเสนอ)</h3>
+        <ul>
+          <li>สัญญาที่ห่างกันไม่เกิน 7 วัน นับเป็นทริปเดียวกัน เช่น เช่า 3 วัน คืน แล้วมาเช่าอีกวันถัดไป = ทริปเดียว</li>
+          <li>"กลับมาเช่า" = มีทริปมากกว่า 1 ทริป ป้ายในรายชื่อเขียนว่า "กลับมาครั้งที่ 3"</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="s3">
+    <div class="ver-head"><h2>3 · ตั้งค่า: ที่พัก</h2><span class="tag">ตั้งค่า → กฎและข้อมูลร้าน · เจ้าของเท่านั้น</span></div>
+    <div class="screen" data-scale><div class="app" data-v="st"></div></div>
+    <div class="notes" style="max-width:82ch">
+      <p><b>เรื่องเล่า:</b> เจ้าของเพิ่มที่พักที่ลูกค้าพักบ่อยไว้ในรายชื่อ พนักงานจะได้เลือกจากรายการแทนการพิมพ์เอง (ชื่อไม่เพี้ยน และรายงานแยกตามที่พักได้ถูก) ที่พักไหนเป็น<b>คู่ค้า</b> ก็ติ๊ก "จ่ายภายหลังได้" และ/หรือ "ไม่ต้องมัดจำ" ค่าเริ่มต้นตอนปล่อยเช่าจะทำตามนี้ ร้านที่ไม่มีคู่ค้าไม่ต้องติ๊กอะไร ด้านล่างมีคำแนะนำ เช่น ถ้ามีชื่อที่พักที่พนักงานพิมพ์เองบ่อย ระบบจะถามว่าจะเพิ่มเข้ารายชื่อไหม</p>
+    </div>
+  </section>
+
+  <section class="ver" id="s4">
+    <div class="ver-head"><h2>4 · ตัวอย่างรายงาน: ลูกค้ากลับมาเช่า</h2><span class="tag">ภาพตัวอย่าง จะออกแบบจริงตอนทำหน้ารายงาน</span></div>
+    <div class="screen" data-scale><div class="app" data-v="rp"></div></div>
+    <div class="notes" style="max-width:82ch">
+      <p><b>ข้อมูลชุดนี้ทำให้ตอบคำถามได้ว่า:</b> 90 วันที่ผ่านมามีลูกค้ากี่คน กลับมาเช่าซ้ำกี่คน คนไทยกับต่างชาติกลับมาต่างกันไหม แขกจากที่พักไหนเช่าเยอะ และแต่ละกลุ่มเช่าเฉลี่ยกี่วัน หน้าตาจริงจะออกแบบอีกครั้งตอนทำหน้ารายงาน</p>
+    </div>
+  </section>
+
+  <section class="box">
+    <h2>สิ่งที่เปลี่ยนในระบบ (ตอนลงโค้ด)</h2>
+    <ul>
+      <li><b>ลูกค้า:</b> เพิ่มประเภท (ไทย / ต่างชาติ) · เลขบัตรประชาชน · LINE · จังหวัด · ย้าย "ห้อง" กับ "วันเช็คเอาท์" ออกจากลูกค้า</li>
+      <li><b>สัญญา:</b> เพิ่มที่พัก (จากรายชื่อ หรือพิมพ์เอง) · ห้อง · วันเช็คเอาท์ เก็บติดสัญญาไว้ ไม่เปลี่ยนตามทีหลัง</li>
+      <li><b>ตั้งค่าร้าน:</b> รายชื่อที่พัก พร้อมสิทธิ์ "จ่ายภายหลังได้" / "ไม่ต้องมัดจำ" ทุกการแก้เข้าประวัติการใช้งาน</li>
+      <li><b>กติกาเงิน:</b> ค่าเริ่มต้นและรายการเสี่ยงดูจาก "พักที่พักคู่ค้า" แทน "มีเลขห้อง"</li>
+      <li><b>ข้อมูลเดิม:</b> ลูกค้าที่มีเลขห้องอยู่แล้ว ย้ายไปเป็นที่พักของสัญญาที่เปิดอยู่ โดยตั้งที่พักเป็นโรงแรมคู่ค้าของร้านต้นแบบ</li>
+      <li><b>หน้าที่ได้รับผล:</b> ปล่อยเช่า · บิล (เช็คเอาท์วันนี้) · หน้าหลัก · ภาพรวมร้าน · สัญญา · หน้าจองของลูกค้า · หน้าเซ็นสัญญา</li>
+    </ul>
+  </section>
+
+  <section class="box warnbox">
+    <h2>ต้องระวัง: บัตรประชาชนกับข้อมูลส่วนบุคคล</h2>
+    <ul>
+      <li>ผม<b>ไม่ได้</b>ใส่ "ยึดบัตรประชาชน" เป็นมัดจำ เพราะกฎหมายบัตรประจำตัวประชาชนมีข้อห้ามเรื่องการยึดบัตรของผู้อื่น ควรถามที่ปรึกษากฎหมายก่อนถ้าจะเพิ่ม สำหรับลูกค้าคนไทย มัดจำจึงมีแค่เงินสดหรือไม่มัดจำ</li>
+      <li>เลขบัตรประชาชนเป็นข้อมูลส่วนบุคคล บนจอแสดงแค่ 4 ตัวท้ายเหมือนเลขพาสปอร์ต และลบตามระยะเวลาเก็บเอกสาร (PDPA) ที่ร้านตั้ง</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',menu:'M4 6h16M4 12h16M4 18h16',bed:'M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5a1.5 1.5 0 1 0 0-.01',search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',dots:'M5 12h.01M12 12h.01M19 12h.01'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const railFor=(on)=>{const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']]];
+  return `<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[1]===on?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#" class="${on==='ตั้งค่า'?'on':''}">${ic('gear')}ตั้งค่า</a></div></nav>`;};
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}</button><button class="me"><span class="av">จ</span><span class="nm">เจ้าของ</span></button></header>`;
+const bnav=(on)=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#" class="${on==='ปล่อยเช่า'?'on':''}">${ic('plus')}ปล่อยเช่า</a><a href="#">${ic('bike')}รถ</a><a href="#">${ic('bill')}บิล</a><a href="#" class="${on!=='ปล่อยเช่า'?'on':''}">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>'฿'+n.toLocaleString('en-US');
+const B=(t,c)=>`<span class="badge ${c}">${t}</span>`;
+
+/* ---------- ที่พัก (ร้านตั้ง) ---------- */
+const ACC=[{id:'sc',n:'Sairee Cottage',area:'หาดทรายรี',later:true,nodep:true,guests:64},{id:'bd',n:"Ban's Diving Resort",area:'หาดทรายรี',later:true,nodep:false,guests:23},{id:'kh',n:'Koh Tao Hillside',area:'แม่หาด',later:false,nodep:false,guests:12},{id:'cb',n:'Chalok Bay Bungalow',area:'โฉลกบ้านเก่า',later:false,nodep:false,guests:7}];
+const accOf=(id)=>ACC.find(a=>a.id===id);
+
+/* ---------- ลูกค้า ---------- */
+const CU={
+ lb:{n:'Lukas Becker',type:'for',nat:'เยอรมัน',doc:'พาสปอร์ต ••5512',contact:'WhatsApp +49 151 8822 104',email:'lukas.b@example.de',since:'ก.พ. 2569',
+   trips:[{when:'23–27 พ.ย. 2569',acc:'sc',room:'112',co:'27 พ.ย.',now:true,r:[['23 → 25 พ.ย.','C07 · Click 125','2 วัน',500,'เช่าอยู่']]},
+          {when:'3–16 ก.พ. 2569',acc:'sc',room:'204',co:'16 ก.พ.',r:[['3 → 6 ก.พ.','C02 · Click 125','3 วัน',750],['14 → 16 ก.พ.','P03 · PCX 160','2 วัน',800]]}]},
+ sj:{n:'สมชาย ใจดี',type:'th',nat:'ไทย',doc:'บัตรประชาชน ••4021',contact:'โทร 081-234-5678 · LINE somchai.j',email:'',prov:'กรุงเทพฯ',since:'เม.ย. 2568',
+   trips:[{when:'25–28 พ.ย. 2569',acc:null,other:'บ้านเพื่อน (ไม่ระบุที่พัก)',room:'—',co:'28 พ.ย.',now:true,r:[['25 → 28 พ.ย.','S03 · Scoopy','3 วัน',750,'เช่าอยู่']]},
+          {when:'28–31 ธ.ค. 2568',acc:'kh',room:'B3',co:'31 ธ.ค.',r:[['28 → 31 ธ.ค.','C10 · Click 125','3 วัน',750]]},
+          {when:'12–16 เม.ย. 2568',acc:'kh',room:'A7',co:'16 เม.ย.',r:[['12 → 16 เม.ย.','C04 · Click 125','4 วัน',1000],['13 → 15 เม.ย.','หมวกกันน็อก M ×2','2 วัน',80]]}]},
+};
+const tot=(c)=>{const r=c.trips.flatMap(t=>t.r);return{trips:c.trips.length,rents:r.length,days:r.filter(x=>!x[1].startsWith('หมวก')).reduce((s,x)=>s+parseInt(x[2]),0),spend:r.reduce((s,x)=>s+x[3],0)};};
+const accLabel=(t)=>t.acc?`${accOf(t.acc).n}${accOf(t.acc).later||accOf(t.acc).nodep?' <span class="star">★</span>':''}`:t.other;
+
+/* ---------- 1 ปล่อยเช่า ---------- */
+const initCo=()=>({mode:'old',type:'for',acc:'sc'});
+function termsHint(acc){const a=accOf(acc);
+  if(a&&(a.later||a.nodep)) return `<div class="hint ok">✓ <span><b>${a.n} เป็นที่พักคู่ค้า</b> · ค่าเริ่มต้น: ${a.later?'จ่ายภายหลัง (แขกที่พักคู่ค้า · จ่ายตอนเช็คเอาท์)':'จ่ายเลย'} · ${a.nodep?'ไม่มัดจำ':'มัดจำตามที่ร้านตั้ง'}</span></div>`;
+  return `<div class="hint w"><span><b>ไม่ใช่ที่พักคู่ค้า</b> · ค่าเริ่มต้น: จ่ายเลย · มัดจำเงินสด ฿2,000 (ตามที่ร้านตั้ง) · ถ้าเปลี่ยนเป็นไม่มัดจำ + จ่ายภายหลัง จะขึ้นในภาพรวมร้าน</span></div>`;}
+function stayFields(st){return `<div class="g3"><label class="fld">ที่พัก<select data-in="acc">${ACC.map(a=>`<option value="${a.id}" ${st.acc===a.id?'selected':''}>${a.n}${a.later||a.nodep?' ★ คู่ค้า':''}</option>`).join('')}<option value="other" ${st.acc==='other'?'selected':''}>ที่อื่น (พิมพ์ชื่อ)</option><option value="none" ${st.acc==='none'?'selected':''}>ไม่ระบุ</option></select></label>
+  <label class="fld">ห้อง<input value="${st.mode==='old'?'112':''}" placeholder="—"></label><label class="fld"><span>เช็คเอาท์ <small>ไม่บังคับ</small></span><input value="${st.mode==='old'?'27 พ.ย. 2569':''}" placeholder="วว/ดด/ปปปป"></label>
+  ${st.acc==='other'?'<label class="fld full">ชื่อที่พัก<input placeholder="เช่น Mango Bay Resort"></label>':''}</div>${termsHint(st.acc)}`;}
+function custSec(st){
+  if(st.mode==='old') return `<div class="cust"><span class="avt">LB</span><span class="m"><b>Lukas Becker</b><span>ต่างชาติ · เยอรมัน · พาสปอร์ต ••5512 · WhatsApp</span></span><button class="btn sm" data-act="mode:new">ลูกค้าใหม่</button></div>
+   <div class="hint i"><span><b>กลับมาครั้งที่ 2</b> · ครั้งก่อน 3–16 ก.พ. 2569 · พัก Sairee Cottage ห้อง 204 · เช่ารวม 5 วัน</span></div>`;
+  const th=st.type==='th';
+  return `<div style="display:flex;align-items:center;gap:10px"><div class="seg"><button data-act="type:for" aria-pressed="${!th}">ต่างชาติ</button><button data-act="type:th" aria-pressed="${th}">คนไทย</button></div><span style="flex:1"></span><button class="btn sm" data-act="mode:old">ค้นลูกค้าเก่า</button></div>
+   <div class="g2">${th?`<label class="fld full">ชื่อ-นามสกุล<input placeholder="เช่น สมชาย ใจดี"></label><label class="fld">เลขบัตรประชาชน<input placeholder="13 หลัก" inputmode="numeric"></label><label class="fld">เบอร์โทร<input placeholder="08x-xxx-xxxx" inputmode="tel"></label><label class="fld"><span>LINE <small>ไม่บังคับ</small></span><input></label><label class="fld"><span>จังหวัด <small>ไม่บังคับ</small></span><input placeholder="เช่น กรุงเทพฯ"></label>`
+     :`<label class="fld full">ชื่อตามพาสปอร์ต<input placeholder="เช่น ANNA KOWALSKI"></label><label class="fld">สัญชาติ<input placeholder="เช่น โปแลนด์"></label><label class="fld">เลขพาสปอร์ต<input></label><label class="fld">WhatsApp / เบอร์<input placeholder="+48…" inputmode="tel"></label><label class="fld"><span>อีเมล <small>ไม่บังคับ</small></span><input type="email"></label>`}</div>
+   <p class="note">ระบบค้นจาก${th?'เลขบัตรและเบอร์โทร':'เลขพาสปอร์ตและเบอร์'}ให้ระหว่างพิมพ์ ถ้าเคยเป็นลูกค้าแล้วจะขึ้นชื่อให้เลือกแทนการสร้างใหม่</p>`;}
+const CO=(st)=>`<div class="co"><div class="board"><h1 style="font-size:21px">ปล่อยเช่า</h1><div class="tl">${Array.from({length:28},(_,i)=>`<span class="${i===3||i===5?'s':''}"></span>`).join('')}</div></div>
+ <aside class="panel"><div class="pb"><div class="sec"><span class="lbl"><span class="n">1</span>ลูกค้า</span>${custSec(st)}</div>
+  <div class="sec"><span class="lbl"><span class="n">2</span>${ic('bed')}ที่พักครั้งนี้</span>${st.mode==='old'?'<p class="note" style="margin-top:-4px">เติมจากครั้งก่อนให้แล้ว · ถามลูกค้าว่ายังพักที่เดิมไหม</p>':''}${stayFields(st)}</div>
+  <div class="sec"><span class="lbl"><span class="n">3</span>รถ / ของ</span><div style="display:flex;gap:6px">${B('C04 · Click 125','k-n')}${B('C06 · Click 125','k-n')}</div></div>
+  <div class="sec"><span class="lbl"><span class="n">4</span>วัน · การจ่าย · มัดจำ</span><p class="note">ใช้ค่าเริ่มต้นตามที่พักด้านบน (ส่วนนี้เหมือน mock หน้าปล่อยเช่าที่เลือกแล้ว)</p></div></div>
+  <div class="pf"><button class="btn pri lg">ต่อไป: ถ่ายรูปรถ</button></div></aside></div>`;
+
+/* ---------- 2 โปรไฟล์ ---------- */
+function profile(c){const t=tot(c);const th=c.type==='th';const now=c.trips.find(x=>x.now);
+ return `<div class="phd"><span class="avt big">${th?'สจ':'LB'}</span><div class="who"><h1>${c.n}${B(th?'คนไทย':'ต่างชาติ',th?'k-o':'k-i')}${t.trips>1?B('กลับมาครั้งที่ '+t.trips,'k-p'):''}</h1><span>ลูกค้าตั้งแต่ ${c.since} · ${c.doc}</span></div><div class="acts" style="display:flex;gap:6px"><a href="#" class="btn pri">${ic('plus')}ปล่อยเช่าให้คนนี้</a><button class="btn" aria-label="เพิ่มเติม">${ic('dots')}</button></div></div>
+ <div class="stats"><div><span>มาเที่ยว</span><b>${t.trips} ทริป</b><small>ล่าสุด ${c.trips[0].when.split(' ').slice(-2).join(' ')}</small></div><div><span>เช่า</span><b>${t.rents} ครั้ง</b><small>สัญญาทั้งหมด</small></div><div><span>เช่ารวม</span><b>${t.days} วัน</b><small>เฉลี่ย ${(t.days/t.trips).toFixed(1)} วัน/ทริป</small></div><div><span>ใช้จ่ายรวม</span><b>${baht(t.spend)}</b><small>ทุกทริป</small></div></div>
+ <div class="two"><section class="card"><div class="ch"><h2>ประวัติการพักและการเช่า</h2><span class="note">แบ่งตามทริป</span></div>
+  ${c.trips.map((tr,i)=>{const sum=tr.r.reduce((s,x)=>s+x[3],0);const d=tr.r.filter(x=>!x[1].startsWith('หมวก')).reduce((s,x)=>s+parseInt(x[2]),0);
+   return `<div class="trip"><div class="th"><b>ทริปที่ ${t.trips-i}</b><span class="note">${tr.when}</span>${tr.now?B('ตอนนี้','k-i'):''}<span class="sum">${d} วัน · ${baht(sum)}</span></div>
+   <div class="stay">${ic('bed')}<span>${accLabel(tr)}${tr.room&&tr.room!=='—'?' · ห้อง '+tr.room:''}${tr.co?' · เช็คเอาท์ '+tr.co:''}</span></div>
+   <ul>${tr.r.map(x=>`<li><span class="d">${x[0]}</span><span class="u">${x[1]} · ${x[2]}</span>${x[4]?B(x[4],'k-i'):''}<span class="a">${baht(x[3])}</span></li>`).join('')}</ul></div>`}).join('')}</section>
+  <div class="col"><section class="card"><div class="ch"><h2>ข้อมูลติดต่อ</h2><button class="btn sm">แก้ไข</button></div><div class="cb"><dl class="dl"><dt>ประเภท</dt><dd>${th?'คนไทย':'ต่างชาติ'}</dd><dt>สัญชาติ</dt><dd>${c.nat}</dd><dt>เอกสาร</dt><dd>${c.doc}</dd><dt>ติดต่อ</dt><dd>${c.contact}</dd>${c.email?`<dt>อีเมล</dt><dd>${c.email}</dd>`:''}${c.prov?`<dt>จังหวัด</dt><dd>${c.prov}</dd>`:''}<dt>ที่พักตอนนี้</dt><dd>${now?accLabel(now)+(now.room!=='—'?' · ห้อง '+now.room:''):'—'}</dd></dl></div></section>
+   <section class="card"><div class="ch"><h2>เอกสาร</h2><span class="note">เบลอไว้</span></div><div class="cb" style="display:flex;gap:8px;flex-wrap:wrap">${B(th?'บัตรประชาชน ✓':'พาสปอร์ต ✓','k-n')}${B('ใบขับขี่ ✓','k-n')}<span class="note" style="flex-basis:100%">เปิดดูแล้วบันทึกในประวัติการใช้งาน</span></div></section></div></div>`;}
+const LIST=[['lb','Lukas Becker','ต่างชาติ · Sairee Cottage ห้อง 112',['กลับมาครั้งที่ 2','k-p']],['sj','สมชาย ใจดี','คนไทย · บ้านเพื่อน',['กลับมาครั้งที่ 3','k-p']],['x1','Sophie Laurent','ต่างชาติ · Sairee Cottage ห้อง 7',null],['x2','วิภา ศรีสุข','คนไทย · Koh Tao Hillside ห้อง C2',['กลับมาครั้งที่ 2','k-p']],['x3','Ben Carter','ต่างชาติ · Chalok Bay Bungalow',null],['x4','Mia Svensson','ต่างชาติ · Sairee Cottage ห้อง 31',['กลับมาครั้งที่ 4','k-p']]];
+const PF=(st)=>`<div class="pf2"><div class="lp"><div class="lh"><h1>ลูกค้า</h1><label class="fld"><input placeholder="ชื่อ เลขห้อง เบอร์ หรือเลขเอกสาร"></label></div><ul class="cl">${LIST.map(l=>`<li><button class="cr" ${CU[l[0]]?`data-act="cu:${l[0]}"`:''} aria-current="${st.cu===l[0]}"><span class="avt" style="width:34px;height:34px;font-size:12px">${l[1].slice(0,2).toUpperCase()}</span><span class="m"><b>${l[1]}</b><span>${l[2]}</span></span><span class="bdg">${l[3]?B(l[3][0],l[3][1]):''}</span></button></li>`).join('')}</ul></div>
+ <div class="dp">${profile(CU[st.cu])}</div></div>`;
+
+/* ---------- 3 ตั้งค่า ---------- */
+const ST=()=>`<div class="set"><div class="in"><p class="note">ตั้งค่า › กฎและข้อมูลร้าน</p><h1 style="font-size:21px">ที่พัก</h1>
+ <section class="card"><div class="ch"><h2>รายชื่อที่พัก</h2><button class="btn sm pri">+ เพิ่มที่พัก</button></div>
+  <table class="acc"><thead><tr><th>ที่พัก</th><th>ย่าน</th><th>จ่ายภายหลังได้</th><th>ไม่ต้องมัดจำ</th><th class="r">ลูกค้า 90 วัน</th><th></th></tr></thead><tbody>
+  ${ACC.map(a=>`<tr><td><b>${a.n}</b> ${a.later||a.nodep?B('★ คู่ค้า','k-w'):''}</td><td class="muted">${a.area}</td><td><label class="tg"><input type="checkbox" ${a.later?'checked':''}>จ่ายภายหลังได้</label></td><td><label class="tg"><input type="checkbox" ${a.nodep?'checked':''}>ไม่ต้องมัดจำ</label></td><td class="r">${a.guests} คน</td><td class="r"><button class="btn sm">แก้ไข</button></td></tr>`).join('')}
+  </tbody></table>
+  <div class="sugg"><span>มีชื่อที่พักที่พนักงานพิมพ์เอง <b>"Mango Bay Resort"</b> 9 ครั้งใน 90 วัน · เพิ่มเข้ารายชื่อไหม</span><button class="btn sm">เพิ่มเข้ารายชื่อ</button><button class="btn sm">ไม่ต้อง</button></div></section>
+ <section class="card"><div class="cb" style="display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--ink-soft)"><b style="color:var(--ink)">ที่พักคู่ค้า (★) ทำอะไร</b><span>ติ๊ก "จ่ายภายหลังได้" = ตอนปล่อยเช่าตั้งค่าเริ่มต้นเป็นจ่ายภายหลัง (เหตุผล "แขกที่พักคู่ค้า · จ่ายตอนเช็คเอาท์") · ติ๊ก "ไม่ต้องมัดจำ" = ค่าเริ่มต้นเป็นไม่มัดจำ · พนักงานยังเปลี่ยนเองได้ แต่ถ้าไม่ใช่แขกคู่ค้า + ไม่มัดจำ + จ่ายภายหลัง จะขึ้นในภาพรวมร้าน · ที่พักที่ไม่ติ๊กอะไร มีไว้ให้เลือกชื่อถูกและแยกรายงานได้</span></div></section></div></div>`;
+
+/* ---------- 4 รายงาน ---------- */
+const RP=()=>`<div class="rp"><div class="in"><div style="display:flex;align-items:baseline;gap:10px"><h1 style="font-size:21px;flex:1">ลูกค้ากลับมาเช่า</h1><span class="note">90 วันล่าสุด · 27 ส.ค. – 25 พ.ย. 2569</span></div>
+ <div class="kpis"><div class="kpi"><span>ลูกค้าที่มาเช่า</span><b>212 คน</b><small>ต่างชาติ 168 · คนไทย 44</small></div><div class="kpi"><span>กลับมาเช่าซ้ำ</span><b>38 คน</b><small>18% ของทั้งหมด</small></div><div class="kpi"><span>เช่าเฉลี่ยต่อทริป</span><b>3.4 วัน</b><small>ต่างชาติ 3.8 · คนไทย 2.1</small></div><div class="kpi"><span>ใช้จ่ายเฉลี่ยต่อทริป</span><b>฿1,020</b><small>ต่างชาติ ฿1,140 · คนไทย ฿560</small></div></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+  <section class="card"><div class="ch"><h2>กลับมาเช่าซ้ำ แยกตามกลุ่ม</h2></div><div class="cb bars">
+   <div class="br"><span>ต่างชาติ</span><span class="tr"><i style="width:14%;background:var(--g-for)"></i></span><b>24 คน <small>· 14%</small></b></div>
+   <div class="br"><span>คนไทย</span><span class="tr"><i style="width:32%;background:var(--g-th)"></i></span><b>14 คน <small>· 32%</small></b></div>
+   <p class="note">คนไทยกลับมาเช่าซ้ำบ่อยกว่า เช่าสั้นกว่า</p></div></section>
+  <section class="card"><div class="ch"><h2>ลูกค้าแยกตามที่พัก</h2><span class="lgd"><span><i style="background:var(--g-for)"></i>ต่างชาติ</span><span><i style="background:var(--g-th)"></i>คนไทย</span></span></div><div class="cb bars">
+   ${[['Sairee Cottage ★',58,6],["Ban's Diving Resort ★",21,2],['Koh Tao Hillside',4,8],['Chalok Bay Bungalow',6,1],['ที่อื่น / ไม่ระบุ',79,27]].map(r=>`<div class="br"><span>${r[0]}</span><span class="tr" style="gap:2px;background:transparent"><i style="width:${r[1]/106*100}%;background:var(--g-for);border-radius:3px"></i><i style="width:${r[2]/106*100}%;background:var(--g-th);border-radius:3px"></i></span><b>${r[1]+r[2]} คน</b></div>`).join('')}</div></section></div></div></div>`;
+
+/* ---------- แสดงผล ---------- */
+const V={co:CO,pf:PF,pf2:PF,st:ST,rp:RP};
+const NAVON={co:'ปล่อยเช่า',pf:'ลูกค้า',pf2:'ลูกค้า',st:'ตั้งค่า',rp:'รายงาน'};
+const S=new WeakMap();
+function render(el){const st=S.get(el);const v=el.dataset.v;el.innerHTML=`${topbar()}<div class="bd">${railFor(NAVON[v])}<main class="main">${V[v](st)}</main></div>${bnav(NAVON[v])}`;}
+document.querySelectorAll('.app').forEach(el=>{const v=el.dataset.v;S.set(el,v==='co'?{...initCo(),mode:el.classList.contains('phone')?'new':'old'}:{cu:v==='pf2'?'sj':'lb'});render(el)});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#"]');if(a)e.preventDefault();
+ const b=e.target.closest('[data-act]');if(!b)return;const el=b.closest('.app'),st=S.get(el);const [k,v]=b.dataset.act.split(':');
+ if(k==='mode'){st.mode=v;if(v==='new')st.acc='none';else st.acc='sc';}else if(k==='type')st.type=v;else if(k==='cu')st.cu=v;render(el);});
+document.addEventListener('change',e=>{const s=e.target.closest('[data-in="acc"]');if(!s)return;const el=s.closest('.app');S.get(el).acc=s.value;render(el);});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

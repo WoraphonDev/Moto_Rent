@@ -1,0 +1,272 @@
+<title>หน้าลูกค้าเซ็นสัญญา</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock · แต่ละแบบ = จอคอม 1440×900 ย่อลง + มือถือ 375 + เรื่องเล่า · เนื้อรายงานชุดเดียวกัน (เงิน · รถ · ลูกค้า · ค่าใช้จ่าย) ต่างกันที่วิธีจัดหน้า · กราฟสีเดียว + สีช่องทางที่ผ่านเครื่องตรวจแล้ว · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-text:#24563A; --warn-soft:#F6EBCB; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-text:#244E75; --danger:#B83A26; --danger-soft:#FDE4DF; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --ch-cash:#1BAF7A; --ch-pp:#6250D6; --ch-card:#E87BA4; --ch-tr:#2A78D6; --g-for:#2A78D6; --g-th:#1BAF7A;
+  --grid:#EFE6D8;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:82ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:12px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+
+.screen > .app{width:1180px;height:820px}
+/* ===== หน้าลูกค้า ===== */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:15px;line-height:1.5;color:var(--ink);position:relative;overflow:hidden}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08)}
+.ct{height:54px;flex:none;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line);background:#fff}
+.ct .logo{width:24px;height:24px;border-radius:50%;background:var(--accent);flex:none}
+.ct .shop{font-weight:700;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lang{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px}
+.lang button{border:0;background:transparent;border-radius:3px;padding:3px 10px;font-size:13px;font-weight:700;color:var(--muted)}
+.lang button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.staff{border:1px solid var(--line);background:transparent;border-radius:4px;height:30px;padding:0 10px;font-size:12.5px;color:var(--muted);font-weight:600}
+.body{flex:1;min-height:0;overflow-y:auto}
+.col{max-width:660px;margin:0 auto;padding:22px 20px 40px;display:flex;flex-direction:column;gap:14px}
+.kick{font-size:13px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:.04em}
+.h1{font-size:26px;line-height:1.25;font-weight:700}
+.stay{font-size:14px;color:var(--ink-soft)}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:17px}
+.veh{display:flex;gap:14px;align-items:center}
+.vimg{width:120px;height:80px;border-radius:4px;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,#C9C3B8,#8E877C)}
+.vimg svg{width:84px;opacity:.85}
+.veh b{font-size:17px;display:block}
+.veh span{font-size:13.5px;color:var(--ink-soft);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sw{width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(42,33,27,.3);display:inline-block}
+.code{font-weight:700;border:1px solid var(--line);border-radius:3px;padding:0 6px;font-size:12.5px;color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line-subtle);border:1px solid var(--line-subtle);border-radius:4px;overflow:hidden}
+.facts div{background:#fff;padding:9px 12px;line-height:1.35}
+.facts span{display:block;font-size:12.5px;color:var(--muted)}
+.facts b{font-size:15px}
+.facts .due{background:var(--peach-soft)}
+.facts .due b{color:var(--accent-text);font-size:17px}
+.facts .wide{grid-column:1 / -1}
+.help{font-size:13.5px;color:var(--ink-soft);background:var(--sunk);border-radius:4px;padding:9px 12px}
+.ph{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0}
+.ph li{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.ph i{aspect-ratio:4/3;border-radius:4px;display:grid;place-items:center;background:linear-gradient(135deg,#d8d2c8,#9c958a)}
+.ph i svg{width:60%;opacity:.8}
+.ph i.g{background:linear-gradient(135deg,#55606a,#2d343a)}
+.mark{font-size:13.5px;background:var(--warn-soft);color:var(--warn-text);border-radius:4px;padding:8px 12px}
+.rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:14.5px;color:var(--ink-soft)}
+.rules b{color:var(--ink)}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--line);border-radius:6px;font-size:15px;cursor:pointer;background:#fff}
+.chk input{width:22px;height:22px;accent-color:var(--primary);flex:none;margin-top:1px}
+.chk:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.inp{height:46px;border:1px solid var(--line-strong);border-radius:4px;padding:0 12px;font:inherit;font-size:16px;background:#fff}
+.padw{position:relative}
+.pad{width:100%;height:190px;border:1.5px dashed var(--line-strong);border-radius:6px;background:#fff;touch-action:none;display:block;cursor:crosshair}
+.padw .base{position:absolute;left:18px;right:18px;bottom:44px;border-bottom:1px solid var(--line);pointer-events:none}
+.padw .hint{position:absolute;left:18px;bottom:16px;font-size:12.5px;color:var(--faint);pointer-events:none}
+.clr{position:absolute;right:10px;top:10px;border:1px solid var(--line);background:#fff;border-radius:4px;height:30px;padding:0 10px;font-size:13px;font-weight:600}
+.pri{height:52px;border:0;border-radius:4px;background:var(--primary);color:#fff;font-size:16.5px;font-weight:700;width:100%}
+.pri:disabled{background:var(--line-strong);color:#fff;cursor:not-allowed}
+.sec2{height:52px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;font-size:16px;font-weight:700;padding:0 18px}
+.mut{font-size:13px;color:var(--muted)}
+details.pv{font-size:13px;color:var(--muted)}
+details.pv summary{cursor:pointer;font-weight:600}
+.call{font-size:13.5px;color:var(--ink-soft)}
+.call a{color:var(--primary);font-weight:700}
+/* แบบ 2 ทีละขั้น */
+.steps{display:flex;gap:6px;padding:12px 20px;background:#fff;border-bottom:1px solid var(--line);flex:none}
+.steps div{flex:1;display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:700;color:var(--faint)}
+.steps div i{height:5px;border-radius:3px;background:var(--line)}
+.steps div.on{color:var(--ink)}
+.steps div.on i{background:var(--accent)}
+.steps div.ok{color:var(--primary)}
+.steps div.ok i{background:var(--primary)}
+.bar{flex:none;display:flex;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:#fff}
+.bar .pri{flex:1}
+/* แบบ 3 สองคอลัมน์ */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;max-width:1120px;margin:0 auto;padding:20px 22px 30px;align-items:start}
+.two .lc,.two .rc{display:flex;flex-direction:column;gap:14px;min-width:0}
+.two .lc{position:sticky;top:0}
+/* ขอบคุณ + ออก */
+.thanks{align-items:center;text-align:center;padding:36px 22px;gap:12px}
+.thanks .sun{width:58px;height:58px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 10px var(--peach-soft)}
+.thanks h2{font-size:24px}
+.ovl{position:absolute;inset:0;background:rgba(42,33,27,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.dlg{background:#fff;border-radius:6px;width:min(400px,100%);padding:18px;display:flex;flex-direction:column;gap:12px}
+.dlg h3{font-size:17px}
+.dlg .row{display:flex;gap:10px}
+.dlg .row button{flex:1}
+/* QR */
+.qr .col{gap:12px}
+.qrv{display:flex;gap:12px;align-items:center}
+.btnwa{height:50px;border-radius:4px;border:0;background:#1BAF7A;color:#fff;font-weight:700;font-size:16px;width:100%}
+.btncall{height:50px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:700;font-size:16px;width:100%}
+.cbig{height:52px;border-radius:4px;border:0;color:#fff;font-weight:700;font-size:16px;width:100%;display:flex;align-items:center;justify-content:center;gap:10px}
+.cbig .cico{background:rgba(255,255,255,.25)}
+.cico{width:24px;height:24px;border-radius:4px;display:inline-grid;place-items:center;color:#fff;font-size:11px;font-weight:800;flex:none}
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cbtn{height:46px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:8px;padding:0 12px}
+.qrgrid{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+@container app (max-width:600px){
+  .ct{padding:0 12px}
+  .col{padding:16px 14px 30px}
+  .h1{font-size:22px}
+  .facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .vimg{width:92px;height:62px}
+  .two{grid-template-columns:minmax(0,1fr);padding:14px}
+  .two .lc{position:static}
+  .steps{padding:10px 14px}
+  .bar{padding:10px 14px}
+  .staff span{display:none}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าลูกค้าเซ็นสัญญา · จัดใหม่ 3 แบบ</h1>
+    <p>หน้านี้พนักงานยื่นเครื่องของร้าน (iPad หน้าร้าน หรือมือถือ) ให้ลูกค้าอ่านและเซ็นหลังถ่ายรูปรถ หน้าล็อกไว้ ออกได้เมื่อพนักงานใส่รหัสผ่านเท่านั้น (เหมือนเดิม) จอบนเป็น <b>iPad แนวนอน</b> ส่วนมือถืออยู่ด้านล่าง</p>
+    <p><b>เปลี่ยนจากหน้าเดิม:</b> (1) มี<b>ปุ่มภาษา EN / ไทย</b> เพราะตอนนี้รองรับลูกค้าคนไทยด้วย (คนไทยเปิดมาเป็นภาษาไทย ต่างชาติเป็นอังกฤษ) (2) เวลาคืนรถเด่นขึ้น และบอกกฎคืนช้าเป็นตัวเลขจากหน้าตั้งค่า (3) บอกที่พักและวันเช็คเอาท์ แทน "Room 12" (4) บอกวิธีจ่ายตามเหตุผลจ่ายภายหลัง และมัดจำที่ร้านถือไว้ (5) โชว์ <b>จุดสังเกตเดิมของรถ</b> คู่กับรูป 6 รูป กันเถียงตอนคืน (6) ป้ายรถบอกรุ่น สี รหัส ทะเบียน</p>
+    <p>กดได้จริง: ติ๊กข้อตกลง · พิมพ์ชื่อ · <b>เซ็นในช่องได้จริงด้วยเมาส์/นิ้ว</b> · สลับภาษา · กด "พนักงาน" เพื่อดูหน้าใส่รหัส · ตัวเลขเป็นตัวอย่าง</p>
+    <nav class="toc"><a href="#v1">แบบ 1 · หน้าเดียวเลื่อนลง</a><a href="#v2" class="rec">แบบ 2 · ทีละขั้น 3 ขั้น (เลือกแล้ว)</a><a href="#v3">แบบ 3 · สองคอลัมน์บน iPad</a><a href="#qr">หน้าสแกน QR ติดรถ</a></nav>
+  </header>
+
+  <section class="ver" id="v1">
+    <div class="ver-head"><h2>แบบ 1 · หน้าเดียวเลื่อนลง</h2></div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+    <div class="below"><div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes"><p><b>เรื่องเล่า:</b> ทรงเดียวกับหน้าเดิม เลื่อนลงทีละการ์ด: สัญญาของคุณ → สภาพรถตอนรับ → กฎและข้อตกลง → เซ็น</p>
+        <ul><li>ดี: เห็นทั้งหมดในหน้าเดียว คนอ่านเร็วไล่ได้เลย</li><li>เสีย: ยาว ลูกค้ามักเลื่อนลงไปเซ็นเลยโดยไม่ดูรูปรถ</li></ul></div></div>
+  </section>
+
+  <section class="ver" id="v2">
+    <div class="ver-head"><h2>แบบ 2 · ทีละขั้น 3 ขั้น</h2><span class="tag rec">แนะนำ</span></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below"><div class="phone-wrap"><div class="app phone" data-v="2" data-init='{"step":3,"ink":true,"checks":[true,true,true,true]}'></div><span class="cap">มือถือ 375 px · เปิดที่ขั้น 3 ให้ดู</span></div>
+      <div class="notes"><p><b>เรื่องเล่า:</b> ด้านบนมีแถบ 3 ขั้น <b>1 ตรวจสัญญาและรูปรถ → 2 กฎ (ติ๊ก 4 ข้อ) → 3 เซ็น</b> ปุ่มใหญ่ด้านล่าง "ถัดไป" กดได้เมื่อทำขั้นนั้นครบ</p>
+        <ul><li>ดี: ลูกค้าต้องผ่านหน้ารูปรถก่อนเสมอ ลดการเถียงเรื่องรอยเดิมตอนคืน</li><li>ดี: แต่ละขั้นสั้น บน iPad แทบไม่ต้องเลื่อน · ปุ่มใหญ่กดง่าย</li><li>เสีย: กดเพิ่ม 2 ครั้ง</li></ul></div></div>
+  </section>
+
+  <section class="ver" id="v3">
+    <div class="ver-head"><h2>แบบ 3 · สองคอลัมน์บน iPad</h2></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below"><div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px · เรียงเป็นคอลัมน์เดียวเหมือนแบบ 1</span></div>
+      <div class="notes"><p><b>เรื่องเล่า:</b> บน iPad แนวนอน ซ้ายเป็นสัญญาและรูปรถ (ค้างไว้) ขวาเป็นกฎและช่องเซ็น เห็นทั้งสองฝั่งพร้อมกัน</p>
+        <ul><li>ดี: บน iPad แทบไม่ต้องเลื่อน</li><li>เสีย: บนมือถือกลับไปเป็นหน้ายาวแบบ 1</li></ul></div></div>
+  </section>
+
+  <section class="ver" id="qr">
+    <div class="ver-head"><h2>หน้าสแกน QR ติดรถ</h2><span class="tag">เพิ่ม LINE และช่องทางอื่น</span></div>
+    <div class="qrgrid"><div class="phone-wrap"><div class="app phone" data-v="Q" data-init='{"lang":"th"}'></div><span class="cap">เครื่องภาษาไทย → LINE ก่อน</span></div><div class="phone-wrap"><div class="app phone" data-v="Q"></div><span class="cap">เครื่องภาษาอังกฤษ → WhatsApp ก่อน</span></div>
+      <div class="notes" style="max-width:56ch"><p><b>เรื่องเล่า:</b> ลูกค้าที่รถมีปัญหา หรือคนเจอรถจอดทิ้ง สแกน QR ที่ติดรถ เห็น <b>ชื่อร้าน · รุ่นและรหัสรถ (C04)</b> แล้วเลือกติดต่อร้านได้หลายช่องทาง ไม่มีข้อมูลลูกค้าเลย (เหมือนเดิม)</p>
+        <ul><li><b>ช่องทางติดต่อ:</b> WhatsApp · LINE · โทร · Messenger · Instagram · ร้านใส่เฉพาะช่องที่มี (ตั้งในหน้า ตั้งค่า › ข้อมูลร้าน) ช่องที่ไม่ใส่จะไม่แสดง</li>
+        <li><b>เรียงตามภาษาของเครื่องที่สแกน:</b> ภาษาไทย → LINE ขึ้นก่อนเป็นปุ่มใหญ่ · อังกฤษ → WhatsApp ขึ้นก่อน (กดสลับ EN/ไทย ในจอซ้ายดูได้)</li>
+        <li>ข้อความเปิดมาพร้อมรหัสรถ "เรื่องรถ C04 …" ใช้ได้กับ WhatsApp และ LINE Official Account · ถ้าร้านใช้ LINE ส่วนตัว ลูกค้าต้องพิมพ์รหัสเอง (หน้าจอบอกรหัสไว้ให้)</li>
+        <li>"อยากเช่าบ้าง?" เดิมพาไปหน้าจอง ซึ่งเลื่อนไปก่อน → เปลี่ยนเป็นบอกทางมาร้าน/ทักช่องทางไหนก็ได้</li>
+        <li>หน้าเซ็นสัญญาก็ใช้ช่องทางชุดเดียวกัน ("รถมีปัญหาระหว่างทาง? ติดต่อร้าน: LINE · โทร · WhatsApp")</li>
+        <li>เครื่องพนักงานที่เข้าระบบอยู่สแกน → เปิด popup รถคันนั้นเหมือนเดิม</li></ul></div></div></div>
+  </section>
+
+  <section class="shared">
+    <h2>ไม่ได้ทำในรอบนี้</h2>
+    <ul><li><b>หน้าจองออนไลน์ + หน้าดูการจองของลูกค้า</b> เลื่อนไปก่อนตาม ADR 0002 · ไว้ทำตอนเปิดฟีเจอร์</li>
+      <li>ข้อความความเป็นส่วนตัว (PDPA) ใช้ร่างเดิม รอตรวจ · แปลไทยในรอบนี้เป็นตัวอย่าง</li></ul>
+  </section>
+</div>
+<script>
+const BIKE=`<svg viewBox="0 0 340 200" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="80" cy="150" r="34"/><circle cx="262" cy="150" r="34"/><path d="M80 150 L128 96 H206 L236 58 H262 M206 96 L262 150 M128 96 L112 62 H150 M150 120 H210"/></svg>`;
+const GAUGE=`<svg viewBox="0 0 100 60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M12 52a38 38 0 0 1 76 0"/><path d="M50 52 72 26"/></svg>`;
+const T={
+ en:{staff:'Staff',kick:'Rental agreement',stay:'Staying at <b>Sairee Cottage</b> · Room 12 · check-out Sat 28 Nov',yr:'Your rental',vname:'Honda Click 125',vsub:'White',plate:'plate',plus:'+ 2 helmets',pick:'Pick-up',pickv:'Wed 25 Nov, 14:10',due:'Return by',duev:'Sat 28 Nov, 14:10',tot:'Total',totv:'฿750 · 3 days',pay:'Payment',payv:'Pay later — when you check out of Sairee Cottage',dep:'Deposit',depv:'Passport kept at the shop · returned when you bring the bike back',late:'Late return: up to 30 min free · up to 3 h = half a day (฿125) · more = full day (฿250)',cond:'Condition at pick-up',condh:'We took these photos together. Please check them.',ph:['Front','Back','Left','Right','Odometer','Fuel'],mark:'<b>Existing marks (not your damage):</b> scratch on left side cover · small crack on rear light',rules:'Rules',rl:['A valid driving licence is required for this vehicle.','Driver and passenger must wear a helmet at all times.','No driving under the influence of alcohol or drugs.','You are responsible for damage, loss, theft and traffic fines.','Return with the same fuel level, or a fuel charge applies.'],conf:'Please confirm',ag:['I hold a valid driving licence for this type of vehicle.','I will wear a helmet at all times and follow Thai traffic law.','I am responsible for damage, loss, theft and traffic fines during the rental.','I understand the return time, and that late returns and missing fuel are charged.'],sign:'Sign',nm:'Full name (as in passport)',hint:'Sign here with your finger',clr:'Clear',pv:'How the shop uses your personal data',pvt:'The shop keeps your name, contact and passport details only to manage this rental, deposits, damage and fines. Passport photos are deleted 30 days after return.',go:'Sign & confirm',need:'Tick all boxes, enter your name and sign to continue.',help:'Problem on the road? Contact us:',s1:'Check',s2:'Rules',s3:'Sign',next:'Next',back:'Back',ty:'Thank you, ',tyt:'Your signed agreement is saved. Please return the bike by <b>Sat 28 Nov, 14:10</b>.',tyh:'Please hand the device back to our staff.',stb:'Staff: back to rental',exh:'Staff only',exp:'Password of the staff member signed in',cancel:'Cancel',exit:'Exit',
+  q1:'This vehicle belongs to',q2:'Renting this bike?',q3:'Problem, flat tyre or accident? Message us — we come to you.',qvia:'Message us on ',qcall:'Call +66 77 456 789',qcall2:'Call',q4:'Found this bike parked somewhere?',q5:'Please send us a message with the code <b>C04</b>. Thank you!',q6:'Want to rent one?',q7:'Visit us at Sairee Beach, open 08:00–20:00, or message us on any channel above.',qmsg:'The message starts with: “Hi, about bike C04 …”'},
+ th:{staff:'พนักงาน',kick:'สัญญาเช่า',stay:'พักที่ <b>Sairee Cottage</b> · ห้อง 12 · เช็คเอาท์ ส. 28 พ.ย.',yr:'รายละเอียดการเช่า',vname:'Honda Click 125',vsub:'สีขาว',plate:'ทะเบียน',plus:'+ หมวกกันน็อก 2 ใบ',pick:'รับรถ',pickv:'พ. 25 พ.ย. 14:10',due:'คืนรถภายใน',duev:'ส. 28 พ.ย. 14:10',tot:'ยอดรวม',totv:'฿750 · 3 วัน',pay:'การชำระเงิน',payv:'จ่ายภายหลัง — ตอนเช็คเอาท์จาก Sairee Cottage',dep:'มัดจำ',depv:'ร้านเก็บพาสปอร์ตไว้ · คืนเมื่อนำรถมาคืน',late:'คืนช้า: ไม่เกิน 30 นาทีไม่คิด · ไม่เกิน 3 ชม. คิดครึ่งวัน (฿125) · เกินนั้นคิดเต็มวัน (฿250)',cond:'สภาพรถตอนรับ',condh:'ถ่ายรูปร่วมกันแล้ว กรุณาตรวจดู',ph:['ด้านหน้า','ด้านหลัง','ด้านซ้าย','ด้านขวา','เลขไมล์','น้ำมัน'],mark:'<b>รอยเดิมของรถ (ไม่ใช่ความเสียหายของคุณ):</b> รอยขีดฝาครอบซ้าย · ไฟท้ายร้าวเล็กน้อย',rules:'กฎการเช่า',rl:['ต้องมีใบขับขี่ที่ใช้ได้กับรถประเภทนี้','ผู้ขับและผู้ซ้อนต้องสวมหมวกกันน็อกตลอดเวลา','ห้ามขับขณะเมาสุราหรือใช้สารเสพติด','ผู้เช่ารับผิดชอบความเสียหาย การสูญหาย และค่าปรับจราจร','คืนรถพร้อมน้ำมันระดับเดิม ไม่เช่นนั้นคิดค่าน้ำมัน'],conf:'กรุณายืนยัน',ag:['ฉันมีใบขับขี่ที่ใช้ได้กับรถประเภทนี้','ฉันจะสวมหมวกกันน็อกตลอดเวลาและทำตามกฎจราจร','ฉันรับผิดชอบความเสียหาย การสูญหาย และค่าปรับระหว่างเช่า','ฉันเข้าใจเวลาคืนรถ และค่าคืนช้า/ค่าน้ำมันที่ขาด'],sign:'เซ็นชื่อ',nm:'ชื่อ-นามสกุล (ตามบัตร)',hint:'เซ็นชื่อด้วยนิ้วในกรอบนี้',clr:'ล้าง',pv:'ร้านใช้ข้อมูลส่วนตัวของคุณอย่างไร',pvt:'ร้านเก็บชื่อ ช่องทางติดต่อ และข้อมูลบัตร เพื่อจัดการการเช่า มัดจำ ความเสียหาย และค่าปรับเท่านั้น รูปเอกสารลบภายใน 30 วันหลังคืนรถ',go:'เซ็นและยืนยัน',need:'ติ๊กให้ครบ ใส่ชื่อ และเซ็นชื่อ เพื่อไปต่อ',help:'รถมีปัญหาระหว่างทาง? ติดต่อร้าน:',s1:'ตรวจสัญญา',s2:'กฎ',s3:'เซ็น',next:'ถัดไป',back:'ย้อนกลับ',ty:'ขอบคุณ คุณ',tyt:'บันทึกสัญญาที่เซ็นแล้ว กรุณาคืนรถภายใน <b>ส. 28 พ.ย. 14:10</b>',tyh:'กรุณาส่งเครื่องคืนให้พนักงาน',stb:'พนักงาน: กลับไปที่สัญญา',exh:'พนักงานเท่านั้น',exp:'รหัสผ่านของพนักงานที่เข้าระบบอยู่',cancel:'ยกเลิก',exit:'ออก',
+  q1:'รถคันนี้เป็นของ',q2:'กำลังเช่ารถคันนี้อยู่?',q3:'รถมีปัญหา ยางแบน หรืออุบัติเหตุ? ทักร้าน เราไปหา',qvia:'ทักร้านทาง ',qcall:'โทร +66 77 456 789',qcall2:'โทร',q4:'เจอรถคันนี้จอดทิ้งไว้?',q5:'ส่งข้อความบอกรหัส <b>C04</b> ให้ร้าน ขอบคุณมาก!',q6:'อยากเช่าบ้าง?',q7:'แวะร้านที่หาดทรายรี เปิด 08:00–20:00 หรือทักร้านช่องทางไหนก็ได้ด้านบน',qmsg:'ข้อความขึ้นต้นให้: “สวัสดี เรื่องรถ C04 …”'}};
+const CH={wa:['WhatsApp','#1BAF7A','W'],line:['LINE','#06C755','L'],tel:['','#0F4C4A','☎'],msg:['Messenger','#2A78D6','M'],ig:['Instagram','#C13584','IG']};
+const chan=(t,lang)=>{const ord=lang==='th'?['line','tel','wa','msg','ig']:['wa','line','tel','msg','ig'];const lbl=(k)=>k==='tel'?t.qcall:(t.qvia+CH[k][0]);const p=ord[0];
+ return `<button class="cbig" style="background:${CH[p][1]}"><span class="cico">${CH[p][2]}</span>${lbl(p)}</button><p class="mut" style="font-size:12px;margin-top:-4px">${t.qmsg}</p>
+ <div class="cgrid">${ord.slice(1).map(k=>`<button class="cbtn"><span class="cico" style="background:${CH[k][1]}">${CH[k][2]}</span>${k==='tel'?t.qcall2:CH[k][0]}</button>`).join('')}</div>`;};
+const S=new WeakMap();
+const ready=(st)=>st.checks.every(Boolean)&&st.name.trim().length>=2&&st.ink;
+const header=(t,st)=>`<header class="ct"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="lang"><button data-act="lang:en" aria-pressed="${st.lang==='en'}">EN</button><button data-act="lang:th" aria-pressed="${st.lang==='th'}">ไทย</button></span><button class="staff" data-act="exit">🔒 <span>${t.staff}</span></button></header>`;
+const title=(t)=>`<div><p class="kick">${t.kick}</p><h1 class="h1">Lukas Müller</h1><p class="stay">${t.stay}</p></div>`;
+const rental=(t,st)=>`<section class="card"><h2>${t.yr}</h2><div class="veh"><span class="vimg">${BIKE}</span><div><b>${t.vname}</b><span><i class="sw" style="background:#fff"></i>${t.vsub} · <span class="code">C04</span> · ${t.plate} กข 4120</span><span>${t.plus}</span></div></div>
+ <div class="facts"><div><span>${t.pick}</span><b>${t.pickv}</b></div><div class="due"><span>${t.due}</span><b>${t.duev}</b></div><div><span>${t.tot}</span><b>${t.totv}</b></div><div><span>${t.pay}</span><b style="font-size:14px">${t.payv}</b></div><div class="wide"><span>${t.dep}</span><b style="font-size:14px">${t.depv}</b></div></div>
+ <p class="help">${t.late}</p><p class="call">${t.help} ${(st&&st.lang==="th"?["LINE","โทร","WhatsApp"]:["WhatsApp","LINE","Call"]).map(c=>`<a href="#">${c}</a>`).join(" · ")}</p></section>`;
+const photos=(t)=>`<section class="card"><h2>${t.cond}</h2><p class="mut">${t.condh}</p><ul class="ph">${t.ph.map((p,i)=>`<li><i class="${i>3?'g':''}">${i>3?GAUGE:BIKE}</i>${p}</li>`).join('')}</ul><p class="mark">${t.mark}</p></section>`;
+const rules=(t,st)=>`<section class="card"><h2>${t.rules}</h2><ul class="rules">${t.rl.map(r=>`<li>${r}</li>`).join('')}</ul><p style="font-weight:700;font-size:14px;margin-top:4px">${t.conf}</p>${t.ag.map((a,i)=>`<label class="chk"><input type="checkbox" data-chk="${i}" ${st.checks[i]?'checked':''}><span>${a}</span></label>`).join('')}</section>`;
+const signC=(t,st,btn=true)=>`<section class="card"><h2>${t.sign}</h2><label class="fld">${t.nm}<input class="inp" data-name value="${st.name}"></label><div class="padw"><canvas class="pad" data-pad></canvas><span class="base"></span><span class="hint">✕ ${t.hint}</span><button class="clr" data-act="clear">${t.clr}</button></div><details class="pv"><summary>${t.pv}</summary><p style="margin-top:6px">${t.pvt}</p></details>${btn?`<button class="pri" data-act="done" data-submit ${ready(st)?'':'disabled'}>${t.go}</button><p class="mut" data-need ${ready(st)?'hidden':''}>${t.need}</p>`:''}</section>`;
+const thanks=(t)=>`<div class="body"><div class="col"><section class="card thanks"><span class="sun"></span><h2>${t.ty}Lukas!</h2><p>${t.tyt}</p><p class="mut">${t.tyh}</p><button class="pri" data-act="exit">${t.stb}</button></section></div></div>`;
+const exitDlg=(t)=>`<div class="ovl"><div class="dlg" role="dialog" aria-modal="true"><h3>${t.exh} · ${t===T.en?'พนักงานเท่านั้น':'Staff only'}</h3><label class="fld">${t.exp}<input class="inp" type="password" value="••••••"></label><div class="row"><button class="sec2" data-act="noexit">${t.cancel}</button><button class="pri" data-act="noexit">${t.exit}</button></div></div></div>`;
+const V={
+ 1:(t,st)=>`<div class="body"><div class="col">${title(t)}${rental(t,st)}${photos(t)}${rules(t,st)}${signC(t,st)}</div></div>`,
+ 2:(t,st)=>{const s=st.step;const okNext=s===1||(s===2&&st.checks.every(Boolean));
+  return `<div class="steps">${[t.s1,t.s2,t.s3].map((x,i)=>`<div class="${i+1===s?'on':i+1<s?'ok':''}"><i></i>${i+1<s?'✓ ':''}${i+1} · ${x}</div>`).join('')}</div>
+  <div class="body">${s===1?`<div class="two" style="padding-top:16px"><div class="lc">${title(t)}${rental(t,st)}</div><div class="rc">${photos(t)}</div></div>`:`<div class="col">${s===2?rules(t,st):signC(t,st,false)}</div>`}</div>
+  <div class="bar">${s>1?`<button class="sec2" data-act="step:${s-1}">‹ ${t.back}</button>`:''}${s<3?`<button class="pri" data-act="step:${s+1}" data-nextbtn ${okNext?'':'disabled'}>${t.next} ›</button>`:`<button class="pri" data-act="done" data-submit ${ready(st)?'':'disabled'}>${t.go}</button>`}</div>`;},
+ 3:(t,st)=>`<div class="body"><div class="two"><div class="lc">${title(t)}${rental(t,st)}${photos(t)}</div><div class="rc">${rules(t,st)}${signC(t,st)}</div></div></div>`,
+ Q:(t,st)=>`<div class="body qr"><div class="col"><p class="mut">${t.q1}</p><h1 class="h1" style="font-size:22px">ร้านทดลอง เกาะเต่า</h1><div class="qrv"><span class="vimg" style="width:92px;height:62px">${BIKE}</span><div><b>${t.vname}</b><div class="mut"><i class="sw" style="background:#fff"></i> ${t.vsub} · <span class="code">C04</span></div></div></div>
+  <section class="card"><h2>${t.q2}</h2><p class="mut" style="font-size:14px">${t.q3}</p>${chan(t,st.lang)}</section>
+  <section class="card"><h2>${t.q4}</h2><p class="mut" style="font-size:14px">${t.q5}</p></section>
+  <section class="card"><h2>${t.q6}</h2><p class="mut" style="font-size:14px">${t.q7}</p></section></div></div>`,
+};
+function render(el){const st=S.get(el),t=T[st.lang];
+  const hdr=el.dataset.v==='Q'?`<header class="ct"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="lang"><button data-act="lang:en" aria-pressed="${st.lang==='en'}">EN</button><button data-act="lang:th" aria-pressed="${st.lang==='th'}">ไทย</button></span></header>`:header(t,st);
+  el.innerHTML=hdr+(st.done?thanks(t):V[el.dataset.v](t,st))+(st.exit?exitDlg(t):'');
+  const c=el.querySelector('[data-pad]');if(c){c.width=c.clientWidth||600;c.height=190;const x=c.getContext('2d');x.lineWidth=2.6;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#2a211b';if(st.ink)drawDemo(x);}}
+function drawDemo(x){x.beginPath();x.moveTo(40,120);x.bezierCurveTo(70,40,90,150,120,100);x.bezierCurveTo(140,70,160,130,190,95);x.bezierCurveTo(210,80,230,120,270,90);x.stroke();}
+function sync(el){const st=S.get(el);const b=el.querySelector('[data-submit]');if(b)b.disabled=!ready(st);const n=el.querySelector('[data-need]');if(n)n.hidden=ready(st);const nb=el.querySelector('[data-nextbtn]');if(nb&&st.step===2)nb.disabled=!st.checks.every(Boolean);}
+document.querySelectorAll('.app').forEach(el=>{const init=el.dataset.init?JSON.parse(el.dataset.init):{};S.set(el,Object.assign({lang:'en',checks:[false,false,false,false],name:'Lukas Müller',ink:false,step:1,done:false,exit:false},init));render(el)});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#"]');if(a)e.preventDefault();const b=e.target.closest('[data-act]');if(!b)return;const el=b.closest('.app');if(!el)return;const st=S.get(el);
+  const act=b.dataset.act,i=act.indexOf(':'),k=i<0?act:act.slice(0,i),v=i<0?'':act.slice(i+1);
+  if(k==='lang')st.lang=v;else if(k==='step')st.step=+v;else if(k==='done')st.done=true;else if(k==='exit')st.exit=true;else if(k==='noexit'){st.exit=false;if(st.done){st.done=false;st.step=1;st.checks=[false,false,false,false];st.ink=false;}}
+  else if(k==='clear'){st.ink=false;}
+  render(el);el.querySelector('.body')?.scrollTo?.(0,0);});
+document.addEventListener('change',e=>{const c=e.target.closest('[data-chk]');if(!c)return;const el=c.closest('.app'),st=S.get(el);st.checks[+c.dataset.chk]=c.checked;sync(el);});
+document.addEventListener('input',e=>{const c=e.target.closest('[data-name]');if(!c)return;const el=c.closest('.app'),st=S.get(el);st.name=c.value;sync(el);});
+let drawing=null;
+const pt=(c,e)=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];};
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-pad]');if(!c)return;e.preventDefault();c.setPointerCapture(e.pointerId);drawing=c;const x=c.getContext('2d');const [px,py]=pt(c,e);x.beginPath();x.moveTo(px,py);x.lineTo(px+.1,py+.1);x.stroke();const el=c.closest('.app');S.get(el).ink=true;sync(el);});
+document.addEventListener('pointermove',e=>{if(!drawing)return;const x=drawing.getContext('2d');const [px,py]=pt(drawing,e);x.lineTo(px,py);x.stroke();});
+document.addEventListener('pointerup',()=>drawing=null);
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1180;s.style.setProperty('--sc',sc);s.style.height=(820*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

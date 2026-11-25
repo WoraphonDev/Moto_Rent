@@ -1,0 +1,363 @@
+<title>หน้าลูกค้า 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock · แต่ละแบบ = จอคอม 1440×900 ย่อลง + มือถือ 375 + เรื่องเล่า · เปลือกที่ตกลง · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:80ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.below{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.below{grid-template-columns:minmax(0,1fr)}.below .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:14px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul,.notes ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* เปลือก */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .online{font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:6px}
+.tb .online i{width:7px;height:7px;border-radius:50%;background:#6FCF97}
+.tb .ib{width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.bnav{display:none;flex:none;height:56px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+
+/* ชิ้นส่วน */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle)}
+.ch h2{font-size:14.5px;flex:1}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.k-d{background:var(--danger-soft);color:var(--danger-text)}
+.k-w{background:var(--warn-soft);color:var(--warn-text)}
+.k-i{background:var(--info-soft);color:var(--info-text)}
+.k-o{background:var(--ok-soft);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.muted{color:var(--muted)}
+.note{font-size:12px;color:var(--muted)}
+.search{display:flex;align-items:center;gap:8px;height:36px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:0 10px;color:var(--muted);font-size:13px;min-width:0;flex:1}
+.search input{border:0;outline:0;background:transparent;flex:1;min-width:0;font-size:13.5px}
+.seg{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:3px;padding:4px 10px;font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.back{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--primary)}
+.avt{width:36px;height:36px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.avt.big{width:52px;height:52px;font-size:18px}
+.avt.flag{background:var(--danger-soft);color:var(--danger-text)}
+
+/* รายการลูกค้า */
+.cl{list-style:none;margin:0;padding:0}
+.cl li{border-bottom:1px solid var(--line-subtle)}
+.cr{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:9px 14px;min-height:56px}
+.cr:hover{background:var(--hover)}
+.cr[aria-current="true"]{background:var(--peach-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.cr .m{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.cr .m b{font-size:14px}
+.cr .m span{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr .bd2{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+
+/* โปรไฟล์ */
+.prof{display:flex;flex-direction:column;gap:12px}
+.ph{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ph .who{flex:1;min-width:0;line-height:1.3}
+.ph .who h1{font-size:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ph .who span{font-size:13px;color:var(--muted)}
+.ph .acts{display:flex;gap:6px;flex-wrap:wrap}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:6px}
+.facts div{padding:9px 12px;border-right:1px solid var(--line-subtle);display:flex;flex-direction:column;min-width:0}
+.facts div:last-child{border-right:0}
+.facts span{font-size:11.5px;color:var(--muted)}
+.facts b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now{display:flex;flex-direction:column}
+.nowr{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);font-size:13.5px}
+.nowr:last-child{border-bottom:0}
+.nowr .m{flex:1;min-width:0;line-height:1.35}
+.nowr .m small{display:block;color:var(--muted);font-size:12.5px}
+.flagbar{display:flex;align-items:center;gap:10px;background:var(--danger-soft);border:1px solid var(--danger-line);color:var(--danger-text);border-radius:6px;padding:9px 12px;font-size:13.5px}
+.flagbar span{flex:1;min-width:0}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line-subtle);font-size:13.5px}
+.hist li:last-child{border-bottom:0}
+.hist .d{width:150px;flex:none;font-variant-numeric:tabular-nums}
+.hist .u{flex:1;min-width:0;color:var(--ink-soft)}
+.hist .a{font-variant-numeric:tabular-nums;font-weight:600;width:70px;text-align:right}
+.docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:420px}
+.doc{border:1px solid var(--line);border-radius:4px;overflow:hidden;display:flex;flex-direction:column}
+.doc .img{aspect-ratio:3/2;background:repeating-linear-gradient(135deg,#d9d2c6 0 6px,#cfc7b9 6px 12px);filter:blur(1.5px);position:relative}
+.doc .cap2{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;font-size:12.5px}
+.doc.add{border-style:dashed;align-items:center;justify-content:center;color:var(--primary);font-weight:600;font-size:13px;min-height:92px;background:#fff}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+
+/* แบบ 1 */
+.v1{flex:1;min-height:0;display:grid;grid-template-columns:400px minmax(0,1fr)}
+.v1 .lp{border-right:1px solid var(--line);background:#fff;display:flex;flex-direction:column;min-height:0}
+.v1 .lh{padding:14px 14px 10px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
+.v1 .lh .t{display:flex;align-items:center;gap:10px}
+.v1 .lh h1{font-size:19px;flex:1}
+.v1 .sc{flex:1;overflow-y:auto}
+.v1 .dp{overflow-y:auto;padding:16px 22px 24px;min-width:0}
+.v1 .mback{display:none}
+/* แบบ 2 */
+.v2{flex:1;overflow-y:auto;padding:16px 24px 28px}
+.v2 .in{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.v2 .hdr{display:flex;align-items:center;gap:10px}
+.v2 .hdr h1{font-size:21px;flex:1}
+.scrim{position:absolute;inset:0;background:rgba(42,33,27,.42);display:grid;place-items:center;z-index:30;padding:28px}
+.pop{background:var(--bg);border-radius:6px;width:min(860px,100%);max-height:90%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.28)}
+.pop .top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.pop .top span{flex:1;font-size:12.5px;color:var(--muted)}
+.xb{width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:4px;font-size:17px;color:var(--ink-soft);flex:none}
+.xb:disabled{opacity:.3}
+.pop .body{overflow-y:auto;padding:14px 16px 18px}
+/* แบบ 3 */
+.v3{flex:1;overflow-y:auto;padding:16px 24px 28px}
+.v3 .in{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--hover);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line-subtle);white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.r{cursor:pointer}
+tr.r:hover td{background:var(--hover)}
+td.r,th.r{text-align:right}
+
+@container app (max-width:600px){
+  .rail,.tb .online,.tb .me .nm{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px}
+  .v1{grid-template-columns:minmax(0,1fr)}
+  .v1 .lp{display:none}
+  .v1 .dp{padding:12px}
+  .v1 .mback{display:inline-flex}
+  .v2,.v3{padding:12px}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts div:nth-child(2){border-right:0}
+  .facts div:nth-child(-n+2){border-bottom:1px solid var(--line-subtle)}
+  .ph .acts{width:100%}
+  .ph .acts .btn{flex:1}
+  .ph .who h1{font-size:18px}
+  .hist .d{width:auto}
+  .hist .u{display:none}
+  .docs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .scrim{padding:0;place-items:end stretch}
+  .pop{width:100%;max-height:92%;border-radius:6px 6px 0 0}
+  .pop .body{padding:12px}
+  .col-h{display:none}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าลูกค้า จัดหน้าใหม่ 3 แบบ</h1>
+    <p>ของเดิมมี 2 หน้า คือรายชื่อลูกค้า (ค้นจากชื่อ ห้อง หรือเบอร์) กับหน้าลูกค้าแต่ละคน ในหน้าลูกค้ามี ข้อมูลลูกค้า (แก้ไขได้) · ประวัติการเช่า · บิลที่เปิดอยู่ · ธง "ไม่ให้เช่า" · เอกสาร (พาสปอร์ต/ใบขับขี่ เบลอไว้ เปิดดูแล้วบันทึกประวัติ) และปุ่ม "ปล่อยเช่าให้คนนี้" กับ "ทัก WhatsApp" ทุกแบบใช้ข้อมูลและสิทธิ์เดิม</p>
+    <p>ตัวอย่าง: Lukas Becker ห้อง 112 กำลังเช่า C07 อยู่และเลยกำหนดคืน มีบิลค้าง ฿500 <b>กดชื่อลูกค้าคนอื่นในรายการได้</b> (ข้อมูลเป็นตัวอย่าง)</p>
+    <nav class="toc"><a href="#u1" class="rec">แบบ 1 · รายชื่อซ้าย โปรไฟล์ขวา (แนะนำ)</a><a href="#u2">แบบ 2 · รายชื่อ + popup</a><a href="#u3">แบบ 3 · ตาราง + หน้าแยก</a></nav>
+  </header>
+
+  <section class="ver" id="u1">
+    <div class="ver-head"><h2>แบบ 1 · รายชื่อซ้าย โปรไฟล์ขวา</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569</span></div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px · กดชื่อจากรายการแล้วมาหน้านี้</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> พนักงานพิมพ์ "112" ในช่องค้นหา รายชื่อทางซ้ายเหลือ Lukas Becker กดชื่อแล้วโปรไฟล์ขึ้นทางขวาทันที บนสุดบอกสิ่งที่ต้องรู้ <b>ตอนนี้</b> คือกำลังเช่า C07 อยู่และเลยกำหนดแล้ว กับบิลค้าง ฿500 พร้อมปุ่มรับคืนและรับเงิน ถัดลงมาเป็นข้อมูลติดต่อ ประวัติการเช่า และเอกสาร แก้ไขข้อมูลหรือติดธง "ไม่ให้เช่า" อยู่ในปุ่ม "⋯"</p>
+        <h3>ทำไมแนะนำ</h3>
+        <ul>
+          <li>ทรงเดียวกับหน้าสัญญาและบิลที่เลือกแล้ว รายการซ้าย รายละเอียดขวา</li>
+          <li>ส่วน "ตอนนี้" ตอบคำถามที่พนักงานถามบ่อยที่สุด: คนนี้เช่าอะไรอยู่ ค้างเงินไหม</li>
+          <li>ธง "ไม่ให้เช่า" ขึ้นเป็นแถบแดงบนสุดของโปรไฟล์ และขึ้นป้ายในรายชื่อ เห็นทันทีก่อนปล่อยเช่า</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="u2">
+    <div class="ver-head"><h2>แบบ 2 · รายชื่อ + popup</h2><span class="tag">แบบเดียวกับหน้าภาพรวม</span></div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px · popup เลื่อนขึ้นจากล่าง</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> หน้านี้เป็นรายชื่อเต็มความกว้าง มีตัวกรองด่วน (เช่าอยู่ · ค้างเงิน · เช็คเอาท์วันนี้ · ไม่ให้เช่า) กดชื่อแล้วโปรไฟล์เปิดเป็น popup กลางจอ มีปุ่ม ‹ › ไล่ดูคนถัดไปในรายการได้โดยไม่ต้องปิด</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: วิธีเปิดดูรายละเอียดแบบเดียวกับหน้าภาพรวมที่เลือกแล้ว ตัวกรองด่วนช่วยหาคนค้างเงินหรือคนที่เช็คเอาท์วันนี้ได้เร็ว</li>
+          <li>เสีย: ตอน popup เปิด รายชื่อถูกบัง และไม่เหมือนหน้าสัญญากับบิล</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver" id="u3">
+    <div class="ver-head"><h2>แบบ 3 · ตาราง + หน้าแยก</h2><span class="tag">เปลี่ยนน้อยสุด</span></div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+    <div class="below">
+      <div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px · ซ่อนคอลัมน์รอง</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> รายชื่อเป็นตาราง มีคอลัมน์ ห้อง · เช็คเอาท์ · สัญชาติ · เช่าอยู่ · ยอดค้าง · สถานะ เรียงตามคอลัมน์ได้ กดแถวแล้วไปหน้าลูกค้าแยกเหมือนเดิม แต่หน้าลูกค้าจัดให้แน่นขึ้น</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: เทียบลูกค้าหลายคนได้ในจอเดียว เหมาะกับร้านที่ลูกค้าเยอะ</li>
+          <li>เสีย: ต้องกดเข้าออกหน้าทุกครั้ง</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="shared">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>ค้นด้วยชื่อ เลขห้อง หรือเบอร์ · "+ เพิ่มลูกค้า" เปิดฟอร์ม (ชื่อตามพาสปอร์ต · ห้อง · วันเช็คเอาท์ · สัญชาติ · WhatsApp · อีเมล · หมายเหตุ)</li>
+      <li>ป้ายในรายชื่อ: เช่าอยู่ · เลยกำหนด · ค้างเงิน · เช็คเอาท์วันนี้ · ไม่ให้เช่า</li>
+      <li>เอกสารเบลอไว้เสมอ กด "เปิดดู" แล้วบันทึกในประวัติการใช้งาน รูปลบเองเมื่อครบกำหนดเก็บ (PDPA) เหมือนเดิม</li>
+      <li>ติดธง "ไม่ให้เช่า" ต้องใส่เหตุผล บันทึกในประวัติ และพนักงานปล่อยเช่าให้คนนี้ไม่ได้ เหมือนเดิม</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',menu:'M4 6h16M4 12h16M4 18h16',back:'M15 18l-6-6 6-6',search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',dots:'M5 12h.01M12 12h.01M19 12h.01',wa:'M4 20l1.5-4A8 8 0 1 1 8 18.5zM9 9c0 3 3 6 6 6l1.5-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า',1]],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="online"><i></i>ออนไลน์</span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}</button><button class="me"><span class="av">จ</span><span class="nm">เจ้าของ</span></button></header>`;
+const bnav=()=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#">${ic('plus')}ปล่อยเช่า</a><a href="#">${ic('bike')}รถ</a><a href="#">${ic('bill')}บิล</a><a href="#" class="on">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>'฿'+n.toLocaleString('en-US');
+const B=(t,c)=>`<span class="badge ${c}">${t}</span>`;
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+const C=[
+ {id:'lb',n:'Lukas Becker',room:'112',co:'27 พ.ย.',nat:'เยอรมัน',ph:'+49 151 8822 104',em:'lukas.b@example.de',rent:[['C07 · Click 125','ครบคืน 25 พ.ย. 08:58','late','เลย 10:07 ชม.']],bal:500,visits:2,notes:'ขับดี มาปีที่ 2'},
+ {id:'sl',n:'Sophie Laurent',room:'7',co:'วันนี้',nat:'ฝรั่งเศส',ph:'+33 6 12 34 56 78',em:'',rent:[],bal:1200,visits:1,notes:''},
+ {id:'bc',n:'Ben Carter',room:null,co:null,nat:'อังกฤษ',ph:'+44 7700 900123',em:'',rent:[['C05 · Click 125','ครบคืน 30 พ.ย.','out','คืน 30 พ.ย.']],bal:1250,visits:1,notes:''},
+ {id:'er',n:'Emma Rossi',room:'204',co:'28 พ.ย.',nat:'อิตาลี',ph:'+39 347 123 4567',em:'',rent:[['A02 · ATV','ครบคืน 25 พ.ย. 10:12','late','เลย 8:53 ชม.']],bal:0,visits:1,notes:''},
+ {id:'ob',n:'Oliver Brandt',room:null,co:null,nat:'เยอรมัน',ph:'+49 151 2345 678',em:'',rent:[['C04, C06 · Click 125','ครบคืน 28 พ.ย.','out','คืน 28 พ.ย.']],bal:0,visits:1,notes:''},
+ {id:'ms',n:'Mia Svensson',room:'31',co:'26 พ.ย.',nat:'สวีเดน',ph:'+46 70 123 45 67',em:'',rent:[],bal:1000,visits:3,notes:'ลูกค้าประจำ'},
+ {id:'kd',n:'Kevin Doyle',room:'88',co:'30 พ.ย.',nat:'ไอร์แลนด์',ph:'+353 85 123 4567',em:'',rent:[],bal:0,visits:1,notes:'',flag:'ขับประมาท ทำรถล้ม C12 · 18 พ.ย. โดย เจ้าของ'},
+ {id:'jw',n:'Jonas Weber',room:'40',co:'27 พ.ย.',nat:'สวิส',ph:'+41 79 123 45 67',em:'',rent:[['C14, C15 · Click 125','ครบคืน 26 พ.ย. 10:00','out','คืน พรุ่งนี้']],bal:1500,visits:1,notes:''},
+ {id:'hs',n:'Hana Sato',room:'15',co:'30 พ.ย.',nat:'ญี่ปุ่น',ph:'+81 90 1234 5678',em:'',rent:[['C09 · Click 125','ครบคืน 29 พ.ย.','out','คืน 29 พ.ย.']],bal:1250,visits:1,notes:''},
+ {id:'tw',n:'Tom Walker',room:'9',co:'28 พ.ย.',nat:'ออสเตรเลีย',ph:'+61 412 345 678',em:'',rent:[],bal:400,visits:2,notes:''},
+];
+const HIST=[['23 → 25 พ.ย.','C07 · 2 วัน','เช่าอยู่','k-i','฿500'],['14 → 16 ก.พ. 2569','P03 · 2 วัน','คืนแล้ว','k-o','฿800'],['3 → 6 ก.พ. 2569','C02 · 3 วัน','คืนแล้ว','k-o','฿750']];
+const FILTERS=[['all','ทั้งหมด'],['rent','เช่าอยู่'],['bal','ค้างเงิน'],['co','เช็คเอาท์วันนี้'],['flag','ไม่ให้เช่า']];
+const pass=(c,f)=>f==='all'||(f==='rent'&&c.rent.length)||(f==='bal'&&c.bal)||(f==='co'&&c.co==='วันนี้')||(f==='flag'&&c.flag);
+const sub=(c)=>[c.room?`ห้อง ${c.room}`:'ไม่ได้พักโรงแรม',c.nat,c.ph].join(' · ');
+const badges=(c)=>[c.flag?B('ไม่ให้เช่า','k-d'):'',c.rent.some(r=>r[2]==='late')?B('เลยกำหนด','k-d'):c.rent.length?B('เช่าอยู่','k-i'):'',c.co==='วันนี้'?B('เช็คเอาท์วันนี้','k-w'):'',c.bal?B('ค้าง '+baht(c.bal),'k-w'):''].filter(Boolean).join('');
+const ini=(n)=>n.split(' ').map(s=>s[0]).join('').slice(0,2).toUpperCase();
+const crow=(c,st)=>`<li><button class="cr" data-act="sel:${c.id}" aria-current="${st.sel===c.id}"><span class="avt ${c.flag?'flag':''}">${ini(c.n)}</span><span class="m"><b>${c.n}</b><span>${sub(c)}</span></span><span class="bd2">${badges(c)}</span></button></li>`;
+const list=(st)=>C.filter(c=>pass(c,st.f));
+const filt=(st)=>`<div class="seg">${FILTERS.map(([k,l])=>`<button data-act="f:${k}" aria-pressed="${st.f===k}">${l}</button>`).join('')}</div>`;
+
+/* ---------- โปรไฟล์ ---------- */
+function profile(c,{back=false,inpop=false}={}){
+  return `<div class="prof">${back?`<a href="#" class="back mback">${ic('back')}ลูกค้าทั้งหมด</a>`:''}
+  <div class="ph"><span class="avt big ${c.flag?'flag':''}">${ini(c.n)}</span><div class="who"><h1>${c.n}</h1><span>มาเช่า ${c.visits} ครั้ง · ลูกค้าตั้งแต่ ก.พ. 2569</span></div>
+   <div class="acts"><a href="#" class="btn pri" ${c.flag?'style="opacity:.45;pointer-events:none"':''}>${ic('plus')}ปล่อยเช่าให้คนนี้</a><a href="#" class="btn">${ic('wa')}WhatsApp</a><button class="btn" aria-label="เพิ่มเติม">${ic('dots')}</button></div></div>
+  ${c.flag?`<div class="flagbar"><span><b>ไม่ให้เช่า</b> · ${c.flag}</span><button class="btn sm">เอาธงออก</button></div>`:''}
+  <section class="card now"><div class="ch"><h2>ตอนนี้</h2></div>
+   ${c.rent.map(r=>`<div class="nowr"><span class="m"><b>${r[0]}</b><small>${r[1]}</small></span>${B(r[3],r[2]==='late'?'k-d':'k-i')}<a href="#" class="btn sm">${r[2]==='late'?'รับคืน':'เปิดสัญญา'}</a></div>`).join('')}
+   ${c.bal?`<div class="nowr"><span class="m"><b>บิลค้าง ${baht(c.bal)}</b><small>${c.co?'เช็คเอาท์โรงแรม '+c.co:'ไม่ได้พักโรงแรม'}</small></span><a href="#" class="btn sm pri">รับเงิน</a></div>`:''}
+   ${!c.rent.length&&!c.bal?`<div class="nowr"><span class="m muted">ไม่มีสัญญาที่เปิดอยู่ และไม่มียอดค้าง</span></div>`:''}</section>
+  <div class="facts"><div><span>ห้อง</span><b>${c.room??'ไม่ได้พักโรงแรม'}</b></div><div><span>เช็คเอาท์โรงแรม</span><b>${c.co??'—'}</b></div><div><span>สัญชาติ</span><b>${c.nat}</b></div><div><span>WhatsApp</span><b>${c.ph}</b></div></div>
+  <div class="${inpop?'':'two'}" style="${inpop?'display:flex;flex-direction:column;gap:12px':''}"><section class="card"><div class="ch"><h2>ประวัติการเช่า</h2><span class="note">${c.visits} ครั้ง</span></div><ul class="hist">${HIST.slice(0,Math.max(1,c.visits)).map(h=>`<li><span class="d">${h[0]}</span><span class="u">${h[1]}</span>${B(h[2],h[3])}<span class="a">${h[4]}</span></li>`).join('')}</ul></section>
+   <div class="col"><section class="card"><div class="ch"><h2>เอกสาร</h2><span class="note">เบลอไว้ · เปิดดูแล้วบันทึกประวัติ</span></div><div class="cb"><div class="docs"><div class="doc"><div class="img"></div><div class="cap2"><span>พาสปอร์ต</span><button class="btn sm">เปิดดู</button></div></div><div class="doc add">+ ถ่ายใบขับขี่</div></div></div></section>
+   ${c.notes?`<section class="card"><div class="ch"><h2>หมายเหตุ</h2></div><div class="cb" style="font-size:13.5px">${c.notes}</div></section>`:''}</div></div></div>`;}
+
+const V={
+ 1:(st)=>{const c=C.find(x=>x.id===st.sel);return `<div class="v1"><div class="lp"><div class="lh"><div class="t"><h1>ลูกค้า</h1><a href="#" class="btn pri sm">+ เพิ่มลูกค้า</a></div>
+   <label class="search">${ic('search')}<input placeholder="ชื่อ เลขห้อง หรือเบอร์"></label>${filt(st)}</div><div class="sc"><ul class="cl">${list(st).map(x=>crow(x,st)).join('')}</ul></div></div>
+  <div class="dp">${profile(c,{back:true})}</div></div>`;},
+ 2:(st)=>{const L=list(st);const c=C.find(x=>x.id===st.sel);const i=L.indexOf(c);return `<div class="v2"><div class="in"><div class="hdr"><h1>ลูกค้า</h1><a href="#" class="btn pri">+ เพิ่มลูกค้า</a></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label class="search" style="max-width:420px">${ic('search')}<input placeholder="ชื่อ เลขห้อง หรือเบอร์"></label>${filt(st)}</div>
+   <section class="card"><ul class="cl">${L.map(x=>crow(x,{sel:null}).replace('data-act="sel:','data-act="open:')).join('')}</ul></section></div></div>
+  ${st.open?`<div class="scrim" data-act="close"><div class="pop" data-stop><div class="top"><button class="xb" data-act="go:${L[i-1]?.id||''}" ${i>0?'':'disabled'} aria-label="คนก่อนหน้า">‹</button><button class="xb" data-act="go:${L[i+1]?.id||''}" ${i<L.length-1?'':'disabled'} aria-label="คนถัดไป">›</button><span>ลูกค้า · ${i+1} จาก ${L.length}</span><button class="xb" data-act="close" aria-label="ปิด">×</button></div><div class="body">${profile(c,{inpop:true})}</div></div></div>`:''}`;},
+ 3:(st)=>{const c=C.find(x=>x.id===st.sel);return st.page?`<div class="v3"><div class="in" style="max-width:1100px"><a href="#" class="back" data-act="list">${ic('back')}ลูกค้าทั้งหมด</a>${profile(c)}</div></div>`
+  :`<div class="v3"><div class="in"><div style="display:flex;align-items:center;gap:10px"><h1 style="font-size:21px;flex:1">ลูกค้า</h1><a href="#" class="btn pri">+ เพิ่มลูกค้า</a></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label class="search" style="max-width:420px">${ic('search')}<input placeholder="ชื่อ เลขห้อง หรือเบอร์"></label>${filt(st)}</div>
+   <section class="card tw"><table><thead><tr><th>ชื่อ</th><th>ห้อง</th><th class="col-h">เช็คเอาท์</th><th class="col-h">สัญชาติ</th><th class="col-h">เช่าอยู่</th><th>สถานะ</th><th class="r">ยอดค้าง</th></tr></thead><tbody>
+   ${list(st).map(x=>`<tr class="r" data-act="page:${x.id}"><td><b>${x.n}</b></td><td>${x.room??'—'}</td><td class="col-h">${x.co??'—'}</td><td class="col-h">${x.nat}</td><td class="col-h">${x.rent.map(r=>r[0].split(' · ')[0]).join(', ')||'—'}</td><td>${badges({...x,bal:0})||'<span class="muted">—</span>'}</td><td class="r">${x.bal?baht(x.bal):'—'}</td></tr>`).join('')}
+   </tbody></table></section></div></div>`;},
+};
+
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.sc,.dp,.v2,.v3,.body')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>${bnav()}`;
+  [...el.querySelectorAll('.sc,.dp,.v2,.v3,.body')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app').forEach(el=>{const ph=el.classList.contains('phone');S.set(el,{sel:'lb',f:'all',open:el.dataset.v==='2'&&!ph?null:(el.dataset.v==='2'?'lb':null),page:el.dataset.v==='3'&&ph});render(el)});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href="#"]'); if(a) e.preventDefault();
+  const b=e.target.closest('[data-act]'); if(!b) return; const el=b.closest('.app'), st=S.get(el); if(!st) return;
+  const [k,v]=b.dataset.act.split(':');
+  if(k==='close'&&b.classList.contains('scrim')&&e.target.closest('[data-stop]')) return;
+  if(k==='sel') st.sel=v;
+  else if(k==='f'){st.f=v;const L=list(st);if(L.length&&!L.find(x=>x.id===st.sel))st.sel=L[0].id;}
+  else if(k==='open'){st.sel=v;st.open=v;}
+  else if(k==='go'){if(v){st.sel=v;st.open=v;}}
+  else if(k==='close') st.open=null;
+  else if(k==='page'){st.sel=v;st.page=true;}
+  else if(k==='list') st.page=false;
+  render(el);
+});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

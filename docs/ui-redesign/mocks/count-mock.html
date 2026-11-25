@@ -1,0 +1,446 @@
+<title>หน้านับรถ 3 แบบ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แต่ละแบบ = มือถือ 375 (ใช้จริงตอนเดินนับ) + จอคอม 1440×900 ย่อลง · เปลือกที่ตกลง · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป (กล้องมืดโดยตั้งใจ) */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  --cam:#151A19; --cam-2:#2B3532;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:80ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{border:1px solid var(--line-strong);background:#fff;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
+.toc a.rec{border-color:var(--accent);color:var(--accent-text)}
+.ver{display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{font-size:22px}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:#fff}
+.top{display:grid;grid-template-columns:375px minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.top .phone-wrap{justify-self:center}}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.cap{font-size:12.5px;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:14px;max-width:68ch}
+.notes h3{font-size:16px}
+.notes p,.notes li{color:var(--ink-soft)}
+.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--ink)}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.shared{background:#fff;border:1px solid var(--line);border-radius:6px;padding:20px 22px;display:flex;flex-direction:column;gap:10px;max-width:82ch}
+.shared h2{font-size:18px}
+.shared ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+
+/* เปลือก */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .online{font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:6px}
+.tb .online i{width:7px;height:7px;border-radius:50%;background:#6FCF97}
+.tb .ib{width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.main{flex:1;min-width:0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+
+/* ชิ้นส่วน */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.btn.lg{height:48px;font-size:15.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-subtle);flex-wrap:wrap}
+.ch h2{font-size:14.5px;flex:1;min-width:0}
+.cb{padding:12px 14px}
+.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;border:1px solid transparent}
+.k-danger{background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger-text)}
+.k-warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn-text)}
+.k-info{background:var(--info-soft);border-color:var(--info-line);color:var(--info-text)}
+.k-ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok-text)}
+.k-n{background:var(--sunk);color:var(--ink-soft)}
+.muted{color:var(--muted)}
+.note{font-size:12px;color:var(--muted)}
+.ph{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.ph .t{flex:1;min-width:0}
+.ph .t p{font-size:12.5px;color:var(--muted)}
+.ph h1{font-size:21px}
+.seg{display:inline-flex;background:var(--sunk);border-radius:4px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:3px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;display:flex;flex-direction:column;align-items:flex-start;line-height:1.3}
+.seg button small{font-weight:500;font-size:11px}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.12)}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.counts div{border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;line-height:1.25}
+.counts b{font-size:22px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.counts span{font-size:12px;font-weight:600}
+.prog{height:8px;border-radius:4px;background:var(--line-subtle);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--primary);transition:width .2s}
+@media (prefers-reduced-motion:reduce){.prog i{transition:none}}
+
+/* รายการ (แบบ 1) */
+.rows{list-style:none;margin:0;padding:0}
+.rows li{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line-subtle);font-size:13px;min-height:46px}
+.rows li b{width:46px;font-variant-numeric:tabular-nums}
+.rows li .m{flex:1;min-width:0;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rows .gh{background:var(--hover);font-size:12px;font-weight:600;color:var(--ink-soft);min-height:0;padding:5px 14px}
+
+/* กระดานเช็คชื่อ (แบบ 2) */
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp + .grp{margin-top:12px}
+.grp h3{font-size:12.5px;font-weight:600;color:var(--ink-soft);display:flex;gap:8px;flex-wrap:wrap}
+.grp h3 span{color:var(--muted);font-weight:400}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px}
+.vt{position:relative;border:1.5px dashed var(--line-strong);background:#fff;border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-width:0;line-height:1.3;color:var(--ink-soft)}
+.vt b{font-size:14.5px;font-variant-numeric:tabular-nums}
+.vt small{font-size:11.5px;white-space:nowrap}
+.vt.seen{border:1.5px solid var(--ok-line);background:var(--ok-soft);color:var(--ok-text)}
+.vt.seen::after{content:"✓";position:absolute;top:6px;right:7px;width:17px;height:17px;border-radius:50%;background:var(--primary);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+.vt.out{border:1.5px solid transparent;background:var(--sunk);color:var(--faint);cursor:default}
+.vt.maint{border:1.5px solid transparent;background:var(--sunk);color:var(--faint);cursor:default}
+.vt.warn{border:1.5px solid var(--warn-line);background:var(--warn-soft);color:var(--warn-text)}
+.vt.missing{border-color:var(--danger);background:var(--danger-soft);color:var(--danger-text);border-style:solid}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--line)}
+
+/* กล้อง (แบบ 3) */
+.view{position:relative;background:radial-gradient(120% 90% at 50% 60%,var(--cam-2),var(--cam));overflow:hidden;display:grid;place-items:center;color:#fff}
+.qrbox{width:46%;aspect-ratio:1;max-width:240px;position:relative}
+.qrbox i{position:absolute;width:26px;height:26px;border:3px solid #fff}
+.qrbox i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}
+.qrbox i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
+.qrbox i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}
+.qrbox i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
+.toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--ok-soft);color:var(--ok-text);border:1px solid var(--ok-line);border-radius:4px;padding:5px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.camcnt{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);border-radius:4px;padding:4px 12px;font-size:13px;white-space:nowrap}
+.camcnt b{font-size:17px}
+
+/* แบบ 1 */
+.v1{max-width:1000px;width:100%;margin:0 auto;padding:16px 24px 28px;display:flex;flex-direction:column;gap:12px}
+/* แบบ 2 */
+.v2{max-width:1200px;width:100%;margin:0 auto;padding:16px 24px 0;display:flex;flex-direction:column;gap:12px;flex:1}
+.v2 .foot{position:sticky;bottom:0;margin:auto -24px 0;background:#fff;border-top:1px solid var(--line);padding:10px 24px 12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.v2 .foot .fs{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.v2 .foot .fs span{font-size:13px}
+.v2 .foot .fs b{font-variant-numeric:tabular-nums}
+.v2 .foot .btn.lg{min-width:200px}
+/* แบบ 3 */
+.v3{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.v3 .stage{display:flex;flex-direction:column;background:var(--cam);min-height:0}
+.v3 .stage .head{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#fff}
+.v3 .stage .head b{flex:1}
+.v3 .stage .head .x{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:4px;height:30px;padding:0 10px;font-size:12.5px;font-weight:600}
+.v3 .stage .view{flex:1;min-height:0}
+.v3 .sheet{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.v3 .sheet .sb{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.v3 .sheet .sf{border-top:1px solid var(--line);padding:12px 16px;display:flex;gap:8px}
+.v3 .sheet .sf .btn{flex:1}
+.left{display:flex;flex-wrap:wrap;gap:6px}
+.left button{border:1.5px solid var(--danger-line);background:var(--danger-soft);color:var(--danger-text);border-radius:4px;padding:4px 10px;font-weight:700;font-size:13px}
+
+/* ลำดับการทำงาน (storyboard) */
+.story{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:28px 20px}
+.step{display:flex;flex-direction:column;gap:10px;min-width:0}
+.sframe{width:300px;max-width:100%;height:600px;border-radius:18px;border:1px solid var(--line-strong);overflow:hidden;box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg);align-self:center}
+.sframe > .app{width:375px;height:750px;transform:scale(.8);transform-origin:0 0;position:absolute;left:0;top:0}
+.step .sc{display:flex;gap:10px;align-items:flex-start}
+.step .n{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;flex:none;font-size:14px}
+.step .sc b{display:block;font-size:15px}
+.step .sc p{font-size:13.5px;color:var(--ink-soft)}
+.step .sc .new{display:inline-block;font-size:11px;font-weight:700;color:var(--accent-text);background:var(--peach-soft);border:1px solid var(--peach);border-radius:3px;padding:0 6px;margin-left:4px}
+.tap{position:relative;outline:3px solid var(--accent)!important;outline-offset:2px;box-shadow:0 0 0 7px rgba(226,96,59,.25)!important}
+.pickbig{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pickbig button{border:1.5px solid var(--line-strong);background:#fff;border-radius:6px;padding:14px 12px;text-align:left;display:flex;flex-direction:column;gap:3px}
+.pickbig button b{font-size:16px}
+.pickbig button small{font-size:12px;color:var(--muted)}
+.ov{position:absolute;inset:0;background:var(--cam);display:flex;flex-direction:column;z-index:5}
+.ov .oh{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff}
+.ov .oh b{flex:1}
+.ov .oh button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:4px;height:32px;padding:0 12px;font-weight:600;font-size:13px}
+.ov .view{flex:1}
+.ov .of{padding:12px 14px 16px}
+.toast.warnt{background:var(--warn-soft);color:var(--warn-text);border-color:var(--warn-line);white-space:normal;width:86%;text-align:center}
+.sheet2{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:6px 6px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);padding:16px;display:flex;flex-direction:column;gap:10px;z-index:6}
+.scrim2{position:absolute;inset:0;background:rgba(42,33,27,.45);z-index:5}
+.sheet2 h3{font-size:16px}
+.sheet2 .row2{display:flex;gap:8px}
+.sheet2 .row2 .btn{flex:1;height:46px;font-size:15px}
+
+/* แบบ 2 + 3 */
+.v4{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 400px}
+.v4.nocam{grid-template-columns:minmax(0,1fr)}
+.v4 .bl{overflow-y:auto;display:flex;flex-direction:column;min-height:0}
+.v4 .bl .v2{flex:1}
+.v4 .cam{background:var(--cam);display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)}
+.v4 .cam .head{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#fff}
+.v4 .cam .head b{flex:1;font-size:14px}
+.v4 .cam .head .x{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:4px;height:30px;padding:0 10px;font-size:12.5px;font-weight:600}
+.v4 .cam .view{flex:1;min-height:0}
+.v4 .cam .hint{color:rgba(255,255,255,.7);font-size:12px;padding:8px 14px 12px;text-align:center}
+.vt.flash{animation:pop .5s ease-out}
+@keyframes pop{from{box-shadow:0 0 0 6px var(--ok-line)}to{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.vt.flash{animation:none}}
+.mix{font-size:12px;font-weight:600;color:var(--primary);background:var(--primary-soft);border-radius:3px;padding:2px 8px}
+@container app (max-width:600px){
+  .app[data-v="4"] .tb{display:none}
+  .v4{display:flex;flex-direction:column-reverse}
+  .v4 .cam{flex:none;height:42%;border-left:0}
+  .v4 .cam .hint{display:none}
+  .v4 .bl{flex:1}
+  .v4 .bl .v2 .ph,.v4 .bl .v2 .legend{display:none}
+  .v4:not(.nocam) .vt small{display:none}
+  .v4:not(.nocam) .tiles{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}
+  .v4:not(.nocam) .vt{padding:5px 6px;align-items:center}
+  .v4:not(.nocam) .vt b{font-size:13px}
+  .v4:not(.nocam) .vt.seen::after{width:13px;height:13px;font-size:8px;top:2px;right:2px}
+}
+@container app (max-width:600px){
+  .rail,.tb .online,.tb .me .nm{display:none}
+  .tb{padding:0 12px}
+  .v1{padding:12px}
+  .v2{padding:12px 12px 0}
+  .v2 .foot{margin:auto -12px 0;padding:10px 12px}
+  .v2 .foot .btn{flex:1}
+  .v2 .foot .btn.lg{min-width:0}
+  .counts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+  .vt{padding:6px 8px}
+  .ph h1{font-size:18px}
+  .app[data-v="3"] .tb{display:none}
+  .v3{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .v3 .sheet{border-left:0;border-radius:6px 6px 0 0;max-height:46%}
+  .v3 .sheet .sb{padding:12px}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้านับรถเช้า/เย็น จัดหน้าใหม่ 3 แบบ</h1>
+    <p>ของเดิม: เลือก "นับเช้า" หรือ "นับเย็น" แล้วเดินสแกน QR ที่รถทีละคัน รถที่ออกกับลูกค้าหรือส่งซ่อม ระบบรู้อยู่แล้ว ไม่ต้องหา คันที่สแกนไม่ติดแตะ "เจอแล้ว" ได้ จบแล้วกด "จบการนับ" ถ้าไม่เจอคันไหน ระบบแจ้งเจ้าของ ถ้าเจอรถในลานแต่สัญญายังเปิด ระบบเตือนให้ไปรับคืน ถ้าเลย 9:00 แล้วยังไม่นับเช้า หน้าจะมีแถบเตือน</p>
+    <p>ตัวอย่าง: นับเย็น เริ่ม 18:05 รถ 30 คัน ออกกับลูกค้า 15 คัน ซ่อม 2 คัน ต้องอยู่ในลาน 12 คัน เจอแล้ว 8 คัน ยังไม่เจอ 4 คัน และ C11 อยู่ในลานแต่สัญญายังเปิด <b>ลองกดรถที่ยังไม่เจอ หรือกดปุ่มสแกนได้</b> (ข้อมูลเป็นตัวอย่าง)</p>
+    <nav class="toc"><a href="#flow" class="rec">แบบ 2 ทีละขั้น</a><a href="#c23">แบบ 2 + 3</a><a href="#c1">แบบ 1 · รายการแน่นขึ้น</a><a href="#c2">แบบ 2 · กระดานเช็คชื่อ</a><a href="#c3">แบบ 3 · สแกนต่อเนื่อง</a></nav>
+  </header>
+
+  <section class="ver" id="flow">
+    <div class="ver-head"><h2>แบบ 2 · กระดานเช็คชื่อ ทีละขั้น</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569</span><span class="tag">นับเย็น 1 รอบ บนมือถือ · 8 จอ</span></div>
+    <p style="max-width:78ch;color:var(--ink-soft)">ตามนิดนับรถตอนเย็นหนึ่งรอบ ตั้งแต่เปิดหน้าจนจบ กรอบส้มในแต่ละจอคือสิ่งที่นิดกดในขั้นนั้น บนจอคอมทำงานเหมือนกันทุกขั้น แค่กระดานกว้างกว่า</p>
+    <div class="story" id="story"></div>
+  </section>
+
+  <h2 style="font-size:18px;color:var(--muted);border-top:1px solid var(--line);padding-top:24px">แบบอื่น (ไว้เทียบ)</h2>
+
+  <section class="ver" id="c23">
+    <div class="ver-head"><h2>แบบ 2 + 3 · กระดานเช็คชื่อ + กล้องเปิดค้าง</h2><span class="mix">กระดานจากแบบ 2 · กล้องสแกนต่อเนื่องจากแบบ 3 ทำงานพร้อมกัน</span></div>
+    <div class="top">
+      <div class="phone-wrap"><div class="app phone" data-v="4"></div><span class="cap">มือถือ 375 px · กล้องอยู่บน กระดานอยู่ล่าง · แตะภาพกล้อง = สแกนเจอ 1 คัน</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> กดเริ่มนับแล้วกล้องเปิดค้างทันที บนมือถือกล้องอยู่ครึ่งบนของจอ กระดานรถอยู่ครึ่งล่าง เดินจ่อ QR คันไหน ไทล์ของคันนั้นบนกระดานเปลี่ยนเป็นสีเขียวมีเครื่องหมายถูกทันทีพร้อมกระพริบ ไม่ต้องปิดกล้อง พนักงานเห็นได้ตลอดว่ายังเหลือช่องว่างตรงไหน ถ้า QR หลุดก็แตะไทล์คันนั้นเอง กด "ปิดกล้อง" แล้วกระดานขยายเต็มจอให้ดูภาพรวมก่อนกดจบการนับ</p>
+        <p>บนจอคอม/แท็บเล็ต กระดานอยู่ซ้าย กล้องอยู่ขวา เหมาะกับร้านที่วางแท็บเล็ตไว้หน้าลานแล้วถือรถมาจ่อ (ลองแตะภาพกล้องดู)</p>
+        <h3>ได้อะไรจากแต่ละแบบ</h3>
+        <ul>
+          <li>จากแบบ 2: เห็นทุกคันบนกระดานแบบเดียวกับหน้าอื่น รู้ทันทีว่าขาดคันไหน</li>
+          <li>จากแบบ 3: กล้องค้างไว้ สแกนคันต่อคันได้เลย ไม่ต้องกดเปิดใหม่ทุกครั้ง</li>
+          <li>ข้อแลกเปลี่ยน: บนมือถือไทล์จะเล็กลง เหลือแค่รหัสรถ (ปิดกล้องแล้วจะกลับมาเต็ม)</li>
+        </ul>
+      </div>
+    </div>
+    <div class="screen" data-scale><div class="app" data-v="4"></div></div>
+  </section>
+
+  <h2 style="font-size:18px;color:var(--muted);border-top:1px solid var(--line);padding-top:24px">3 แบบแรก (ไว้เทียบ)</h2>
+
+  <section class="ver" id="c1">
+    <div class="ver-head"><h2>แบบ 1 · รายการแน่นขึ้น</h2><span class="tag">เปลี่ยนน้อยสุด</span></div>
+    <div class="top">
+      <div class="phone-wrap"><div class="app phone" data-v="1"></div><span class="cap">มือถือ 375 px</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> ด้านบนเป็นตัวเลข 4 ช่อง (อยู่ในลาน / ออกกับลูกค้า / ซ่อม / ยังไม่เจอ) กับปุ่มสแกน ถัดลงมาเป็นรายการรถทุกคัน คันที่ยังไม่เจออยู่บนสุดพร้อมปุ่ม "เจอแล้ว" แถวเตี้ยลงจากเดิม และแบ่งตามรุ่น</p>
+        <ul>
+          <li>ข้อเสีย: ต้องอ่านทีละแถวถึงจะรู้ว่าขาดคันไหน</li>
+        </ul>
+      </div>
+    </div>
+    <div class="screen" data-scale><div class="app" data-v="1"></div></div>
+  </section>
+
+  <section class="ver" id="c2">
+    <div class="ver-head"><h2>แบบ 2 · กระดานเช็คชื่อ</h2><span class="tag rec">เลือกแล้ว 25 พ.ย. 2569</span></div>
+    <div class="top">
+      <div class="phone-wrap"><div class="app phone" data-v="2"></div><span class="cap">มือถือ 375 px · แตะไทล์ที่ยังไม่เจอ = เจอแล้ว</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> หน้าตาเหมือนกระดานรถในหน้าหลัก รถที่ต้องอยู่ในลานเป็นกรอบประสีขาว สแกนหรือแตะแล้วเปลี่ยนเป็นสีเขียวมีเครื่องหมายถูก รถที่ออกกับลูกค้าหรือซ่อมเป็นสีจางบอกว่าไม่ต้องหา มองกระดานแวบเดียวก็รู้ว่ายังขาดคันไหน แถบล่างจอบอก "เจอ 8 / 12" พร้อมปุ่มสแกนกับปุ่มจบการนับ</p>
+        <h3>ทำไมแนะนำ</h3>
+        <ul>
+          <li>เห็นคันที่ขาดได้ทันทีจากช่องว่างบนกระดาน ไม่ต้องอ่านรายการ</li>
+          <li>ใช้กระดานแบบเดียวกับหน้าหลัก ปล่อยเช่า และรถและของ พนักงานจำตำแหน่งรถได้จากที่เดียว</li>
+          <li>กดปุ่มสแกนแล้วเปิดกล้องสแกนต่อเนื่องแบบ 3 ได้ ไม่ต้องปิดเปิดทีละคัน</li>
+        </ul>
+      </div>
+    </div>
+    <div class="screen" data-scale><div class="app" data-v="2"></div></div>
+  </section>
+
+  <section class="ver" id="c3">
+    <div class="ver-head"><h2>แบบ 3 · สแกนต่อเนื่อง</h2><span class="tag">กล้องเต็มจอ</span></div>
+    <div class="top">
+      <div class="phone-wrap"><div class="app phone" data-v="3"></div><span class="cap">มือถือ 375 px · กล้องค้างไว้ สแกนคันต่อคัน</span></div>
+      <div class="notes">
+        <p><b>เรื่องเล่า:</b> กดเริ่มนับแล้วกล้องเปิดค้างเต็มจอเหมือนตอนปล่อยรถ เดินไปจ่อ QR ทีละคัน มีแถบเขียวเด้ง "เจอ C08 ✓" แล้วนับเพิ่มเอง ครึ่งล่างจอบอกคันที่ยังไม่เจอเป็นป้ายแดง กดป้ายเพื่อบอกว่าเจอแล้ว (กรณี QR หลุด)</p>
+        <h3>ข้อดี / ข้อเสีย</h3>
+        <ul>
+          <li>ดี: เร็วที่สุดตอนเดินนับ มือเดียวจบ</li>
+          <li>เสีย: บนจอคอมไม่มีประโยชน์ และเห็นภาพรวมทั้งร้านน้อยกว่าแบบ 2</li>
+        </ul>
+      </div>
+    </div>
+    <div class="screen" data-scale><div class="app" data-v="3"></div></div>
+  </section>
+
+  <section class="shared">
+    <h2>เหมือนกันทุกแบบ</h2>
+    <ul>
+      <li>ก่อนเริ่มเลือก นับเช้า / นับเย็น ปุ่มบอกสถานะ ("นับแล้ว 08:12 · ครบ" หรือ "ยังไม่นับ") เลย 9:00 ยังไม่นับเช้า มีแถบเตือนเหลือง</li>
+      <li>รถที่ออกกับลูกค้าหรือส่งซ่อม ระบบใส่สถานะให้เอง ไม่ต้องสแกน</li>
+      <li>เจอรถในลานแต่สัญญายังเปิด (เช่น ลูกค้าเอามาจอดคืนเองแล้วยังไม่มีใครกดรับคืน) ขึ้นสีเหลือง พร้อมปุ่มไปรับคืน</li>
+      <li>จบการนับได้แม้ยังไม่ครบ คันที่ยังไม่เจอระบบแจ้งเจ้าของทันที เหมือนเดิม</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม']],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ',1],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="online"><i></i>ออนไลน์</span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}</button><button class="me"><span class="av">น</span><span class="nm">นิด · พนักงาน</span></button></header>`;
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+const OUT=['C02','C03','C04','C05','C06','C07','C09','C14','C15','P02','P04','S01','S02','A01','A02'];
+const MAINT=['C12','P05'];
+const MODELS=[['Honda Click 125','C',16],['Honda PCX 160','P',6],['Honda Scoopy','S',4],['ATV','A',4]];
+const ALL=MODELS.flatMap(([n,p,k])=>Array.from({length:k},(_,i)=>({c:p+String(i+1).padStart(2,'0'),model:n})));
+const init=()=>({seen:new Set(['C01','C08','C10','P01','P03','S03','A03','S04']),warn:new Set(['C11']),last:'S04',done:false});
+const kind=(st,c)=>st.warn.has(c)?'warn':(OUT.includes(c)||(st.xout&&st.xout.has(c)))?'out':MAINT.includes(c)?'maint':st.seen.has(c)?'seen':'missing';
+const need=(st)=>ALL.filter(u=>['seen','missing'].includes(kind(st,u.c)));
+const cnt=(st)=>{const k=ALL.map(u=>kind(st,u.c));return {seen:k.filter(x=>x==='seen').length,warn:k.filter(x=>x==='warn').length,out:k.filter(x=>x==='out').length,maint:k.filter(x=>x==='maint').length,miss:k.filter(x=>x==='missing').length};};
+const LBL={seen:'อยู่',out:'ออกกับลูกค้า',maint:'ซ่อม',missing:'ยังไม่เจอ',warn:'อยู่ในลาน แต่สัญญายังเปิด'};
+const KB={seen:'k-ok',out:'k-info',maint:'k-n',missing:'k-danger',warn:'k-warn'};
+const head=(st)=>`<div class="ph"><div class="t"><p>พุธ 25 พ.ย. · เริ่ม 18:05 โดย นิด</p><h1>นับรถ</h1></div><div class="seg"><button aria-pressed="false">นับเช้า<small>นับแล้ว 08:12 · ครบ</small></button><button aria-pressed="true">นับเย็น<small>${st.done?'จบแล้ว':'กำลังนับ'}</small></button></div></div>`;
+const counts=(st)=>{const c=cnt(st);return `<div class="counts"><div style="background:var(--ok-soft);color:var(--ok-text)"><b>${c.seen+c.warn}</b><span>อยู่ในลาน</span></div><div style="background:var(--info-soft);color:var(--info-text)"><b>${c.out}</b><span>ออกกับลูกค้า</span></div><div style="background:var(--sunk);color:var(--ink-soft)"><b>${c.maint}</b><span>ซ่อม</span></div><div style="background:${c.miss?'var(--danger-soft)':'var(--ok-soft)'};color:${c.miss?'var(--danger-text)':'var(--ok-text)'}"><b>${c.miss}</b><span>ยังไม่เจอ</span></div></div>`;};
+const warnBox=(st)=>st.warn.size?`<div class="card" style="border-color:var(--warn-line);background:var(--warn-soft);display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;color:var(--warn-text)"><span style="flex:1"><b>C11 อยู่ในลาน แต่สัญญายังเปิด</b> · Noah Fischer ห้อง 118 · ครบคืน 16:00</span><a href="#" class="btn sm">ไปรับคืน</a></div>`:'';
+
+const V={
+ 1:(st)=>{const order=['missing','warn','seen','out','maint'];const list=[...ALL].sort((a,b)=>order.indexOf(kind(st,a.c))-order.indexOf(kind(st,b.c)));
+  return `<div class="v1">${head(st)}${counts(st)}<div style="display:flex;gap:8px"><button class="btn pri lg" style="flex:1" data-act="scan">${ic('qr')}สแกน QR</button><button class="btn lg" data-act="done">จบการนับ</button></div>${warnBox(st)}
+  <section class="card"><div class="ch"><h2>รถทุกคัน</h2><span class="note">สแกนไม่ติด แตะ "เจอแล้ว"</span></div><ul class="rows">${list.map(u=>{const k=kind(st,u.c);return `<li><b>${u.c}</b><span class="m">${u.model}</span><span class="badge ${KB[k]}">${LBL[k]}</span>${k==='missing'?`<button class="btn sm" data-act="seen:${u.c}">เจอแล้ว</button>`:''}</li>`}).join('')}</ul></section></div>`;},
+ 2:(st)=>{const c=cnt(st);const n=need(st).length;return `<div class="v2">${head(st)}${warnBox(st)}
+  <div class="legend"><span><i style="border-style:dashed;border-color:var(--line-strong)"></i>ต้องอยู่ในลาน · ยังไม่เจอ</span><span><i style="background:var(--ok-soft);border-color:var(--ok-line)"></i>เจอแล้ว</span><span><i style="background:var(--sunk);border-color:transparent"></i>ออกกับลูกค้า / ซ่อม ไม่ต้องหา</span><span><i style="background:var(--warn-soft);border-color:var(--warn-line)"></i>อยู่ในลาน แต่สัญญายังเปิด</span></div>
+  <section class="card cb">${MODELS.map(([name])=>{const us=ALL.filter(u=>u.model===name);const nd=us.filter(u=>['seen','missing'].includes(kind(st,u.c)));
+   return `<div class="grp"><h3>${name}<span>เจอ ${nd.filter(u=>kind(st,u.c)==='seen').length} / ${nd.length} คันที่ต้องอยู่</span></h3><div class="tiles">${us.map(u=>{const k=kind(st,u.c);
+    return `<button class="vt ${k==='missing'?'':k} ${st.done&&k==='missing'?'missing':''}" ${k==='missing'?`data-act="seen:${u.c}"`:k==='seen'?`data-act="unseen:${u.c}"`:'disabled'} aria-label="${u.c} ${LBL[k]}"><b>${u.c}</b><small>${k==='missing'?(st.done?'ไม่เจอ':'ยังไม่เจอ'):k==='seen'?'เจอแล้ว':k==='warn'?'สัญญายังเปิด':LBL[k]}</small></button>`}).join('')}</div></div>`}).join('')}</section>
+  <div class="foot"><div class="fs"><span>เจอ <b>${c.seen}</b> / <b>${n}</b> คันที่ต้องอยู่ในลาน · ยังไม่เจอ <b style="color:${c.miss?'var(--danger-text)':'var(--ok-text)'}">${c.miss}</b> · ออก ${c.out} · ซ่อม ${c.maint}</span><div class="prog"><i style="width:${n?c.seen/n*100:0}%"></i></div></div>
+   <button class="btn pri lg" data-act="scan">${ic('qr')}สแกน QR</button><button class="btn lg" data-act="done">${st.done?'จบแล้ว ✓':'จบการนับ'}</button></div></div>`;},
+ 3:(st)=>{const c=cnt(st);const n=need(st).length;const miss=ALL.filter(u=>kind(st,u.c)==='missing');return `<div class="v3"><div class="stage"><div class="head"><b>นับเย็น · สแกน QR ทีละคัน</b><button class="x">ปิดกล้อง</button></div>
+   <div class="view" data-act="scan"><span class="qrbox"><i></i><i></i><i></i><i></i></span>${st.last?`<span class="toast">เจอ ${st.last} ✓</span>`:''}<span class="camcnt">เจอ <b>${c.seen}</b> / ${n}</span></div></div>
+  <aside class="sheet"><div class="sb"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">ยังไม่เจอ ${miss.length} คัน</b><span class="note">แตะ = เจอแล้ว (QR หลุด)</span></div>
+   <div class="left">${miss.map(u=>`<button data-act="seen:${u.c}">${u.c}</button>`).join('')||'<span class="badge k-ok">ครบทุกคัน ✓</span>'}</div>
+   ${st.warn.size?`<div class="note" style="color:var(--warn-text)"><b>C11</b> อยู่ในลาน แต่สัญญายังเปิด · <a href="#" style="color:var(--primary);font-weight:600">ไปรับคืน</a></div>`:''}
+   <div class="note">ออกกับลูกค้า ${c.out} · ซ่อม ${c.maint} · ไม่ต้องหา</div><p class="note">ในภาพจำลอง แตะภาพกล้อง = สแกนเจอคันถัดไป</p></div>
+   <div class="sf"><button class="btn lg" data-act="done">${st.done?'จบแล้ว ✓':'จบการนับ'}</button></div></aside></div>`;},
+};
+
+V[4]=(st)=>{const c=cnt(st);const n=need(st).length;
+ let board=V[2](st);
+ if(st.last) board=board.replace(`aria-label="${st.last} อยู่"`,`aria-label="${st.last} อยู่" data-flash`).replace(/class="vt seen ([^"]*)"([^>]*data-flash)/,'class="vt seen flash $1"$2');
+ if(st.cam) board=board.replace(/<button class="btn pri lg" data-act="scan">[\s\S]*?<\/button>/,'');
+ else board=board.replace('data-act="scan"','data-act="camon"');
+ return `<div class="v4 ${st.cam?'':'nocam'}"><div class="bl">${board}</div>${st.cam?`<aside class="cam"><div class="head"><b>สแกน QR · เจอ ${c.seen} / ${n}</b><button class="x" data-act="camoff">ปิดกล้อง</button></div>
+  <div class="view" data-act="scan"><span class="qrbox"><i></i><i></i><i></i><i></i></span>${st.last?`<span class="toast">เจอ ${st.last} ✓</span>`:''}<span class="camcnt">ยังไม่เจอ <b>${c.miss}</b> คัน</span></div>
+  <div class="hint">จ่อ QR ทีละคัน กล้องค้างไว้ · ไทล์บนกระดานเปลี่ยนเป็นเขียวเอง</div></aside>`:''}</div>`;};
+
+const S=new WeakMap();
+function render(el){const st=S.get(el);const sc=[...el.querySelectorAll('.main,.sb')].map(x=>x.scrollTop);
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${V[el.dataset.v](st)}</main></div>`;
+  [...el.querySelectorAll('.main,.sb')].forEach((x,i)=>x.scrollTop=sc[i]||0);}
+document.querySelectorAll('.app[data-v]').forEach(el=>{S.set(el,{...init(),cam:true,last:el.dataset.v==='4'?null:'S04'});render(el)});
+
+/* ---------- ลำดับการทำงาน 8 จอ ---------- */
+const SEEN9=['C01','C08','C10','C16','P01','P03','S03','S04','A03'];
+const mk=(o)=>({seen:new Set(o.seen||[]),warn:new Set(o.warn||[]),xout:new Set(o.xout||[]),last:null,done:!!o.done});
+const markTap=(html,needle)=>html.replace(needle,needle.replace(/class="/,'class="tap '));
+const camOv=(toast,warn,foot)=>`<div class="ov"><div class="oh"><b>สแกน QR ที่รถ</b><button>ปิดกล้อง</button></div><div class="view"><span class="qrbox"><i></i><i></i><i></i><i></i></span><span class="toast ${warn?'warnt':''}">${toast}</span></div><div class="of"><div class="card" style="background:${warn?'var(--warn-soft)':'var(--ok-soft)'};border-color:${warn?'var(--warn-line)':'var(--ok-line)'};padding:8px 12px;font-size:13px;color:${warn?'var(--warn-text)':'var(--ok-text)'}">${foot}</div></div></div>`;
+const STEPS=[
+ {t:'เปิดหน้านับรถ แล้วเลือกรอบ',d:'มีปุ่มใหญ่ 2 ปุ่ม นับเช้าทำไปแล้วตอน 08:12 และครบ นิดกด "นับเย็น"',
+  html:()=>`<div class="v2"><div class="ph"><div class="t"><p>พุธ 25 พ.ย.</p><h1>นับรถ</h1></div></div><div class="pickbig"><button><b>นับเช้า</b><small>นับแล้ว 08:12 · ครบ</small></button><button class="tap"><b>นับเย็น</b><small>ยังไม่นับ · แตะเพื่อเริ่ม</small></button></div><p class="note">รถที่ออกกับลูกค้าหรือส่งซ่อม ระบบรู้อยู่แล้ว ไม่ต้องหา · เลย 9:00 ยังไม่นับเช้า จะมีแถบเตือนเหลืองตรงนี้</p></div>`},
+ {t:'เห็นกระดาน: กรอบประ = ต้องหา',d:'ต้องหารถ 12 คันที่ควรอยู่ในลาน (กรอบประ) คันสีจางคือออกกับลูกค้าหรือซ่อม ไม่ต้องหา แถบล่างบอก "เจอ 0 / 12" นิดกด "สแกน QR"',
+  st:()=>mk({xout:['C11']}),tap:'<button class="btn pri lg" data-act="scan">'},
+ {t:'กล้องเปิดค้าง สแกนคันแรก',d:'จ่อ QR ที่ C01 มีแถบเขียว "เจอ C01 ✓" กล้องยังเปิดอยู่ เดินไปสแกนคันถัดไปได้เลย',
+  st:()=>mk({seen:['C01'],xout:['C11']}),ov:()=>camOv('เจอ C01 ✓',false,'นับแล้ว 1 คัน · ยังไม่เจอ 11 · สแกนต่อได้')},
+ {t:'เจอรถที่สัญญายังเปิด',d:'สแกน C11 แล้วขึ้นเหลือง: รถจอดอยู่ในลาน แต่ในระบบยังเช่าอยู่ (ลูกค้าเอามาคืนเองแต่ยังไม่มีใครกดรับคืน) นับให้แล้ว และเตือนให้ไปรับคืน',
+  st:()=>mk({seen:SEEN9,warn:['C11']}),ov:()=>camOv('C11 อยู่ในลาน แต่สัญญายังเปิด · Noah Fischer',true,'นับแล้ว 10 คัน · ยังไม่เจอ 3 · สแกนต่อได้')},
+ {t:'ปิดกล้อง ดูว่ายังขาดคันไหน',d:'กระดานเขียวเกือบหมด เหลือกรอบประ 3 ช่อง คือ C13, P06, A04 มองแวบเดียวก็รู้ว่าต้องไปหาคันไหน ด้านบนมีแถบเหลือง C11 พร้อมปุ่ม "ไปรับคืน"',
+  st:()=>mk({seen:SEEN9,warn:['C11']})},
+ {t:'QR หลุด: แตะไทล์เอง',d:'C13 จอดอยู่จริงแต่สติกเกอร์ QR ขาด นิดแตะไทล์ C13 แล้วไทล์เปลี่ยนเป็นเขียวทันที (ควรพิมพ์สติกเกอร์ใหม่ทีหลัง)',
+  st:()=>mk({seen:[...SEEN9],warn:['C11']}),tap:'aria-label="C13 ยังไม่เจอ"',tapClass:true},
+ {t:'กดจบการนับทั้งที่ยังไม่ครบ',d:'P06 กับ A04 หาไม่เจอจริง นิดกด "จบการนับ" แล้วระบบถามก่อนว่าจะจบทั้งที่ยังไม่เจอ 2 คันไหม และบอกว่าจะแจ้งเจ้าของ',new:true,
+  st:()=>mk({seen:[...SEEN9,'C13'],warn:['C11']}),sheet:()=>`<div class="scrim2"></div><div class="sheet2"><h3>ยังไม่เจอ 2 คัน</h3><div style="display:flex;gap:6px"><span class="badge k-danger">P06 · PCX 160</span><span class="badge k-danger">A04 · ATV</span></div><p class="note" style="font-size:13px">จบการนับตอนนี้ ระบบจะแจ้งเจ้าของทันทีว่าหาไม่เจอ 2 คันนี้</p><div class="row2"><button class="btn">นับต่อ</button><button class="btn pri tap">จบการนับ</button></div></div>`},
+ {t:'จบแล้ว เจ้าของได้แจ้งเตือน',d:'กระดานค้างผลไว้: เขียว = เจอ แดง = ไม่เจอ แถบบนบอกเวลาจบ เจ้าของได้แจ้งเตือนที่กระดิ่ง "นับเย็น: ไม่เจอ P06, A04" และเห็นในหน้าภาพรวมร้าน',
+  st:()=>mk({seen:[...SEEN9,'C13'],warn:['C11'],done:true}),top:`<div class="card" style="background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger-text);padding:9px 12px;font-size:13px"><b>นับเย็นจบ 18:32 · ไม่เจอ 2 คัน</b><br>แจ้งเจ้าของแล้ว · P06, A04</div>`},
+];
+const story=document.getElementById('story');
+story.innerHTML=STEPS.map((s,i)=>`<div class="step"><div class="sframe"><div class="app" data-story="${i}"></div></div><div class="sc"><span class="n">${i+1}</span><div><b>${s.t}${s.new?'<span class="new">เพิ่มใหม่</span>':''}</b><p>${s.d}</p></div></div></div>`).join('');
+STEPS.forEach((s,i)=>{const el=story.querySelector(`[data-story="${i}"]`);
+  let body;
+  if(s.html) body=s.html();
+  else{const st=s.st();body=V[2](st);
+    if(s.top) body=body.replace('<div class="legend">',s.top+'<div class="legend">');
+    if(s.tap&&s.tapClass) body=body.replace(new RegExp(`class="([^"]*)"([^>]*${s.tap})`),'class="tap $1"$2');
+    else if(s.tap) body=markTap(body,s.tap);}
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${body}</main></div>${s.ov?s.ov():''}${s.sheet?s.sheet():''}`;});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href="#"]'); if(a) e.preventDefault();
+  const b=e.target.closest('[data-act]'); if(!b) return; const el=b.closest('.app'), st=S.get(el); if(!st) return;
+  const [k,v]=b.dataset.act.split(':');
+  if(k==='seen'){st.seen.add(v);st.last=v;}
+  else if(k==='unseen'){st.seen.delete(v);}
+  else if(k==='scan'){const m=ALL.find(u=>kind(st,u.c)==='missing'); if(m){st.seen.add(m.c);st.last=m.c;}}
+  else if(k==='done') st.done=true;
+  else if(k==='camoff') st.cam=false;
+  else if(k==='camon') st.cam=true;
+  render(el);
+});
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>

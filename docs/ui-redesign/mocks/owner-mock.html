@@ -1,0 +1,386 @@
+<title>หน้าภาพรวมร้าน รอบ 3</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock · จอคอม 1440×900 ย่อลง + มือถือ 2 จอ (ภาพรวม / หลังแตะ) · หน้า = รายการต้องดู 1 กล่อง + การ์ดคำถาม 4 ใบโครงเดียวกัน · ภาพแค่ 3 แบบ (ป้ายระดับ ไทล์รถ แถบช่องทางเงิน) · popup เดียวทุกจุด · มุม 6/4/3 · โทนสว่างอย่างเดียวเหมือนแอป */
+:root{
+  --bg:#FBF5EC; --card:#fff; --sunk:#F4ECDF; --hover:#F7F0E6;
+  --ink:#2A211B; --ink-soft:#4A3C33; --muted:#7A6A5C; --faint:#A89A8C;
+  --line:#EADFCF; --line-subtle:#F1E9DD; --line-strong:#C9BBA8;
+  --primary:#0F4C4A; --primary-hover:#0B3A38; --primary-soft:#DDEBE8;
+  --accent:#E2603B; --accent-text:#B5441F; --peach:#F8D6C6; --peach-soft:#FCEBE3;
+  --ok-soft:#DCEAD9; --ok-line:#B9D5B3; --ok-text:#24563A;
+  --warn-soft:#F6EBCB; --warn-line:#E8D49A; --warn-text:#6B5212;
+  --info-soft:#DCE8F2; --info-line:#B5CDE3; --info-text:#244E75;
+  --danger:#B83A26; --danger-soft:#FDE4DF; --danger-line:#F2C2B8; --danger-text:#8E2216;
+  --topbar:#2A211B; --topbar-ink:#FBF5EC; --topbar-field:#3A2E27;
+  /* ช่องทางเงิน 4 สี · ผ่านเครื่องตรวจสีตาบอดสีแล้ว (เรียงตามยอด) */
+  --ch-cash:#1BAF7A; --ch-pp:#6250D6; --ch-card:#E87BA4; --ch-tr:#2A78D6;
+  --font:'Anuphan','IBM Plex Sans Thai',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+
+/* ===== เอกสาร ===== */
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+.doc-head{display:flex;flex-direction:column;gap:12px;max-width:82ch}
+.doc-head h1{font-size:28px;line-height:1.25;text-wrap:balance}
+.doc-head p{color:var(--ink-soft)}
+.chg{background:#fff;border:1px solid var(--line);border-radius:6px;padding:16px 20px;display:flex;flex-direction:column;gap:8px;max-width:82ch}
+.chg h2{font-size:17px}
+.chg ul,.chg ol{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:5px}
+.chg b{color:var(--ink)}
+.screen{width:100%;border-radius:6px;overflow:hidden;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);position:relative;background:var(--bg)}
+.screen > .app{width:1440px;height:900px;transform:scale(var(--sc,.8));transform-origin:0 0;position:absolute;left:0;top:0}
+.cap{font-size:12.5px;color:var(--muted)}
+.phones{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.phone-wrap{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.app.phone{width:375px;max-width:100%;height:760px;border-radius:20px;border:1px solid var(--line-strong);box-shadow:0 2px 10px rgba(42,33,27,.08);overflow:hidden}
+.notes{display:flex;flex-direction:column;gap:12px;max-width:52ch;flex:1;min-width:280px}
+.notes h3{font-size:16px}
+.notes ol,.notes ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:6px}
+.notes b{color:var(--ink)}
+
+/* ===== เปลือกแอป ===== */
+.app{container:app/inline-size;background:var(--bg);display:flex;flex-direction:column;font-size:14px;line-height:1.5;color:var(--ink);position:relative}
+.tb{height:48px;flex:none;background:var(--topbar);color:var(--topbar-ink);display:flex;align-items:center;gap:12px;padding:0 16px}
+.tb .logo{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #4a3a30;flex:none}
+.tb .shop{font-weight:600;font-size:14.5px;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .online{font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:6px}
+.tb .online i{width:7px;height:7px;border-radius:50%;background:#6FCF97}
+.tb .ib{position:relative;width:34px;height:34px;border-radius:4px;border:0;background:var(--topbar-field);display:grid;place-items:center;color:var(--topbar-ink)}
+.tb .ib .dot{position:absolute;top:3px;right:3px;min-width:15px;height:15px;border-radius:8px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 3px}
+.tb .me{display:flex;align-items:center;gap:8px;border:0;background:var(--topbar-field);border-radius:4px;padding:4px 10px 4px 4px;color:var(--topbar-ink);font-size:13px}
+.tb .av{width:26px;height:26px;border-radius:50%;background:var(--peach);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px}
+.bd{flex:1;min-height:0;display:flex}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail{width:76px;flex:none;border-right:1px solid var(--line);padding:10px 6px;display:flex;flex-direction:column;gap:2px;background:var(--bg);overflow:hidden}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:4px;color:var(--ink-soft);font-size:10.5px;line-height:1.2;text-align:center}
+.rail a .ico{width:20px;height:20px}
+.rail a.on{background:var(--peach-soft);color:var(--accent-text);font-weight:600}
+.rail hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.rail .push{margin-top:auto}
+.bnav{display:none;flex:none;height:56px;border-top:1px solid var(--line);background:#fff;padding:0 4px}
+.bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted)}
+.bnav a .ico{width:21px;height:21px}
+.bnav a.on{color:var(--accent-text);font-weight:600}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+.pg{flex:1;overflow-y:auto;padding:20px 24px 28px}
+.pgi{max-width:1316px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+
+/* ===== หัวหน้า ===== */
+.hd{display:flex;align-items:center;gap:16px;min-height:44px;flex-wrap:wrap}
+.hd h1{font-size:22px;font-weight:600}
+.hd .meta{flex:1;min-width:0;font-size:14px;font-weight:500;color:var(--ink-soft);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.hd .meta .t{color:var(--faint);font-weight:400}
+.lk{border:0;background:transparent;padding:2px 4px;border-radius:3px;font-weight:600;color:var(--ink-soft)}
+.lk:hover{background:var(--hover);color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:4px;border:1px solid var(--line-strong);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+
+/* ===== ต้องดูวันนี้ ===== */
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0}
+.need .nh{display:flex;align-items:baseline;gap:10px;padding:12px 16px 8px}
+.need .nh h2{font-size:16px;font-weight:600;flex:1}
+.need .nh span{font-size:13px;color:var(--muted)}
+.nl{list-style:none;margin:0;padding:0}
+.nl li{border-top:1px solid var(--line-subtle)}
+.nr{display:grid;grid-template-columns:64px 300px minmax(0,1fr) 24px;gap:12px;align-items:center;width:100%;min-height:38px;border:0;background:transparent;text-align:left;padding:6px 16px}
+.nr:hover{background:var(--hover)}
+.lv{font-size:12px;font-weight:700;border-radius:3px;padding:2px 0;text-align:center;width:56px}
+.lv.u{background:var(--danger-soft);color:var(--danger-text)}
+.lv.s{background:var(--warn-soft);color:var(--warn-text)}
+.nr .tt{font-size:15px;font-weight:600}
+.nr .dd{font-size:14px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nr .gt{color:var(--faint);font-size:18px;text-align:right}
+
+/* ===== การ์ดคำถาม (โครงเดียวกันทุกใบ) ===== */
+.qs{display:grid;grid-template-columns:1.34fr 1fr 1fr 1fr;gap:16px;align-items:stretch}
+.qc{display:flex;flex-direction:column;padding:16px;gap:0}
+.qc .q{font-size:16px;font-weight:600;height:24px}
+.qc .al{font-size:14px;font-weight:500;color:var(--ink-soft);margin-top:10px}
+.qc .an{font-size:30px;font-weight:700;line-height:1.2;border:0;background:transparent;padding:0;text-align:left;width:fit-content;border-radius:3px}
+.qc .an:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.qc .an small{font-size:18px;font-weight:600;margin-left:4px}
+.qc .as{font-size:13px;color:var(--ink-soft);min-height:40px}
+.qc .vz{margin-top:8px;min-height:112px;display:flex;flex-direction:column;justify-content:center}
+.qc .vz.none{min-height:0}
+.rws{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column}
+.rw{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;text-align:left;padding:6px 6px;border-radius:4px;font-size:14px;min-height:32px}
+.rw:hover{background:var(--hover)}
+.rw .sw{width:11px;height:11px;border-radius:3px;flex:none}
+.rw .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw .nm small{color:var(--muted);font-size:12.5px;margin-left:4px}
+.rw b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rw.sub{padding-left:24px;color:var(--ink-soft);font-size:13px}
+.rw.sub b{font-size:13.5px}
+.sep{height:1px;background:var(--line-subtle);margin:4px 6px}
+.key{font-size:12.5px;color:var(--ink-soft);padding:6px 6px 0;display:flex;align-items:center;gap:6px}
+.qc .ft{margin-top:auto;padding-top:12px}
+.more{border:0;background:transparent;color:var(--primary);font-weight:600;font-size:13.5px;padding:4px 6px;border-radius:4px}
+.more:hover{background:var(--primary-soft)}
+.pass b{font-family:var(--font)}
+.slot{font-weight:700;min-width:38px;font-variant-numeric:tabular-nums}
+
+/* กระดานรถ (สีชุดเดียวกับกระดานหน้าอื่น) */
+.tiles{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.vt{position:relative;height:26px;border:0;border-radius:3px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;padding:0}
+.vt:hover{filter:brightness(.94)}
+.vt.lot{background:var(--ok-soft);color:var(--ok-text)}
+.vt.out{background:var(--info-soft);color:var(--info-text)}
+.vt.late{background:var(--danger-soft);color:var(--danger-text);box-shadow:inset 0 0 0 1.5px var(--danger)}
+.vt.fix{background:var(--sunk);color:var(--ink-soft)}
+.vt.miss{box-shadow:inset 0 0 0 1.5px var(--danger);background:var(--ok-soft)}
+.vt.miss::after{content:"?";position:absolute;top:-6px;right:-5px;width:14px;height:14px;border-radius:50%;background:var(--danger);color:#fff;font-size:10px;display:grid;place-items:center;line-height:1}
+.gap{grid-column:span 1}
+.sw.lot{background:var(--ok-soft);box-shadow:inset 0 0 0 1px var(--ok-line)}
+.sw.out{background:var(--info-soft);box-shadow:inset 0 0 0 1px var(--info-line)}
+.sw.late{background:var(--danger-soft);box-shadow:inset 0 0 0 1.5px var(--danger)}
+.sw.fix{background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.qm{width:14px;height:14px;border-radius:50%;background:var(--danger);color:#fff;font-size:10px;font-weight:700;display:inline-grid;place-items:center;flex:none}
+
+/* แถบช่องทางเงิน (tall segmented bar) */
+.segbar{display:flex;gap:2px;height:28px}
+.segbar button{border:0;padding:0;border-radius:4px;min-width:6px;color:#fff;font-size:12px;font-weight:700;text-align:left;padding-left:8px;white-space:nowrap;overflow:visible}
+.segbar button:hover{filter:brightness(.92)}
+
+/* ไฮไลต์ส้ม = กำลังดู / ชี้อยู่ */
+.hl{outline:2px solid var(--accent)!important;outline-offset:1px;position:relative;z-index:1}
+
+/* ===== popup ===== */
+.scrim{position:absolute;inset:0;background:rgba(42,33,27,.42);display:grid;place-items:center;z-index:30;padding:28px}
+.pop{background:#fff;border-radius:6px;width:min(680px,100%);max-height:80%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.28)}
+.ph{display:flex;gap:10px;align-items:flex-start;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.ph .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ph .tx small{font-size:12.5px;color:var(--ink-soft)}
+.ph .tx h3{font-size:20px;font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ph .tx span{font-size:13px;color:var(--ink-soft)}
+.xb{width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:4px;font-size:17px;color:var(--ink-soft);flex:none}
+.xb:hover{background:var(--hover)}
+.xb:disabled{opacity:.3;cursor:default}
+.pb{overflow-y:auto}
+.what{margin:12px 16px 0;background:var(--sunk);border-radius:4px;padding:9px 12px;font-size:13.5px;color:var(--ink-soft)}
+.what b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+th{position:sticky;top:0;text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 16px;border-bottom:1px solid var(--line);background:#fff;white-space:nowrap}
+td{padding:9px 16px;border-bottom:1px solid var(--line-subtle);font-variant-numeric:tabular-nums}
+td.r,th.r{text-align:right}
+td a{color:var(--primary);font-weight:600}
+tr.dim td{color:var(--faint)}
+tfoot td{font-weight:700;border-bottom:0;background:var(--hover)}
+tfoot td .ok{color:var(--ok-text);font-weight:600;font-size:12.5px;margin-left:6px}
+.bdg{font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 7px;white-space:nowrap}
+.b-d{background:var(--danger-soft);color:var(--danger-text)}
+.b-w{background:var(--warn-soft);color:var(--warn-text)}
+.b-o{background:var(--ok-soft);color:var(--ok-text)}
+.b-i{background:var(--info-soft);color:var(--info-text)}
+.b-n{background:var(--sunk);color:var(--ink-soft)}
+.pf{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.pf .pos{font-size:13px;color:var(--ink-soft);min-width:0;flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf .nx{height:32px;padding:0 10px;border:1px solid var(--line-strong);background:#fff;border-radius:4px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.pf .nav{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+
+/* ===== มือถือ ===== */
+@container app (max-width:600px){
+  .rail,.tb .online,.tb .me .nm{display:none}
+  .bnav{display:flex}
+  .tb{padding:0 12px}
+  .pg{padding:12px 16px 20px}
+  .pgi{gap:12px}
+  .hd{gap:2px 10px;min-height:0}
+  .hd h1{font-size:20px;flex:1}
+  .hd .meta{order:3;flex-basis:100%;font-size:13px}
+  .need .nh{padding:10px 12px 6px}
+  .nr{grid-template-columns:auto minmax(0,1fr) 16px;grid-template-rows:auto auto;gap:0 8px;padding:8px 12px;min-height:52px}
+  .nr .lv{grid-row:1;grid-column:1}
+  .nr .tt{grid-row:1;grid-column:2;font-size:14.5px}
+  .nr .dd{grid-row:2;grid-column:2;font-size:13px;white-space:normal}
+  .nr .gt{grid-row:1/3;grid-column:3}
+  .qs{grid-template-columns:minmax(0,1fr);gap:12px}
+  .qc{padding:14px}
+  .qc .an{font-size:28px}
+  .qc .as{min-height:0}
+  .qc .vz{min-height:0}
+  .vt{height:28px}
+  .scrim{padding:0;place-items:end stretch}
+  .pop{width:100%;max-height:88%;border-radius:6px 6px 0 0}
+  .pop::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line-strong);margin:8px auto 0}
+  .pf{flex-direction:column;align-items:stretch}
+  .pf .btn{height:44px;font-size:15px}
+  .pf .nav .xb{width:44px;height:44px}
+  th,td{padding:8px 12px}
+  table{font-size:13px}
+}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าภาพรวมร้าน · รอบ 3 · สี่คำถาม สี่การ์ด <span style="font-size:14px;font-weight:600;background:#E2603B;color:#fff;border-radius:3px;padding:2px 8px;vertical-align:middle">เลือกแล้ว 25 พ.ย. 2569</span></h1>
+    <p>รอบนี้อ่านจากบนลงล่างได้ 2 ขั้น ขั้นแรกคือ <b>"ต้องดูวันนี้"</b> เป็นรายการประโยคสั้นๆ เรียงจากด่วนที่สุด และเป็นที่เดียวบนหน้าที่เขียนเรื่องผิดปกติ ขั้นที่สองคือ<b>การ์ด 4 ใบ ใบละหนึ่งคำถาม</b> คือ รถอยู่ไหน · เงินเข้าทางไหน · เงินสดในลิ้นชักควรมีเท่าไร · พาสปอร์ตอยู่ไหน ทุกใบใช้โครงเดียวกัน: คำถาม → คำตอบตัวใหญ่ → ภาพ (ถ้ามี) → แถวที่รวมกันได้ตัวเลขใหญ่ → ลิงก์ดูทั้งหมด</p>
+    <p>กดตัวเลข แถว ไทล์รถ หรือสีบนแถบเงินตรงไหนก็ได้ popup จะเปิดพร้อมรายการที่มาของตัวเลขนั้น ใน popup กด ‹ › ไล่ดูเรื่องถัดไปได้โดยไม่ต้องปิด ลองชี้เมาส์ที่แถว "นับรถเย็นไม่เจอ" แล้วดูกระดานรถ (ข้อมูลเป็นตัวอย่าง)</p>
+  </header>
+
+  <section class="chg">
+    <h2>แก้จากรอบที่แล้ว (ที่ทำให้ดูยากและงง)</h2>
+    <ul>
+      <li><b>ข้อมูลเดียวกันเหลือที่เดียว:</b> เรื่องผิดปกติเขียนในรายการต้องดูเท่านั้น ตัดกล่องนับเช้า/เย็นใต้กระดาน และแถวสถิติ 4 ช่องด้านล่างออก</li>
+      <li><b>แยกเรื่องเงินออกจากกัน:</b> "เงินเข้าวันนี้ ทางไหนบ้าง" (ทุกช่องทาง) กับ "เงินสดในลิ้นชัก ควรมีเท่าไร" เป็นคนละการ์ด คนละคำถาม</li>
+      <li><b>การ์ดทุกใบโครงเดียวกัน สูงเท่ากัน</b> ตัวเลขใหญ่ 4 ตัวอยู่แนวเดียวกัน และมีประโยคบอกความหมายอยู่เหนือตัวเลขเสมอ เช่น "อยู่กับลูกค้าตอนนี้ 16 คัน"</li>
+      <li><b>ภาพเหลือ 3 แบบ</b> จากเดิม 6 แบบ: ป้าย [ด่วน]/[ควรรู้] · ไทล์รถ · แถบช่องทางเงิน</li>
+      <li><b>ตัวเลขใหญ่ = ผลรวมของแถวในการ์ด:</b> 16 = 14 + 2 · ฿9,500 = 4 ช่องทาง · ฿8,150 = นิด + ฝน · 5 เล่ม = 5 แถว</li>
+      <li><b>มือถือเปิดมาเห็นภาพรวม</b> popup ปิดอยู่ ภาพ popup วาดแยกเป็นจอที่สอง</li>
+    </ul>
+  </section>
+
+  <div class="screen" data-scale><div class="app" data-v="d"></div></div>
+
+  <div class="phones">
+    <div class="phone-wrap"><div class="app phone" data-v="m1"></div><span class="cap">มือถือ · เปิดหน้ามา (popup ปิด)</span></div>
+    <div class="phone-wrap"><div class="app phone" data-v="m2"></div><span class="cap">มือถือ · หลังแตะ "นับรถเย็นไม่เจอ 2 คัน"</span></div>
+    <div class="notes">
+      <h3>เรื่องเล่า</h3>
+      <ol>
+        <li>เจ้าของเปิดหน้า สิ่งแรกที่เห็นคือ <b>ต้องดูวันนี้ · 4 เรื่อง</b> เรื่อง [ด่วน] อยู่บนสุด เช่น "นับรถเย็นไม่เจอ 2 คัน"</li>
+        <li>ใต้ลงมาเป็นการ์ด 4 ใบ ตอบ 4 คำถาม ตัวเลขใหญ่อยู่แนวเดียวกัน: 16 คันอยู่กับลูกค้า · รับเงินแล้ว ฿9,500 · ลิ้นชักควรมี ฿8,150 · พาสปอร์ต 5 เล่ม</li>
+        <li>ชี้เมาส์ที่แถว "นับรถเย็นไม่เจอ" แล้วไทล์ P06 กับ A04 บนกระดานขึ้นขอบส้ม รู้ทันทีว่าคันไหน</li>
+        <li>กดตัวเลขหรือแถวไหนก็ได้ เช่น PromptPay ฿2,200 แล้ว popup แสดง 3 รายการพร้อมยอดรวมที่ตรงกับบนหน้า</li>
+        <li>ใน popup กด › ไปช่องทางถัดไป ตัวนับบอก "เงินเข้าวันนี้ · 3 จาก 5" ถึงตัวสุดท้ายของกลุ่ม ปุ่มเปลี่ยนเป็น "ถัดไป: เงินสดในลิ้นชัก ›" ขอบส้มบนหน้าด้านหลังย้ายตาม</li>
+        <li>กด × กดพื้นที่มืด หรือ Esc เพื่อกลับภาพรวม บนมือถือ popup เลื่อนขึ้นจากล่างจอ</li>
+      </ol>
+      <h3>ข้อมูลที่ย้ายที่</h3>
+      <ul>
+        <li>ปล่อยเช่าวันนี้ 7 คัน · ค่าระบบ ฿42 อยู่บนหัวหน้า กดดูรายการได้</li>
+        <li>ผลนับเช้า อยู่ใน "ดูรถทั้งหมด" · ประวัติปิดกะ 7 วัน อยู่ในลิงก์ท้ายการ์ดลิ้นชัก</li>
+        <li>เลยกำหนดคืน 2 คัน เป็นแถวในการ์ดรถ (ไม่นับเป็นเรื่องต้องดู ตรงกับในแอป)</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const P={home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',plus:'M12 5v14M5 12h14',ret:'M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3',bike:'M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',user:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6',cash:'M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z',chart:'M4 20V10M10 20V4M16 20v-7M21 20H3',shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',menu:'M4 6h16M4 12h16M4 18h16',ref:'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'};
+const ic=(k)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const NAV=[[['home','หน้าหลัก'],['eye','ภาพรวม',1]],[['plus','ปล่อยเช่า'],['ret','สัญญา'],['bill','บิล'],['user','ลูกค้า']],[['bike','รถ'],['grid','นับรถ'],['wrench','ซ่อม']],[['cash','ปิดยอด'],['chart','รายงาน'],['shield','ประวัติ']]];
+const rail=()=>`<nav class="rail" aria-label="เมนู">${NAV.map((g,k)=>(k>1?'<hr>':'')+g.map(i=>`<a href="#" class="${i[2]?'on':''}">${ic(i[0])}${i[1]}</a>`).join('')).join('')}<div class="push"><a href="#">${ic('gear')}ตั้งค่า</a></div></nav>`;
+const topbar=()=>`<header class="tb"><span class="logo"></span><span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span><span class="online"><i></i>ออนไลน์</span><button class="ib" aria-label="การแจ้งเตือน">${ic('bell')}<span class="dot">4</span></button><button class="me"><span class="av">จ</span><span class="nm">เจ้าของ</span></button></header>`;
+const bnav=()=>`<nav class="bnav"><a href="#">${ic('home')}หน้าหลัก</a><a href="#">${ic('plus')}ปล่อยเช่า</a><a href="#">${ic('bike')}รถ</a><a href="#">${ic('bill')}บิล</a><a href="#" class="on">${ic('menu')}เมนู</a></nav>`;
+const baht=(n)=>(n<0?'−':'')+'฿'+Math.abs(n).toLocaleString('en-US');
+const B=(t,c)=>`<span class="bdg ${c}">${t}</span>`;
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+const CODES=[['C01','C02','C03','C04','C05','C06','C07','C08'],['C09','C10','C11','C12','C13','C14','C15','C16'],['P01','P02','P03','P04','P05','P06'],['S01','S02','S03','S04','A01','A02','A03','A04']];
+const LATE=['C07','A02'], FIX=['C12','P05'], MISS=['P06','A04'], OUT=['C02','C03','C04','C05','C06','C09','C11','C14','C15','P02','P04','S01','S02','A01'];
+const vs=(c)=>LATE.includes(c)?'late':FIX.includes(c)?'fix':OUT.includes(c)?'out':'lot';
+const CH=[['cash','เงินสด','--ch-cash',4800,[['08:42','Mia Svensson','C03','นิด',1000],['10:41','Sophie Laurent','S04','นิด',1200],['12:10','Anna Kowalski','C08','ต้น',1550],['13:05','Tom Walker','P02','นิด',400],['16:30','Marco Bianchi','C10','ฝน',650]]],
+ ['pp','PromptPay','--ch-pp',2200,[['09:30','Yuki Mori','C01','ต้น',750],['14:20','Jonas Weber','C14','นิด',1000],['17:05','Lea Martin','S02','ฝน',450]]],
+ ['card','บัตร','--ch-card',1500,[['15:40','Ryan Cole','P04','ฝน',1500]]],
+ ['tr','โอนเข้าบัญชี','--ch-tr',1000,[['11:45','Hana Sato','C09','ต้น',1000]]]];
+const PASS=[['A-02','THOMAS WALKER','4821','Tom Walker · P02'],['A-07','OLIVER BRANDT','0937','Oliver Brandt · C04, C06'],['B-03','LUKAS BECKER','5512','Lukas Becker · C07'],['B-05','RYAN COLE','7740','Ryan Cole · P04'],['C-01','AIKO TANAKA','2286','Aiko Tanaka · A01']];
+
+/* ---------- popup: ทุกจุดที่กดได้ (เรียงตามลำดับอ่านหน้า แบ่งกลุ่ม) ---------- */
+const tbl=(h,rows,foot)=>`<table><thead><tr>${h.map((x,i)=>`<th class="${i===h.length-1?'r':''}">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.dim?'dim':''}">${(r.c||r).map((x,i,a)=>`<td class="${i===a.length-1?'r':''}">${x}</td>`).join('')}</tr>`).join('')}</tbody>${foot?`<tfoot><tr><td colspan="${h.length-1}">${foot[0]}</td><td class="r">${foot[1]}<span class="ok">✓ ตรงกับบนหน้า</span></td></tr></tfoot>`:''}</table>`;
+const G={need:'ต้องดูวันนี้',veh:'รถ 30 คัน',inc:'เงินเข้าวันนี้',drw:'เงินสดในลิ้นชัก',pas:'พาสปอร์ต',rel:'ปล่อยเช่าวันนี้'};
+const ITEMS=[
+ {k:'n1',g:'need',lv:'u',t:'นับรถเย็นไม่เจอ 2 คัน',s:'ผลนับรอบเย็น · รถ 30 คัน',what:'<b>นิด</b>เป็นคนนับ · เริ่ม 18:05 จบ 18:32 · หา P06 และ A04 ไม่เจอในลาน ระบบยังถือว่าสองคันนี้อยู่ในลาน',hl:['t-P06','t-A04','n1'],
+  body:()=>tbl(['รถ','ผลนับ','เวลา'],[['<b>P06</b> · PCX 160',B('ไม่เจอ','b-d'),'—'],['<b>A04</b> · ATV',B('ไม่เจอ','b-d'),'—'],['<b>C13</b> · Click 125',B('เจอในลาน · แตะเอง','b-o'),'18:27'],['อีก 9 คัน',B('เจอในลาน','b-o'),'18:06–18:25'],['16 คัน',B('อยู่กับลูกค้า','b-i'),'—'],['2 คัน',B('ซ่อม · ข้าม','b-n'),'—']],['รวม · ไม่เจอ 2 คัน','30 คัน']),btn:'เปิดหน้ารถ P06'},
+ {k:'n2',g:'need',lv:'u',t:'ปิดกะเมย์ เงินสดขาด ฿100',s:'ใบปิดกะ · 24 พ.ย. 15:00–23:00',what:'<b>เมย์</b>ปิดกะเมื่อวาน 23:00 · เหตุผลที่กรอก: "ทอนลูกค้าเกิน คัน C-09"',hl:['n2'],
+  body:()=>tbl(['รายการ','บาท'],[['เงินทอนตั้งต้น','฿2,000'],['เงินสดรับระหว่างกะ','+฿5,300'],['คืนมัดจำ / จ่ายออก','−฿1,500'],['ควรมีในลิ้นชัก','฿5,800'],['นับได้จริง','฿5,700']],['ส่วนต่าง','−฿100']),btn:'เปิดกะใหม่ (ใส่เหตุผล)'},
+ {k:'n3',g:'need',lv:'s',t:'ปล่อยรถไม่เก็บมัดจำ 1 ราย',s:'คนนอกโรงแรม · ไม่มัดจำ · จ่ายภายหลัง',what:'<b>ฝน</b>ปล่อย C05 ให้ Ben Carter เวลา 15:20 · เหตุผลที่เลือก: "รอโอนเงิน"',hl:['n3','t-C05'],
+  body:()=>tbl(['ลูกค้า','รถ','ปล่อยโดย','ค้างจ่าย'],[['<a href="#">Ben Carter</a>','C05','ฝน · 15:20','฿1,250']],['รวมค้าง','฿1,250']),btn:'เปิดสัญญา C05'},
+ {k:'n4',g:'need',lv:'s',t:'ยกเลิกหลังปล่อยรถ 1 ครั้ง',s:'ภายใน 15 นาทีหลังปล่อย · ไม่คิดค่าระบบ',what:'<b>ต้น</b>ยกเลิกสัญญาของ Daniel Kim (C10) เวลา 11:02 · เหตุผล: "ลูกค้าเปลี่ยนใจ"',hl:['n4'],
+  body:()=>tbl(['เวลา','สัญญา','โดย','ค่าระบบ'],[['11:02','<a href="#">Daniel Kim · C10</a>','ต้น','ไม่คิด']],['รวม','1 ครั้ง']),btn:'เปิดสัญญา'},
+ {k:'v16',g:'veh',t:'อยู่กับลูกค้า 16 คัน',s:'14 สัญญา · เรียงคันที่เลยกำหนดก่อน',hl:['v16'],
+  body:()=>tbl(['รถ','ลูกค้า','กำหนดคืน'],[['<b>C07</b>','<a href="#">Lukas Becker</a>',B('เลย 10:07 ชม.','b-d')],['<b>A02</b>','<a href="#">Emma Rossi</a>',B('เลย 8:53 ชม.','b-d')],['C02','Sofia Lind','พรุ่งนี้ 09:00'],['C14, C15','Jonas Weber','พรุ่งนี้ 10:00'],['C04, C06','Oliver Brandt','28 พ.ย.'],['อีก 9 คัน','8 สัญญา','29 พ.ย. – 2 ธ.ค.']],['รวม','16 คัน']),btn:'เปิดหน้าสัญญา'},
+ {k:'vlot',g:'veh',t:'ในลาน 12 คัน',s:'รถที่ไม่ได้ออกและไม่ได้ซ่อม',hl:['vlot'],
+  body:()=>tbl(['รุ่น','รหัส','คัน'],[['Click 125','C01, C08, C10, C13, C16','5'],['PCX 160','P01, P03, P06 ?','3'],['Scoopy','S03, S04','2'],['ATV','A03, A04 ?','2']],['รวม · ? = นับเย็นไม่เจอ','12 คัน']),btn:'เปิดกระดานรถ'},
+ {k:'vout',g:'veh',t:'อยู่กับลูกค้า (ยังไม่ถึงกำหนด) 14 คัน',s:'คืนตามกำหนด',hl:['vout'],
+  body:()=>tbl(['รถ','ลูกค้า','กำหนดคืน'],[['C02','Sofia Lind','พรุ่งนี้ 09:00'],['C14, C15','Jonas Weber','พรุ่งนี้ 10:00'],['C04, C06','Oliver Brandt','28 พ.ย.'],['อีก 9 คัน','9 สัญญา','29 พ.ย. – 2 ธ.ค.']],['รวม','14 คัน']),btn:'เปิดหน้าสัญญา'},
+ {k:'vlate',g:'veh',t:'เลยกำหนดคืน 2 คัน',s:'ทักลูกค้าก่อน',hl:['vlate','t-C07','t-A02'],
+  body:()=>tbl(['รถ','ลูกค้า','ครบคืน','เลย'],[['<b>C07</b>','<a href="#">Lukas Becker</a> · ห้อง 112','08:58',B('10:07 ชม.','b-d')],['<b>A02</b>','<a href="#">Emma Rossi</a> · ห้อง 204','10:12',B('8:53 ชม.','b-d')]],['รวม','2 คัน']),btn:'ทัก WhatsApp ทั้งสองคน'},
+ {k:'vfix',g:'veh',t:'ซ่อม 2 คัน',s:'',hl:['vfix','t-C12','t-P05'],
+  body:()=>tbl(['รถ','งานซ่อม','กำหนดเสร็จ'],[['<b>C12</b>','เปลี่ยนยางหลัง','26 พ.ย.'],['<b>P05</b>','ไฟหน้าเสีย','รออะไหล่']],['รวม','2 คัน']),btn:'เปิดหน้าซ่อมบำรุง'},
+ {k:'vall',g:'veh',t:'ผลนับรถวันนี้',s:'นับเช้าและนับเย็น',hl:['vall'],
+  body:()=>tbl(['รอบ','นับโดย','จบ','ผล'],[['นับเช้า','ต้น','08:12',B('ครบ 30 คัน','b-o')],['นับเย็น','นิด','18:32',B('ไม่เจอ 2 คัน','b-d')]],null),btn:'เปิดกระดานรถ'},
+ {k:'iall',g:'inc',t:'รับเงินแล้ววันนี้ ฿9,500',s:'10 รายการ · 00:00–19:05 · ทุกช่องทาง',hl:['iall'],
+  body:()=>tbl(['ช่องทาง','รายการ','บาท'],CH.map(c=>[`<span style="display:inline-flex;align-items:center;gap:8px"><i style="width:11px;height:11px;border-radius:3px;background:var(${c[2]})"></i>${c[1]}</span>`,String(c[4].length),baht(c[3])]),['รวม','฿9,500']),btn:'เปิดหน้ารายงาน'},
+ ...CH.map(c=>({k:'i'+c[0],g:'inc',t:`${c[1]} ${baht(c[3])}`,s:`${c[4].length} รายการ · วันนี้ 00:00–19:05`,hl:['i'+c[0],'s'+c[0]],
+  body:()=>tbl(['เวลา','ลูกค้า · รถ','รับโดย','บาท'],c[4].map(r=>[r[0],`<a href="#">${r[1]}</a> · ${r[2]}`,r[3],baht(r[4])]),[`รวม ${c[1]}`,baht(c[3])]),btn:null})),
+ {k:'dall',g:'drw',t:'ควรมีในลิ้นชัก ฿8,150',s:'2 กะที่เปิดอยู่ · รวมเงินทอนตั้งต้นและมัดจำ',hl:['dall'],
+  body:()=>tbl(['กะ','เงินทอน + รับ − จ่ายออก','ควรมี'],[['นิด · เปิด 08:00','฿2,000 + ฿5,600 − ฿2,100','฿5,500'],['ฝน · เปิด 15:00','฿2,000 + ฿650 − ฿0','฿2,650']],['รวม 2 กะ','฿8,150']),btn:null},
+ {k:'dnid',g:'drw',t:'ลิ้นชักนิด ฿5,500',s:'กะเปิด 08:00 · ยังไม่ปิด',hl:['dnid'],
+  body:()=>tbl(['เวลา','รายการ','บาท'],[['08:00','เงินทอนตั้งต้น','฿2,000'],['08:42','รับเงิน · Mia Svensson','+฿1,000'],['09:15','รับมัดจำ · Emma Rossi','+฿3,000'],['10:41','รับเงิน · Sophie Laurent','+฿1,200'],['11:20','คืนมัดจำ · Daniel Kim','−฿2,000'],['13:05','รับเงิน · Tom Walker','+฿400'],['14:30','คืนเงิน · Hana Sato','−฿100']],['ควรมี','฿5,500']),btn:'เปิดหน้าปิดยอด'},
+ {k:'dfon',g:'drw',t:'ลิ้นชักฝน ฿2,650',s:'กะเปิด 15:00 · ยังไม่ปิด',hl:['dfon'],
+  body:()=>tbl(['เวลา','รายการ','บาท'],[['15:00','เงินทอนตั้งต้น','฿2,000'],['16:30','รับเงิน · Marco Bianchi','+฿650']],['ควรมี','฿2,650']),btn:'เปิดหน้าปิดยอด'},
+ {k:'ddep',g:'drw',t:'มัดจำเงินสดในลิ้นชัก ฿3,000',s:'อยู่ในยอด ฿8,150 แล้ว · ต้องคืนลูกค้าตอนคืนรถ',hl:['ddep'],
+  body:()=>tbl(['สัญญา','รับเมื่อ','โดย','บาท'],[['<a href="#">Emma Rossi · A02</a>','24 พ.ย. 10:12','นิด','฿3,000']],['รวม','฿3,000']),btn:null},
+ {k:'dhist',g:'drw',t:'ประวัติปิดกะ 7 วัน',s:'19–25 พ.ย.',hl:['dhist'],
+  body:()=>tbl(['วัน','กะ','ปิดโดย','ส่วนต่าง'],[['25 พ.ย.','นิด, ฝน','ยังเปิดอยู่','—'],['24 พ.ย.','เมย์','เมย์',B('−฿100','b-d')],['24 พ.ย.','ต้น','ต้น',B('ตรง','b-o')],['19–23 พ.ย.','10 กะ','—',B('ตรงทุกกะ','b-o')]],['รวม 7 วัน','−฿100']),btn:'เปิดหน้าปิดยอด'},
+ {k:'pall',g:'pas',t:'พาสปอร์ตในลิ้นชัก 5 เล่ม',s:'ตรงกับสัญญาที่เปิดอยู่ครบ · เลขแสดง 4 ตัวท้าย',hl:['pall'],
+  body:()=>tbl(['ช่อง','ชื่อในพาสปอร์ต','เลขท้าย','สัญญา'],PASS.map(p=>[`<b>${p[0]}</b>`,p[1],'••'+p[2],`<a href="#">${p[3]}</a>`]),['รวม = สัญญาที่ถือพาสปอร์ต 5 ฉบับ','5 เล่ม']),btn:null},
+ {k:'rel',g:'rel',t:'ปล่อยเช่าวันนี้ 7 คัน · ค่าระบบ ฿42',s:'คิดคันละ ฿6 ตอนกดปล่อยรถ',hl:['rel'],
+  body:()=>tbl(['เวลา','รถ','ลูกค้า','โดย','ค่าระบบ'],[['08:40','C02','Sofia Lind','ต้น','฿6'],['09:15','A02','Emma Rossi','นิด','฿6'],['10:42','C04','Oliver Brandt','นิด','฿6'],['10:42','C06','Oliver Brandt','นิด','฿6'],{dim:1,c:['10:50','C10','Daniel Kim','ต้น','ยกเลิก · ไม่คิด']},['13:05','P02','Tom Walker','นิด','฿6'],['15:20','C05','Ben Carter','ฝน','฿6'],['16:10','S01','Chloé Dubois','ฝน','฿6']],['รวม 7 คัน','฿42']),btn:'เปิดหน้าค่าบริการระบบ'},
+];
+const IDX=Object.fromEntries(ITEMS.map((x,i)=>[x.k,i]));
+const tileMap=(c)=>MISS.includes(c)?'n1':({late:'vlate',fix:'vfix',out:'vout',lot:'vlot'})[vs(c)];
+
+/* ---------- ส่วนของหน้า ---------- */
+const header=()=>`<div class="hd"><h1>ภาพรวมร้าน</h1><div class="meta"><span class="t">อัปเดต 19:05 ·</span><button class="lk" data-o="rel" data-k="rel">ปล่อยเช่าวันนี้ 7 คัน · ค่าระบบ ฿42 ›</button></div><button class="btn">${ic('ref')}รีเฟรช</button></div>`;
+const need=()=>`<section class="card need"><div class="nh"><h2>ต้องดูวันนี้ · 4 เรื่อง</h2><span>เรียงจากด่วนที่สุด</span></div><ul class="nl">${ITEMS.filter(x=>x.g==='need').map(x=>`<li><button class="nr" data-o="${x.k}" data-k="${x.k}" data-hv="${x.hl.join(',')}"><span class="lv ${x.lv}">${x.lv==='u'?'ด่วน':'ควรรู้'}</span><span class="tt">${x.t}</span><span class="dd">${({n1:'P06, A04 · นิดเป็นคนนับ · นับจบ 18:32',n2:'เมื่อวาน 23:00 · เหตุผลที่กรอก "ทอนลูกค้าเกิน"',n3:'Ben Carter (คนนอกโรงแรม) · C05 · ค้างจ่าย ฿1,250 · "รอโอนเงิน"',n4:'ต้น 11:02 · ภายใน 15 นาที · ไม่คิดค่าระบบ'})[x.k]}</span><span class="gt">›</span></button></li>`).join('')}</ul></section>`;
+const row=(k,sw,nm,val,cls='')=>`<li><button class="rw ${cls}" data-o="${k}" data-k="${k}">${sw}<span class="nm">${nm}</span><b>${val}</b></button></li>`;
+const cVeh=()=>`<section class="card qc"><h2 class="q">รถ 30 คัน อยู่ไหน?</h2><p class="al">อยู่กับลูกค้าตอนนี้</p><button class="an" data-o="v16" data-k="v16">16<small>คัน</small></button><p class="as">นับรถล่าสุด 18:32 โดยนิด</p>
+  <div class="vz"><div class="tiles">${CODES.map(r=>r.map(c=>`<button class="vt ${vs(c)} ${MISS.includes(c)?'miss':''}" data-o="${tileMap(c)}" data-k="t-${c}" title="${c}">${c}</button>`).join('')+'<span class="gap"></span>'.repeat(8-r.length)).join('')}</div></div>
+  <ul class="rws">${row('vlot','<i class="sw lot"></i>','ในลาน','12 คัน')}${row('vout','<i class="sw out"></i>','อยู่กับลูกค้า','14 คัน')}${row('vlate','<i class="sw late"></i>','เลยกำหนดคืน <small>C07 · A02</small>','2 คัน')}${row('vfix','<i class="sw fix"></i>','ซ่อม <small>C12 · P05</small>','2 คัน')}</ul>
+  <p class="key"><span class="qm">?</span>= นับเย็นไม่เจอ</p><div class="ft"><button class="more" data-o="vall" data-k="vall">ดูรถทั้งหมด ›</button></div></section>`;
+const cInc=()=>`<section class="card qc"><h2 class="q">เงินเข้าวันนี้ ทางไหนบ้าง?</h2><p class="al">รับเงินแล้ววันนี้</p><button class="an" data-o="iall" data-k="iall">฿9,500</button><p class="as">10 รายการ · 00:00–19:05</p>
+  <div class="vz"><div class="segbar" role="img" aria-label="เงินเข้าวันนี้ ${CH.map(c=>c[1]+' '+baht(c[3])).join(' ')}">${CH.map(c=>`<button style="flex:${c[3]} 0 0;background:var(${c[2]})" data-o="i${c[0]}" data-k="s${c[0]}" title="${c[1]} ${baht(c[3])}" aria-label="${c[1]} ${baht(c[3])}">${c[3]>=2000?Math.round(c[3]/9500*100)+'%':''}</button>`).join('')}</div></div>
+  <ul class="rws">${CH.map(c=>row('i'+c[0],`<i class="sw" style="background:var(${c[2]})"></i>`,`${c[1]} <small>${c[4].length} รายการ</small>`,baht(c[3]))).join('')}</ul>
+  <div class="ft"><button class="more" data-o="iall" data-k="iall2">ดูรายการรับเงินทั้งหมด ›</button></div></section>`;
+const cDrw=()=>`<section class="card qc"><h2 class="q">เงินสดในลิ้นชัก ควรมีเท่าไร?</h2><p class="al">ควรมีในลิ้นชักตอนนี้</p><button class="an" data-o="dall" data-k="dall">฿8,150</button><p class="as">2 กะที่เปิดอยู่ · รวมเงินทอนตั้งต้นและมัดจำ</p>
+  <ul class="rws" style="margin-top:12px">${row('dnid','','ลิ้นชักนิด <small>เปิด 08:00</small>','฿5,500')}${row('dfon','','ลิ้นชักฝน <small>เปิด 15:00</small>','฿2,650')}<li class="sep"></li>${row('ddep','','ในยอดนี้เป็นมัดจำลูกค้า <small>Emma Rossi</small>','฿3,000','sub')}</ul>
+  <div class="ft"><button class="more" data-o="dhist" data-k="dhist">ประวัติปิดกะ 7 วัน ›</button></div></section>`;
+const cPas=()=>`<section class="card qc pass"><h2 class="q">พาสปอร์ตลูกค้า อยู่ไหน?</h2><p class="al">เก็บในลิ้นชักพาสปอร์ต</p><button class="an" data-o="pall" data-k="pall">5<small>เล่ม</small></button><p class="as">ตรงกับสัญญาที่เปิดอยู่ครบ ✓</p>
+  <ul class="rws" style="margin-top:12px">${PASS.map(p=>`<li><button class="rw" data-o="pall" data-k="p-${p[0]}"><span class="slot">${p[0]}</span><span class="nm">${p[1]}</span><span style="color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums">••${p[2]}</span></button></li>`).join('')}</ul>
+  <div class="ft"><button class="more" data-o="pall" data-k="pall2">ดูพาสปอร์ตทั้งหมด ›</button></div></section>`;
+const page=()=>`<div class="pg"><div class="pgi">${header()}${need()}<div class="qs">${cVeh()}${cInc()}${cDrw()}${cPas()}</div></div></div>`;
+
+function popup(k){const i=IDX[k],x=ITEMS[i];const grp=ITEMS.filter(y=>y.g===x.g);const gi=grp.indexOf(x);
+  const prev=ITEMS[i-1],next=ITEMS[i+1];
+  const nextLabel=next?(next.g!==x.g?`ถัดไป: ${G[next.g]} ›`:'›'):'›';
+  return `<div class="scrim" data-close><div class="pop" role="dialog" aria-modal="true" aria-label="${x.t}" data-stop>
+   <div class="ph"><div class="tx"><small>ที่มาของตัวเลข · ${G[x.g]}</small><h3>${x.lv?`<span class="lv ${x.lv}">${x.lv==='u'?'ด่วน':'ควรรู้'}</span>`:''}${x.t}</h3>${x.s?`<span>${x.s}</span>`:''}</div><button class="xb" data-close aria-label="ปิด">×</button></div>
+   <div class="pb">${x.what?`<div class="what">${x.what}</div>`:''}${x.body()}</div>
+   <div class="pf"><div class="nav"><button class="xb" data-go="${prev?prev.k:''}" ${prev?'':'disabled'} aria-label="ก่อนหน้า">‹</button><span class="pos">${G[x.g]} · ${gi+1} จาก ${grp.length}</span>${next&&next.g!==x.g?`<button class="nx" data-go="${next.k}">${nextLabel}</button>`:`<button class="xb" data-go="${next?next.k:''}" ${next?'':'disabled'} aria-label="ถัดไป">›</button>`}</div>${x.btn?`<a href="#" class="btn pri">${x.btn}</a>`:''}</div>
+  </div></div>`;}
+
+/* ---------- แสดงผล ---------- */
+const S=new WeakMap();
+function render(el){const st=S.get(el);const pg=el.querySelector('.pg');const top=pg?pg.scrollTop:0;
+  el.innerHTML=`${topbar()}<div class="bd">${rail()}<main class="main">${page()}${st.open?popup(st.open):''}</main></div>${bnav()}`;
+  const p2=el.querySelector('.pg'); if(p2) p2.scrollTop=top;
+  if(st.open) hl(el,ITEMS[IDX[st.open]].hl);}
+function hl(el,keys){el.querySelectorAll('.hl').forEach(n=>n.classList.remove('hl'));(keys||[]).forEach(k=>el.querySelectorAll(`[data-k="${k}"]`).forEach(n=>n.classList.add('hl')));}
+document.querySelectorAll('.app').forEach(el=>{S.set(el,{open:el.dataset.v==='m2'?'n1':null});render(el)});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href="#"]'); if(a) e.preventDefault();
+  const el=e.target.closest('.app'); if(!el) return; const st=S.get(el);
+  const o=e.target.closest('[data-o]'); const go=e.target.closest('[data-go]'); const cl=e.target.closest('[data-close]');
+  if(go){ if(go.dataset.go){st.open=go.dataset.go;render(el);} return; }
+  if(cl&&!(cl.classList.contains('scrim')&&e.target.closest('[data-stop]'))){st.open=null;render(el);return;}
+  if(o&&!st.open){st.open=o.dataset.o;render(el);}
+});
+document.addEventListener('mouseover',e=>{const r=e.target.closest('[data-hv]');const el=e.target.closest('.app');if(!el||S.get(el)?.open)return;
+  hl(el,r?r.dataset.hv.split(','):[]);});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.querySelectorAll('.app').forEach(el=>{const st=S.get(el);if(st&&st.open){st.open=null;render(el);}})});
+
+function fit(){document.querySelectorAll('[data-scale]').forEach(s=>{const sc=s.clientWidth/1440;s.style.setProperty('--sc',sc);s.style.height=(900*sc)+'px';});}
+fit(); new ResizeObserver(fit).observe(document.body);
+</script>
