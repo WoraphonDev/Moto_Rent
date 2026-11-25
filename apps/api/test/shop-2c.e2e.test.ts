@@ -77,6 +77,12 @@ describe('จุดสังเกตรถ', () => {
     expect((await owner.patch(`/v1/assets/${assetId}`).set(json).send({ marks: 'เบาะดำขาด' })).body.marks).toBe('เบาะดำขาด');
     expect((await owner.patch(`/v1/assets/${assetId}`).set(json).send({ marks: '' })).body.marks).toBeNull();
   });
+  it('Codex 2c: ช่องว่างล้วน = ล้าง · ประวัติเก็บจุดสังเกตเดิม', async () => {
+    await owner.patch(`/v1/assets/${assetId}`).set(json).send({ marks: 'กระจกขวาทรงกลม' });
+    expect((await owner.patch(`/v1/assets/${assetId}`).set(json).send({ marks: '   ' })).body.marks).toBeNull();
+    const log = (await owner.get('/v1/audit?action=asset.updated')).body.items as Array<{ entityId: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null }>;
+    expect(log.some((x) => x.entityId === assetId && x.before?.marks === 'กระจกขวาทรงกลม' && x.after?.marks === null)).toBe(true);
+  });
 });
 
 describe('หน้าสแกน QR ติดรถ', () => {

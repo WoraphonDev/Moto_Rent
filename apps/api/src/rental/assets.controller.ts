@@ -60,7 +60,7 @@ const assetPatch = z.object({
   pricePerDay: money.nullable().optional(),
   notes: z.string().trim().max(500).optional(),
   /** จุดสังเกตของคัน (ช่วง 2c) · เจ้าของ/ผู้จัดการ (ฐานข้อมูลบังคับซ้ำ) · ว่าง = ล้าง */
-  marks: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(200).nullable()).optional(),
+  marks: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), z.string().trim().max(200).nullable()).optional(),
   /** เอารูปหน้าปกเฉพาะคันออก (กลับไปใช้รูปของประเภท) · เจ้าของ/ผู้จัดการ */
   coverMediaId: z.null().optional(),
 });
@@ -302,7 +302,8 @@ export class AssetsController {
             action: 'asset.updated',
             entityType: 'asset',
             entityId: id,
-            before: { status: before.status, odometer: before.odometer, pricePerDay: before.pricePerDay },
+            // ค่าเดิมของทุกช่องที่เปลี่ยน (เช่น จุดสังเกตที่ถูกลบ · ใช้ตรวจข้อโต้แย้งเรื่องสภาพรถ)
+            before: { status: before.status, odometer: before.odometer, pricePerDay: before.pricePerDay, ...Object.fromEntries(Object.keys(rest).map((k) => [k, (before as Record<string, unknown>)[k] ?? null])) },
             after: rest,
           });
         }
