@@ -111,7 +111,7 @@ export function PaySection({ inv, onChange, canReport = true }: { inv: PlatformI
           <div className="card-body" style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
             {p.promptPay ? (
               <>
-                {svg && <div style={{ width: 180, height: 180, background: '#fff', borderRadius: 8, padding: 6 }} role="img" aria-label={`QR PromptPay ยอด ${baht(p.promptPay.amount)}`} dangerouslySetInnerHTML={{ __html: svg }} />}
+                {svg && <div style={{ width: 180, height: 180, background: '#fff', borderRadius: 4, padding: 6 }} role="img" aria-label={`QR PromptPay ยอด ${baht(p.promptPay.amount)}`} dangerouslySetInnerHTML={{ __html: svg }} />}
                 <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: 14 }}>
                   <dt className="muted">ผู้รับ</dt>
                   <dd style={{ margin: 0 }}>{inv.provider ?? 'ทีมผู้ให้บริการ'}</dd>

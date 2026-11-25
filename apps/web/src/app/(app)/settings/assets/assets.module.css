@@ -137,7 +137,7 @@
   height: 28px;
   flex: none;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--line-strong);
   cursor: pointer;
 }
@@ -254,13 +254,13 @@
   gap: 6px;
   padding: 10px 12px;
   border: 1px dashed var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--sunk);
 }
 .previewItem {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 10px 12px;
   font-family: var(--font-head);
 }

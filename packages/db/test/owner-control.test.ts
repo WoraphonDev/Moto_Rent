@@ -1,4 +1,4 @@
-// ตาเจ้าของร้าน (ADR 0002): กฎที่ฐานข้อมูลบังคับเอง · กะเงินสด · นับรถ · ตัวนับค่าบริการ · ปล่อยรถ/มัดจำ
+// ภาพรวมร้าน (ADR 0002): กฎที่ฐานข้อมูลบังคับเอง · กะเงินสด · นับรถ · ตัวนับค่าบริการ · ปล่อยรถ/มัดจำ
 import { randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

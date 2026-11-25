@@ -1,4 +1,4 @@
-// B1b · Q2-A คนนอกโรงแรม + ไม่มัดจำ + จ่ายทีหลัง = รายการเสี่ยง · ขึ้น "ต้องดู" ในหน้าตาเจ้าของจนบิลจ่ายครบ
+// B1b · Q2-A คนนอกโรงแรม + ไม่มัดจำ + จ่ายทีหลัง = รายการเสี่ยง · ขึ้น "ต้องดู" ในหน้าภาพรวมร้านจนบิลจ่ายครบ
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 
 describe('Q2-A รายการเสี่ยง', () => {
-  it('คนนอก + ไม่มัดจำ + จ่ายทีหลัง → audit เสี่ยงพร้อมเหตุผล · ขึ้นหน้าตาเจ้าของ · จ่ายครบแล้วหาย', async () => {
+  it('คนนอก + ไม่มัดจำ + จ่ายทีหลัง → audit เสี่ยงพร้อมเหตุผล · ขึ้นหน้าภาพรวมร้าน · จ่ายครบแล้วหาย', async () => {
     const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none', termsReason: 'ลูกค้าประจำ' });
     const now = await owner.get('/v1/owner/now');
     const row = (now.body.riskyTerms as Array<{ rentalId: string; reason: string | null; balance: number; by: string }>).find((x) => x.rentalId === r.id);
@@ -49,7 +49,7 @@ describe('Q2-A รายการเสี่ยง', () => {
     for (const r of [guest, cash, payNow]) expect(ids).not.toContain(r.id);
   });
 
-  it('พนักงานไม่เห็นหน้าตาเจ้าของ', async () => {
+  it('พนักงานไม่เห็นหน้าภาพรวมร้าน', async () => {
     expect((await staff.get('/v1/owner/now')).status).toBe(403);
   });
 });

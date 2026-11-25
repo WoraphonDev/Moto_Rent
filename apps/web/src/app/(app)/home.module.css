@@ -41,7 +41,7 @@
   justify-content: center;
   min-height: var(--tap);
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   font-weight: 600;
   font-size: 15px;
 }

@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { api, ApiError, type LoginResponse, type Me, type Role } from '@/lib/api';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError, type LoginResponse, type Me } from '@/lib/api';
 import { messageFor, ROLE_LABEL } from '@/lib/messages';
 import { clearOutbox, listQueued, setOutboxOwner } from '@/lib/offline';
 import { PageSkeleton, useSlidingIndicator } from '@/components/motion';
 import { ACTIVITY_KEY, LOCK_KEY, readLocal, writeLocal } from '@/lib/storage';
+import { BOTTOM_NAV, ICONS, isActivePath, navFor, settingsFor } from '@/lib/nav';
 
 import styles from './shell.module.css';
 import { NotifyBell } from './notify-bell';
@@ -21,57 +22,13 @@ export function useMe() {
   return v;
 }
 
-interface NavItem {
-  href: string;
-  label: string;
-  icon: ReactNode;
-  roles?: Role[];
-  /** แสดงในแถบเมนูล่างของมือถือ (สูงสุด 4 + เมนู) */
-  mobile?: boolean;
-  section?: 'admin';
-}
-
-const icon = (d: string) => (
-  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d={d} />
-  </svg>
-);
-
-export const NAV: NavItem[] = [
-  { href: '/', label: 'หน้าหลัก', icon: icon('M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z'), mobile: true },
-  { href: '/owner', label: 'ตาเจ้าของร้าน', icon: icon('M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'), roles: ['owner', 'manager'] },
-  { href: '/checkout', label: 'ปล่อยเช่า', icon: icon('M12 5v14M5 12h14'), mobile: true },
-  { href: '/rentals', label: 'สัญญา / รับคืน', icon: icon('M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3') },
-  { href: '/fleet', label: 'รถและของ', icon: icon('M6 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6l-3-8H9M15 9h3l2 8'), mobile: true },
-  { href: '/bills', label: 'บิล', icon: icon('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'), mobile: true },
-  { href: '/customers', label: 'ลูกค้า', icon: icon('M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6') },
-  { href: '/shift', label: 'ปิดยอดเงินสด', icon: icon('M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 10v.01M17 14v.01') },
-  { href: '/fleet-count', label: 'นับรถเช้า/เย็น', icon: icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z') },
-  { href: '/maintenance', label: 'ซ่อมบำรุง', icon: icon('M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 1-2-2z') },
-  { href: '/reports', label: 'รายงาน', icon: icon('M4 20V10M10 20V4M16 20v-7M21 20H3'), roles: ['owner', 'manager'] },
-  { href: '/audit', label: 'ประวัติการใช้งาน', icon: icon('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'), roles: ['owner', 'manager'] },
-  { href: '/settings/shop', label: 'กฎและข้อมูลร้าน', icon: icon('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z'), roles: ['owner'], section: 'admin' },
-  { href: '/settings/assets', label: 'ประเภทของให้เช่า', icon: icon('M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1'), roles: ['owner', 'manager'], section: 'admin' },
-  { href: '/settings/account', label: 'บัญชีของฉัน', icon: icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7'), roles: ['owner'], section: 'admin' },
-  { href: '/help', label: 'ขอความช่วยเหลือ', icon: icon('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01'), section: 'admin' },
-  { href: '/settings/notifications', label: 'การแจ้งเตือน', icon: icon('M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0'), roles: ['owner', 'manager'], section: 'admin' },
-  { href: '/settings/billing', label: 'ค่าบริการระบบ', icon: icon('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3'), roles: ['owner', 'manager'], section: 'admin' },
-  {
-    href: '/settings/staff',
-    label: 'พนักงานและเครื่อง',
-    icon: icon('M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-3.5 2.7-6 6-6s6 2.5 6 6M16 3.5a4 4 0 0 1 0 7.5M18 15c2 .7 3 2.8 3 6'),
-    roles: ['owner', 'manager'],
-    section: 'admin',
-  },
-];
-
-export const MENU_ICON = icon('M4 7h16M4 12h16M4 17h16');
+export { NAV } from '@/lib/nav';
+export const MENU_ICON = ICONS.menu;
 
 export function initials(name: string) {
   return name.trim().slice(0, 2).toUpperCase();
 }
 
-/** โครงหน้าหลังเข้าระบบ: เว็บ = แถบบนเข้ม + เมนูข้างขาว · มือถือ = แถบเมนูล่างสีเข้ม */
 /** ออกจากระบบจริง: ปิด session แล้วล้างกล่องรอส่ง (เครื่องหน้าร้านใช้ร่วมกัน รายการของคนหนึ่งต้องไม่ถูกส่งในชื่ออีกคน) */
 async function signOut(): Promise<void> {
   await api.post('/v1/auth/logout').catch(() => undefined);
@@ -103,9 +60,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<{ n: number; text: string } | null>(null);
   const [confirmOut, setConfirmOut] = useState<{ n: number; text: string } | null>(null);
   const sideRef = useRef<HTMLElement>(null);
-  const bottomRef = useRef<HTMLElement>(null);
   useSlidingIndicator(sideRef, "a[aria-current='page']", [pathname, !!me]);
-  useSlidingIndicator(bottomRef, "a[aria-current='page']", [pathname, !!me]);
 
   const reload = useCallback(async () => {
     try {
@@ -164,8 +119,9 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   if (!me) return <ShellSkeleton />;
 
-  const nav = NAV.filter((n) => !n.roles || n.roles.includes(me.role));
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const nav = navFor(me.role);
+  const hasSettings = settingsFor(me.role).length > 0;
+  const isActive = (href: string) => isActivePath(pathname, href);
 
   async function logout() {
     const p = await pendingSummary();
@@ -186,46 +142,50 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className={styles.dot} data-online={online} />
           <span className={styles.syncText}>{online ? 'ออนไลน์' : 'ออฟไลน์'}</span>
         </span>
-        <span className={styles.user}>
-          <span className="avatar" style={{ width: 28, height: 28, fontSize: 11 }}>{initials(me.user.displayName)}</span>
-          <span className={styles.userName}>{me.user.displayName} · {ROLE_LABEL[me.role]}</span>
-        </span>
         {(me.role === 'owner' || me.role === 'manager') && <NotifyBell />}
-        <button type="button" className={styles.topBtn} onClick={() => setLocked(true)}>ล็อกจอ</button>
-        <button type="button" className={styles.topBtn} onClick={logout}>ออก</button>
+        <UserMenu me={me} onLock={() => setLocked(true)} onLogout={() => void logout()} />
       </header>
-      {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners />}
       <div className={styles.body}>
         <nav ref={sideRef} className={styles.side} aria-label="เมนูหลัก">
-          {nav.filter((n) => !n.section).map((n) => (
-            <Link key={n.href} href={n.href} className={styles.navLink} aria-current={isActive(n.href) ? 'page' : undefined}>
-              {n.icon}
-              {n.label}
-            </Link>
+          {nav.map((n, i) => (
+            <span key={n.href} className={styles.railItem}>
+              {i > 0 && n.group !== nav[i - 1]!.group && n.group !== 'shop' && <hr className={styles.railSep} />}
+              <Link
+                href={n.href}
+                className={styles.navLink}
+                aria-current={isActive(n.href) ? 'page' : undefined}
+                aria-label={n.label === n.short ? undefined : n.label}
+                title={n.label}
+              >
+                {n.icon}
+                <span aria-hidden={n.label === n.short ? undefined : true}>{n.short}</span>
+              </Link>
+            </span>
           ))}
-          {nav.some((n) => n.section === 'admin') && <div className={styles.navSection}>ตั้งค่า</div>}
-          {nav.filter((n) => n.section === 'admin').map((n) => (
-            <Link key={n.href} href={n.href} className={styles.navLink} aria-current={isActive(n.href) ? 'page' : undefined}>
-              {n.icon}
-              {n.label}
+          {hasSettings && (
+            <Link href="/settings" className={`${styles.navLink} ${styles.push}`} aria-current={isActive('/settings') ? 'page' : undefined}>
+              {ICONS.gear}
+              <span>ตั้งค่า</span>
             </Link>
-          ))}
+          )}
         </nav>
         <main className={styles.main}>
+          {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners />}
           <PageFrame path={pathname}>{children}</PageFrame>
         </main>
       </div>
-      <nav ref={bottomRef} className={styles.bottom} aria-label="เมนูหลัก (มือถือ)">
-        {nav.filter((n) => n.mobile).map((n) => (
-          <Link key={n.href} href={n.href} className={styles.bottomLink} aria-current={isActive(n.href) ? 'page' : undefined}>
+      <nav className={styles.bottom} aria-label="เมนูหลัก (มือถือ)">
+        {BOTTOM_NAV.map((n) => (
+          <Link
+            key={n.href}
+            href={n.href}
+            className={`${styles.bottomLink} ${n.primary ? styles.bottomPrimary : ''}`}
+            aria-current={isActive(n.href) ? 'page' : undefined}
+          >
             <span className={styles.bottomIcon}>{n.icon}</span>
             {n.label}
           </Link>
         ))}
-        <Link href="/more" className={styles.bottomLink} aria-current={isActive('/more') ? 'page' : undefined}>
-          <span className={styles.bottomIcon}>{MENU_ICON}</span>
-          เมนู
-        </Link>
       </nav>
       {confirmOut && (
         <div className={styles.lock} role="dialog" aria-modal="true" aria-labelledby="out-title">
@@ -255,6 +215,86 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
       {locked && <LockScreen me={me} onUnlocked={() => { setLocked(false); void reload(); }} />}
     </MeContext.Provider>
+  );
+}
+
+/** เมนูชื่อผู้ใช้บนแถบบน: ขอความช่วยเหลือ · ล็อกจอ · ออก (mock: เหลือปุ่มบนแถบแค่แจ้งเตือนกับชื่อ) */
+function UserMenu({ me, onLock, onLogout }: { me: Me; onLock: () => void; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const pathname = usePathname();
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        box.current?.querySelector<HTMLElement>('button')?.focus();
+      }
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return (
+    <div className={styles.userMenu} ref={box}>
+      <button
+        type="button"
+        className={styles.userBtn}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={`${me.user.displayName} · ${ROLE_LABEL[me.role]} · เมนูผู้ใช้`}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className={styles.avatar} aria-hidden="true">{initials(me.user.displayName)}</span>
+        <span className={styles.userName} aria-hidden="true">{me.user.displayName}</span>
+        <small className={styles.caret} aria-hidden="true">▾</small>
+      </button>
+      {open && (
+        <div className={styles.menu} role="menu" id={id}>
+          <div className={styles.menuHead}>
+            <b>{me.user.displayName}</b>
+            <span>{ROLE_LABEL[me.role]} · {me.org.name}</span>
+          </div>
+          <Link role="menuitem" href="/help" className={styles.menuItem}>
+            {ICONS.help}
+            ขอความช่วยเหลือ
+          </Link>
+          <button
+            role="menuitem"
+            type="button"
+            className={styles.menuItem}
+            onClick={() => {
+              setOpen(false);
+              onLock();
+            }}
+          >
+            {ICONS.lock}
+            ล็อกจอ
+          </button>
+          <button
+            role="menuitem"
+            type="button"
+            className={styles.menuItem}
+            onClick={() => {
+              setOpen(false);
+              onLogout();
+            }}
+          >
+            {ICONS.out}
+            ออกจากระบบ
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

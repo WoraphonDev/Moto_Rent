@@ -28,7 +28,7 @@
   width: var(--tap);
   height: var(--tap);
   flex: none;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   border: 1px solid var(--line-strong);
   background: var(--card);
   font-size: 24px;

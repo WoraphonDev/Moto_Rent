@@ -191,7 +191,7 @@ export default function RecoverLinkPage() {
                 </button>
               ) : (
                 <>
-                  <div style={{ width: 160, height: 160, background: '#fff', borderRadius: 8, padding: 6 }} role="img" aria-label="QR สำหรับแอปยืนยันตัวตน" dangerouslySetInnerHTML={{ __html: qr.svg }} />
+                  <div style={{ width: 160, height: 160, background: '#fff', borderRadius: 4, padding: 6 }} role="img" aria-label="QR สำหรับแอปยืนยันตัวตน" dangerouslySetInnerHTML={{ __html: qr.svg }} />
                   <details>
                     <summary className="muted" style={{ fontSize: 13 }}>
                       สแกนไม่ได้? พิมพ์รหัสนี้ในแอป
@@ -226,7 +226,7 @@ export default function RecoverLinkPage() {
                 </span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, marginTop: 8, fontFamily: 'ui-monospace, monospace' }}>
                   {stage.codes.map((c) => (
-                    <span key={c} style={{ background: 'var(--sunk)', borderRadius: 6, padding: '6px 8px', textAlign: 'center' }}>
+                    <span key={c} style={{ background: 'var(--sunk)', borderRadius: 3, padding: '6px 8px', textAlign: 'center' }}>
                       {c}
                     </span>
                   ))}

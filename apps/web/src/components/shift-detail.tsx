@@ -9,11 +9,11 @@ import { baht, dateTimeText, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 
 /**
- * รายละเอียดกะ (FIX-DAY-11b · ใช้ในตาเจ้าของร้านด้วย)
+ * รายละเอียดกะ (FIX-DAY-11b · ใช้ในภาพรวมร้านด้วย)
  * ทุกรายการเงินสดของกะ รวมกัน = เงินที่ควรมี · ลิงก์ไปบิล/สัญญา · เจ้าของเปิดกะที่ปิดแล้วใหม่ได้พร้อมเหตุผล
  */
 export function ShiftDetail({ id, data, canReopen, onChanged }: { id: string; data?: Shift; canReopen?: boolean; onChanged?: () => void }) {
-  // data = กะจากคำตอบเดียวกับตัวเลขบนการ์ด (ตาเจ้าของร้าน) · ไม่โหลดซ้ำ ยอดจึงตรงกันเสมอ (Codex B2/B3 ข้อ 6)
+  // data = กะจากคำตอบเดียวกับตัวเลขบนการ์ด (ภาพรวมร้าน) · ไม่โหลดซ้ำ ยอดจึงตรงกันเสมอ (Codex B2/B3 ข้อ 6)
   const given = !!data;
   const s = useLoad(() => (given ? Promise.resolve(null) : api.get<Shift>(`/v1/shifts/${id}`).then((r) => r.data)), [id, given]);
   if (!data && s.error) return <div className="alert alert-danger" role="alert">{s.error}</div>;

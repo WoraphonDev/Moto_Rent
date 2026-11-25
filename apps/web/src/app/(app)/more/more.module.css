@@ -29,3 +29,14 @@
   justify-content: center;
   color: var(--ink-soft);
 }
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gh {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--faint);
+  padding: 0 4px;
+}

@@ -36,7 +36,7 @@ export default function ResponsivePreview() {
           return (
             <figure key={w} style={{ margin: 0, flex: 'none' }}>
               <figcaption className="muted" style={{ fontSize: 12 }}>{label}</figcaption>
-              <div style={{ width: w * scale, height: h * scale, overflow: 'hidden', border: '1px solid var(--line)', borderRadius: 8, background: '#fff' }}>
+              <div style={{ width: w * scale, height: h * scale, overflow: 'hidden', border: '1px solid var(--line)', borderRadius: 4, background: '#fff' }}>
                 <iframe title={`${src} @ ${w}`} src={src} style={{ width: w, height: h, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0' }} />
               </div>
             </figure>

@@ -10,7 +10,7 @@
   padding: 6mm;
   margin: 0 auto;
   background: #fff;
-  border-radius: 6px;
+  border-radius: var(--radius-badge);
 }
 .sheet[data-size='m'] {
   grid-template-columns: repeat(3, 60mm);

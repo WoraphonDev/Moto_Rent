@@ -603,7 +603,7 @@ function ExtraPhotos({ photos }: { photos: Media[] }) {
       <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
         {extras.map((m) => (
           <a key={m.id} href={mediaUrl(m.id)} target="_blank" rel="noreferrer">
-            <img src={mediaUrl(m.id)} alt="รูปเพิ่มตอนปล่อย" loading="lazy" style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 6, display: 'block' }} />
+            <img src={mediaUrl(m.id)} alt="รูปเพิ่มตอนปล่อย" loading="lazy" style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 3, display: 'block' }} />
           </a>
         ))}
       </div>

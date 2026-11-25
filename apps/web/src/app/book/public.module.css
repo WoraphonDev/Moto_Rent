@@ -68,7 +68,7 @@
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -116,7 +116,7 @@
 .counter button {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   border: 1px solid var(--line-strong);
   background: var(--card);
   font-size: 22px;
@@ -150,7 +150,7 @@
 }
 .day {
   min-height: 48px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   border: 1px solid var(--line);
   background: var(--card);
   display: flex;
@@ -216,7 +216,7 @@ small.fieldError {
   min-height: 48px;
   padding: 0 14px;
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--card);
   font-size: 16px;
 }
@@ -245,7 +245,7 @@ small.fieldError {
   min-height: 48px;
   padding: 0 14px;
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   cursor: pointer;
 }
 .seg label:has(input:checked) {
@@ -279,7 +279,7 @@ small.fieldError {
 }
 .primary {
   min-height: 56px;
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   border: 0;
   background: var(--ink);
   color: var(--bg);
@@ -294,7 +294,7 @@ small.fieldError {
 }
 .ghost {
   min-height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   border: 1px solid var(--line-strong);
   background: var(--card);
   font-size: 15px;
@@ -303,7 +303,7 @@ small.fieldError {
   padding: 0 16px;
 }
 .note {
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 12px 14px;
   font-size: 14px;
   line-height: 1.5;
@@ -323,7 +323,7 @@ small.fieldError {
 .nowCard {
   background: var(--primary);
   color: #fff;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -336,7 +336,7 @@ small.fieldError {
   color: var(--primary);
   background: var(--bg);
   padding: 4px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 .code {
   font-size: 44px;

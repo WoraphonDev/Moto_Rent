@@ -1,7 +1,7 @@
 .frame {
   position: relative;
   width: 100%;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   overflow: hidden;
   display: flex;
   align-items: center;

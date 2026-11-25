@@ -202,7 +202,7 @@
   width: 72px;
   height: 54px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: var(--radius-badge);
   display: block;
 }
 .strip li[data-s='queued'] img {

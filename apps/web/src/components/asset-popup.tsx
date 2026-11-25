@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AssetImage, visualKind } from '@/components/asset-visual';
 import { Modal, Skeleton } from '@/components/motion';
 import { useMe } from '@/components/shell';
@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import type { AssetDetail, GearDetail } from '@/lib/api-assets';
 import { baht, dateText, dateTimeText, overdueText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
+import { ColorDot } from '@/components/vehicle-chip';
 import styles from './asset-popup.module.css';
 
 const SLOT_LABEL: Record<string, string> = { front: 'หน้า', back: 'หลัง', left: 'ซ้าย', right: 'ขวา', odometer: 'ไมล์', fuel: 'น้ำมัน', damage: 'รอย' };
@@ -21,9 +22,10 @@ const STATE: Record<AssetDetail['state'], { label: string; cls: string }> = {
 };
 
 /**
- * popup รถ 1 คัน (mock 9.W2 / 10.02 / 10.04)
+ * popup รถ 1 คัน · ชิ้นเดียวใช้ทุกหน้า (mock vehicle-chip) · คอม = กล่องกลางจอ · มือถือ = แผ่นเลื่อนขึ้นจากล่าง
+ * - บนสุด: รหัส · จุดสี รุ่น · สี · สถานะ · ทะเบียน/สี/รุ่นเป็นช่องตัวโต (ใช้หารถในลาน)
  * - ids: รายการรถที่เลื่อนดูต่อได้ด้วย ‹ › (เช่น รถว่างทั้งหมดในหน้าปล่อยเช่า)
- * - onPick: แสดงปุ่ม "เลือกคันนี้" (หน้าปล่อยเช่า) · ไม่ใส่ = ปุ่มตามสถานะ (ปล่อยเช่า / รับคืน)
+ * - onPick: ปุ่ม "เลือกคันนี้" (หน้าปล่อยเช่า) · actions: ปุ่มของหน้านั้นเอง (เช่น "เจอแล้ว") · ไม่ใส่ทั้งคู่ = ปุ่มตามสถานะ
  */
 export function AssetPopup({
   assetId,
@@ -33,6 +35,7 @@ export function AssetPopup({
   onPick,
   picked,
   fromScan,
+  actions,
 }: {
   assetId: string | null;
   ids?: string[];
@@ -41,6 +44,7 @@ export function AssetPopup({
   onPick?: (id: string) => void;
   picked?: boolean;
   fromScan?: boolean;
+  actions?: (d: AssetDetail) => ReactNode;
 }) {
   const { me } = useMe();
   const [d, setD] = useState<AssetDetail | null>(null);
@@ -84,46 +88,58 @@ export function AssetPopup({
   const st = d ? STATE[d.state] : null;
   const canManage = me.role === 'owner' || me.role === 'manager';
   const big = photo ?? a?.coverMediaId ?? null;
+  const model = a ? a.model?.trim() || a.typeName : '';
+  const multi = !!ids && ids.length > 1;
+
+  let primary: ReactNode = null;
+  if (d && a) {
+    if (actions) primary = actions(d);
+    else if (onPick)
+      primary = (
+        <button type="button" className="btn btn-primary" disabled={d.state !== 'available'} onClick={() => onPick(a.id)} data-autofocus>
+          {picked ? 'เอาคันนี้ออก' : d.state === 'available' ? 'เลือกคันนี้' : 'คันนี้ไม่ว่าง'}
+        </button>
+      );
+    else if (d.currentRental)
+      primary = (
+        <Link className="btn btn-primary" href={`/rentals/${d.currentRental.id}#return`}>
+          รับคืนคันนี้
+        </Link>
+      );
+    else if (d.state === 'available')
+      primary = (
+        <Link className="btn btn-primary" href={`/checkout?asset=${encodeURIComponent(a.id)}`}>
+          ปล่อยเช่าคันนี้
+        </Link>
+      );
+  }
 
   return (
     <Modal
       open={!!assetId}
       onClose={onClose}
-      width={960}
+      width={760}
       labelledBy="asset-popup-title"
       title={
         a ? (
-          <>
-            {a.code} · {a.typeName}
-            {a.color ? ` ${a.color}` : ''}
-          </>
+          <span className={styles.title}>
+            <span>{a.code}</span>
+            <small>
+              <ColorDot color={a.color} size={11} />
+              {model}
+              {a.color ? ` · ${a.color}` : ''}
+            </small>
+          </span>
         ) : (
           'กำลังโหลด…'
         )
       }
-      headExtra={
-        <>
-          {st && <span className={`badge ${st.cls}`}>{st.label}</span>}
-          {ids && ids.length > 1 && (
-            <span className={styles.nav}>
-              <button type="button" className="icon-btn" aria-label="คันก่อนหน้า" disabled={idx <= 0} onClick={() => go(-1)}>
-                ‹
-              </button>
-              <span className="muted" style={{ fontSize: 12 }}>
-                {idx + 1}/{ids.length}
-              </span>
-              <button type="button" className="icon-btn" aria-label="คันถัดไป" disabled={idx < 0 || idx >= ids.length - 1} onClick={() => go(1)}>
-                ›
-              </button>
-            </span>
-          )}
-        </>
-      }
+      headExtra={st && <span className={`badge ${st.cls}`}>{st.label}</span>}
     >
       {error && <div className="alert alert-danger" style={{ margin: 16 }}>{error}</div>}
       {!d && !error && (
         <div className={styles.grid}>
-          <Skeleton h={300} />
+          <Skeleton h={260} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[0, 1, 2, 3, 4].map((i) => (
               <Skeleton key={i} h={22} />
@@ -157,23 +173,37 @@ export function AssetPopup({
           </div>
 
           <div className={styles.info}>
+            <div className={styles.idf}>
+              <div>
+                <span>ทะเบียน</span>
+                <b>{a.plate || '—'}</b>
+              </div>
+              <div>
+                <span>สี</span>
+                <b>
+                  <ColorDot color={a.color} size={11} />
+                  {a.color || '—'}
+                </b>
+              </div>
+              <div>
+                <span>รุ่น</span>
+                <b>{model}</b>
+              </div>
+            </div>
+
             {d.currentRental && (
-              <section className="now" style={{ padding: '12px 14px' }}>
-                <span className="now-label">{d.state === 'overdue' ? overdueText(d.currentRental.dueAt) : 'เช่าอยู่'}</span>
-                <h3 style={{ fontSize: 17, margin: '4px 0 0' }}>
-                  {d.currentRental.customerName}
-                  {d.currentRental.room ? ` · ห้อง ${d.currentRental.room}` : ''}
-                </h3>
-                <span className="now-sub">ครบคืน {dateTimeText(d.currentRental.dueAt)}</span>
-              </section>
+              <div className={styles.cur} data-overdue={d.state === 'overdue' || undefined}>
+                <span>
+                  <b>{d.state === 'overdue' ? overdueText(d.currentRental.dueAt) : 'เช่าอยู่'}</b> · {d.currentRental.customerName}
+                  {d.currentRental.room ? ` · ห้อง ${d.currentRental.room}` : ''} · ครบคืน {dateTimeText(d.currentRental.dueAt)}
+                </span>
+                <Link className="btn btn-sm" href={`/rentals/${d.currentRental.id}`}>
+                  เปิดสัญญา
+                </Link>
+              </div>
             )}
+
             <dl className={styles.kv}>
-              {a.plate && (
-                <>
-                  <dt>ทะเบียน</dt>
-                  <dd>{a.plate}</dd>
-                </>
-              )}
               <dt>ราคา</dt>
               <dd>
                 <b>{baht(a.pricePerDay)}</b>/วัน
@@ -191,7 +221,7 @@ export function AssetPopup({
                     <span className={styles.bar}>
                       <span className="motion-bar" style={{ width: `${Math.max(0, Math.min(100, (d.service.remainingKm / d.service.intervalKm) * 100))}%`, background: d.service.remainingKm < 300 ? 'var(--accent)' : 'var(--primary)' }} />
                     </span>
-                    <span className="muted" style={{ fontSize: 12 }}>
+                    <span className="muted" style={{ fontSize: 12, color: d.service.remainingKm < 0 ? 'var(--danger-text)' : undefined }}>
                       {d.service.remainingKm >= 0 ? `อีก ${d.service.remainingKm.toLocaleString('en-US')} กม. ถึงรอบเปลี่ยน` : `เลยรอบมา ${(-d.service.remainingKm).toLocaleString('en-US')} กม.`}
                     </span>
                   </dd>
@@ -241,38 +271,33 @@ export function AssetPopup({
                 </ul>
               </div>
             )}
-
-            <div className={styles.actions}>
-              {onPick ? (
-                <button type="button" className="btn btn-primary" style={{ flex: 1 }} disabled={d.state !== 'available'} onClick={() => onPick(a.id)} data-autofocus>
-                  {picked ? 'เอาคันนี้ออก' : d.state === 'available' ? 'เลือกคันนี้' : 'คันนี้ไม่ว่าง'}
-                </button>
-              ) : d.currentRental ? (
-                <>
-                  <Link className="btn btn-primary" style={{ flex: 1 }} href={`/rentals/${d.currentRental.id}#return`}>
-                    รับคืนคันนี้
-                  </Link>
-                  <Link className="btn" href={`/rentals/${d.currentRental.id}`}>
-                    เปิดสัญญา
-                  </Link>
-                </>
-              ) : d.state === 'available' ? (
-                <Link className="btn btn-primary" style={{ flex: 1 }} href={`/checkout?asset=${encodeURIComponent(a.id)}`}>
-                  ปล่อยเช่าคันนี้
-                </Link>
-              ) : null}
-              {canManage && (
-                <Link className="btn" href={`/maintenance?asset=${encodeURIComponent(a.id)}`}>
-                  ส่งซ่อม
-                </Link>
-              )}
-              {canManage && (
-                <Link className="btn" href={`/fleet?edit=${encodeURIComponent(a.id)}`}>
-                  แก้ไข / รูป / QR
-                </Link>
-              )}
-            </div>
           </div>
+        </div>
+      )}
+      {(d || multi) && (
+        <div className={styles.foot}>
+          {multi && (
+            <>
+              <button type="button" className="icon-btn" aria-label="คันก่อนหน้า" disabled={idx <= 0} onClick={() => go(-1)}>
+                ‹
+              </button>
+              <button type="button" className="icon-btn" aria-label="คันถัดไป" disabled={idx < 0 || idx >= ids!.length - 1} onClick={() => go(1)}>
+                ›
+              </button>
+            </>
+          )}
+          <span className={styles.pos}>{multi && idx >= 0 ? `${idx + 1} จาก ${ids!.length} ในรายการ` : ''}</span>
+          {d && a && canManage && (
+            <Link className="btn" href={`/maintenance?asset=${encodeURIComponent(a.id)}`}>
+              ส่งซ่อม
+            </Link>
+          )}
+          {d && a && canManage && (
+            <Link className="btn" href={`/fleet?edit=${encodeURIComponent(a.id)}`}>
+              แก้ไข / รูป / QR
+            </Link>
+          )}
+          {primary && <span className={styles.primary}>{primary}</span>}
         </div>
       )}
     </Modal>

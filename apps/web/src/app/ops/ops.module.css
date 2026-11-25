@@ -27,7 +27,7 @@
 .tag {
   background: var(--accent);
   color: #fff;
-  border-radius: 6px;
+  border-radius: var(--radius-badge);
   padding: 2px 8px;
   font-size: 12px;
   font-weight: 600;
@@ -44,7 +44,7 @@
   color: var(--topbar-muted);
   text-decoration: none;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: 14px;
   white-space: nowrap;
 }
@@ -72,7 +72,7 @@
   background: transparent;
   border: 1px solid var(--topbar-line);
   color: var(--topbar-ink);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 4px 10px;
   font: inherit;
   font-size: 13px;
@@ -214,7 +214,7 @@
   letter-spacing: 1px;
   word-break: break-all;
   background: var(--sunk);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 8px 10px;
 }
 .qr {
@@ -222,7 +222,7 @@
   width: 180px;
   height: 180px;
   background: #fff;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 8px;
 }
 @media (max-width: 600px) {

@@ -22,7 +22,7 @@
 .thumb {
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: none;
   cursor: pointer;
   transition: border-color var(--m-dur-s);
@@ -121,5 +121,104 @@
   }
   .sizeCount {
     width: auto;
+  }
+}
+
+/* หัว popup: รหัสตัวโต · จุดสี รุ่น · สี (mock vehicle-chip) */
+.title {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 19px;
+}
+.title small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+/* ทะเบียน · สี · รุ่น ตัวโต */
+.idf {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.idf > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--hover);
+  min-width: 0;
+}
+.idf span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.idf b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cur {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--info-soft);
+  color: var(--info-text);
+  font-size: 13.5px;
+}
+.cur[data-overdue] {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.cur > span {
+  flex: 1;
+  min-width: 0;
+}
+.cur b {
+  color: var(--ink);
+}
+/* ท้าย popup: ‹ › ตำแหน่ง · ปุ่มตามหน้า */
+.foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+.foot .icon-btn,
+.foot :global(.icon-btn) {
+  width: 36px;
+  height: 36px;
+}
+.pos {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.primary {
+  display: contents;
+}
+@media (max-width: 760px) {
+  .primary > :global(.btn) {
+    flex: 1 1 100%;
+    height: 44px;
+    order: 5;
   }
 }

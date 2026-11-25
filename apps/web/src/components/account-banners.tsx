@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 
 /**
- * แถบบนทุกหน้า (เจ้าของ) · B8 Q1-B
+ * แถบในเนื้อหาทุกหน้า (เจ้าของ) · B8 Q1-B · ยืนยันอีเมลเป็นแถบบาง (mock home-layout)
  * แดง: มีคำขอกู้บัญชีเจ้าของรออยู่ (ยกเลิกได้ถ้าไม่ใช่ตัวเอง) · เหลือง: ยังไม่ยืนยันอีเมล (กู้เองไม่ได้)
  */
 export function AccountBanners() {
@@ -33,7 +33,7 @@ export function AccountBanners() {
   return (
     <>
       {pending && !mine && (
-        <div className="alert alert-danger" role="alert" style={{ margin: '8px 16px 0', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <div className="alert alert-danger" role="alert" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <span style={{ flex: 1, minWidth: 220 }}>
             <b>มีคำขอกู้บัญชีเจ้าของ</b> ขอเมื่อ {fmt(pending.requestedAt)}
             {pending.waitUntil ? ` · จะตั้งรหัสและ 2 ชั้นใหม่ได้ ${fmt(pending.waitUntil)}` : ''} · ถ้าไม่ใช่คุณ ยกเลิกทันที
@@ -47,17 +47,17 @@ export function AccountBanners() {
         </div>
       )}
       {msg && (
-        <div className="alert alert-ok" role="status" style={{ margin: '8px 16px 0' }}>
+        <div className="alert alert-ok" role="status" style={{ marginBottom: 12 }}>
           {msg}
         </div>
       )}
       {unverified && !pending && (
-        <div className="alert alert-warn" role="status" style={{ margin: '8px 16px 0', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          <span style={{ flex: 1, minWidth: 220 }}>
-            <b>ยังไม่ได้ยืนยันอีเมล</b> ถ้าลืมรหัสผ่านหรือมือถือหาย จะกู้บัญชีเองไม่ได้
+        <div className="strip strip-warn" role="status">
+          <span>
+            <b>ยังไม่ได้ยืนยันอีเมล</b> · ถ้าลืมรหัสผ่านหรือมือถือหาย จะกู้บัญชีเองไม่ได้
           </span>
-          <Link className="btn btn-sm" href="/settings/account">
-            ยืนยันอีเมล
+          <Link href="/settings/account">
+            ยืนยันอีเมล <span aria-hidden="true">›</span>
           </Link>
         </div>
       )}

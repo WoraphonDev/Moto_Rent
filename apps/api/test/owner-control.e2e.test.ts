@@ -1,4 +1,4 @@
-// ตาเจ้าของร้าน (ADR 0002): มัดจำ/พาสปอร์ต → รูปครบก่อนปล่อย → ค่าบริการ 6 บาท/คัน → คืนพาสปอร์ต → ปิดยอดกะ → นับรถ → หน้าจอเจ้าของ
+// ภาพรวมร้าน (ADR 0002): มัดจำ/พาสปอร์ต → รูปครบก่อนปล่อย → ค่าบริการ 6 บาท/คัน → คืนพาสปอร์ต → ปิดยอดกะ → นับรถ → หน้าจอเจ้าของ
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

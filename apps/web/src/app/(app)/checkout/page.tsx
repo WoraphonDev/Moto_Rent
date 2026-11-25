@@ -521,7 +521,7 @@ export default function CheckoutPage() {
                 <>
                   <div className="alert alert-warn" role="status">
                     <span>
-                      <b>คนนอกโรงแรม · ไม่มัดจำ · จ่ายทีหลัง</b> · ทำต่อได้ · รายการนี้จะขึ้นในหน้าตาเจ้าของร้าน พร้อมชื่อคนปล่อย
+                      <b>คนนอกโรงแรม · ไม่มัดจำ · จ่ายทีหลัง</b> · ทำต่อได้ · รายการนี้จะขึ้นในหน้าภาพรวมร้าน พร้อมชื่อคนปล่อย
                     </span>
                   </div>
                   <label className="field">

@@ -23,6 +23,7 @@
   --accent: #e2603b;
   --accent-text: #b5441f;
   --peach: #f8d6c6;
+  --peach-soft: #fcebe3;
 
   --topbar: #2a211b;
   --topbar-field: #3a2e27;
@@ -44,9 +45,9 @@
   --info-soft: #dce8f2;
   --info-line: #b5cde3;
 
-  --radius-card: 12px;
-  --radius-control: 8px;
-  --radius-badge: 6px;
+  --radius-card: 6px;
+  --radius-control: 4px;
+  --radius-badge: 3px;
   --control-h: 40px;
   --tap: 48px;
 
@@ -266,7 +267,7 @@ select {
   gap: 10px;
   align-items: flex-start;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   border: 1px solid;
   font-size: 13px;
 }
@@ -506,7 +507,7 @@ select {
   flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--sunk);
   max-width: 100%;
 }
@@ -515,7 +516,7 @@ select {
   min-height: 36px;
   padding: 0 14px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-badge);
   background: transparent;
   color: var(--muted);
   font-weight: 600;
@@ -543,7 +544,7 @@ select {
 .seg::before {
   z-index: -1;
   height: var(--ind-h, 0);
-  border-radius: 8px;
+  border-radius: var(--radius-badge);
   background: var(--card);
   box-shadow: 0 1px 3px rgb(42 33 27 / 0.12);
 }
@@ -658,7 +659,7 @@ input[type='checkbox']:checked:active {
 }
 /* 8 · โครงหน้าระหว่างโหลด */
 .skeleton {
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: linear-gradient(90deg, var(--sunk) 25%, #faf4ea 50%, var(--sunk) 75%);
   background-size: 200% 100%;
   animation: m-skel 1.6s ease-in-out infinite;
@@ -684,7 +685,7 @@ input[type='checkbox']:checked:active {
   max-height: calc(100dvh - 32px);
   overflow: auto;
   background: var(--card);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-dialog);
   display: flex;
   flex-direction: column;
@@ -743,7 +744,7 @@ input[type='checkbox']:checked:active {
   .dialog {
     width: 100%;
     max-height: 92dvh;
-    border-radius: 18px 18px 0 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
     animation-name: m-sheet-in;
   }
   .overlay[data-closing] .dialog {
@@ -783,4 +784,37 @@ input[type='checkbox']:checked:active {
   font-size: 12px;
   font-weight: 500;
   color: var(--danger-text);
+}
+
+/* แถบบางในเนื้อหา (เช่น ยังไม่ยืนยันอีเมล) · ไม่กินทั้งความกว้างเหนือเมนู (mock home-layout) */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  max-width: var(--page-max);
+  margin: 0 auto 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.strip > span {
+  flex: 1;
+  min-width: 200px;
+}
+.strip > a {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.strip-warn {
+  background: var(--warn-soft);
+  border-color: var(--warn-line);
+  color: var(--warn-text);
+}
+.strip-warn > a {
+  color: var(--warn-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

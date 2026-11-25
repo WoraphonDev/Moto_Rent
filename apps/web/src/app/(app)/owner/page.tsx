@@ -23,13 +23,13 @@ type Evidence =
   | { kind: 'fleet'; id: string; label: string };
 
 /**
- * ตาเจ้าของร้าน (ADR 0002 ขั้น 6 · canvas "หน้าจอเจ้าของ" มือถือ + เว็บ)
+ * ภาพรวมร้าน (ADR 0002 ขั้น 6 · canvas "หน้าจอเจ้าของ" มือถือ + เว็บ)
  * รู้ทุกคัน ทุกบาท ทุกพาสปอร์ต แม้ไม่อยู่ร้าน · รีเฟรชเองทุกนาที
  */
 export default function OwnerPage() {
   const { me } = useMe();
   const now = useLoad(() => api.get<OwnerNow>('/v1/owner/now').then((r) => r.data));
-  // เตือนเจ้าของที่ยังไม่เปิด 2 ชั้น (canvas "ตาเจ้าของร้าน · เตือนยังไม่เปิด 2 ชั้น") · ผู้จัดการไม่เห็น
+  // เตือนเจ้าของที่ยังไม่เปิด 2 ชั้น (canvas "ภาพรวมร้าน · เตือนยังไม่เปิด 2 ชั้น") · ผู้จัดการไม่เห็น
   const isOwner = me.role === 'owner';
   const [ev, setEv] = useState<Evidence | null>(null);
   const totp = useLoad(() => (isOwner ? api.get<{ enabled: boolean }>('/v1/auth/2fa').then((r) => r.data) : Promise.resolve(null)), [isOwner]);
@@ -65,7 +65,7 @@ export default function OwnerPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader kicker={`ตาเจ้าของร้าน · อัปเดต ${timeText(new Date().toISOString())}`} title="ตอนนี้ในร้าน" actions={<button type="button" className="btn" onClick={() => void now.reload()}>รีเฟรช</button>} />
+      <PageHeader kicker={`ภาพรวมร้าน · อัปเดต ${timeText(new Date().toISOString())}`} title="ตอนนี้ในร้าน" actions={<button type="button" className="btn" onClick={() => void now.reload()}>รีเฟรช</button>} />
 
       <div className={styles.kpis}>
         <Kpi main label="รถออกตอนนี้" value={`${n.out.length} คัน`} sub={n.overdueCount ? `เลยกำหนด ${n.overdueCount}` : 'กดดูรายคัน'} onClick={() => setEv({ kind: 'out' })} />

@@ -1,4 +1,4 @@
-/** ข้อความ error ของตาเจ้าของร้าน (ADR 0002) · code จาก API → ข้อความไทย */
+/** ข้อความ error ของภาพรวมร้าน (ADR 0002) · code จาก API → ข้อความไทย */
 export const MESSAGES_OWNER: Record<string, string> = {
   passport_required: 'ใส่เลขพาสปอร์ต ชื่อ และช่องลิ้นชักให้ครบ',
   deposit_amount_required: 'ใส่ยอดมัดจำเงินสด',

@@ -1,0 +1,203 @@
+.dot {
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(42 33 27 / 0.28);
+}
+
+/* บรรทัดตัวตนรถ */
+.vid {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vid em {
+  font-style: normal;
+  color: var(--muted);
+}
+.code {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* รูปเล็ก + i */
+.thumb {
+  position: relative;
+  width: 52px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+}
+.thumbImg {
+  width: 52px;
+  height: 40px;
+  border-radius: var(--radius-control);
+}
+.ii {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.thumb:focus-visible .ii,
+.thumb:hover .ii {
+  border-color: var(--primary);
+}
+
+/* แถว */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.row[data-tone='danger'] {
+  background: var(--danger-soft);
+}
+.row[data-tone='warn'] {
+  background: var(--warn-soft);
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+.title {
+  font-size: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.right {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ไทล์บนกระดาน */
+.tile {
+  position: relative;
+  min-width: 0;
+}
+.tileBtn {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 22px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.tileBtn:disabled {
+  cursor: default;
+}
+.tile[data-state='available'] .tileBtn {
+  background: var(--ok-soft);
+  border-color: var(--ok-line);
+}
+.tile[data-state='rented'] .tileBtn {
+  background: var(--info-soft);
+  border-color: var(--info-line);
+}
+.tile[data-state='overdue'] .tileBtn {
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
+}
+.tile[data-state='maintenance'] .tileBtn,
+.tile[data-state='retired'] .tileBtn {
+  background: var(--sunk);
+  color: var(--muted);
+}
+.tile[data-state='missing'] .tileBtn {
+  border-style: dashed;
+  border-color: var(--line-strong);
+}
+.tile[data-pressed] .tileBtn {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.tileCode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.tileLabel {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.tileInfo {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+/* พื้นที่แตะของ i ใหญ่กว่าที่เห็น (นิ้วโป้ง) */
+.tileInfo::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+/* รหัสในข้อความ */
+.inline {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

@@ -1,5 +1,5 @@
 // B3 · หลักฐานย้อนกลับของเจ้าของ (FIX-DAY-14 · DAY-11a/b)
-// ทุกตัวเลขบนตาเจ้าของร้านมีแถวที่รวมกันเท่าตัวเลขนั้น · ข้ามร้านไม่ได้ · พนักงานไม่ได้
+// ทุกตัวเลขบนภาพรวมร้านมีแถวที่รวมกันเท่าตัวเลขนั้น · ข้ามร้านไม่ได้ · พนักงานไม่ได้
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -79,7 +79,7 @@ describe('B3 /v1/owner/now หลักฐาน', () => {
     expect(m?.difference).toBe(-10_000);
   });
 
-  it('DAY-11a กะย้อนหลังตามวันที่ · พนักงานเปิดตาเจ้าของไม่ได้ · ร้านอื่นเปิดกะร้านนี้ไม่ได้', async () => {
+  it('DAY-11a กะย้อนหลังตามวันที่ · พนักงานเปิดภาพรวมร้านไม่ได้ · ร้านอื่นเปิดกะร้านนี้ไม่ได้', async () => {
     const today = (await owner.get('/v1/owner/now')).body.date as string;
     const list = await owner.get(`/v1/shifts?date=${today}`);
     expect(list.status).toBe(200);

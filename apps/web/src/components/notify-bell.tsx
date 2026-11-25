@@ -6,6 +6,12 @@ import { api } from '@/lib/api';
 import { dateTimeText } from '@/lib/format';
 import styles from './shell.module.css';
 
+const BELL = (
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0" />
+  </svg>
+);
+
 export interface InboxItem {
   id: string;
   kind: string;
@@ -54,10 +60,10 @@ export function NotifyBell() {
   const unread = data?.unread ?? 0;
   return (
     <div ref={box} style={{ position: 'relative' }}>
-      <button type="button" className={styles.topBtn} aria-label={unread ? `การแจ้งเตือน ยังไม่อ่าน ${unread}` : 'การแจ้งเตือน'} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span aria-hidden="true">🔔</span>
+      <button type="button" className={styles.iconBtn} aria-label={unread ? `การแจ้งเตือน ยังไม่อ่าน ${unread}` : 'การแจ้งเตือน'} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {BELL}
         {unread > 0 && (
-          <span className="badge badge-danger" style={{ marginLeft: 4, padding: '0 6px' }}>
+          <span className={styles.count} aria-hidden="true">
             {unread > 99 ? '99+' : unread}
           </span>
         )}

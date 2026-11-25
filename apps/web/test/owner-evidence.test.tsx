@@ -1,4 +1,4 @@
-// B3 · FIX-DAY-14 ตาเจ้าของร้าน: กดตัวเลขใดก็ได้ → drawer "ที่มาของตัวเลข" · แถวรวมกัน = ตัวเลขบนการ์ด
+// B3 · FIX-DAY-14 ภาพรวมร้าน: กดตัวเลขใดก็ได้ → drawer "ที่มาของตัวเลข" · แถวรวมกัน = ตัวเลขบนการ์ด
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
