@@ -17,6 +17,8 @@ export interface AssetDetail {
     status: 'available' | 'maintenance' | 'retired';
     pricePerDay: number;
     notes: string | null;
+    /** จุดสังเกตของคัน (ช่วง 2c) */
+    marks?: string | null;
     coverMediaId: string | null;
     ownCover: boolean;
     qrToken: string;
@@ -48,6 +50,9 @@ export interface QrPublic {
   typePublicName: string;
   contactWhatsapp: string | null;
   contactPhone: string | null;
+  contactLine?: string | null;
+  contactMessenger?: string | null;
+  contactInstagram?: string | null;
   bookingEnabled: boolean;
   hasCover: boolean;
   /** รูปหน้าปกแบบสาธารณะ (ถ้ามี) */

@@ -142,7 +142,8 @@ describe('สติกเกอร์ QR', () => {
   it('pub.qr_lookup คืนเฉพาะข้อมูลร้าน/รหัสคัน (ไม่มีทะเบียน ลูกค้า org id)', async () => {
     const j = (await one<{ j: Record<string, unknown> }>(db.execute(sql`select pub.qr_lookup(${a.token}) as j`))).j;
     expect(Object.keys(j).sort()).toEqual(
-      ['bookingEnabled', 'code', 'contactPhone', 'contactWhatsapp', 'coverMediaId', 'hasCover', 'shopName', 'shopSlug', 'typeId', 'typePublicName'].sort(),
+      // ช่วง 2c: ช่องทางติดต่อของร้าน LINE / Messenger / Instagram (mock sign · หน้า QR) · ยังไม่มีข้อมูลลูกค้า/ทะเบียน
+      ['bookingEnabled', 'code', 'contactInstagram', 'contactLine', 'contactMessenger', 'contactPhone', 'contactWhatsapp', 'coverMediaId', 'hasCover', 'shopName', 'shopSlug', 'typeId', 'typePublicName'].sort(),
     );
     expect(j).toMatchObject({ code: 'C-01', shopSlug: a.slug, typePublicName: 'Honda Click', hasCover: true, bookingEnabled: false });
     expect(JSON.stringify(j)).not.toContain('กข 1234');

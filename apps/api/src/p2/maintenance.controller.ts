@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { assets, assetTypes, maintenanceRecords, users, withTenant, type Db } from '@rental/db';
+import { assets, assetTypes, maintenanceRecords, orgSettings, users, withTenant, type Db } from '@rental/db';
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -47,7 +47,12 @@ function daysBetween(today: string, target: string) {
 }
 
 /** สิ่งที่ถึงกำหนดของรถ 1 คัน (ฟังก์ชันล้วน ใช้ในเทสต์ได้) */
-export function dueFor(a: { odometer: number | null; nextServiceOdometer: number | null; insuranceExpiresOn: string | null; taxExpiresOn: string | null }, today: string): DueItem[] {
+export function dueFor(
+  a: { odometer: number | null; nextServiceOdometer: number | null; insuranceExpiresOn: string | null; taxExpiresOn: string | null },
+  today: string,
+  /** เตือน พ.ร.บ./ภาษีล่วงหน้ากี่วัน (ค่าร้าน expiry_warn_days · ช่วง 2c) */
+  warnDays = EXPIRY_SOON_DAYS,
+): DueItem[] {
   const out: DueItem[] = [];
   if (a.nextServiceOdometer !== null && a.odometer !== null) {
     const left = a.nextServiceOdometer - a.odometer;
@@ -56,7 +61,7 @@ export function dueFor(a: { odometer: number | null; nextServiceOdometer: number
   for (const [kind, on] of [['insurance', a.insuranceExpiresOn], ['tax', a.taxExpiresOn]] as const) {
     if (!on) continue;
     const left = daysBetween(today, on);
-    out.push({ kind, urgency: left < 0 ? 'overdue' : left <= EXPIRY_SOON_DAYS ? 'soon' : 'ok', remaining: left, dueAt: on });
+    out.push({ kind, urgency: left < 0 ? 'overdue' : left <= warnDays ? 'soon' : 'ok', remaining: left, dueAt: on });
   }
   return out;
 }
@@ -74,6 +79,8 @@ export class MaintenanceController {
   async due(@Auth() a: AuthCtx) {
     return withTenant(this.db, a, async (tx) => {
       const today = await localToday(tx, await orgTimezone(tx, a.orgId));
+      const [cfg] = await tx.select({ warnDays: orgSettings.expiryWarnDays }).from(orgSettings).where(eq(orgSettings.orgId, a.orgId));
+      const warnDays = cfg?.warnDays ?? EXPIRY_SOON_DAYS;
       const rows = await tx
         .select({
           id: assets.id,
@@ -92,7 +99,7 @@ export class MaintenanceController {
         .where(sql`${assets.status} <> 'retired'`)
         .orderBy(assets.code);
       const list = rows.map((r) => {
-        const items = dueFor(r, today);
+        const items = dueFor(r, today, warnDays);
         const worst = items.reduce<Urgency>((w, i) => (RANK[i.urgency] < RANK[w] ? i.urgency : w), 'ok');
         return { ...r, items, urgency: worst };
       });

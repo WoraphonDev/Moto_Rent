@@ -222,3 +222,14 @@
     order: 5;
   }
 }
+/* จุดสังเกตของคัน (mock vehicle-chip) */
+.marks {
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--peach-soft);
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+.marks b {
+  color: var(--ink);
+}

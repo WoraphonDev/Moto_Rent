@@ -48,6 +48,8 @@ const assetBody = z.object({
   color: z.string().trim().max(30).optional(),
   odometer: z.number().int().min(0).optional(),
   pricePerDay: money.nullable().optional(),
+  /** จุดสังเกตของคัน (ช่วง 2c) */
+  marks: z.string().trim().max(200).optional(),
 });
 const assetPatch = z.object({
   status: z.enum(['available', 'maintenance', 'retired']).optional(),
@@ -57,6 +59,8 @@ const assetPatch = z.object({
   color: z.string().trim().max(30).optional(),
   pricePerDay: money.nullable().optional(),
   notes: z.string().trim().max(500).optional(),
+  /** จุดสังเกตของคัน (ช่วง 2c) · เจ้าของ/ผู้จัดการ (ฐานข้อมูลบังคับซ้ำ) · ว่าง = ล้าง */
+  marks: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(200).nullable()).optional(),
   /** เอารูปหน้าปกเฉพาะคันออก (กลับไปใช้รูปของประเภท) · เจ้าของ/ผู้จัดการ */
   coverMediaId: z.null().optional(),
 });
@@ -247,7 +251,7 @@ export class AssetsController {
         const code = input.code ?? (await nextCode(tx, t.id, t.codePrefix ?? ''));
         const [row] = await tx
           .insert(assets)
-          .values({ orgId: a.orgId, assetTypeId: t.id, code, model: input.model, plate: input.plate, color: input.color, odometer: input.odometer, pricePerDay: input.pricePerDay ?? null })
+          .values({ orgId: a.orgId, assetTypeId: t.id, code, model: input.model, plate: input.plate, color: input.color, odometer: input.odometer, pricePerDay: input.pricePerDay ?? null, marks: input.marks || null })
           .returning();
         await audit(tx, a, { action: 'asset.created', entityType: 'asset', entityId: row!.id, after: { ...input, code } });
         return row;
@@ -443,6 +447,7 @@ export class AssetsController {
           pricePerDay: x.pricePerDay ?? t.pricePerDay,
           ownPrice: x.pricePerDay !== null,
           notes: x.notes,
+          marks: x.marks,
           coverMediaId: x.coverMediaId ?? t.coverMediaId,
           ownCover: x.coverMediaId !== null,
           qrToken: x.qrToken,

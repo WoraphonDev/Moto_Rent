@@ -463,6 +463,27 @@
       "when": 1795626450112,
       "tag": "0065_accommodation_legacy_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1795629640131,
+      "tag": "0066_shop_settings_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795629640898,
+      "tag": "0067_shop_settings_marks_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1795629683003,
+      "tag": "0068_qr_contacts",
+      "breakpoints": true
     }
   ]
 }

@@ -45,9 +45,26 @@ export const orgSettings = pgTable(
     /** ช่องทางติดต่อร้านที่แสดงบนหน้า QR/หน้าจอง · เก็บเป็นตัวเลขล้วน (มี + นำหน้าได้) */
     contactWhatsapp: text(),
     contactPhone: text(),
+    /**
+     * ช่วง 2c (mock settings · ข้อมูลร้าน/กฎเช่าและเงิน) · ค่าว่าง = ไม่ใช้
+     * - เวลาเปิด–ปิดร้าน 'HH:MM' (ใช้กับรายงานความเสี่ยง "ทำรายการนอกเวลา")
+     * - เพดานเงินสดในลิ้นชัก (หน่วยย่อย) · เตือน พ.ร.บ./ภาษีล่วงหน้ากี่วัน (ค่าเดิมของระบบ 30)
+     * - LINE (OA "@..." หรือ ID ส่วนตัว) · Facebook Messenger (ชื่อเพจ) · Instagram (ชื่อบัญชี) แสดงบนหน้า QR/หน้าเซ็นสัญญา
+     */
+    openTime: text(),
+    closeTime: text(),
+    cashDrawerCap: bigint({ mode: 'number' }),
+    expiryWarnDays: integer().notNull().default(30),
+    contactLine: text(),
+    contactMessenger: text(),
+    contactInstagram: text(),
     updatedAt: createdAt(),
   },
   (t) => [
+    check('org_settings_hours_check', sql`(${t.openTime} is null) = (${t.closeTime} is null) and (${t.openTime} is null or (${t.openTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' and ${t.closeTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'))`),
+    check('org_settings_cash_cap_check', sql`${t.cashDrawerCap} is null or ${t.cashDrawerCap} > 0`),
+    check('org_settings_expiry_warn_check', sql`${t.expiryWarnDays} between 0 and 365`),
+    check('org_settings_social_check', sql`(${t.contactLine} is null or ${t.contactLine} ~ '^@?[A-Za-z0-9._-]{2,40}$') and (${t.contactMessenger} is null or ${t.contactMessenger} ~ '^[A-Za-z0-9.]{3,60}$') and (${t.contactInstagram} is null or ${t.contactInstagram} ~ '^[A-Za-z0-9._]{1,30}$')`),
     check('org_settings_contact_check', sql`(${t.contactWhatsapp} is null or ${t.contactWhatsapp} ~ '^[+]?[0-9]{8,15}$') and (${t.contactPhone} is null or ${t.contactPhone} ~ '^[+]?[0-9]{8,15}$')`),
     check('org_settings_late_check', sql`${t.lateGraceMinutes} >= 0 and ${t.lateHalfDayUntilMinutes} >= ${t.lateGraceMinutes}`),
     check('org_settings_positive', sql`${t.docRetentionDays} > 0 and ${t.idleLockMinutes} > 0 and ${t.staffDiscountCap} >= 0`),

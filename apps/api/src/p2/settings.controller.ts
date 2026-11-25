@@ -30,6 +30,10 @@ const contactPhone = z
     }
     return n.phone;
   });
+/** เวลา 'HH:MM' · ว่าง = ไม่ใช้ */
+const hhmm = z.preprocess((v) => (v === '' ? null : v), z.string().trim().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'time_format').nullable());
+/** ชื่อบัญชี/ID ช่องทางติดต่อ · ว่าง = ไม่แสดง */
+const handle = (re: RegExp) => z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), z.string().trim().regex(re, 'handle_format').nullable());
 const settingsBody = z
   .object({
     lateGraceMinutes: z.number().int().min(0).max(1440),
@@ -44,6 +48,14 @@ const settingsBody = z
     /** ช่องทางติดต่อที่ลูกค้าเห็นบนหน้า QR */
     contactWhatsapp: contactPhone,
     contactPhone: contactPhone,
+    /** ช่วง 2c · ค่าว่าง/null = ไม่ใช้ */
+    openTime: hhmm,
+    closeTime: hhmm,
+    cashDrawerCap: money.min(1).nullable(),
+    expiryWarnDays: z.number().int().min(0).max(365),
+    contactLine: handle(/^@?[A-Za-z0-9._-]{2,40}$/),
+    contactMessenger: handle(/^[A-Za-z0-9.]{3,60}$/),
+    contactInstagram: z.preprocess((v) => (typeof v === 'string' ? v.trim().replace(/^@/, '') : v), handle(/^[A-Za-z0-9._]{1,30}$/)),
   })
   .partial();
 const orgBody = z.object({
@@ -100,6 +112,10 @@ export class SettingsController {
         const grace = input.lateGraceMinutes ?? before.lateGraceMinutes;
         const half = input.lateHalfDayUntilMinutes ?? before.lateHalfDayUntilMinutes;
         if (half < grace) throw new AppError(HttpStatus.BAD_REQUEST, 'half_day_before_grace');
+        // เวลาเปิด–ปิดต้องมีคู่กัน (ตั้งทั้งคู่ หรือว่างทั้งคู่)
+        const open = input.openTime !== undefined ? input.openTime : before.openTime;
+        const close = input.closeTime !== undefined ? input.closeTime : before.closeTime;
+        if ((open === null) !== (close === null)) throw new AppError(HttpStatus.BAD_REQUEST, 'hours_pair_required');
         // คอลัมน์ public_booking_enabled เพิ่มด้วย SQL (migration 0009) จึงอัปเดตแยก
         const { publicBookingEnabled, ...cols } = input;
         const bookingBefore = await bookingEnabled(tx, a.orgId);

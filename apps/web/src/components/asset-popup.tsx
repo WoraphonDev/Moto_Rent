@@ -191,6 +191,12 @@ export function AssetPopup({
               </div>
             </div>
 
+            {a.marks && (
+              <div className={styles.marks}>
+                จุดสังเกต: <b>{a.marks}</b>
+              </div>
+            )}
+
             {d.currentRental && (
               <div className={styles.cur} data-overdue={d.state === 'overdue' || undefined}>
                 <span>

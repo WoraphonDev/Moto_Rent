@@ -60,6 +60,17 @@ describe('popup รถ', () => {
     expect(screen.getByRole('link', { name: 'แก้ไข / รูป / QR' })).toBeTruthy();
   });
 
+  it('มีจุดสังเกต = แสดงใต้ช่องตัวโต · ไม่มี = ไม่แสดง (ช่วง 2c)', async () => {
+    get.mockImplementation(async () => ({ data: detail('c03', { asset: { ...detail('c03').asset, marks: 'สติกเกอร์ฉลามข้างซ้าย' } }) }));
+    render(<AssetPopup assetId="c03" onClose={vi.fn()} />);
+    expect(await screen.findByText('สติกเกอร์ฉลามข้างซ้าย')).toBeTruthy();
+    cleanup();
+    get.mockImplementation(async () => ({ data: detail('c03') }));
+    render(<AssetPopup assetId="c03" onClose={vi.fn()} />);
+    await screen.findByText('กข 4211');
+    expect(screen.queryByText(/จุดสังเกต/)).toBeNull();
+  });
+
   it('หน้าส่งปุ่มของตัวเองมา (เช่น นับรถ "เจอแล้ว") แทนปุ่มตามสถานะ', async () => {
     const u = userEvent.setup();
     const found = vi.fn();

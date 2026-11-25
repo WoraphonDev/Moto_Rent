@@ -65,6 +65,8 @@ export const assets = pgTable(
     /** ราคาเฉพาะคัน · null = ใช้ราคาของประเภท */
     pricePerDay: money(),
     notes: text(),
+    /** จุดสังเกตของคัน (ช่วง 2c) เช่น "สติกเกอร์ฉลามข้างซ้าย · เบาะดำขาด" · แสดงในป้าย/popup รถ หน้าปล่อยเช่า หน้าเซ็น · เจ้าของ/ผู้จัดการแก้ */
+    marks: text(),
     insuranceExpiresOn: date({ mode: 'string' }),
     taxExpiresOn: date({ mode: 'string' }),
     nextServiceOdometer: integer(),

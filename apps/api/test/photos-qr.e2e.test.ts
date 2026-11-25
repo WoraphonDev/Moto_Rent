@@ -349,7 +349,8 @@ describe('สติกเกอร์ QR', () => {
     const r = await pub().get(`/v1/public/q/${ids.token}`);
     expect(r.status).toBe(200);
     expect(Object.keys(r.body).sort()).toEqual(
-      ['bookingEnabled', 'code', 'contactPhone', 'contactWhatsapp', 'coverUrl', 'hasCover', 'shopName', 'shopSlug', 'typeId', 'typePublicName'].sort(),
+      // ช่วง 2c: ช่องทางติดต่อของร้าน LINE / Messenger / Instagram · ยังไม่มีข้อมูลลูกค้า/ทะเบียน/สัญญา
+      ['bookingEnabled', 'code', 'contactInstagram', 'contactLine', 'contactMessenger', 'contactPhone', 'contactWhatsapp', 'coverUrl', 'hasCover', 'shopName', 'shopSlug', 'typeId', 'typePublicName'].sort(),
     );
     expect(r.body).toMatchObject({
       shopName: `Shop ${s}`,
