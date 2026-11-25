@@ -14,6 +14,7 @@ import { AssetsController } from './rental/assets.controller.js';
 import { BillsController } from './rental/bills.controller.js';
 import { CustomersController } from './rental/customers.controller.js';
 import { StayController } from './rental/stay.controller.js';
+import { RiskController } from './risk/risk.controller.js';
 import { RentalsController } from './rental/rentals.controller.js';
 import { TodayController } from './rental/today.controller.js';
 import { StorageModule } from './common/storage.js';
@@ -52,7 +53,7 @@ function jsonOnly(req: Request, res: Response, next: NextFunction) {
 
 @Module({
   imports: [InfraModule, MailModule, StorageModule, Phase1ExtrasModule, Phase2Module, Phase3Module, OwnerModule, OpsModule, NotifyModule, SupportModule],
-  controllers: [HealthController, AuthController, TotpController, RecoveryController, MembersController, AssetsController, CustomersController, StayController, RentalsController, BillsController, TodayController],
+  controllers: [HealthController, AuthController, TotpController, RecoveryController, MembersController, AssetsController, CustomersController, StayController, RiskController, RentalsController, BillsController, TodayController],
   providers: [AuthService, TotpService, RateLimiter, SessionGuard],
 })
 export class AppModule implements NestModule {

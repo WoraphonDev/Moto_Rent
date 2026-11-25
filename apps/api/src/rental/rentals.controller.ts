@@ -96,6 +96,20 @@ export class RentalsController {
   @Post()
   async checkout(@Auth() a: AuthCtx, @Body() body: unknown) {
     const input = parse(checkoutBody, body);
+    try {
+      return await this.checkoutIn(a, input);
+    } catch (e) {
+      // ลูกค้าติดธง "ไม่ให้เช่า": ธุรกรรมปล่อยเช่าถูกยกเลิก แต่การพยายามต้องอยู่ในประวัติ (รายงานความเสี่ยง ช่วง 2d)
+      if (e instanceof AppError && (e.getResponse() as { error?: string }).error === 'customer_blocked') {
+        await withTenant(this.db, a, (tx) =>
+          audit(tx, a, { action: 'rental.blocked_customer', entityType: 'customer', entityId: input.customerId, after: { rentalId: input.id }, risk: 'risky' }),
+        ).catch(() => undefined);
+      }
+      throw e;
+    }
+  }
+
+  private async checkoutIn(a: AuthCtx, input: z.infer<typeof checkoutBody>) {
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         // ส่งซ้ำ (เน็ตหลุดแล้วส่งใหม่) → คืนสัญญาเดิม

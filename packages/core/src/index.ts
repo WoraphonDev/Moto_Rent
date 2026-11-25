@@ -9,3 +9,4 @@ export * from './promptpay.ts';
 export * from './notify.ts';
 export * from './legal.ts';
 export * from './customers.ts';
+export * from './risk.ts';

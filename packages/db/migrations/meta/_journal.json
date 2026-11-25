@@ -484,6 +484,20 @@
       "when": 1795629683003,
       "tag": "0068_qr_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1795630811973,
+      "tag": "0069_risk_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1795630812839,
+      "tag": "0070_risk_settings_security",
+      "breakpoints": true
     }
   ]
 }
