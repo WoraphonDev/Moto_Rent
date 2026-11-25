@@ -69,45 +69,65 @@ export function ShopSetupCard({ orgId }: { orgId: string }) {
     );
   }
 
-  const nextKey = steps.find((s) => !s.done && s.ready)?.key;
+  // แบบ B (mock แถบเตรียมร้าน): บอกแค่ขั้นถัดไป + วงความคืบหน้า · ขั้นอื่นยุบเป็นป้ายเล็กแถวล่าง
+  const next = steps.find((s) => !s.done && s.ready) ?? steps.find((s) => !s.done)!;
+  const pct = doneCount / steps.length;
+  const R = 22;
+  const C = 2 * Math.PI * R;
   return (
     <section className={`card ${styles.card}`} aria-labelledby="shop-setup-h">
-      <div className={styles.head}>
-        <h2 id="shop-setup-h">เตรียมร้านให้พร้อมปล่อยรถ</h2>
-        <span className={styles.meter} role="img" aria-label={`เสร็จ ${doneCount} จาก ${steps.length} ขั้น`}>
-          <span style={{ width: `${Math.round((doneCount / steps.length) * 100)}%` }} />
+      <div className={styles.main}>
+        <span className={styles.ring} role="img" aria-label={`เสร็จ ${doneCount} จาก ${steps.length} ขั้น`}>
+          <svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">
+            <circle cx="28" cy="28" r={R} fill="none" stroke="var(--sunk)" strokeWidth="6" />
+            <circle cx="28" cy="28" r={R} fill="none" stroke="var(--primary)" strokeWidth="6" strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 28 28)" strokeLinecap="round" />
+          </svg>
+          <span className={styles.count}>
+            {doneCount} / {steps.length}
+          </span>
         </span>
-        <span className={styles.count}>
-          {doneCount} / {steps.length}
+        <span className={styles.text}>
+          <span className={styles.kicker} id="shop-setup-h">
+            เตรียมร้านให้พร้อมปล่อยรถ · ขั้นต่อไป
+          </span>
+          <b>{next.title}</b>
+          <span>{next.detail}</span>
         </span>
-        <span className={styles.spacer} />
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => hide(true)}>
+        {next.ready && next.href ? (
+          <Link className="btn btn-primary" href={next.href}>
+            {next.cta}
+          </Link>
+        ) : (
+          <span className="badge badge-neutral">{next.waitFor}</span>
+        )}
+        <button type="button" className={`btn btn-ghost btn-sm ${styles.hide}`} onClick={() => hide(true)}>
           ซ่อนไว้ก่อน
         </button>
       </div>
-      <ol className={styles.steps}>
-        {steps.map((s, i) => {
-          const state = s.done ? 'done' : s.ready ? 'todo' : 'wait';
-          return (
-            <li key={s.key} className={styles.step} data-state={state}>
-              <span className={styles.mark} aria-hidden="true">
-                {s.done ? '✓' : i + 1}
-              </span>
-              <span className={styles.text}>
-                <b>{s.title}</b>
-                <span>{s.detail}</span>
-              </span>
-              <span className={`badge ${s.done ? 'badge-ok' : s.ready ? 'badge-warn' : 'badge-neutral'}`}>
-                {s.done ? 'เสร็จแล้ว' : s.ready ? 'ต้องทำ' : s.waitFor}
-              </span>
-              {!s.done && s.ready && s.href && (
-                <Link className={`btn btn-sm${s.key === nextKey ? ' btn-primary' : ''}`} href={s.href}>
-                  {s.cta}
-                </Link>
-              )}
-            </li>
-          );
-        })}
+      <ol className={styles.chips} aria-label="ขั้นทั้งหมด">
+        {steps
+          .filter((s) => s.key !== next.key)
+          .map((s) => {
+            const state = s.done ? 'done' : s.ready ? 'todo' : 'wait';
+            const label = (
+              <>
+                <span aria-hidden="true">{s.done ? '✓' : '○'}</span> {s.title}
+              </>
+            );
+            return (
+              <li key={s.key} className={styles.chip} data-state={state}>
+                {/* กดป้ายเพื่อกลับไปแก้ขั้นนั้น · ขั้นที่ยังทำไม่ได้กดไม่ได้ */}
+                {s.href && s.ready ? (
+                  <Link href={s.href} aria-label={`${s.title}${s.done ? ' (เสร็จแล้ว)' : ''}`}>
+                    {label}
+                  </Link>
+                ) : (
+                  <span>{label}</span>
+                )}
+                {state === 'wait' && <small>{s.waitFor}</small>}
+              </li>
+            );
+          })}
       </ol>
     </section>
   );

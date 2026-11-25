@@ -1,16 +1,143 @@
-/* ปุ่มปล่อยรถติดล่างจอ · มือถือต้องอยู่เหนือแถบเมนูลอยของ shell (เหมือนแถบสรุปหน้าปล่อยเช่า) */
-.bar {
+/* ปล่อยรถ แบบ 1 (mock ปล่อยรถ · เลือก 25 พ.ย. 2569) · จอกว้าง: กล้องซ้าย สรุปขวา */
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  grid-template-areas:
+    'top top'
+    'cam side';
+  gap: 14px;
+  align-items: start;
+  max-width: 1180px;
+  margin: 0 auto;
+  width: 100%;
+}
+.top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.back {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 18px;
+  text-decoration: none;
+}
+.topText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.topText b {
+  font-size: 20px;
+  font-weight: 800;
+}
+.topText small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.cam {
+  grid-area: cam;
+  min-width: 0;
+}
+.side {
+  grid-area: side;
   position: sticky;
-  bottom: 12px;
-  z-index: 10;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.unitList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.unitList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line-subtle);
+  font-size: 14px;
+}
+.bar {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: var(--bg);
-  padding-top: 8px;
 }
+.missing {
+  font-size: 13px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.go {
+  min-height: 52px;
+  font-size: 17px;
+}
+.go[data-ready] {
+  background: var(--ok-text);
+  border-color: var(--ok-text);
+}
+
+/* มือถือ: กล้องเต็มจอ ทับแถบบน · บนสุดบอกคัน/มุม · ล่างสุดช่องมุม ชัตเตอร์ และปุ่มปล่อยรถ */
 @media (max-width: 900px) {
-  .bar {
-    bottom: calc(92px + env(safe-area-inset-bottom));
+  .screen {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-width: none;
+    background: #111;
+    color: #fff;
+  }
+  .top {
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    background: #111;
+  }
+  .back {
+    width: 36px;
+    height: 36px;
+    border-color: rgb(255 255 255 / 0.3);
+    background: transparent;
+    color: #fff;
+  }
+  .topText b {
+    font-size: 15px;
+    color: #fff;
+  }
+  .topText small {
+    color: rgb(255 255 255 / 0.75);
+  }
+  .cam {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .side {
+    position: static;
+    gap: 6px;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+    background: #111;
+  }
+  .summary {
+    display: none;
+  }
+  .missing {
+    color: rgb(255 255 255 / 0.85);
+  }
+  .go {
+    min-height: 50px;
   }
 }

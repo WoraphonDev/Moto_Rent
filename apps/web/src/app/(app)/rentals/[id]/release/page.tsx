@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRentalPhotos } from '@/components/photo-slots';
-import { ReleaseCamera, type CameraProgress, type Unit } from '@/components/release-camera';
+import { RELEASE_SLOTS, ReleaseCamera, type CameraProgress, type Unit } from '@/components/release-camera';
 import { PageSkeleton } from '@/components/motion';
-import { Notice, PageHeader } from '@/components/ui';
+import { Notice } from '@/components/ui';
 import { api, ApiError, isUncertainOutcome, type Rental } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import { enqueue } from '@/lib/offline';
@@ -88,49 +88,66 @@ export default function ReleasePage() {
     }
   }
 
+  const missingText = progress?.missing.map((m) => `${m.code} ${m.slots.map(slotName).join(', ')}`).join(' · ') ?? '';
+  const missingCodes = new Set(progress?.missing.map((m) => m.code) ?? []);
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 720, margin: '0 auto', width: '100%', paddingBottom: 96 }}>
-      <PageHeader
-        kicker={
-          <Link href={`/rentals/${id}`} style={{ fontSize: 13 }}>
-            ← สัญญา
-          </Link>
-        }
-        title="ปล่อยรถ · ถ่ายรูปรอบคัน"
-      />
-      <section className="card">
-        <div className="card-body" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          <b style={{ flex: 1, minWidth: 0 }}>{customerName}</b>
-          {units.map((u) => (
-            <span key={u.assetId} className="badge badge-neutral">
-              {u.code}
-            </span>
-          ))}
-          {depositText && <span className="badge badge-info">{depositText}</span>}
-        </div>
-      </section>
-      <Notice notice={notice} />
-      {photos.error && typeof navigator !== 'undefined' && navigator.onLine && <Notice notice={{ kind: 'warn', text: photos.error }} />}
-
-      {units.length === 0 ? (
-        <div className="alert alert-ok">สัญญานี้ไม่มีรถรายคัน · กดปล่อยได้เลย</div>
-      ) : (
-        <ReleaseCamera rentalId={id} units={units} existing={photos.photos} onProgress={onProgress} />
-      )}
-
-      <div className={styles.bar}>
-        {units.length > 0 && progress && !progress.complete && (
-          <span className="muted" style={{ fontSize: 13, textAlign: 'center' }}>
-            ยังขาด: {progress.missing.map((m) => `${m.code} ${m.slots.length} มุม`).join(' · ')}
-          </span>
-        )}
-        {progress?.queued && <span className="badge badge-warn" style={{ alignSelf: 'center' }}>มีรูปรอส่งในเครื่อง · จะส่งเองเมื่อเน็ตกลับมา</span>}
-        <button type="button" className="btn btn-primary btn-block" style={{ minHeight: 56, fontSize: 17 }} disabled={units.length > 0 ? !canRelease : busy} onClick={() => void release()}>
-          {busy ? 'กำลังบันทึก…' : progress?.uploading ? 'กำลังส่งรูป…' : 'ปล่อยรถ'}
-        </button>
+    // มือถือ: กล้องเต็มจอ (mock ปล่อยรถ แบบ 1) · จอกว้าง: กล้องซ้าย สรุปขวา
+    <div className={styles.screen}>
+      <div className={styles.top}>
+        <Link href={`/rentals/${id}`} className={styles.back} aria-label="กลับไปหน้าสัญญา">
+          ←
+        </Link>
+        <span className={styles.topText}>
+          <b>ปล่อยรถ · ถ่ายรูปรอบคัน</b>
+          <small>{customerName}</small>
+        </span>
       </div>
+
+      <div className={styles.cam}>
+        {units.length === 0 ? (
+          <div className="alert alert-ok">สัญญานี้ไม่มีรถรายคัน · กดปล่อยได้เลย</div>
+        ) : (
+          <ReleaseCamera rentalId={id} units={units} existing={photos.photos} onProgress={onProgress} full />
+        )}
+      </div>
+
+      <aside className={styles.side}>
+        <section className={`card ${styles.summary}`}>
+          <div className="card-head">
+            <h2>{customerName}</h2>
+            {depositText && <span className="badge badge-info">{depositText}</span>}
+          </div>
+          <ul className={styles.unitList}>
+            {units.map((u) => (
+              <li key={u.assetId}>
+                <b>{u.code}</b>
+                {missingCodes.has(u.code) ? (
+                  <span className="badge badge-warn">ขาด {progress?.missing.find((m) => m.code === u.code)?.slots.map(slotName).join(', ')}</span>
+                ) : progress ? (
+                  <span className="badge badge-ok">ครบ 5 มุม</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <Notice notice={notice} />
+        {photos.error && typeof navigator !== 'undefined' && navigator.onLine && <Notice notice={{ kind: 'warn', text: photos.error }} />}
+
+        <div className={styles.bar}>
+          {units.length > 0 && progress && !progress.complete && <span className={styles.missing}>ยังขาด: {missingText}</span>}
+          {progress?.queued && <span className="badge badge-warn" style={{ alignSelf: 'center' }}>มีรูปรอส่งในเครื่อง · จะส่งเองเมื่อเน็ตกลับมา</span>}
+          <button type="button" className={`btn btn-primary btn-block ${styles.go}`} data-ready={(units.length === 0 || canRelease) || undefined} disabled={units.length > 0 ? !canRelease : busy} onClick={() => void release()}>
+            {busy ? 'กำลังบันทึก…' : progress?.uploading ? 'กำลังส่งรูป…' : 'ปล่อยรถ'}
+          </button>
+        </div>
+      </aside>
     </div>
   );
+}
+
+function slotName(slot: string) {
+  return RELEASE_SLOTS.find((x) => x.slot === slot)?.label ?? slot;
 }
 
 function depositLabel(r: Rental): string {

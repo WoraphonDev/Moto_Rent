@@ -53,7 +53,7 @@ export interface CameraProgress {
  * - ส่งขึ้นทันทีเบื้องหลัง · เน็ตหลุด = เก็บรูปไว้ในเครื่องแล้วส่งเองทีหลัง
  * - เปิดกล้องไม่ได้ = ใช้ปุ่มถ่ายด้วยแอปกล้องของเครื่องแทน
  */
-export function ReleaseCamera({ rentalId, units, existing, onProgress }: { rentalId: string; units: Unit[]; existing: Media[]; onProgress: (p: CameraProgress) => void }) {
+export function ReleaseCamera({ rentalId, units, existing, onProgress, full }: { rentalId: string; units: Unit[]; existing: Media[]; onProgress: (p: CameraProgress) => void; /** มือถือ: กล้องเต็มจอ (mock ปล่อยรถ แบบ 1) */ full?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -87,6 +87,21 @@ export function ReleaseCamera({ rentalId, units, existing, onProgress }: { renta
 
   const missingFor = useCallback((assetId: string): string[] => RELEASE_SLOTS.filter((x) => !have.get(assetId)?.has(x.slot)).map((x) => x.slot), [have]);
   const nextSlot = unit ? (pickedSlot ?? missingFor(unit.assetId)[0] ?? EXTRA) : EXTRA;
+
+  /** ถ่ายมุมสุดท้ายของคันนี้แล้ว → สลับไปคันถัดไปที่ยังขาดเอง (filled = มุมที่เพิ่งถ่าย) */
+  const advance = useCallback(
+    (filled: string[]) => {
+      if (!unit || units.length < 2) return;
+      // รูปเพิ่มอย่างเดียว (รอย/รายละเอียด) ไม่สลับคัน
+      if (!filled.some((s) => RELEASE_SLOTS.some((x) => x.slot === s))) return;
+      const left = missingFor(unit.assetId).filter((s) => !filled.includes(s));
+      if (left.length) return;
+      const order = units.map((_, i) => (unitIdx + 1 + i) % units.length).filter((i) => i !== unitIdx);
+      const next = order.find((i) => missingFor(units[i]!.assetId).length > 0);
+      if (next !== undefined) setUnitIdx(next);
+    },
+    [unit, units, unitIdx, missingFor],
+  );
 
   // ส่งให้หน้าแม่เฉพาะเมื่อค่าเปลี่ยนจริง (หน้าแม่อาจสร้าง units ใหม่ทุก render → วนไม่จบ)
   const lastProgress = useRef('');
@@ -184,7 +199,8 @@ export function ReleaseCamera({ rentalId, units, existing, onProgress }: { renta
     if (!b) return;
     addShot(b, nextSlot);
     setPickedSlot(null);
-  }, [grab, addShot, nextSlot]);
+    advance([nextSlot]);
+  }, [grab, addShot, nextSlot, advance]);
 
   const burstOnce = useCallback(async () => {
     const b = await grab();
@@ -215,10 +231,12 @@ export function ReleaseCamera({ rentalId, units, existing, onProgress }: { renta
     if (!files) return;
     let slot = nextSlot;
     const missing = unit ? missingFor(unit.assetId) : [];
+    const filled: string[] = [];
     for (const f of Array.from(files)) {
       try {
         const b = await resizeImage(f);
         addShot(b, slot);
+        filled.push(slot);
       } catch (e) {
         setCameraError(messageFor(e));
       }
@@ -227,13 +245,14 @@ export function ReleaseCamera({ rentalId, units, existing, onProgress }: { renta
       slot = i >= 0 && missing[i + 1] ? missing[i + 1]! : EXTRA;
     }
     setPickedSlot(null);
+    advance(filled);
   }
 
   if (!unit) return null;
   const unitShots = shots.filter((s) => s.assetId === unit.assetId);
 
   return (
-    <div className={styles.wrap}>
+    <div className={styles.wrap} data-full={full || undefined}>
       {units.length > 1 && (
         <div className={styles.units} role="tablist" aria-label="คันที่กำลังถ่าย">
           {units.map((u, i) => {
@@ -305,7 +324,7 @@ export function ReleaseCamera({ rentalId, units, existing, onProgress }: { renta
           <span className="muted">เพิ่ม {unitShots.filter((s) => s.slot === EXTRA && s.status !== 'error').length}</span>
         </span>
       </div>
-      <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>แตะ = 1 รูป แล้วเลื่อนไปมุมถัดไปเอง · กดค้าง = ถ่ายต่อเนื่อง 2 รูป/วินาที (รูปเพิ่ม)</p>
+      <p className={`muted ${styles.tip}`}>แตะ = 1 รูป แล้วเลื่อนไปมุมถัดไปเอง · กดค้าง = ถ่ายต่อเนื่อง 2 รูป/วินาที (รูปเพิ่ม)</p>
 
       {unitShots.some((s) => s.status === 'error') && (
         <div className="alert alert-danger" role="alert" style={{ flexWrap: 'wrap', gap: 8 }}>

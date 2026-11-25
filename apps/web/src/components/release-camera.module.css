@@ -216,3 +216,64 @@
   font-size: 11px;
   color: var(--muted);
 }
+
+.tip {
+  font-size: 12px;
+  text-align: center;
+}
+/* มือถือเต็มจอ: ภาพกล้องกินที่ว่างทั้งหมด · ช่องมุม + ชัตเตอร์ใต้นิ้วโป้ง */
+@media (max-width: 900px) {
+  .wrap[data-full] {
+    flex: 1;
+    min-height: 0;
+    gap: 8px;
+    background: #111;
+  }
+  .wrap[data-full] .units {
+    padding: 0 12px;
+  }
+  .wrap[data-full] .unitTab {
+    min-height: 36px;
+    border-color: rgb(255 255 255 / 0.25);
+    background: transparent;
+    color: #fff;
+  }
+  .wrap[data-full] .unitTab[data-on] {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .wrap[data-full] .viewport {
+    flex: 1;
+    min-height: 0;
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+  .wrap[data-full] .slots,
+  .wrap[data-full] .controls {
+    padding: 0 12px;
+  }
+  .wrap[data-full] .slotChip {
+    min-height: 52px;
+  }
+  .wrap[data-full] .slotChip[data-next] {
+    border-color: var(--accent);
+  }
+  .wrap[data-full] .count {
+    color: #fff;
+  }
+  .wrap[data-full] .count :global(.muted) {
+    color: rgb(255 255 255 / 0.7);
+  }
+  .wrap[data-full] .fileBtn {
+    background: transparent;
+    border-color: rgb(255 255 255 / 0.35);
+    color: #fff;
+  }
+  .wrap[data-full] .tip,
+  .wrap[data-full] .strip {
+    display: none;
+  }
+  .wrap[data-full] :global(.alert) {
+    margin: 0 12px;
+  }
+}
