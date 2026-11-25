@@ -17,7 +17,7 @@ describe('FIX-DAY-13', () => {
     let fail!: (e: Error) => void;
     post.mockImplementation(() => new Promise((_, rej) => (fail = rej)));
     render(<MaintenancePage />);
-    await screen.findByText('QA-01', { selector: 'span' });
+    await screen.findByRole('button', { name: /^QA-01/ });
     fireEvent.change(document.getElementById('record-asset')!, { target: { value: 'a1' } });
     const desc = screen.getByLabelText('รายละเอียด') as HTMLInputElement;
     fireEvent.change(desc, { target: { value: 'เปลี่ยนยาง' } });

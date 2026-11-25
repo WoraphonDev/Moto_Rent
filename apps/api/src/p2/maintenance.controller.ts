@@ -108,6 +108,43 @@ export class MaintenanceController {
     });
   }
 
+  /**
+   * ค่าซ่อมรายเดือน 12 เดือนล่าสุด (หน้าตาใหม่ช่วง 4 · แท็บ "ค่าซ่อมรายเดือน")
+   * ต่อเดือน: ยอดรวม · จำนวนงาน · จำนวนคัน · แยกประเภทงาน · ค่าเสียหายที่เรียกเก็บลูกค้า (รายการ damage ในบิล ตามเวลาร้าน)
+   * fleet = จำนวนรถที่ไม่ปลดระวางตอนนี้ (ใช้หาค่าเฉลี่ยต่อคันทั้งร้าน)
+   */
+  @Get('maintenance/monthly')
+  async monthly(@Auth() a: AuthCtx) {
+    return withTenant(this.db, a, async (tx) => {
+      const tz = await orgTimezone(tx, a.orgId);
+      const today = await localToday(tx, tz);
+      const rows = (
+        await tx.execute<{ month: string; total: string; jobs: number; vehicles: number; by_kind: Record<string, number> | null; damage: string }>(sql`
+          with months as (
+            select to_char(m, 'YYYY-MM') as month, m::date as start, (m + interval '1 month')::date as end
+            from generate_series(date_trunc('month', ${today}::date) - interval '11 months', date_trunc('month', ${today}::date), interval '1 month') m)
+          select mo.month,
+                 coalesce(sum(r.cost), 0) as total,
+                 count(r.id)::int as jobs,
+                 count(distinct r.asset_id)::int as vehicles,
+                 (select jsonb_object_agg(k.kind, k.s) from (
+                    select r2.kind, sum(r2.cost)::bigint as s from maintenance_records r2
+                    where r2.performed_on >= mo.start and r2.performed_on < mo.end group by r2.kind) k) as by_kind,
+                 (select coalesce(sum(l.amount), 0) from bill_lines l
+                    where l.kind = 'damage' and l.created_at >= (mo.start::timestamp at time zone ${tz}) and l.created_at < (mo.end::timestamp at time zone ${tz})) as damage
+          from months mo left join maintenance_records r on r.performed_on >= mo.start and r.performed_on < mo.end
+          group by mo.month, mo.start, mo.end
+          order by mo.month desc`)
+      ).rows;
+      const [fleet] = await tx.select({ n: sql<number>`count(*)::int` }).from(assets).where(sql`${assets.status} <> 'retired'`);
+      return {
+        today,
+        fleet: fleet?.n ?? 0,
+        months: rows.map((r) => ({ month: r.month, total: Number(r.total), jobs: r.jobs, vehicles: r.vehicles, byKind: Object.fromEntries(Object.entries(r.by_kind ?? {}).map(([k, v]) => [k, Number(v)])), damage: Number(r.damage) })),
+      };
+    });
+  }
+
   @Get('maintenance')
   async list(@Auth() a: AuthCtx, @Query('assetId') assetId?: string, @Query('from') from?: string, @Query('to') to?: string) {
     if (assetId && !z.string().uuid().safeParse(assetId).success) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');

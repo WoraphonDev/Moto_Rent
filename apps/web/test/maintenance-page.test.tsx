@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let params = new URLSearchParams('');
@@ -29,6 +29,11 @@ function setup(fleet: Array<{ id: string; state: string }> | Error) {
 }
 
 const select = () => document.getElementById('record-asset') as HTMLSelectElement;
+/** หน้าตาใหม่ช่วง 4: รายละเอียดคันขึ้นเมื่อกดงานในคิว (ไม่ใช่การ์ดทุกคันเรียงกัน) */
+const open = async (code: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${code}`) }));
+  return screen.getByText(code, { selector: 'span' }).closest('article')!;
+};
 
 beforeEach(() => {
   params = new URLSearchParams('');
@@ -47,18 +52,18 @@ describe('UX-B01 สภาพรถ ≠ ว่างให้เช่า', () =
       { id: 'a2', state: 'available' },
     ]);
     render(<MaintenancePage />);
-    const card = (await screen.findByText('QA-01', { selector: 'span' })).closest('article')!;
+    const card = await open('QA-01');
     expect(card.textContent).not.toContain('พร้อมให้เช่า');
     expect(card.textContent).toContain('สภาพพร้อมใช้');
     expect(card.textContent).toContain('เช่าอยู่');
-    const free = screen.getByText('QA-02', { selector: 'span' }).closest('article')!;
+    const free = await open('QA-02');
     expect(free.textContent).toContain('ว่าง');
   });
 
   it('โหลดสถานะเช่าไม่ได้ → ไม่เดาว่าว่าง', async () => {
     setup(new Error('x'));
     render(<MaintenancePage />);
-    const card = (await screen.findByText('QA-01', { selector: 'span' })).closest('article')!;
+    const card = await open('QA-01');
     expect(card.textContent).not.toMatch(/พร้อมให้เช่า|· ว่าง/);
   });
 });
@@ -88,7 +93,7 @@ describe('F06 ?asset=<id> จากหน้ารถ', () => {
   it('query เปลี่ยนบนหน้าเดิม (ไม่ mount ใหม่) → เลือกคันใหม่ · ปิดข้อความได้', async () => {
     setup([]);
     const { rerender } = render(<MaintenancePage />);
-    await screen.findByText('QA-01', { selector: 'span' });
+    await screen.findByRole('button', { name: /^QA-01/ });
     expect(select().value).toBe('');
     params = new URLSearchParams('asset=a1');
     rerender(<MaintenancePage />);
@@ -120,6 +125,7 @@ describe('review P2-1: สถานะเช่าต้อง refresh และ
     });
     patch.mockResolvedValue({ data: {} });
     render(<MaintenancePage />);
+    await open('QA-01');
     await waitFor(() => expect(card('QA-01').textContent).toContain('· ว่าง'));
     await act(async () => screen.getByRole('button', { name: 'ส่งซ่อม' }).click());
     await waitFor(() => expect(fleetCall).toBe(2));
@@ -140,6 +146,7 @@ describe('review P2-1: สถานะเช่าต้อง refresh และ
     });
     patch.mockResolvedValue({ data: {} });
     render(<MaintenancePage />);
+    await open('QA-01');
     await waitFor(() => expect(card('QA-01').textContent).toContain('· ว่าง'));
     await act(async () => screen.getByRole('button', { name: 'ส่งซ่อม' }).click());
     await waitFor(() => expect(fleetCall).toBe(2));
@@ -158,7 +165,7 @@ describe('review P2-1: สถานะเช่าต้อง refresh และ
     });
     patch.mockResolvedValue({ data: {} });
     render(<MaintenancePage />);
-    await screen.findByText('QA-01', { selector: 'span' });
+    await open('QA-01');
     await act(async () => screen.getByRole('button', { name: 'ส่งซ่อม' }).click());
     await waitFor(() => expect(calls.length).toBe(2));
     await act(async () => calls[1]!.resolve({ data: [{ id: 'a1', state: 'rented' }] }));

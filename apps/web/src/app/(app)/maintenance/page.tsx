@@ -3,11 +3,12 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMe } from '@/components/shell';
-import { Segmented, Skeleton, useShowMore } from '@/components/motion';
+import { Skeleton, Tabs, useShowMore } from '@/components/motion';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, type Asset, type AssetState } from '@/lib/api';
 import type { DueAsset, DueItem, MaintenanceKind, MaintenanceRecord, Urgency } from '@/lib/api-p2';
-import { baht, dateText, parseBaht } from '@/lib/format';
+import { baht, dateText, parseBaht, timeText } from '@/lib/format';
+import { MonthlyCost } from './monthly-cost';
 import { messageFor } from '@/lib/messages';
 import styles from './maintenance.module.css';
 
@@ -54,7 +55,11 @@ export default function MaintenancePageWrap() {
   );
 }
 
-/** ซ่อมบำรุง (mock 2.02 / 2.W2) */
+/**
+ * ซ่อมบำรุง แบบ 1 (mock maint · เลือก 25 พ.ย. 2569)
+ * - แท็บ "คิวงาน": ซ้าย = คิวเรียงตามความด่วน (ต้องทำเลย → กำลังซ่อม → ใกล้ถึง · ปกติพับไว้) · ขวา = กำหนดของคันที่เลือก + ฟอร์มบันทึก + ประวัติ
+ * - แท็บ "ค่าซ่อมรายเดือน": รายการเดือนซ้าย · สรุปเดือนขวา (4 ตัวเลข · แยกประเภท · 5 คันแรก · 6 เดือน · รายการทั้งหมด + CSV)
+ */
 function MaintenancePage() {
   const { me } = useMe();
   const params = useSearchParams();
@@ -62,7 +67,8 @@ function MaintenancePage() {
   const canAdmin = me.role === 'owner' || me.role === 'manager';
   const due = useLoad(() => api.get<{ today: string; assets: DueAsset[] }>('/v1/maintenance/due').then((r) => r.data));
   const records = useLoad(() => api.get<MaintenanceRecord[]>('/v1/maintenance').then((r) => r.data));
-  const [filter, setFilter] = useState<Urgency | 'all'>('all');
+  const [tab, setTab] = useState<'queue' | 'monthly'>('queue');
+  const [selected, setSelected] = useState<string | null>(null);
   const [formAsset, setFormAsset] = useState<string>('');
   const [historyAsset, setHistoryAsset] = useState<string>('');
   const [notice, setNotice] = useState<NoticeT>(null);
@@ -106,8 +112,16 @@ function MaintenancePage() {
   }, [linkAsset, dueReady]);
 
   const assets = due.data?.assets ?? [];
-  const counts = useMemo(() => ({ overdue: assets.filter((a) => a.urgency === 'overdue').length, soon: assets.filter((a) => a.urgency === 'soon').length, ok: assets.filter((a) => a.urgency === 'ok').length }), [assets]);
-  const shown = filter === 'all' ? assets : assets.filter((a) => a.urgency === filter);
+  // คิวงาน: ต้องทำเลย → กำลังซ่อม → ใกล้ถึง · ปกติพับไว้
+  const inRepair = assets.filter((a) => a.status === 'maintenance');
+  const groups = [
+    { key: 'overdue', title: 'ต้องทำเลย', tone: 'danger', list: assets.filter((a) => a.status !== 'maintenance' && a.urgency === 'overdue') },
+    { key: 'repair', title: 'กำลังซ่อม', tone: 'neutral', list: inRepair },
+    { key: 'soon', title: 'ใกล้ถึง', tone: 'warn', list: assets.filter((a) => a.status !== 'maintenance' && a.urgency === 'soon') },
+  ];
+  const normal = assets.filter((a) => a.status !== 'maintenance' && a.urgency === 'ok');
+  const pick = assets.find((a) => a.id === selected) ?? null;
+  const fleetById = useMemo(() => new Map((fleetData ?? []).map((a) => [a.id, a])), [fleetData]);
 
   /** คืน true เมื่อบันทึกสำเร็จ (ฟอร์มล้างช่องเฉพาะตอนสำเร็จ) */
   async function run(action: () => Promise<unknown>, ok: string): Promise<boolean> {
@@ -137,8 +151,39 @@ function MaintenancePage() {
   }, [records.data, month]);
 
   const history = (records.data ?? []).filter((r) => !historyAsset || r.assetId === historyAsset);
-  const dueMore = useShowMore(shown, 8);
   const histMore = useShowMore(history, 5);
+  const monthTotal = monthCost.reduce((s, x) => s + x.cost, 0);
+
+  /** เลือกงานในคิว: รายละเอียดคันนั้นขวา · ฟอร์มเลือกรถให้ · ประวัติของคันนั้น */
+  function choose(a: DueAsset) {
+    setSelected(a.id);
+    setFormAsset(a.id);
+    setHistoryAsset(a.id);
+  }
+  const row = (a: DueAsset) => {
+    const top = a.items.find((i) => i.urgency !== 'ok') ?? a.items[0];
+    const rent = rentState.get(a.id);
+    const f = fleetById.get(a.id);
+    const busy = a.status === 'available' && (rent === 'rented' || rent === 'overdue');
+    return (
+      <li key={a.id}>
+        <button type="button" className={styles.qRow} aria-current={selected === a.id || undefined} onClick={() => choose(a)}>
+          <b className={styles.qCode} data-urgency={a.status === 'maintenance' ? 'repair' : a.urgency}>
+            {a.code}
+          </b>
+          <span className={styles.qText}>
+            <span>{a.status === 'maintenance' ? 'ส่งซ่อมอยู่ · ยังไม่ให้เช่า' : top ? dueText(top) : 'ยังไม่ได้ตั้งกำหนด'}</span>
+            <small>
+              {a.typeName}
+              {a.model ? ` · ${a.model}` : ''}
+              {a.status === 'available' && rent && RENT_LABEL[rent] ? ` · ${RENT_LABEL[rent]}` : ''}
+              {busy && f?.dueAt ? ` · คืน ${timeText(f.dueAt)} · ทำได้หลังรับคืน` : ''}
+            </small>
+          </span>
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div className={styles.page}>
@@ -146,7 +191,15 @@ function MaintenancePage() {
         kicker="เตือนก่อนถึงกำหนด · ค่าซ่อมเข้ารายงานกำไรต่อคัน"
         title="ซ่อมบำรุง"
         actions={
-          <a className="btn btn-primary" href="#record" onClick={() => setFormAsset('')}>
+          <a
+            className="btn btn-primary"
+            href="#record"
+            onClick={() => {
+              setTab('queue');
+              setSelected(null);
+              setFormAsset('');
+            }}
+          >
             + บันทึกงานซ่อม
           </a>
         }
@@ -161,130 +214,138 @@ function MaintenancePage() {
         </div>
       )}
 
-      <div className="split">
-        <div className="split-main">
-          <section className="card" aria-label="รถและสิ่งที่ถึงกำหนด">
-            <div className={styles.toolbar}>
-              <Segmented<Urgency | 'all'>
-                label="กรองตามความเร่งด่วน"
-                value={filter}
-                onChange={setFilter}
-                options={[
-                  { value: 'all', label: 'ทั้งหมด', count: assets.length },
-                  { value: 'overdue', label: 'ต้องทำเลย', count: counts.overdue },
-                  { value: 'soon', label: 'ใกล้ถึง', count: counts.soon },
-                  { value: 'ok', label: 'ปกติ', count: counts.ok },
-                ]}
-              />
-            </div>
-            {!due.data && !due.error && (
-              <div className={styles.skel}>
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <Skeleton key={i} h={52} />
-                ))}
-              </div>
-            )}
-            {due.data && shown.length === 0 && <Empty>ไม่มีรายการในกลุ่มนี้</Empty>}
-            <div className={`${styles.dueList} motion-list`} key={filter}>
-              {dueMore.visible.map((a) => (
-                <DueCard
-                  key={a.id}
-                  asset={a}
-                  canAdmin={canAdmin}
-                  rent={rentState.get(a.id)}
-                  onRecord={() => {
-                    setFormAsset(a.id);
-                    document.getElementById('record')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  }}
-                  run={run}
-                />
-              ))}
-            </div>
-            {dueMore.more}
-          </section>
+      <Tabs
+        label="มุมมองงานซ่อม"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: 'queue', label: 'คิวงาน' },
+          { value: 'monthly', label: 'ค่าซ่อมรายเดือน' },
+        ]}
+      />
 
-          <section className="card">
-            <div className="card-head">
-              <h2>ประวัติงานซ่อม</h2>
-              <label className={styles.inlineField}>
-                <span className="muted">รถ</span>
-                <select className="input" aria-label="ประวัติของรถ" value={historyAsset} onChange={(e) => setHistoryAsset(e.target.value)}>
-                  <option value="">ทุกคัน</option>
-                  {assets.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.code}
-                    </option>
+      {tab === 'monthly' ? (
+        <MonthlyCost />
+      ) : (
+        <>
+          <div className={styles.strip}>
+            <span>
+              งานค้าง <b>{groups.reduce((s, g) => s + g.list.length, 0)}</b>
+            </span>
+            <span>
+              ค่าซ่อม {monthLabel(month)} <b>{baht(monthTotal)}</b>
+            </span>
+            <span>
+              ส่งซ่อมอยู่ <b>{inRepair.length} คัน</b>
+            </span>
+          </div>
+
+          <div className={styles.md} data-sel={pick ? '' : undefined}>
+            <section className={`card ${styles.queue}`} aria-label="คิวงานซ่อม">
+              {!due.data && !due.error && (
+                <div className={styles.skel}>
+                  {[0, 1, 2, 3].map((i) => (
+                    <Skeleton key={i} h={52} />
                   ))}
-                </select>
-              </label>
-            </div>
-            {history.length === 0 ? (
-              <Empty>ยังไม่มีประวัติ</Empty>
-            ) : (
-              <div className="scroll-x">
-                <table className="table table-stack">
-                  <thead>
-                    <tr>
-                      <th scope="col">วันที่</th>
-                      <th scope="col">รถ</th>
-                      <th scope="col">งาน</th>
-                      <th scope="col">ไมล์</th>
-                      <th scope="col">ค่าใช้จ่าย</th>
-                      <th scope="col">บันทึกโดย</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {histMore.visible.map((r) => (
-                      <tr key={r.id}>
-                        <td data-label="วันที่">{dateText(r.performedOn)}</td>
-                        <td data-label="รถ">
-                          <b>{r.code}</b>
-                        </td>
-                        <td data-label="งาน">
-                          <span className="badge badge-neutral">{KIND_LABEL[r.kind]}</span> {r.description}
-                        </td>
-                        <td data-label="ไมล์">{r.odometer?.toLocaleString() ?? '—'}</td>
-                        <td data-label="ค่าใช้จ่าย">{baht(r.cost)}</td>
-                        <td data-label="บันทึกโดย" className="muted">
-                          {r.by}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {histMore.more}
-          </section>
-        </div>
-
-        <aside className="split-side">
-          <RecordForm assets={assets} assetId={formAsset} setAssetId={setFormAsset} today={due.data?.today ?? localToday()} run={run} />
-
-          <section className="card">
-            <div className="card-head">
-              <h2>ค่าซ่อมเดือนนี้</h2>
-              <b>{baht(monthCost.reduce((s, x) => s + x.cost, 0))}</b>
-            </div>
-            {monthCost.length === 0 ? (
-              <Empty>ยังไม่มีค่าซ่อมเดือนนี้</Empty>
-            ) : (
-              <ul className={styles.costList}>
-                {monthCost.map((x) => (
-                  <li key={x.code}>
-                    <span>
-                      <b>{x.code}</b> <span className="muted">· {x.n} งาน</span>
-                    </span>
-                    <b>{baht(x.cost)}</b>
-                  </li>
+                </div>
+              )}
+              {due.data && groups.every((g) => g.list.length === 0) && <Empty>ไม่มีงานค้าง · รถทุกคันอยู่ในกำหนด</Empty>}
+              {groups
+                .filter((g) => g.list.length > 0)
+                .map((g) => (
+                  <div key={g.key} className={styles.qGroup}>
+                    <h3>
+                      <span className={`badge badge-${g.tone}`}>{g.title}</span> <span className="muted">{g.list.length} คัน</span>
+                    </h3>
+                    <ul>{g.list.map(row)}</ul>
+                  </div>
                 ))}
-              </ul>
-            )}
-          </section>
-        </aside>
-      </div>
+              {normal.length > 0 && (
+                <details className={styles.qNormal}>
+                  <summary>ปกติ {normal.length} คัน</summary>
+                  <ul>{normal.map(row)}</ul>
+                </details>
+              )}
+            </section>
+
+            <div className={styles.detail}>
+              {pick && (
+                <>
+                  <button type="button" className={`btn btn-sm ${styles.backBtn}`} onClick={() => setSelected(null)}>
+                    ← คิวงาน
+                  </button>
+                  <DueCard
+                    key={pick.id}
+                    asset={pick}
+                    canAdmin={canAdmin}
+                    rent={rentState.get(pick.id)}
+                    onRecord={() => document.getElementById('record')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                    run={run}
+                  />
+                </>
+              )}
+              <RecordForm
+                key={`${formAsset}|${pick?.id ?? ''}`}
+                assets={assets}
+                assetId={formAsset}
+                setAssetId={setFormAsset}
+                initialKind={pick ? suggestKind(pick) : undefined}
+                today={due.data?.today ?? localToday()}
+                run={run}
+              />
+
+              <section className="card">
+                <div className="card-head">
+                  <h2>ประวัติงานซ่อม</h2>
+                  <label className={styles.inlineField}>
+                    <span className="muted">รถ</span>
+                    <select className="input" aria-label="ประวัติของรถ" value={historyAsset} onChange={(e) => setHistoryAsset(e.target.value)}>
+                      <option value="">ทุกคัน</option>
+                      {assets.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.code}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {history.length === 0 ? (
+                  <Empty>ยังไม่มีประวัติ</Empty>
+                ) : (
+                  <ul className={styles.hist}>
+                    {histMore.visible.map((r) => (
+                      <li key={r.id}>
+                        <span>
+                          <b>{r.code}</b> <span className="badge badge-neutral">{KIND_LABEL[r.kind]}</span> {r.description}
+                          <small className="muted">
+                            {dateText(r.performedOn)}
+                            {r.odometer ? ` · ${r.odometer.toLocaleString()} กม.` : ''} · {r.by}
+                          </small>
+                        </span>
+                        <b>{baht(r.cost)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {histMore.more}
+              </section>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
+}
+
+/** งานที่ควรเลือกให้ในฟอร์มจากเรื่องที่ด่วนที่สุดของคันนั้น */
+function suggestKind(a: DueAsset): MaintenanceKind | undefined {
+  const top = a.items.find((i) => i.urgency !== 'ok');
+  if (!top) return a.status === 'maintenance' ? 'repair' : undefined;
+  return top.kind;
+}
+
+function monthLabel(m: string) {
+  return new Date(`${m}-01T00:00:00`).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
 }
 
 function DueCard({ asset: a, canAdmin, rent, onRecord, run }: { asset: DueAsset; canAdmin: boolean; rent?: AssetState; onRecord: () => void; run: (f: () => Promise<unknown>, ok: string) => Promise<unknown> }) {
@@ -378,8 +439,8 @@ function DueCard({ asset: a, canAdmin, rent, onRecord, run }: { asset: DueAsset;
   );
 }
 
-function RecordForm({ assets, assetId, setAssetId, today, run }: { assets: DueAsset[]; assetId: string; setAssetId: (v: string) => void; today: string; run: (f: () => Promise<unknown>, ok: string) => Promise<boolean> }) {
-  const [kind, setKind] = useState<MaintenanceKind>('oil');
+function RecordForm({ assets, assetId, setAssetId, initialKind, today, run }: { assets: DueAsset[]; assetId: string; setAssetId: (v: string) => void; initialKind?: MaintenanceKind; today: string; run: (f: () => Promise<unknown>, ok: string) => Promise<boolean> }) {
+  const [kind, setKind] = useState<MaintenanceKind>(initialKind ?? 'oil');
   const [description, setDescription] = useState('');
   const [cost, setCost] = useState('');
   const [odometer, setOdometer] = useState('');
