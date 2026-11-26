@@ -10,6 +10,7 @@ import { PageSkeleton, useSlidingIndicator } from '@/components/motion';
 import { ACTIVITY_KEY, LOCK_KEY, readLocal, writeLocal } from '@/lib/storage';
 import { BOTTOM_NAV, ICONS, isActivePath, navFor, settingsFor } from '@/lib/nav';
 
+import { GlobalSearch } from './global-search';
 import styles from './shell.module.css';
 import { NotifyBell } from './notify-bell';
 import { AccountBanners } from './account-banners';
@@ -137,6 +138,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className="sun" aria-hidden="true" />
           <span className={styles.orgName}>{me.org.name}</span>
         </div>
+        {/* ค้นหารถ/ลูกค้า · ไม่แสดงตอนยื่นเครื่องให้ลูกค้า (โหมดลูกค้า) */}
+        {!me.customerModeRentalId && <GlobalSearch />}
         <span className={styles.spacer} />
         <span className={styles.sync} role="status">
           <span className={styles.dot} data-online={online} />
