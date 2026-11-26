@@ -22,6 +22,11 @@ function shift(ymd: string, days: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** วันที่หัวหน้าแบบไทย พ.ศ. เหมือนหน้าอื่น (QA U9 · เดิมขึ้น 2026-11-27) */
+function thaiDate(ymd: string): string {
+  return new Date(`${ymd}T12:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 /** ปฏิทินรถ 14 วัน (mock 3.W2) · แถว = รถแต่ละคัน · แถบสี = สัญญา / จอง / ซ่อม */
 export default function BookingCalendarPage() {
   const [from, setFrom] = useState<string | null>(null);
@@ -43,7 +48,7 @@ export default function BookingCalendarPage() {
   return (
     <div className={styles.page}>
       <PageHeader
-        kicker={c ? `${c.from} · ${c.days} วัน` : 'ปฏิทินรถ'}
+        kicker={c ? `${thaiDate(c.from)} · ${c.days} วัน` : 'ปฏิทินรถ'}
         title="ปฏิทินรถ"
         actions={
           <>

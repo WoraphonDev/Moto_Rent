@@ -104,7 +104,7 @@ img.now{display:block;width:100%;height:auto}
 .body{display:grid;grid-template-columns:80px minmax(0,1fr);min-height:0}
 .rail{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px}
 .rail a{width:64px;border-radius:var(--radius-control);display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;color:var(--muted);font-size:11.5px;text-decoration:none}
-.rail a[aria-current]{background:var(--primary-soft);color:var(--primary);font-weight:var(--w-name)}
+.rail a[aria-current]{background:var(--primary-soft);color:var(--primary-hover);font-weight:var(--w-name)}
 .rail hr{width:44px;border:0;border-top:1px solid var(--line);margin:4px 0}
 .rail .bottom{margin-top:auto}
 .main{overflow:auto;min-height:0;padding:var(--s4) var(--s5) var(--s6)}
@@ -161,6 +161,9 @@ img.now{display:block;width:100%;height:auto}
 .hello h1{margin:2px 0 4px;font-size:24px;font-weight:var(--w-head);line-height:1.3}
 .hello .say{font-size:14px;color:rgb(255 255 255 / .9)}
 .hello .act{margin-left:auto;display:flex;gap:var(--s2)}
+/* ปุ่มหลักบนกรมท่า: พื้นขาว ตัวฟ้า (ฟ้าบนกรมท่าต่างกันแค่ 2.07:1) */
+.hello .btn-primary{background:#fff;border-color:#fff;color:var(--primary)}
+.hello .btn-primary:hover{background:var(--primary-soft);border-color:var(--primary-soft)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
 .stat{border-radius:var(--radius-inner);background:rgb(255 255 255 / .08);padding:var(--s3) var(--s4);display:flex;align-items:baseline;gap:10px}
 .stat b{font-size:26px;font-weight:var(--w-num);line-height:1.1}
@@ -177,7 +180,9 @@ img.now{display:block;width:100%;height:auto}
 
 .cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:var(--s4);align-items:start}
 .tabs{display:flex;gap:2px;background:var(--sunk);border-radius:var(--radius-control);padding:3px;margin:0 var(--s5) var(--s3)}
-.app.mob .tabs{margin:0 var(--s4) var(--s3);overflow-x:auto}
+.app.mob .tabs{margin:0 var(--s4) var(--s3)}
+/* มือถือ: แท็บคิวงาน 4 อันเป็น 2×2 เห็นครบทุกอัน ไม่มีอะไรล้นจอ */
+.app.mob .tabs.q4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .tabs button{flex:1;border:0;background:transparent;border-radius:8px;height:34px;padding:0 10px;font-size:13.5px;color:var(--ink-soft);display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;
   transition:background-color var(--m-dur-s) var(--m-ease),transform 80ms var(--m-ease)}
 .tabs button:active{transform:scale(.97)}
@@ -188,11 +193,14 @@ img.now{display:block;width:100%;height:auto}
 /* แถวคิวงาน: พื้นขาว + แถบซ้าย 3px · ปุ่มแถวเดียว */
 .q{display:flex;flex-direction:column}
 .qrow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:var(--s3);align-items:center;padding:var(--s3) var(--s5);border-top:1px solid var(--line-subtle);position:relative;min-height:76px}
-.qrow::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--danger)}
+/* แถบแดงซ้ายเฉพาะแถวที่เลยกำหนดนาน (≥ 6 ชม.) ให้เห็นว่าอันไหนด่วนก่อน */
+.qrow[data-flag="late"]::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--danger)}
 .thumb{width:48px;height:48px;border-radius:var(--radius-tile);background:var(--sunk);display:grid;place-items:center;color:var(--muted)}
 .qrow .nm{font-weight:var(--w-name);font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qrow .meta{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
-.qrow .meta b{font-weight:var(--w-name);color:var(--ink)}
+.qrow .meta{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+.qrow .meta b{font-weight:var(--w-name);color:var(--ink);flex:none}
+.qrow .meta .keep{flex:none}
+.qrow .meta .opt{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .qrow .right{display:flex;align-items:center;gap:var(--s2)}
 .app.mob .qrow{grid-template-columns:44px minmax(0,1fr) auto;padding:var(--s3) var(--s4);gap:10px}
 .app.mob .thumb{width:44px;height:44px}
@@ -204,16 +212,21 @@ img.now{display:block;width:100%;height:auto}
 .grp-h{font-size:13.5px;color:var(--muted)}
 .grp-h b{color:var(--ink);font-weight:var(--w-name)}
 .tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--s2)}
-.app.mob .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* มือถือ 3 คอลัมน์: 4 คอลัมน์แคบจนคำสถานะ ("เลยกำหนด", "คืน จ. 30") โดนตัด */
+.app.mob .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tile{background:#fff;border:1px solid var(--line);border-radius:var(--radius-tile);padding:8px 10px;min-height:64px;display:flex;flex-direction:column;gap:2px;cursor:pointer;text-align:left;
   transition:border-color var(--m-dur-s) var(--m-ease),transform 80ms var(--m-ease)}
 .tile:hover{border-color:var(--line-strong)}
 .tile:active{transform:scale(.97)}
 .tile .code{font-weight:var(--w-num);font-size:14px}
-.tile .st{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile[data-s="busy"],.tile[data-s="fix"]{opacity:.55}
+.tile .st{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;white-space:nowrap;min-width:0}
+.tile .st > span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* ไม่ใช้ความจาง: ตัวหนังสือชัดทุกไทล์ (≥ 4.5:1) · สถานะบอกด้วยจุด + สีคำ */
+.tile[data-s="free"] .st{color:var(--ok-text)}
+.tile[data-s="busy"] .st{color:var(--info-text)}
 .tile[data-s="late"] .st{color:var(--danger-text)}
-.tile[aria-pressed="true"]{border:2px solid var(--accent-line);padding:7px 9px;opacity:1}
+.tile[data-s="fix"]{background:var(--field)}
+.tile[aria-pressed="true"]{border:2px solid var(--accent-line);padding:7px 9px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:6px}
 .d-free{background:var(--ok-dot)} .d-busy{background:var(--primary)} .d-late{background:var(--danger)} .d-fix{background:var(--faint)}
@@ -244,7 +257,7 @@ img.now{display:block;width:100%;height:auto}
 .amt small{font-size:12px;color:var(--muted)}
 
 .detail{display:flex;flex-direction:column;gap:var(--s4);min-width:0}
-.back{font-size:13px;color:var(--primary);text-decoration:none}
+.back{font-size:13px;color:var(--info-text);text-decoration:none}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
 .fact{background:#fff;border-radius:var(--radius-inner);box-shadow:0 0 0 1px var(--line);padding:10px 14px}
 .fact span{font-size:12.5px;color:var(--muted);display:block}
@@ -258,9 +271,9 @@ img.now{display:block;width:100%;height:auto}
 .when .who{font-size:13.5px;color:var(--muted)}
 .when .acts{display:flex;gap:var(--s2);margin-top:6px}
 .next{background:var(--primary);color:#fff;border-radius:var(--radius-card);padding:var(--s4) var(--s5);display:flex;align-items:center;gap:var(--s4)}
-.next .t{font-size:12.5px;color:rgb(255 255 255 / .85)}
+.next .t{font-size:12.5px;color:#fff}
 .next h3{margin:2px 0;font-size:17px;font-weight:var(--w-head)}
-.next p{margin:0;font-size:13px;color:rgb(255 255 255 / .85)}
+.next p{margin:0;font-size:13px;color:#fff}
 .next .btn{margin-left:auto;background:#fff;color:var(--primary);border-color:#fff}
 .app.mob .next{flex-direction:column;align-items:stretch;gap:var(--s3);padding:var(--s4)}
 .app.mob .next .btn{margin:0}
@@ -360,11 +373,11 @@ const I = {
 const logo = () => document.getElementById('logo').innerHTML;
 
 const RENTALS = [
-  { nm: 'Lukas Becker', room: '112', item: 'C-03', late: 'เลย 11:41 ชม.', due: 'พฤหัส 26 พ.ย. 06:58', phone: '+4915112345678', pay: 'จ่ายภายหลัง · ฿500', released: false },
+  { nm: 'Lukas Becker', room: '112', item: 'C-03', car: 'Click 125 · แดง · กข 1203', late: 'เลย 11:41 ชม.', due: 'พฤหัส 26 พ.ย. 06:58', phone: '+4915112345678', pay: 'จ่ายภายหลัง · ฿500', released: false },
   { nm: 'Emma Larsen', room: '204', item: 'ชุดดำน้ำ L × 2', late: 'เลย 8:11 ชม.', due: 'พฤหัส 26 พ.ย. 10:28', phone: '+4520123456', pay: 'จ่ายแล้ว · ฿600', released: true },
-  { nm: 'Emma Larsen', room: '204', item: 'C-07', late: 'เลย 6:41 ชม.', due: 'พฤหัส 26 พ.ย. 11:58', phone: '+4520123456', pay: 'จ่ายแล้ว · ฿750', released: true },
-  { nm: 'Mia Rossi', room: '210', item: 'C-11', late: 'เลย 4:41 ชม.', due: 'พฤหัส 26 พ.ย. 13:58', phone: '+393331234567', pay: 'จ่ายภายหลัง · ฿1,250', released: true },
-  { nm: 'James Walker', room: null, item: 'A-02', late: 'เลย 3:41 ชม.', due: 'พฤหัส 26 พ.ย. 14:58', phone: '+447700900123', pay: 'จ่ายแล้ว · ฿700', released: true },
+  { nm: 'Emma Larsen', room: '204', item: 'C-07', car: 'Click 125 · ขาว · กข 1207', late: 'เลย 6:41 ชม.', due: 'พฤหัส 26 พ.ย. 11:58', phone: '+4520123456', pay: 'จ่ายแล้ว · ฿750', released: true },
+  { nm: 'Mia Rossi', room: '210', item: 'C-11', car: 'Click 125 · ดำ · กข 1211', late: 'เลย 4:41 ชม.', due: 'พฤหัส 26 พ.ย. 13:58', phone: '+393331234567', pay: 'จ่ายภายหลัง · ฿1,250', released: true },
+  { nm: 'James Walker', room: null, item: 'A-02', car: 'ATV 150', late: 'เลย 3:41 ชม.', due: 'พฤหัส 26 พ.ย. 14:58', phone: '+447700900123', pay: 'จ่ายแล้ว · ฿700', released: true },
   { nm: 'Daniel Kim', room: '301', item: 'A-01', late: 'เลย 2:41 ชม.', due: 'พฤหัส 26 พ.ย. 15:58', phone: '+821012345678', pay: 'จ่ายภายหลัง · ฿1,400', released: true },
   { nm: 'Sophie Martin', room: '305', item: 'C-09, ชุดดำน้ำ M × 1', ret: 'คืน ศุกร์ 27 พ.ย.', due: 'ศุกร์ 27 พ.ย. 09:00', phone: '+33612345678', pay: 'จ่ายภายหลัง · ฿1,750', released: true },
   { nm: 'Noa Cohen', room: '118', item: 'C-08', ret: 'คืน เสาร์ 28 พ.ย.', due: 'เสาร์ 28 พ.ย. 09:00', phone: '+972501234567', pay: 'จ่ายภายหลัง · ฿750', released: true },
@@ -379,11 +392,13 @@ const BILLS = [
   { room: null, nm: 'James Walker', co: 'นอกโรงแรม', amt: 700, lines: [['ค่าเช่า', 'ATV 150 A-02 · 1 วัน', 700]] },
 ];
 const TILES = [
-  ['Click 125', 'ว่าง 4 จาก 12', [['C-01', 'busy', 'คืน จ. 30'], ['C-02', 'busy', 'คืน อ. 1 ธ.ค.'], ['C-03', 'late', 'เลยกำหนด'], ['C-04', 'free', 'ว่าง'], ['C-05', 'free', 'ว่าง'], ['C-06', 'free', 'ว่าง'],
+  ['Click 125', 'ว่าง 4 จาก 12', [['C-01', 'busy', 'คืน จ. 30'], ['C-02', 'busy', 'คืน อ. 1'], ['C-03', 'late', 'เลยกำหนด'], ['C-04', 'free', 'ว่าง'], ['C-05', 'free', 'ว่าง'], ['C-06', 'free', 'ว่าง'],
     ['C-07', 'late', 'เลยกำหนด'], ['C-08', 'busy', 'คืน ส. 28'], ['C-09', 'busy', 'คืน ศ. 27'], ['C-10', 'fix', 'ซ่อม'], ['C-11', 'late', 'เลยกำหนด'], ['C-12', 'free', 'ว่าง']]],
   ['ATV 150', 'ว่าง 2 จาก 4', [['A-01', 'late', 'เลยกำหนด'], ['A-02', 'late', 'เลยกำหนด'], ['A-03', 'free', 'ว่าง'], ['A-04', 'free', 'ว่าง']]],
 ];
 const baht = (n) => '฿' + n.toLocaleString('en-US');
+const lateH = (r) => (r.late ? parseInt(r.late.replace(/\D*/, ''), 10) : 0); // "เลย 11:41 ชม." -> 11
+const urgent = (r) => lateH(r) >= 6;
 
 /* ---------- ส่วนประกอบหน้าจอ ---------- */
 function shellDesk(cur, inner) {
@@ -412,20 +427,21 @@ const strip = (mob) => (S.strip ? `<div class="strip"><i class="dot"></i><span c
 function homeV2(mob) {
   const tabs = [['เลยกำหนด', '6', 'red'], ['ค้างจ่าย', '฿2,500', ''], ['คืนวันนี้', '0', ''], ['เช่าอยู่', '10', '']];
   const late = RENTALS.filter((r) => r.late);
-  const q = late.slice(0, mob ? 3 : 5).map((r) => `<div class="qrow">
+  // ชื่อลูกค้าตัดด้วย … ได้ · รหัสรถและเลขห้องอยู่บรรทัดสอง เห็นครบเสมอ · รุ่น/สี/ทะเบียนตัดได้
+  const q = late.slice(0, mob ? 3 : 5).map((r) => `<div class="qrow" ${urgent(r) ? 'data-flag="late"' : ''}>
       <span class="thumb">${ic(r.item.startsWith('ชุด') ? I.user : I.bike, 22)}</span>
-      <div style="min-width:0"><div class="nm">${r.nm}${r.room ? ` · ห้อง ${r.room}` : ''}</div>
-        <div class="meta"><b>${r.item}</b>${r.item.length < 6 ? ' · Click 125' : ''}</div></div>
+      <div style="min-width:0"><div class="nm">${r.nm}</div>
+        <div class="meta"><b>${r.item}</b>${r.room ? `<span class="keep">· ห้อง ${r.room}</span>` : ''}${r.car ? `<span class="opt">· ${r.car}</span>` : ''}</div></div>
       <div class="right"><span class="badge b-danger">${r.late}</span>
         ${mob ? `<span class="mrow-acts"><button class="btn btn-sm btn-primary">รับคืน</button><button class="btn btn-sm btn-more" aria-label="เพิ่มเติม">${ic(I.dots, 18)}</button></span>`
                : `<button class="btn btn-sm btn-ghost">${ic(I.chat, 16)}ทัก</button><button class="btn btn-sm btn-primary">รับคืน</button>`}</div></div>`).join('');
-  const board = TILES.map(([g, sub, ts]) => `<div class="grp-h"><b>${g}</b> · ${sub}</div><div class="tiles">${ts.map(([c, s, t]) => `<button class="tile" data-s="${s}" data-tile="${c}" aria-pressed="${S.tile === c}"><span class="code">${c}</span><span class="st"><i class="dot d-${s}"></i>${t}</span></button>`).join('')}</div>`).join('');
+  const board = TILES.map(([g, sub, ts]) => `<div class="grp-h"><b>${g}</b> · ${sub}</div><div class="tiles">${ts.map(([c, s, t]) => `<button class="tile" data-s="${s}" data-tile="${c}" aria-pressed="${S.tile === c}"><span class="code">${c}</span><span class="st" title="${t}"><i class="dot d-${s}"></i><span>${t}</span></span></button>`).join('')}</div>`).join('');
   const hello = `<section class="hello"><div class="row1"><div><div class="date">วันพฤหัสบดีที่ 26 พฤศจิกายน 2569</div><h1>สวัสดีตอนเย็น เจ้าของ</h1>
       <div class="say">วันนี้ไม่มีรถที่ต้องรับคืนเพิ่ม · เลยกำหนดอยู่ 6 สัญญา · ว่างพร้อมปล่อย 6 คัน</div></div>
       <div class="act"><button class="btn btn-primary">${ic(I.plus, 18)}ปล่อยเช่า</button><button class="btn on-navy">รับคืน</button></div></div>
     <div class="stats"><div class="stat hot"><b>6</b><span>เลยกำหนด</span></div><div class="stat"><b>0</b><span>คืนวันนี้</span></div><div class="stat"><b>10</b><span>เช่าอยู่</span></div><div class="stat"><b>6</b><span>ว่าง</span></div></div></section>`;
   const queue = `<section class="card"><div class="card-h"><h2>คิวงาน</h2></div>
-      <div class="tabs" role="tablist">${tabs.map(([t, c, k], i) => `<button role="tab" data-qtab="${i}" aria-selected="${S.qtab === i}">${t} <span class="c ${k}">${c}</span></button>`).join('')}</div>
+      <div class="tabs q4" role="tablist">${tabs.map(([t, c, k], i) => `<button role="tab" data-qtab="${i}" aria-selected="${S.qtab === i}">${t} <span class="c ${k}">${c}</span></button>`).join('')}</div>
       <div class="q swap" data-k="${S.qtab}">${S.qtab === 0 ? q : `<div class="qrow" style="grid-template-columns:1fr"><span class="muted" style="text-align:center">(ตัวอย่างแท็บ "${tabs[S.qtab][0]}")</span></div>`}</div></section>`;
   const fleet = `<section class="card"><div class="card-h"><h2>กระดานรถ · 16 คัน</h2><a class="more">รถทั้งหมด →</a></div><div class="board">${board}
       <div class="legend"><span><i class="dot d-free"></i>ว่าง 6</span><span><i class="dot d-busy"></i>เช่าอยู่ 4</span><span><i class="dot d-late"></i>เลยกำหนด 5</span><span><i class="dot d-fix"></i>ซ่อม 1</span></div></div></section>`;
@@ -434,13 +450,14 @@ function homeV2(mob) {
 
 function rentalRow(r, i, cur) {
   const end = r.late ? `<span class="badge b-danger">${r.late}</span>` : `<span class="badge b-info">${r.ret}</span>`;
-  return `<div class="row" data-r="${i}" ${r.late ? 'data-flag="late"' : ''} aria-current="${cur === i}">
+  return `<div class="row" data-r="${i}" ${urgent(r) ? 'data-flag="late"' : ''} aria-current="${cur === i}">
     <div style="min-width:0"><div class="nm">${r.nm}</div><div class="sub">${r.room ? `ห้อง ${r.room} · ` : ''}<b>${r.item}</b></div></div>
     <div class="end">${end}</div></div>`;
 }
 function rentalDetail(r, mob) {
   const facts = `<div class="facts"><div class="fact ${r.late ? 'late' : ''}"><span>คืน</span><b>${r.late ?? r.ret}</b></div><div class="fact"><span>ของ</span><b>${r.item}</b></div><div class="fact"><span>มัดจำ</span><b>ไม่มี</b></div><div class="fact"><span>จ่าย</span><b>${r.pay}</b></div></div>`;
-  const when = `<section class="card when"><span class="k">ตอนนี้</span><div class="big">ครบคืน ${r.due}${r.late ? `<span class="badge b-danger">${r.late}</span>` : ''}</div>
+  // "เลย X ชม." อยู่ที่ช่องสรุป "คืน" แล้ว การ์ดนี้บอกแค่วันเวลาที่ต้องคืน
+  const when = `<section class="card when"><span class="k">กำหนดคืน</span><div class="big">${r.due}</div>
       <div class="who">${r.room ? `ห้อง ${r.room} · ` : ''}${r.phone}</div>
       <div class="acts"><button class="btn btn-sm">${ic(I.chat, 16)}ทัก WhatsApp</button>${r.released ? '<button class="btn btn-sm btn-primary">รับคืน</button>' : ''}</div></section>`;
   const next = r.released ? '' : `<section class="next"><div><div class="t">ยังไม่ได้ปล่อยรถ</div><h3>ถ่ายรูปรอบคันให้ครบ แล้วกดปล่อย</h3><p>ถ้าลูกค้าไม่เอาแล้ว ให้ยกเลิกสัญญา (ไม่คิดค่าบริการ)</p></div><button class="btn">ไปถ่ายรูป / ปล่อยรถ</button></section>`;
@@ -490,9 +507,9 @@ function billsV2(mob, which) {
 /* ---------- เรื่องราวต่อหน้า ---------- */
 const STORY = {
   home: { t: 'หน้าหลัก', now: 'แถวคิวงานเป็นพื้นแดงทั้งแถว ไทล์รถมีขอบหลายสีหนา ปุ่มปล่อยเช่ามีกรอบเหลืองหนา ตัวหนังสือหนาเกือบทุกจุด เลยดูแข็งและแน่น',
-    v2: ['การ์ดทักทายสีกรมท่าเป็น<b>จุดสีทึบจุดเดียว</b>ของหน้า', 'แถวคิวงานเป็น<b>พื้นขาว มีแถบแดงบาง ๆ ด้านซ้าย</b> และป้าย "เลย 11:41 ชม." สีแดงเล็ก ๆ · ปุ่มเรียงแถวเดียว (มือถือ: ปุ่มรับคืน + ⋯)', 'ไทล์รถ<b>พื้นขาว ขอบบาง</b> บอกสถานะด้วยจุดสี + คำสั้น · คันที่ไม่ว่างจางลง · กดไทล์ = ขอบเหลืองเข้ม (ลองกดดู)', 'ปุ่ม "+ ปล่อยเช่า" ไม่มีกรอบเหลืองแล้ว · มือถือใช้ปุ่มกลางที่ใหญ่ขึ้นแทน', 'ตัวหนังสือ: เนื้อหาปกติ · ชื่อกลาง · หัวการ์ดหนาพอดี · <b>หนาสุดเฉพาะตัวเลขสำคัญ</b>', 'แถบเตือนยืนยันอีเมลเป็น<b>แถบบางกดปิดได้</b> (กด × ลองดู)'] },
+    v2: ['การ์ดทักทายสีกรมท่าเป็น<b>จุดสีทึบจุดเดียว</b>ของหน้า', 'แถวคิวงานเป็น<b>พื้นขาว</b> ป้าย "เลย 11:41 ชม." สีแดงเล็ก ๆ · <b>แถบแดงซ้ายเฉพาะแถวที่เลยเกิน 6 ชม.</b> ให้เห็นว่าอันไหนด่วนก่อน · ปุ่มเรียงแถวเดียว (มือถือ: ปุ่มรับคืน + ⋯)', 'ชื่อลูกค้ายาวตัดด้วย … ได้ แต่<b>รหัสรถและเลขห้องเห็นครบเสมอ</b> · บอกรุ่น สี ทะเบียนไว้ช่วยหารถตอนรับคืน', 'ไทล์รถ<b>พื้นขาว ขอบบาง</b> บอกสถานะด้วยจุดสี + คำสั้นสีเดียวกัน (ว่าง เขียว · เช่าอยู่ ฟ้า · เลย แดง · ซ่อม เทา) · <b>ตัวหนังสือชัดทุกคัน ไม่ทำจาง</b> · กดไทล์ = ขอบเหลืองเข้ม (ลองกดดู)', 'ปุ่ม "+ ปล่อยเช่า" ไม่มีกรอบเหลืองแล้ว · บนการ์ดกรมท่าเป็น<b>ปุ่มขาวตัวฟ้า</b> เด่นกว่าปุ่มรับคืน · มือถือใช้ปุ่มกลางที่ใหญ่ขึ้นแทน', 'มือถือ: แท็บคิวงานเป็น <b>2×2 เห็นครบ 4 แท็บ</b> ไม่ล้นจอ', 'ตัวหนังสือ: เนื้อหาปกติ · ชื่อกลาง · หัวการ์ดหนาพอดี · <b>หนาสุดเฉพาะตัวเลขสำคัญ</b>', 'แถบเตือนยืนยันอีเมลเป็น<b>แถบบางกดปิดได้</b> (กด × ลองดู)'] },
   rentals: { t: 'สัญญา (รายการ + รายละเอียด)', now: 'บนคอมเข้าเมนูแล้วฝั่งขวาโล่งครึ่งจอ · แถวที่เลยกำหนดเป็นพื้นแดงทั้งแถว · หน้ารายละเอียดมีการ์ดฟ้าทึบซ้อน 2 ใบ',
-    v2: ['บนคอม<b>เลือกสัญญาแรกให้อัตโนมัติ</b> ฝั่งขวาไม่โล่ง (มือถือยังเป็นรายการก่อนเหมือนเดิม)', 'แถวสูงเท่ากันทุกแถว · ชื่อยาวตัดด้วย … · ป้ายเวลาชิดขวาแนวเดียวกัน · เลยกำหนด = แถบแดงซ้าย', '<b>กดแถวอื่นลองดู</b>: รายการซ้ายอยู่นิ่ง เฉพาะฝั่งขวาจางเข้าเร็ว ๆ', 'รายละเอียด: เหลือ<b>การ์ดทึบใบเดียว</b> คือสิ่งที่ต้องทำต่อ (ยังไม่ได้ปล่อยรถ) · การ์ด "ตอนนี้" เป็นการ์ดขาว'] },
+    v2: ['บนคอม<b>เลือกสัญญาแรกให้อัตโนมัติ</b> ฝั่งขวาไม่โล่ง (มือถือยังเป็นรายการก่อนเหมือนเดิม)', 'แถวสูงเท่ากันทุกแถว · ชื่อยาวตัดด้วย … · ป้ายเวลาชิดขวาแนวเดียวกัน · แถบแดงซ้ายเฉพาะที่เลยเกิน 6 ชม. (เหมือนหน้าหลัก)', '<b>กดแถวอื่นลองดู</b>: รายการซ้ายอยู่นิ่ง เฉพาะฝั่งขวาจางเข้าเร็ว ๆ', 'รายละเอียด: เหลือ<b>การ์ดทึบใบเดียว</b> คือสิ่งที่ต้องทำต่อ (ยังไม่ได้ปล่อยรถ) · การ์ด<b>"กำหนดคืน"</b> เป็นการ์ดขาว บอกแค่วันเวลา · "เลย X ชม." อยู่ที่ช่อง "คืน" ที่เดียว ไม่ซ้ำ'] },
   bills: { t: 'บิล', now: 'แถวเช็คเอาท์วันนี้เป็นพื้นเหลืองทั้งแถว · ช่องห้องเป็นก้อนเหลือง · ตัวเลขและหัวข้อหนาทุกจุด',
     v2: ['แถวเช็คเอาท์วันนี้<b>พื้นขาว แถบเหลืองซ้าย</b> + ป้าย "เช็คเอาท์วันนี้"', 'ช่องเลขห้องเป็นสีเทาอ่อน ไม่แย่งสายตา · ยอดเงินหนา (ตัวเลขสำคัญ)', 'บนคอมเลือกบิลแรกให้อัตโนมัติ · <b>กดบิลอื่นลองดู</b>', 'การ์ดรับเงินไม่มีกรอบฟ้าหนา · ปุ่มรับเงินเป็นจุดเด่นเดียว'] },
 };

@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แชตรวม · ช่วงฟรี (LINE + Messenger)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap">
+<style>
+/* mock แชตรวม v2 (ช่วงฟรี · เจ้าของตัดสิน 27 พ.ย. 2569) · หน้าตาแบบนุ่ม v2 (ธีม Booking · สีเรียบ ไม่ไล่เฉด) · ข้อมูลทั้งหมดเป็นตัวอย่าง */
+:root{
+  --bg:#eef1f6; --card:#fff; --sunk:#e8ecf3; --field:#f6f7fa; --hover:#f2f6fc;
+  --line:#e2e6ee; --line-subtle:#edf0f5; --line-strong:#c6cdd9;
+  --ink:#1a1a1a; --ink-soft:#333; --muted:#595959; --faint:#8c8c8c;
+  --primary:#006ce4; --primary-hover:#0057b8; --primary-soft:#ebf3ff;
+  --accent:#ffb700; --accent-text:#7a5200; --accent-line:#9a6c00; --peach-soft:#fff8e1; --warn-line:#e6cf8e;
+  --navy:#003b95;
+  --ok-text:#007a33; --ok-soft:#e5f5ea; --ok-dot:#1f9d55;
+  --danger:#b83a26; --danger-text:#8e2216; --danger-soft:#fde4df;
+  --info-text:#0057b8;
+  /* สีช่องทาง: ใช้คู่กับชื่อช่องทางเสมอ ไม่ใช้สีอย่างเดียว · ตัวขาวบนสีผ่าน 4.5:1 */
+  --wa:#0b7a45; --line-ch:#047a3a; --fb:#0057d9;
+  --radius-card:14px; --radius-inner:12px; --radius-control:10px; --radius-tile:8px; --radius-badge:6px;
+  --shadow-card:0 1px 2px rgb(16 40 90 / .05),0 12px 28px -18px rgb(16 40 90 / .22);
+  --card-edge:rgb(16 40 90 / .06);
+  --w-body:400; --w-name:500; --w-head:600; --w-num:700;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  --m-dur-s:120ms; --m-dur-swap:140ms; --m-ease:cubic-bezier(.2,0,0,1);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#f7f8fb;color:var(--ink);font-family:'Prompt',system-ui,sans-serif;font-size:15px;line-height:1.55;padding:0 16px 64px}
+button{font:inherit;color:inherit}
+
+/* ---------- แถบควบคุมของ mock ---------- */
+.ctl{position:sticky;top:0;z-index:20;background:rgb(247 248 251 / .96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);margin:0 -16px;padding:12px 16px}
+.ctl-in{max-width:1320px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.ctl h1{font-size:17px;font-weight:600;margin:0 8px 0 0}
+.grp{display:flex;align-items:center;gap:6px}
+.grp > span{font-size:12.5px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--sunk);border-radius:var(--radius-control);padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:8px;padding:6px 12px;font-size:13.5px;cursor:pointer;color:var(--ink-soft)}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgb(16 40 90 / .12)}
+.doc{max-width:1320px;margin:24px auto 0;display:flex;flex-direction:column;gap:20px}
+.story{background:#fff;border:1px solid var(--line);border-radius:var(--radius-card);padding:16px 20px}
+.story h2{font-size:18px;font-weight:600;margin:0 0 6px}
+.story p{margin:0 0 8px;color:var(--ink-soft);max-width:92ch}
+.story ul,.story ol{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px;max-width:100ch}
+.story b{color:var(--ink);font-weight:600}
+.story .hint{font-size:13px;color:var(--muted);margin-top:8px}
+.cap{font-size:13px;color:var(--muted);margin:0 0 6px}
+.scaler{position:relative;overflow:hidden;border-radius:16px;border:1px solid var(--line);background:var(--bg)}
+.scaler > .scr{transform-origin:top left;position:absolute;left:0;top:0}
+.phones{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.phone{width:390px;max-width:100%}
+.phone .scaler{border-radius:28px}
+
+/* ---------- เปลือกแอป (เหมือน soft-v2) ---------- */
+.app{font-family:'Prompt',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14.5px;font-weight:var(--w-body);line-height:1.5;-webkit-font-smoothing:antialiased}
+.app.desk{width:1440px;height:900px;display:grid;grid-template-rows:60px minmax(0,1fr);overflow:hidden}
+.app.mob{width:390px;height:844px;display:grid;grid-template-rows:56px minmax(0,1fr);overflow:hidden;position:relative}
+.top{display:flex;align-items:center;gap:var(--s3);padding:0 var(--s4);background:var(--bg);border-bottom:1px solid var(--line)}
+.logo{width:30px;height:30px;flex:none}
+.shop{font-weight:var(--w-head);font-size:16px;white-space:nowrap}
+.gsearch{flex:0 1 400px;margin-left:var(--s5);height:40px;border-radius:var(--radius-control);background:#fff;border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--muted);font-size:14px}
+.sp{flex:1}
+.ibtn{width:40px;height:40px;border-radius:var(--radius-control);background:#fff;border:1px solid var(--line);display:grid;place-items:center;position:relative;flex:none}
+.ibtn .n{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:8px;background:var(--accent);color:var(--ink);font-size:10.5px;font-weight:600;display:grid;place-items:center;padding:0 4px}
+.ibtn[aria-current]{background:var(--primary-soft);border-color:var(--primary-soft);color:var(--primary-hover)}
+.user{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px 0 5px;border-radius:var(--radius-control);background:#fff;border:1px solid var(--line);font-size:14px}
+.av{width:30px;height:30px;border-radius:8px;background:var(--navy);color:#fff;font-size:12.5px;font-weight:600;display:grid;place-items:center;flex:none}
+.body{display:grid;grid-template-columns:80px minmax(0,1fr);min-height:0}
+.rail{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px}
+.rail a{width:64px;border-radius:var(--radius-control);display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;color:var(--muted);font-size:11.5px;position:relative}
+.rail a[aria-current]{background:var(--primary-soft);color:var(--primary-hover);font-weight:var(--w-name)}
+.rail a .n{position:absolute;top:2px;right:10px;min-width:16px;height:16px;border-radius:8px;background:var(--accent);color:var(--ink);font-size:10.5px;font-weight:600;display:grid;place-items:center;padding:0 4px}
+.rail hr{width:44px;border:0;border-top:1px solid var(--line);margin:4px 0}
+.rail .bottom{margin-top:auto}
+.main{overflow:auto;min-height:0;padding:var(--s4) var(--s5) var(--s5)}
+.card{background:#fff;border-radius:var(--radius-card);box-shadow:var(--shadow-card),0 0 0 1px var(--card-edge)}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:var(--radius-control);border:1px solid var(--line-strong);background:#fff;font-size:14px;font-weight:var(--w-name);cursor:pointer;white-space:nowrap;color:var(--ink);transition:background-color var(--m-dur-s) var(--m-ease),transform 80ms var(--m-ease)}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn-sm{height:32px;padding:0 12px;font-size:13.5px}
+.btn-ghost{border-color:transparent;background:transparent;color:var(--primary-hover)}
+.btn-ghost:hover{background:var(--hover)}
+.btn-icon{width:32px;padding:0}
+.badge{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:var(--radius-badge);font-size:12px;font-weight:var(--w-name);white-space:nowrap;flex:none}
+.b-danger{background:var(--danger-soft);color:var(--danger-text)}
+.b-info{background:var(--primary-soft);color:var(--info-text)}
+.b-warn{background:var(--peach-soft);color:var(--accent-text);box-shadow:inset 0 0 0 1px var(--warn-line)}
+.b-ok{background:var(--ok-soft);color:var(--ok-text)}
+.b-grey{background:var(--sunk);color:var(--ink-soft)}
+.num{font-weight:var(--w-num);font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:2px;background:var(--sunk);border-radius:var(--radius-control);padding:3px}
+.tabs button{flex:1;border:0;background:transparent;border-radius:8px;height:34px;padding:0 8px;font-size:13.5px;color:var(--ink-soft);display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:#fff;color:var(--ink);font-weight:var(--w-name);box-shadow:0 1px 2px rgb(16 40 90 / .1)}
+.tabs .c{font-size:12px;font-weight:var(--w-name);color:var(--muted)}
+.tabs .c.red{color:var(--danger-text)}
+.swap{animation:m-fade var(--m-dur-swap) var(--m-ease) backwards}
+@keyframes m-fade{from{opacity:0;transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){.swap{animation:none}}
+
+/* ---------- ป้ายช่องทาง ---------- */
+.ch{display:inline-grid;place-items:center;border-radius:6px;color:#fff;font-weight:600;flex:none;line-height:1}
+.ch-wa{background:var(--wa)} .ch-line{background:var(--line-ch)} .ch-fb{background:var(--fb)}
+.ch.s16{width:16px;height:16px;font-size:9.5px;border-radius:5px}
+.ch.s20{width:20px;height:20px;font-size:11px}
+.chname{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-soft);white-space:nowrap}
+
+/* ---------- กล่องแชต 3 ช่อง (คอม) ---------- */
+.inbox{display:grid;grid-template-columns:350px minmax(0,1fr) 320px;gap:var(--s4);height:100%;min-height:0}
+.app.desk .main.full{overflow:hidden;padding:var(--s4) var(--s5)}
+.pane{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+
+/* รายการแชต */
+.clist-h{padding:var(--s4) var(--s4) var(--s3);display:flex;flex-direction:column;gap:var(--s3);border-bottom:1px solid var(--line-subtle)}
+.clist-h h1{margin:0;font-size:20px;font-weight:var(--w-head);display:flex;align-items:center;gap:8px}
+.search{height:38px;border-radius:var(--radius-control);background:var(--field);border:1px solid var(--line);padding:0 12px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.chfilter{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:30px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:13px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;color:var(--ink-soft)}
+.chip[aria-pressed="true"]{border:2px solid var(--accent-line);padding:0 9px;background:var(--peach-soft);color:var(--ink);font-weight:var(--w-name)}
+.clist{overflow:auto;min-height:0;flex:1}
+.conv{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:12px var(--s4);border-top:1px solid var(--line-subtle);cursor:pointer;position:relative;transition:background-color var(--m-dur-s) var(--m-ease)}
+.conv:first-child{border-top:0}
+.conv:hover{background:var(--hover)}
+.conv[aria-current="true"]{background:var(--primary-soft)}
+.conv[data-wait]::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.pic{width:44px;height:44px;border-radius:12px;background:var(--sunk);display:grid;place-items:center;font-weight:var(--w-name);font-size:14px;color:var(--ink-soft);position:relative}
+.pic .ch{position:absolute;right:-4px;bottom:-4px;box-shadow:0 0 0 2px #fff}
+.pic .ch + .ch{right:12px}
+.conv .l1{display:flex;align-items:center;gap:6px;min-width:0}
+.conv .nm{font-weight:var(--w-name);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.conv[data-unread] .nm{font-weight:var(--w-head)}
+.conv .pv{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv[data-unread] .pv{color:var(--ink-soft)}
+.conv .tags{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.conv .end{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.conv .tm{font-size:12px;color:var(--muted);white-space:nowrap}
+.unread{min-width:20px;height:20px;border-radius:10px;background:var(--primary);color:#fff;font-size:11.5px;font-weight:600;display:grid;place-items:center;padding:0 6px}
+
+/* บทสนทนา */
+.th-h{display:flex;align-items:center;gap:var(--s3);padding:12px var(--s4);border-bottom:1px solid var(--line-subtle);min-height:68px}
+.th-h .who{min-width:0}
+.th-h .who b{font-weight:var(--w-head);font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th-h .via{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.th-h .acts{margin-left:auto;display:flex;align-items:center;gap:var(--s2)}
+.toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-soft);cursor:pointer;border:0;background:transparent;padding:0 4px;height:32px;white-space:nowrap}
+.toggle .sw{width:32px;height:18px;border-radius:9px;background:var(--line-strong);position:relative;transition:background-color var(--m-dur-s) var(--m-ease)}
+.toggle .sw::after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform var(--m-dur-s) var(--m-ease)}
+.toggle[aria-pressed="true"] .sw{background:var(--primary)}
+.toggle[aria-pressed="true"] .sw::after{transform:translateX(14px)}
+.msgs{flex:1;overflow:auto;min-height:0;padding:var(--s4) var(--s5);display:flex;flex-direction:column;gap:10px;background:var(--field)}
+.day{align-self:center;font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:6px 0}
+.ev{align-self:center;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-soft);background:var(--sunk);border-radius:8px;padding:4px 10px}
+.m{max-width:72%;display:flex;flex-direction:column;gap:3px}
+.m.in{align-self:flex-start}
+.m.out{align-self:flex-end;align-items:flex-end}
+.bub{padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.5;white-space:pre-line}
+.m.in .bub{background:#fff;box-shadow:0 0 0 1px var(--line);border-top-left-radius:6px}
+.m.out .bub{background:var(--primary-soft);color:var(--ink);border-top-right-radius:6px}
+.bub .tr{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line-strong);color:var(--ink-soft);font-size:13.5px}
+.bub .tr i{font-style:normal;font-size:11.5px;color:var(--muted);display:block}
+.bub.photo{padding:4px;width:220px}
+.bub.photo .img{height:140px;border-radius:10px;background:repeating-linear-gradient(135deg,#dfe4ec 0 10px,#e8ecf3 10px 20px);display:grid;place-items:center;color:var(--muted);font-size:12.5px}
+.bub.loc{display:flex;align-items:center;gap:10px}
+.bub.loc .pin{width:36px;height:36px;border-radius:10px;background:var(--danger-soft);color:var(--danger-text);display:grid;place-items:center;flex:none}
+.meta{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.codechip{display:inline-flex;align-items:center;gap:4px;background:var(--peach-soft);box-shadow:inset 0 0 0 1px var(--warn-line);color:var(--accent-text);border-radius:6px;padding:0 6px;font-size:12px;font-weight:var(--w-name);height:20px}
+
+/* หน้าต่างตอบ */
+.win{display:flex;align-items:center;gap:8px;padding:8px var(--s4);font-size:12.5px;color:var(--ink-soft);border-top:1px solid var(--line-subtle);background:#fff}
+.win .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.win.ok .dot{background:var(--ok-dot)}
+.win.closed{background:var(--peach-soft);color:var(--accent-text)}
+.win.closed .dot{background:var(--accent)}
+.compose{padding:var(--s3) var(--s4) var(--s4);display:flex;flex-direction:column;gap:var(--s2);background:#fff}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.qbtn{height:30px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:13px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;color:var(--ink-soft)}
+.qbtn:hover{background:var(--hover)}
+.box{display:flex;align-items:flex-end;gap:var(--s2);border:1px solid var(--line);background:var(--field);border-radius:12px;padding:6px 6px 6px 8px}
+.via-sel{height:32px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:13px;padding:0 8px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;flex:none}
+.box .ta{flex:1;min-height:32px;padding:5px 4px;font-size:14px;color:var(--ink);white-space:pre-line}
+.box .ta.ph{color:var(--muted)}
+.send{width:40px;height:32px;border-radius:8px;border:0;background:var(--primary);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+.tpl{display:flex;flex-direction:column;gap:8px;padding:var(--s3) var(--s4) var(--s4);background:#fff}
+.tpl .opt{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;text-align:left;display:flex;align-items:center;gap:10px;cursor:pointer;background:#fff}
+.tpl .opt[aria-pressed="true"]{border:2px solid var(--accent-line);padding:9px 11px;background:var(--peach-soft)}
+.tpl .opt span{flex:1;min-width:0}
+.tpl .opt small{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* แผงขวา: ลูกค้า + สัญญา */
+.side{overflow:auto}
+.sec{padding:var(--s4);border-top:1px solid var(--line-subtle);display:flex;flex-direction:column;gap:10px}
+.sec:first-child{border-top:0}
+.sec h3{margin:0;font-size:13px;font-weight:var(--w-name);color:var(--muted)}
+.prof{display:flex;align-items:center;gap:var(--s3)}
+.prof .pic{width:52px;height:52px;font-size:16px}
+.prof b{font-weight:var(--w-head);font-size:16px;display:block}
+.kv{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px 10px;font-size:13.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rent{border-radius:12px;box-shadow:0 0 0 1px var(--line);padding:12px;display:flex;flex-direction:column;gap:8px}
+.rent .r1{display:flex;align-items:center;gap:8px}
+.rent .r1 b{font-weight:var(--w-head)}
+.rent .r2{font-size:13px;color:var(--muted)}
+.rent .acts{display:flex;gap:6px}
+.rent .acts .btn{flex:1}
+.links{display:flex;flex-direction:column;gap:6px}
+.links .qbtn{justify-content:flex-start;height:36px}
+.match{border-radius:12px;background:var(--peach-soft);box-shadow:inset 0 0 0 1px var(--warn-line);padding:12px;font-size:13.5px;color:var(--accent-text);display:flex;flex-direction:column;gap:8px}
+
+/* ---------- หน้าเชื่อมช่องทาง ---------- */
+.ph{display:flex;align-items:flex-end;gap:var(--s3);margin-bottom:var(--s4)}
+.ph h1{margin:0;font-size:24px;font-weight:var(--w-head);line-height:1.25}
+.ph .sub{font-size:13px;color:var(--muted)}
+.conns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s4)}
+.conn{padding:var(--s4) var(--s5) var(--s5);display:flex;flex-direction:column;gap:var(--s3)}
+.conn .h{display:flex;align-items:center;gap:10px}
+.conn .h b{font-weight:var(--w-head);font-size:16px}
+.conn .h .badge{margin-left:auto}
+.conn ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px}
+.conn .acc{font-size:13.5px;background:var(--field);border-radius:10px;padding:8px 12px}
+.conn .btn{align-self:flex-start}
+.rules{margin-top:var(--s4);padding:var(--s4) var(--s5) var(--s5);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s5)}
+.rules h2{margin:0 0 8px;font-size:16px;font-weight:var(--w-head)}
+.rrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line-subtle);font-size:14px}
+.rrow:first-of-type{border-top:0}
+.rrow > span:first-child{flex:1}
+.rrow small{display:block;color:var(--muted);font-size:12.5px}
+
+/* ---------- มือถือ ---------- */
+.mtop{display:flex;align-items:center;gap:10px;padding:0 var(--s4);border-bottom:1px solid var(--line);background:var(--bg)}
+.mtop .shop{font-size:15px}
+.mtop .ibtn,.mtop .av{width:38px;height:38px}
+.bnav{position:absolute;left:10px;right:10px;bottom:10px;height:64px;background:#fff;border-radius:18px;box-shadow:0 8px 24px rgb(16 40 90 / .16),0 0 0 1px var(--card-edge);display:grid;grid-template-columns:repeat(5,1fr);align-items:center}
+.bnav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--muted)}
+.bnav .plus{width:52px;height:52px;border-radius:16px;background:var(--primary);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 14px rgb(0 108 228 / .35)}
+.bnav .plus-l{color:var(--primary-hover);font-weight:var(--w-name)}
+.app.mob .main{padding:var(--s3) var(--s4) 100px}
+.app.mob .mlist{display:flex;flex-direction:column;gap:var(--s3)}
+.app.mob .mlist h1{margin:0;font-size:21px;font-weight:var(--w-head)}
+.app.mob .clist{overflow:visible}
+.app.mob .conv{padding:12px}
+/* มือถือ: ตัวกรองช่องทางเลื่อนได้ แต่ขอบขวาจางบอกว่ามีต่อ */
+.app.mob .chfilter{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}
+/* มือถือ หน้าบทสนทนา: เต็มจอ ไม่มีแถบล่าง (เหมือนหน้าปล่อยเช่า) */
+.app.mob.thread{grid-template-rows:60px auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+.mth-h{display:flex;align-items:center;gap:10px;padding:0 var(--s3) 0 6px;background:#fff;border-bottom:1px solid var(--line-subtle)}
+.mth-h .back{width:40px;height:40px;display:grid;place-items:center;color:var(--primary-hover);flex:none}
+.mth-h .who{min-width:0;flex:1}
+.mth-h .who b{font-weight:var(--w-head);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mth-h .who > span{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
+.ctx{display:flex;align-items:center;gap:8px;padding:8px var(--s3);background:#fff;border-bottom:1px solid var(--line-subtle);font-size:13px}
+.ctx .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app.mob .msgs{padding:var(--s3)}
+.app.mob .m{max-width:84%}
+.app.mob .compose{padding:var(--s2) var(--s3) var(--s3)}
+.app.mob .quick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.app.mob .bub.photo{width:200px}
+/* ---------- v2: ช่วงฟรี (เจ้าของตัดสิน 27 พ.ย.) ---------- */
+.ctl .grp{flex-wrap:wrap}
+.meter{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-soft);white-space:nowrap}
+.meter .bar{width:80px;height:6px;border-radius:3px;background:var(--sunk);overflow:hidden;flex:none}
+.meter .bar i{display:block;height:100%;background:var(--ok-dot)}
+.meter.near .bar i{background:var(--accent)}
+.meter.full .bar i{background:var(--danger)}
+.meter.near b,.meter.full b{color:var(--danger-text)}
+.quota-pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border-radius:8px;background:var(--field);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;white-space:nowrap}
+.win .sp{flex:1}
+.win a{color:var(--primary-hover);font-weight:var(--w-name);white-space:nowrap;cursor:pointer}
+.win.full{background:var(--danger-soft);color:var(--danger-text)}
+.win.full .dot{background:var(--danger)}
+.win.full a{color:var(--danger-text);text-decoration:underline}
+.oa{display:flex;flex-direction:column;gap:8px;padding:var(--s3) var(--s4) var(--s4);background:#fff}
+.oa p{margin:0;font-size:13.5px;color:var(--ink-soft)}
+.oa .row{display:flex;gap:8px;flex-wrap:wrap}
+.ev.oa-ev{background:var(--ok-soft);color:var(--ok-text)}
+.ev.auto{background:#fff;box-shadow:0 0 0 1px var(--line);color:var(--ink-soft)}
+.ev.old{background:transparent;color:var(--muted);font-size:12px}
+.qline{display:flex;align-items:center;gap:10px;font-size:12.5px;margin-top:-4px}
+.chip[disabled]{opacity:1;color:var(--muted);background:var(--field);cursor:not-allowed;border-style:dashed}
+.wa-local{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-soft)}
+.guide{margin-top:var(--s4);padding:var(--s4) var(--s5) var(--s5);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:var(--s5)}
+.guide h2{margin:0 0 4px;font-size:16px;font-weight:var(--w-head)}
+.guide .tabs{margin:8px 0 12px;max-width:320px}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--ink-soft)}
+.form{display:flex;flex-direction:column;gap:10px}
+.fl{display:flex;flex-direction:column;gap:4px}
+.fl label{font-size:13px;color:var(--muted)}
+.fv{height:40px;border-radius:var(--radius-control);background:var(--field);border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;font-size:14px;min-width:0}
+.fv .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.fv .btn{height:30px;padding:0 10px;font-size:13px}
+.okline{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ok-text)}
+.conn .acc{display:flex;flex-direction:column;gap:6px}
+.conn.off{background:var(--field);box-shadow:0 0 0 1px var(--line)}
+/* แปลภาษา (เจ้าของสั่งเปิด 27 พ.ย.) */
+.tr-row{display:flex;align-items:flex-start;gap:10px}
+.lang{display:inline-flex;background:var(--sunk);border-radius:8px;padding:2px;gap:2px;flex:none}
+.lang button{border:0;background:transparent;border-radius:6px;height:28px;padding:0 10px;font-size:12.5px;color:var(--ink-soft);cursor:pointer;white-space:nowrap}
+.lang button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:var(--w-name);box-shadow:0 1px 2px rgb(16 40 90 / .12)}
+.preview{flex:1;min-width:0;border-radius:10px;background:var(--primary-soft);padding:8px 10px;font-size:13.5px;color:var(--ink)}
+.preview .k{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--info-text);font-weight:var(--w-name);margin-bottom:2px}
+.preview .k a{margin-left:auto;font-weight:var(--w-name);cursor:pointer;color:var(--primary-hover)}
+.preview.th{background:var(--field);box-shadow:inset 0 0 0 1px var(--line)}
+.preview.th .k{color:var(--muted)}
+.preview.empty{color:var(--muted)}
+.send.wide{width:auto;padding:0 12px;gap:6px;display:inline-flex;align-items:center;font-size:13px;font-weight:var(--w-name);white-space:nowrap}
+.orig{font-size:11.5px;color:var(--muted);max-width:100%}
+.orig b{font-weight:var(--w-name);color:var(--ink-soft)}
+.app.mob .tr-row{flex-direction:column;gap:6px}
+.app.mob .preview{width:100%}
+.btn[disabled]{background:var(--sunk);border-color:var(--sunk);color:var(--muted);cursor:not-allowed}
+</style>
+</head>
+<body>
+<div class="ctl"><div class="ctl-in">
+  <h1>แชตรวม · ช่วงฟรี</h1>
+  <div class="grp"><span>หน้า</span><div class="seg" id="pg">
+    <button data-k="inbox" aria-pressed="true">กล่องแชต</button><button data-k="connect" aria-pressed="false">เชื่อมช่องทาง</button></div></div>
+  <div class="grp"><span>จอ</span><div class="seg" id="sz">
+    <button data-s="desk" aria-pressed="true">คอม 1440</button><button data-s="mob" aria-pressed="false">มือถือ 390</button></div></div>
+  <div class="grp"><span>โควตา LINE (ลองสลับ)</span><div class="seg" id="qt">
+    <button data-q="ok" aria-pressed="true">ปกติ</button><button data-q="near" aria-pressed="false">ใกล้เต็ม</button><button data-q="full" aria-pressed="false">เต็ม</button></div></div>
+</div></div>
+
+<div class="doc">
+  <section class="story" id="story"></section>
+  <div id="stage"></div>
+  <section class="story">
+    <h2>สิ่งที่เจ้าของตัดสินแล้ว (27 พ.ย. 2569) และ mock นี้ทำตาม</h2>
+    <ol>
+      <li><b>WhatsApp ยังไม่เปิด</b> · ช่วงแรกกล่องแชตมีแค่ LINE + Messenger · เบอร์ WhatsApp ของลูกค้ายังกด "ทักใน WhatsApp" ได้เหมือนเดิม (เปิดแอปบนเครื่อง ฟรี ข้อความไม่เข้ากล่องนี้)</li>
+      <li><b>LINE ตอบได้ 2 ทาง</b> · ตอบจากกล่องแชตนี้ (นับโควตา 300 ข้อความ/เดือน มีแถบบอกยอดใช้) หรือตอบฟรีในแอป LINE OA แล้วกด "ตอบในแอป LINE OA แล้ว" ให้แชตออกจาก "ยังไม่ตอบ" · โควตาเต็ม = เหลือทางแอป LINE OA ทางเดียว</li>
+      <li><b>เก็บข้อความ 3 เดือน</b> แล้วลบเอง · แชตที่ผูกกับสัญญาที่ยังเปิดหรือมีข้อพิพาท เก็บจนปิดแล้วนับ 90 วัน · บอกไว้ที่หัวประวัติแชตและในหน้าตั้งค่า</li>
+      <li><b>ร้านเชื่อมช่องทางของตัวเอง</b> (SaaS ลูกค้าจัดการเอง) · หน้าเชื่อมช่องทางมีขั้นตอน + ช่องวางค่าจาก LINE / Meta ของร้าน · ระบบเห็นแค่ 4 ตัวท้ายของรหัส</li>
+      <li><b>เปิดแปลภาษา</b> · แปลข้อความลูกค้าต่างชาติเป็นไทย · พนักงานพิมพ์ไทย ระบบร่างอังกฤษให้อัตโนมัติ · พนักงานเลือกเองว่าจะส่งไทยหรืออังกฤษ</li>
+    </ol>
+    <h2 style="margin-top:12px">ยังรอตัดสิน</h2>
+    <ul>
+      <li>ที่วางปุ่มแชตบนมือถือ: แถบบนข้างกระดิ่ง (ตาม mock) หรือแทน "บิล" ที่แถบล่าง</li>
+      <li>ใครเห็นแชต: ตั้งต้นทุกคนในร้าน</li>
+      <li>บริการแปลที่จะใช้ และค่าใช้จ่ายต่อเดือน (ส่งให้ทีมเลือก · ข้อความลูกค้าถูกส่งไปแปล ต้องเขียนในนโยบายความเป็นส่วนตัว)</li>
+    </ul>
+    <p class="hint">ยังไม่ยืนยัน (จากเอกสารของพี่เสือ): ตอนเปิดโหมดแชตในแอป LINE OA ข้อความลูกค้ายังเข้ากล่องนี้ไหม · ตัวเลขโควตาใน mock เป็นตัวอย่าง · ชื่อลูกค้า ข้อความ และชื่อบัญชีเป็นตัวอย่างทั้งหมด · ไม่ใช้โลโก้จริง ใช้ป้ายตัวอักษร + ชื่อช่องทาง</p>
+  </section>
+</div>
+
+<template id="logo"><svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3C18.2 3 8 13.2 8 26.4c0 12.6 13 25.6 22.6 34.4a2 2 0 0 0 2.8 0C43 52 56 39 56 26.4 56 13.2 45.8 3 32 3z" fill="#003b95"/><g transform="translate(32 27) scale(1.32) translate(-32 -27)"><path d="M23.4 17.6l3 3M40.6 17.6l-3 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="21.6" cy="15.6" r="3" fill="#fff"/><circle cx="42.4" cy="15.6" r="3" fill="#fff"/><rect x="18.5" y="20" width="27" height="3" rx="1.5" fill="#fff"/><circle cx="32" cy="21.8" r="4.6" fill="#fff"/><circle cx="32" cy="21.8" r="2.4" fill="none" stroke="#003b95" stroke-width="1.3"/><path d="M25.5 27c0-1.6 2.6-2.6 6.5-2.6s6.5 1 6.5 2.6l1.4 10.2c.3 2.2-1.2 3.8-3.4 3.8h-9c-2.2 0-3.7-1.6-3.4-3.8z" fill="#fff"/><path d="M27.6 38.6c0-3.6 2-6 4.4-6s4.4 2.4 4.4 6" fill="none" stroke="#003b95" stroke-width="1.5"/><rect x="29.6" y="35.5" width="4.8" height="10.5" rx="2.4" fill="#fff" stroke="#003b95" stroke-width="1.1"/></g><path d="M32 50c-6 .8-7.5 2.6-3 4.2s4.4 3.2 1 4.8" fill="none" stroke="#ffb700" stroke-width="3.4" stroke-linecap="round"/></svg></template>
+
+<script>
+const ic = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>', eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>', bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', bike: '<circle cx="6" cy="16" r="3"/><circle cx="18" cy="16" r="3"/><path d="M6 16l4-7h4l4 7M10 9l-1-3H7"/>',
+  grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+  wrench: '<path d="M14 7a4 4 0 105 5l-7 7-3-3 7-7"/>', cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', bell: '<path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 004 0"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', dots: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  chat: '<path d="M4 20l1.5-4A8 8 0 1112 20a8 8 0 01-4-1z"/>', send: '<path d="M4 12l16-8-6 16-2-7z"/>', pin: '<path d="M12 21s-7-6.2-7-12a7 7 0 0114 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  left: '<path d="M15 5l-7 7 7 7"/>', check: '<path d="M5 12l5 5 9-10"/>', ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>',
+  link: '<path d="M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1"/><path d="M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1"/>', down: '<path d="M6 9l6 6 6-6"/>', tpl: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>', bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+};
+const CH = { wa: { n: 'WhatsApp', s: 'W' }, line: { n: 'LINE', s: 'L' }, fb: { n: 'Messenger', s: 'M' } };
+const chb = (c, size = 16) => `<span class="ch ch-${c} s${size}" aria-hidden="true">${CH[c].s}</span>`;
+const chn = (c) => `<span class="chname">${chb(c)}${CH[c].n}</span>`;
+const logo = () => document.getElementById('logo').innerHTML;
+
+/* โควตา LINE แพ็กเกจฟรี 300 ข้อความ/เดือน (ตัวเลขใช้ตัวอย่าง) · เตือนที่ 80% */
+const QUOTA = { ok: 236, near: 268, full: 300 };
+const qUsed = () => QUOTA[S.q];
+const qCls = () => (S.q === 'full' ? 'full' : qUsed() >= 240 ? 'near' : '');
+const meter = () => `<span class="meter ${qCls()}"><span class="bar"><i style="width:${Math.min(100, (qUsed() / 300) * 100)}%"></i></span>LINE เดือนนี้ <b class="num" style="font-weight:var(--w-name)">${qUsed()}/300</b></span>`;
+
+/* ---------- ข้อมูลตัวอย่าง (ช่วงแรก: LINE + Messenger เท่านั้น) ---------- */
+const CONVS = [
+  { id: 'emma', nm: 'Emma Larsen', ini: 'EL', ch: ['fb'], last: 'fb', tm: '18:49', unread: 2, wait: 'รอ 8 นาที', code: 'C-07',
+    pv: '📷 รูปภาพ · Flat tyre near Sairee 7-Eleven', room: '204', phone: '+45 20 12 34 56', wa: true, nat: 'ต่างชาติ · เดนมาร์ก',
+    rental: { code: 'C-07', car: 'Click 125 · ขาว · กข 1207', st: ['b-danger', 'เลย 6:41 ชม.'], due: 'พฤหัส 26 พ.ย. 11:58', bill: 'จ่ายแล้ว ฿750' },
+    win: 'Messenger: ลูกค้าทักล่าสุด 18:49 · ตอบได้ถึงพรุ่งนี้ 18:49 · ฟรี',
+    msgs: [
+      ['old'],
+      ['day', 'อังคาร 24 พ.ย.'],
+      ['in', 'fb', 'Hi! Do you have 2 scooters free tomorrow morning? We stay at Sairee Cottage', '09:12'],
+      ['out', 'fb', 'Hi Emma, yes we have. Come before 10:00 with your passport 🙂', '09:20', 'เจ'],
+      ['ev', 'เริ่มสัญญา C-07 + ชุดดำน้ำ L × 2 · พ. 25 พ.ย. 10:28'],
+      ['day', 'วันนี้'],
+      ['in', 'fb', 'About vehicle C-07: flat tyre near Sairee 7-Eleven, can you help?', '18:47', 'C-07'],
+      ['photo', 'fb', '18:48'],
+      ['loc', 'fb', 'ตำแหน่งที่แชร์ · ใกล้ 7-Eleven หาดทรายรี', '18:49'],
+    ],
+    draft: 'กำลังไปหานะคะ ถึงภายใน 15 นาที รอตรงนั้นก่อนได้เลยค่ะ 🙏', en: 'We are on our way and will be there within 15 minutes. Please wait there 🙏' },
+  { id: 'somchai', nm: 'คุณสมชาย ใจดี', ini: 'สจ', ch: ['line', 'fb'], last: 'line', tm: '18:46', unread: 1, wait: 'รอ 3 นาที',
+    pv: 'พรุ่งนี้มีรถว่างไหมครับ 2 คัน เช่า 3 วัน', phone: '081-234-4521', nat: 'ไทย',
+    msgs: [
+      ['old'],
+      ['day', 'จันทร์ 23 พ.ย.'],
+      ['in', 'fb', 'สกู๊ตเตอร์วันละเท่าไหร่ครับ', '20:15'],
+      ['out', 'fb', 'Click 125 วันละ 250 บาทค่ะ เช่า 3 วันขึ้นไปลดเหลือ 200 ค่ะ', '20:22', 'เจ'],
+      ['day', 'วันนี้'],
+      ['in', 'line', 'สวัสดีครับ พรุ่งนี้มีรถว่างไหมครับ 2 คัน เช่า 3 วัน', '18:46'],
+      ['auto', 'ระบบตอบรับอัตโนมัติแล้ว: "ได้รับข้อความแล้ว พนักงานจะตอบภายใน 15 นาที" · ฟรี ไม่นับโควตา'],
+    ],
+    draft: 'มีครับ Click 125 ว่าง 2 คัน เช่า 3 วัน คันละ 600 บาท แวะมาก่อน 10 โมงพร้อมบัตรได้เลยครับ' },
+  { id: 'lukas', nm: 'Lukas Becker', ini: 'LB', ch: ['fb'], last: 'fb', tm: '18:32', unread: 1, wait: 'รอ 25 นาที', code: 'C-03',
+    pv: 'Sorry, still diving. Can I bring it back at 8pm?', room: '112', phone: '+49 151 1234 5678', wa: true, nat: 'ต่างชาติ · เยอรมนี',
+    rental: { code: 'C-03', car: 'Click 125 · แดง · กข 1203', st: ['b-danger', 'เลย 11:41 ชม.'], due: 'พฤหัส 26 พ.ย. 06:58', bill: 'ค้างจ่าย ฿500' },
+    win: 'Messenger: ลูกค้าทักล่าสุด 18:32 · ตอบได้ถึงพรุ่งนี้ 18:32 · ฟรี',
+    msgs: [['ev', 'เริ่มสัญญา C-03 · อ. 24 พ.ย. 06:58'], ['day', 'วันนี้'],
+      ['out', 'fb', 'Hi Lukas, your scooter C-03 was due back today at 06:58. When can you return it?', '08:30', 'เจ'],
+      ['in', 'fb', 'Sorry, still diving. Can I bring it back at 8pm?', '18:32']], draft: 'ได้ครับ คืนตอน 2 ทุ่มได้ แต่จะมีค่าคืนช้าตามกฎของร้านนะครับ', en: 'Sure, you can bring it back at 8pm, but a late fee applies according to our shop rules.' },
+  { id: 'nok', nm: 'Nok 🌸', ini: 'N', ch: ['line'], last: 'line', tm: '18:20', unread: 1, wait: 'รอ 37 นาที', unknown: true,
+    pv: 'มี ATV ให้เช่าไหมคะ พรุ่งนี้', msgs: [['day', 'วันนี้'], ['in', 'line', 'มี ATV ให้เช่าไหมคะ พรุ่งนี้ ไป 2 คน', '18:20'],
+      ['auto', 'ระบบตอบรับอัตโนมัติแล้ว · ฟรี ไม่นับโควตา']], draft: '' },
+  { id: 'mia', nm: 'Mia Rossi', ini: 'MR', ch: ['fb'], last: 'fb', tm: '16:10', mine: true, code: 'C-11',
+    pv: 'คุณ: See you at 6pm 👍', room: '210', phone: '+39 333 123 4567', wa: true, nat: 'ต่างชาติ · อิตาลี',
+    rental: { code: 'C-11', car: 'Click 125 · ดำ · กข 1211', st: ['b-danger', 'เลย 4:41 ชม.'], due: 'พฤหัส 26 พ.ย. 13:58', bill: 'ค้างจ่าย ฿1,250' },
+    win: 'Messenger: ลูกค้าทักล่าสุด 16:02 · ตอบได้ถึงพรุ่งนี้ 16:02 · ฟรี',
+    msgs: [['day', 'วันนี้'], ['in', 'fb', 'Can I return the scooter at 6pm instead?', '16:02'], ['out', 'fb', 'See you at 6pm 👍', '16:10', 'เจ']], draft: '' },
+  { id: 'prae', nm: 'คุณแพร', ini: 'พ', ch: ['line'], last: 'line', tm: '15:05', pv: 'ตอบในแอป LINE OA แล้ว', phone: '089-555-0142', nat: 'ไทย',
+    msgs: [['day', 'วันนี้'], ['in', 'line', 'ร้านเปิดกี่โมงคะ', '14:58'], ['oa', 'ต้น ตอบในแอป LINE OA แล้ว · 15:05 · ข้อความของร้านทางนั้นไม่แสดงที่นี่']], draft: '' },
+  { id: 'daniel', nm: 'Daniel Kim', ini: 'DK', ch: ['fb'], last: 'fb', tm: 'อังคาร', code: 'A-01', closed: true,
+    pv: 'Thanks, see you!', room: '301', phone: '+82 10 1234 5678', wa: true, nat: 'ต่างชาติ · เกาหลีใต้',
+    rental: { code: 'A-01', car: 'ATV 150 · เขียว · กข 0301', st: ['b-danger', 'เลย 2:41 ชม.'], due: 'พฤหัส 26 พ.ย. 15:58', bill: 'ค้างจ่าย ฿1,400' },
+    msgs: [['day', 'อังคาร 24 พ.ย.'], ['out', 'fb', 'Your ATV A-01 is ready. Bring your passport please.', '15:40', 'เจ'], ['in', 'fb', 'Thanks, see you!', '15:44'], ['ev', 'เริ่มสัญญา A-01 · อ. 24 พ.ย. 15:58']], draft: '' },
+  { id: 'noa', nm: 'Noa Cohen', ini: 'NC', ch: ['fb'], last: 'fb', tm: 'จันทร์', done: true, closed: true,
+    pv: 'คุณ: Bill sent · ฿750', room: '118', phone: '+972 50 123 4567', nat: 'ต่างชาติ · อิสราเอล',
+    msgs: [['day', 'จันทร์ 23 พ.ย.'], ['out', 'fb', 'Hi Noa, here is your bill: ฿750 (link)', '10:05', 'เจ'], ['ev', 'ปิดเรื่องโดย เจ · จ. 23 พ.ย. 10:06']], draft: '' },
+];
+const S = { pg: 'inbox', sz: 'desk', q: 'ok', tab: 0, chf: 'all', conv: 'emma', claim: {}, guide: 'line', oa: {}, tr: true, lang: {}, showTh: {} };
+/* คำแปลตัวอย่าง (ในระบบจริงมาจากบริการแปล) · ข้อความลูกค้า → ไทย */
+const TR = {
+  'Hi! Do you have 2 scooters free tomorrow morning? We stay at Sairee Cottage': 'สวัสดีค่ะ พรุ่งนี้เช้ามีสกู๊ตเตอร์ว่าง 2 คันไหมคะ พักที่ Sairee Cottage',
+  'About vehicle C-07: flat tyre near Sairee 7-Eleven, can you help?': 'เรื่องรถ C-07: ยางแบนแถว 7-Eleven หาดทรายรี ช่วยได้ไหมคะ',
+  'Sorry, still diving. Can I bring it back at 8pm?': 'ขอโทษครับ ยังดำน้ำอยู่ เอารถไปคืนตอน 2 ทุ่มได้ไหมครับ',
+  'Can I return the scooter at 6pm instead?': 'ขอคืนรถตอน 6 โมงเย็นแทนได้ไหมคะ',
+  'Thanks, see you!': 'ขอบคุณครับ แล้วเจอกัน',
+};
+/* ข้อความที่ร้านส่งเป็นอังกฤษ → ที่พนักงานพิมพ์ไทยไว้ (เก็บทั้งสองแบบ ตรวจย้อนได้ว่าลูกค้าได้รับอะไร) */
+const ORIG = {
+  'Hi Emma, yes we have. Come before 10:00 with your passport 🙂': 'มีค่ะ มาก่อน 10 โมงพร้อมพาสปอร์ตนะคะ',
+  'Hi Lukas, your scooter C-03 was due back today at 06:58. When can you return it?': 'รถ C-03 ครบกำหนดคืนวันนี้ 06:58 จะคืนได้กี่โมงคะ',
+  'See you at 6pm 👍': 'ได้ค่ะ เจอกัน 6 โมงเย็น',
+};
+const foreign = (c) => (c.nat ?? '').startsWith('ต่างชาติ');
+const TABS = [['ยังไม่ตอบ', (c) => c.wait && !c.done], ['ของฉัน', (c) => c.mine || S.claim[c.id]], ['ทั้งหมด', (c) => !c.done], ['เสร็จแล้ว', (c) => c.done]];
+const cur = () => CONVS.find((c) => c.id === S.conv);
+const visible = () => CONVS.filter(TABS[S.tab][1]).filter((c) => S.chf === 'all' || c.ch.includes(S.chf));
+const waitCount = () => CONVS.filter(TABS[0][1]).length;
+
+/* ---------- เปลือก ---------- */
+function shellDesk(inner, curNav, full) {
+  const rail = [['home', 'หน้าหลัก'], ['eye', 'ภาพรวม'], ['plus', 'ปล่อยเช่า'], ['back', 'สัญญา'], ['bill', 'บิล'], ['user', 'ลูกค้า'], ['chat', 'แชต', 'inbox', waitCount()], 'hr', ['bike', 'รถ'], ['grid', 'นับรถ'], ['wrench', 'ซ่อม'], 'hr', ['cash', 'ปิดยอด'], ['chart', 'รายงาน'], ['shield', 'ประวัติ']]
+    .map((r) => (r === 'hr' ? '<hr>' : `<a ${r[2] && r[2] === curNav ? 'aria-current="page"' : ''}>${ic(I[r[0]])}${r[1]}${r[3] ? `<span class="n">${r[3]}</span>` : ''}</a>`)).join('');
+  return `<div class="app desk"><div class="top">${logo()}<span class="shop">ร้านทดลอง เกาะเต่า</span>
+      <div class="gsearch">${ic(I.search, 18)} ค้นรหัสรถ ทะเบียน ชื่อลูกค้า ห้อง</div><span class="sp"></span>
+      <span class="ibtn">${ic(I.bell)}<span class="n">${S.q === 'ok' ? 1 : 2}</span></span><span class="user"><span class="av">เจ</span>เจ้าของ</span></div>
+    <div class="body"><nav class="rail">${rail}<a class="bottom" ${curNav === 'connect' ? 'aria-current="page"' : ''}>${ic(I.gear)}ตั้งค่า</a></nav><div class="main ${full ? 'full' : ''}">${inner}</div></div></div>`;
+}
+function shellMob(inner) {
+  const nav = [['home', 'หน้าหลัก'], null, ['bike', 'รถ'], ['bill', 'บิล'], ['menu', 'เมนู']]
+    .map((r) => (r ? `<a>${ic(I[r[0]], 22)}${r[1]}</a>` : `<a><span class="plus">${ic(I.plus, 26)}</span><span class="plus-l">ปล่อยเช่า</span></a>`)).join('');
+  return `<div class="app mob"><div class="mtop">${logo()}<span class="shop">ร้านทดลอง เกาะเต่า</span><span class="sp"></span>
+      <span class="ibtn" aria-current="page" aria-label="แชต ${waitCount()} ยังไม่ตอบ">${ic(I.chat)}<span class="n">${waitCount()}</span></span><span class="ibtn">${ic(I.bell)}<span class="n">1</span></span><span class="av">เจ</span></div>
+    <div class="main">${inner}</div><nav class="bnav">${nav}</nav></div>`;
+}
+
+/* ---------- รายการแชต ---------- */
+function convRow(c, mob) {
+  const tags = [];
+  if (c.code) tags.push(`<span class="codechip">${ic(I.bike, 13)}${c.code}</span>`);
+  if (c.unknown) tags.push('<span class="badge b-grey">ยังไม่รู้ว่าใคร</span>');
+  if (S.claim[c.id] || c.mine) tags.push('<span class="badge b-info">เจ ดูแล</span>');
+  if (c.id === 'prae') tags.push('<span class="badge b-ok">ตอบในแอป LINE OA</span>');
+  return `<div class="conv" data-c="${c.id}" ${c.unread && !c.done ? 'data-unread' : ''} ${c.wait ? 'data-wait' : ''} aria-current="${!mob && S.conv === c.id}">
+    <span class="pic">${c.ini}${c.ch.slice(0, 2).map((x) => chb(x)).reverse().join('')}</span>
+    <div style="min-width:0"><div class="l1"><span class="nm">${c.nm}</span></div><div class="pv">${c.pv}</div>${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}</div>
+    <div class="end"><span class="tm">${c.tm}</span>${c.unread && !c.done ? `<span class="unread" aria-label="ยังไม่อ่าน ${c.unread}">${c.unread}</span>` : ''}${c.wait && !c.done ? `<span class="badge b-warn">${c.wait}</span>` : ''}</div></div>`;
+}
+function listPane(mob) {
+  const counts = TABS.map(([, f]) => CONVS.filter(f).length);
+  const chs = [['all', 'ทุกช่องทาง'], ['line', 'LINE'], ['fb', 'Messenger']];
+  const list = visible();
+  return `${mob ? '' : '<div class="clist-h">'}<h1>แชต ${mob ? '' : `<span class="badge b-warn">${counts[0]} ยังไม่ตอบ</span>`}</h1>
+      <div class="qline">${meter()}</div>
+      <div class="search">${ic(I.search, 18)} ค้นชื่อ เบอร์ ห้อง รหัสรถ</div>
+      <div class="tabs" role="tablist">${TABS.map(([t], i) => `<button role="tab" data-tab="${i}" aria-selected="${S.tab === i}">${t} <span class="c ${i === 0 ? 'red' : ''}">${counts[i]}</span></button>`).join('')}</div>
+      <div class="chfilter">${chs.map(([k, t]) => `<button class="chip" data-chf="${k}" aria-pressed="${S.chf === k}">${k === 'all' ? '' : chb(k)}${t}</button>`).join('')}<button class="chip" disabled title="เจ้าของเลือกยังไม่เปิดช่วงแรก">${chb('wa')}WhatsApp · ยังไม่เปิด</button></div>
+    ${mob ? '' : '</div>'}
+    <div class="clist ${mob ? 'card' : ''}">${list.length ? list.map((c) => convRow(c, mob)).join('') : '<div class="conv" style="grid-template-columns:1fr;cursor:default"><span class="muted" style="text-align:center">ไม่มีแชตในกลุ่มนี้</span></div>'}</div>`;
+}
+
+/* ---------- บทสนทนา ---------- */
+function msgHtml(m, c) {
+  const multi = c.ch.length > 1;
+  const via = (ch) => (multi ? `${chb(ch)}${CH[ch].n} · ` : '');
+  if (m[0] === 'old') return `<span class="ev old">${ic(I.clock, 14)}เก็บข้อความ 3 เดือน · ข้อความเก่ากว่านั้นถูกลบอัตโนมัติ (ยกเว้นแชตที่ผูกกับสัญญาที่ยังเปิดหรือมีข้อพิพาท)</span>`;
+  if (m[0] === 'day') return `<span class="day">${m[1]}</span>`;
+  if (m[0] === 'ev') return `<span class="ev">${ic(I.check, 14)}${m[1]}</span>`;
+  if (m[0] === 'auto') return `<span class="ev auto">${ic(I.bolt, 14)}${m[1]}</span>`;
+  if (m[0] === 'oa') return `<span class="ev oa-ev">${chb('line')}${m[1]}</span>`;
+  if (m[0] === 'photo') return `<div class="m in"><div class="bub photo"><div class="img">รูปจากลูกค้า (ยางหลังแบน)</div></div><span class="meta">${via(m[1])}${m[2]}</span></div>`;
+  if (m[0] === 'loc') return `<div class="m in"><div class="bub loc"><span class="pin">${ic(I.pin, 20)}</span><div>${m[2]}<br><a style="color:var(--primary-hover);font-size:13px">เปิดแผนที่</a></div></div><span class="meta">${via(m[1])}${m[3]}</span></div>`;
+  const [dir, ch, text, tm, extra] = m;
+  if (dir === 'in') {
+    const body = extra && text.includes(extra) ? text.replace(extra, `<span class="codechip">${extra}</span>`) : text;
+    const tr = foreign(c) && S.tr && TR[text] ? `<span class="tr"><i>แปลเป็นไทย</i>${TR[text]}</span>` : '';
+    return `<div class="m in"><div class="bub">${body}${tr}</div><span class="meta">${via(ch)}${tm}</span></div>`;
+  }
+  const o = ORIG[text];
+  return `<div class="m out"><div class="bub">${text}</div>${o && S.tr ? `<span class="orig">พิมพ์ไว้ว่า: <b>${o}</b></span>` : ''}<span class="meta">${via(ch)}${tm} · ${extra} ส่ง${o ? ' · แปลจากไทย' : ''} · อ่านแล้ว</span></div>`;
+}
+function waLocal(c) { return c.wa ? `<button class="btn btn-sm">${chb('wa')}ทักใน WhatsApp บนเครื่อง ${ic(I.ext, 14)}</button>` : ''; }
+function composer(c, mob) {
+  const isLine = c.last === 'line';
+  const quick = c.rental ? [[I.bill, 'ส่งบิล'], [I.pin, 'ตำแหน่งร้าน'], [I.link, 'ลิงก์เซ็นสัญญา'], [I.tpl, 'ข้อความสำเร็จรูป']]
+    : [[I.bike, 'รถว่าง + ราคา'], [I.pin, 'ตำแหน่งร้าน'], [I.tpl, 'ข้อความสำเร็จรูป']];
+  // ลูกค้าต่างชาติ: พนักงานพิมพ์ไทย · ระบบร่างอังกฤษให้อัตโนมัติ · พนักงานเลือกเองว่าจะส่งภาษาไหน (ตั้งต้น อังกฤษ)
+  const fx = foreign(c), lang = S.lang[c.id] ?? 'en';
+  const sendLabel = fx ? (lang === 'en' ? (mob ? 'EN' : 'ส่งอังกฤษ') : (mob ? 'ไทย' : 'ส่งไทย')) : '';
+  const trRow = !fx ? '' : `<div class="tr-row"><div class="lang" role="group" aria-label="ภาษาที่จะส่ง"><button data-lang="en" aria-pressed="${lang === 'en'}">ส่งอังกฤษ</button><button data-lang="th" aria-pressed="${lang === 'th'}">ส่งไทย</button></div>
+      ${lang === 'en'
+        ? `<div class="preview ${c.en ? '' : 'empty'}"><span class="k">${ic(I.bolt, 13)}ลูกค้าจะได้รับ (แปลอัตโนมัติ)${c.en ? '<a>แก้คำแปล</a>' : ''}</span>${c.en || 'พิมพ์ภาษาไทยด้านบน คำแปลภาษาอังกฤษจะขึ้นตรงนี้'}</div>`
+        : `<div class="preview th"><span class="k">ลูกค้าจะได้รับภาษาไทยตามที่พิมพ์ · ไม่แปล</span>${c.draft || 'พิมพ์ภาษาไทยด้านบน'}</div>`}</div>`;
+  const box = (ph) => `<div class="compose"><div class="quick">${quick.map(([i, t]) => `<button class="qbtn">${ic(i, 15)}${t}</button>`).join('')}</div>
+      <div class="box"><span class="via-sel" title="ตอบทางช่องทางที่ลูกค้าทักล่าสุด">${chb(c.last)}${mob ? '' : `ตอบทาง ${CH[c.last].n}`}</span>
+        <div class="ta ${c.draft ? '' : 'ph'}">${c.draft || (fx ? 'พิมพ์ภาษาไทยได้เลย' : ph)}</div><button class="send ${fx ? 'wide' : ''}" aria-label="ส่ง${fx ? (lang === 'en' ? 'ภาษาอังกฤษ' : 'ภาษาไทย') : ''}">${ic(I.send, 16)}${sendLabel}</button></div>${trRow}</div>`;
+  // Messenger เกิน 24 ชม.: ช่วงฟรีไม่ใช้ message tag · แนะนำช่องทางฟรีอื่น
+  if (c.closed) return `<div class="win closed"><span class="dot"></span>Messenger: เกิน 24 ชม. ตั้งแต่ลูกค้าทักล่าสุด · ส่งทาง Messenger ไม่ได้แล้วจนกว่าลูกค้าจะทักใหม่</div>
+      <div class="oa"><p>ช่วงฟรีไม่ใช้ข้อความแบบเสียเงิน · ติดต่อลูกค้าทางอื่นแทน</p><div class="row">${waLocal(c)}<button class="btn btn-sm">โทร ${c.phone}</button></div></div>`;
+  if (!isLine) return `<div class="win ok"><span class="dot"></span>${c.win}</div>${box('พิมพ์ตอบ')}`;
+  // LINE: ตอบจากที่นี่นับโควตา หรือตอบฟรีในแอป LINE OA
+  const oaBtns = `<button class="btn btn-sm">${chb('line')}เปิดแชตนี้ในแอป LINE OA ${ic(I.ext, 14)}</button><button class="btn btn-sm" data-oa="${c.id}">${ic(I.check, 16)}ตอบในแอป LINE OA แล้ว</button>`;
+  if (S.q === 'full' || S.oa[c.id]) return S.q === 'full' ? `<div class="win full"><span class="dot"></span><span>LINE: โควตาเดือนนี้หมดแล้ว (300/300) · เริ่มใหม่ 1 ธ.ค.</span></div>
+      <div class="oa"><p>ตอบฟรีได้ในแอป LINE OA · ตอบเสร็จแล้วกด "ตอบในแอป LINE OA แล้ว" ให้แชตออกจาก "ยังไม่ตอบ"</p><div class="row">${oaBtns}</div></div>`
+    : `<div class="win ok"><span class="dot"></span><span>ตอบฟรีในแอป LINE OA · ไม่ใช้โควตา</span><span class="sp"></span><a data-oa-back>กลับมาพิมพ์ที่นี่</a></div>
+      <div class="oa"><p>เปิดแชตนี้ในแอป LINE OA แล้วตอบที่นั่น · ตอบเสร็จกด "ตอบในแอป LINE OA แล้ว"</p><div class="row">${oaBtns}</div></div>`;
+  return `<div class="win ok" style="${qCls() ? 'background:var(--peach-soft);color:var(--accent-text)' : ''}"><span class="dot" style="${qCls() ? 'background:var(--accent)' : ''}"></span>
+      <span>${mob ? 'ใช้โควตา 1' : 'LINE: ส่งจากที่นี่ใช้โควตา 1'} · <b style="font-weight:var(--w-name)">เหลือ ${300 - qUsed()}/300</b></span><span class="sp"></span><a data-oa-open>${mob ? 'ตอบฟรีในแอป LINE OA' : 'ตอบฟรีในแอป LINE OA'} ${ic(I.ext, 13)}</a></div>${box('พิมพ์ตอบ')}`;
+}
+function threadPane(c) {
+  const claimed = S.claim[c.id] || c.mine;
+  return `<div class="th-h"><span class="pic">${c.ini}</span><div class="who"><b>${c.nm}</b>
+      <div class="via">${c.ch.map(chn).join('')}${c.room ? `<span>ห้อง ${c.room}</span>` : ''}</div></div>
+      <div class="acts">${foreign(c) ? `<button class="toggle" data-tr aria-pressed="${S.tr}"><span class="sw"></span>แปลเป็นไทย</button>` : ''}<button class="btn btn-sm ${claimed ? '' : 'btn-primary'}" data-claim="${c.id}">${claimed ? `${ic(I.check, 16)}เจ ดูแลอยู่` : 'รับเรื่อง'}</button>
+        <button class="btn btn-sm">ปิดเรื่อง</button><button class="btn btn-sm btn-icon" aria-label="เพิ่มเติม">${ic(I.dots, 18)}</button></div></div>
+    <div class="msgs">${c.msgs.map((m) => msgHtml(m, c)).join('')}</div>${composer(c, false)}`;
+}
+function sidePane(c) {
+  if (c.unknown) return `<div class="sec"><h3>ลูกค้า</h3><div class="prof"><span class="pic">${c.ini}</span><div><b>${c.nm}</b><span class="muted" style="font-size:13px">ชื่อใน LINE · ทักครั้งแรก</span></div></div>
+      <div class="match"><b style="font-weight:var(--w-name)">ยังไม่รู้ว่าเป็นลูกค้าคนไหน</b>LINE ไม่ส่งเบอร์โทรมาให้ จับคู่เองจากชื่อ<div style="display:flex;gap:6px"><button class="btn btn-sm">เลือกลูกค้าเดิม</button><button class="btn btn-sm btn-primary">สร้างลูกค้าใหม่</button></div></div></div>
+    <div class="sec"><h3>ตอบเร็ว</h3><div class="links"><button class="qbtn">${ic(I.bike, 16)}ส่ง ATV ว่างพรุ่งนี้ + ราคา</button><button class="qbtn">${ic(I.pin, 16)}ส่งตำแหน่งร้าน</button></div></div>`;
+  const r = c.rental;
+  return `<div class="sec"><h3>ลูกค้า</h3><div class="prof"><span class="pic">${c.ini}</span><div style="min-width:0"><b>${c.nm}</b><span class="muted" style="font-size:13px">${c.nat}</span></div></div>
+      <dl class="kv"><dt>โทร</dt><dd>${c.phone}</dd>${c.room ? `<dt>ที่พัก</dt><dd>ห้อง ${c.room} <span class="badge b-ok">ที่พักคู่ค้า</span></dd>` : ''}<dt>ช่องทาง</dt><dd>${c.ch.map(chn).join('')}</dd>${foreign(c) ? `<dt>ภาษา</dt><dd>ต่างชาติ · ตอบอังกฤษ <a style="color:var(--primary-hover);font-size:13px">เปลี่ยน</a><span class="muted" style="font-size:12px;width:100%">ดูจากภาษาที่ลูกค้าพิมพ์ · พนักงานเปลี่ยนเองได้</span></dd>` : ''}</dl>
+      ${c.wa ? `<div class="wa-local">${waLocal(c)}</div><span class="muted" style="font-size:12.5px">WhatsApp ยังไม่เปิดในกล่องนี้ · ปุ่มนี้เปิดแอปบนเครื่อง (ฟรี)</span>` : ''}
+      <a style="color:var(--primary-hover);font-size:13.5px">ดูโปรไฟล์ลูกค้า →</a></div>
+    ${r ? `<div class="sec"><h3>สัญญาที่เปิดอยู่</h3><div class="rent"><div class="r1">${ic(I.bike, 18)}<b>${r.code}</b><span class="badge ${r.st[0]}" style="margin-left:auto">${r.st[1]}</span></div>
+      <div class="r2">${r.car}<br>กำหนดคืน ${r.due} · ${r.bill}</div>
+      <div class="acts"><button class="btn btn-sm">ดูสัญญา</button><button class="btn btn-sm btn-primary">รับคืน</button></div></div></div>` : `<div class="sec"><h3>สัญญา</h3><span class="muted" style="font-size:13.5px">ยังไม่มีสัญญาที่เปิดอยู่</span><button class="btn btn-sm" style="align-self:flex-start">${ic(I.plus, 16)}ปล่อยเช่าให้คนนี้</button></div>`}
+    <div class="sec"><h3>ส่งให้ลูกค้า</h3><div class="links"><button class="qbtn">${ic(I.bill, 16)}ลิงก์บิล</button><button class="qbtn">${ic(I.link, 16)}ลิงก์เซ็นสัญญา</button><button class="qbtn">${ic(I.pin, 16)}ตำแหน่งร้าน</button>${c.id === 'emma' ? `<button class="qbtn">${ic(I.wrench, 16)}แจ้งซ่อม ${r.code} (ยางแบน)</button>` : ''}</div></div>`;
+}
+
+/* ---------- หน้า ---------- */
+function inboxDesk() {
+  const c = cur();
+  return shellDesk(`<div class="inbox"><section class="card pane">${listPane(false)}</section>
+      <section class="card pane swap" data-k="${c.id}">${threadPane(c)}</section>
+      <aside class="card pane side swap" data-k="${c.id}-s">${sidePane(c)}</aside></div>`, 'inbox', true);
+}
+function inboxMobList() { return shellMob(`<div class="mlist">${listPane(true)}</div>`); }
+function inboxMobThread() {
+  const c = cur(), r = c.rental;
+  const ctx = c.unknown ? `<span class="badge b-grey">ยังไม่รู้ว่าใคร</span><span class="t muted">ทักครั้งแรก</span><button class="btn btn-sm">จับคู่ลูกค้า</button>`
+    : r ? `${ic(I.bike, 16)}<span class="t"><b style="font-weight:var(--w-name)">${r.code}</b> · ห้อง ${c.room} · ${r.bill}</span><span class="badge ${r.st[0]}">${r.st[1]}</span>${ic(I.down, 16)}`
+    : `<span class="t muted">ยังไม่มีสัญญา</span><button class="btn btn-sm">${ic(I.plus, 14)}ปล่อยเช่า</button>`;
+  return `<div class="app mob thread"><div class="mth-h"><a class="back" aria-label="กลับ">${ic(I.left, 22)}</a><span class="pic" style="width:36px;height:36px;font-size:12.5px">${c.ini}</span>
+      <div class="who"><b>${c.nm}</b><span>${c.ch.map((x) => chb(x)).join('')}${c.ch.length > 1 ? `${c.ch.length} ช่องทาง` : CH[c.ch[0]].n}</span></div>
+      ${foreign(c) ? `<button class="toggle" data-tr aria-pressed="${S.tr}" style="padding:0"><span class="sw"></span>แปล</button>` : ''}<button class="btn btn-sm btn-icon" aria-label="เพิ่มเติม">${ic(I.dots, 18)}</button></div>
+    <div class="ctx">${ctx}</div>
+    <div class="msgs">${c.msgs.map((m) => msgHtml(m, c)).join('')}</div><div>${composer(c, true)}</div></div>`;
+}
+function connectDesk() {
+  const cards = [
+    ['line', 'LINE Official Account', ['b-ok', 'เชื่อมแล้ว'], [`@motocycle-kohtao · แพ็กเกจฟรี`, meter()],
+      ['ตอบรับอัตโนมัติทันทีที่ลูกค้าทัก: ฟรี ไม่นับโควตา', 'พนักงานตอบจากกล่องแชตนี้: นับโควตา 300 ข้อความ/เดือน', 'ตอบในแอป LINE OA: ฟรี แต่ข้อความของร้านไม่เข้ากล่องนี้', 'ใช้เกิน 300 ต้องอัปเกรดแพ็กเกจในบัญชี LINE OA ของร้านเอง'], '<button class="btn">ตั้งค่า</button>'],
+    ['fb', 'Facebook Messenger', ['b-ok', 'เชื่อมแล้ว'], ['เพจ Motocycle Koh Tao'],
+      ['ฟรี ไม่มีค่าส่งข้อความ', 'ตอบได้ภายใน 24 ชม. หลังลูกค้าทักล่าสุด · เกินนั้นต้องรอลูกค้าทักใหม่', 'เชื่อมกับเพจของร้านเองผ่านแอป Meta ของร้าน'], '<button class="btn">ตั้งค่า</button>'],
+    ['wa', 'WhatsApp Business', ['b-grey', 'ยังไม่เปิด'], ['ปุ่ม "ทัก" เปิด WhatsApp บนเครื่องพนักงานเหมือนเดิม (ฟรี)'],
+      ['เจ้าของเลือกยังไม่เปิดช่วงแรก (27 พ.ย.)', 'ถ้าเปิดภายหลัง: ตอบในกรอบ 24 ชม. ฟรี 1,000 ข้อความ/เดือน', 'ข้อความสำเร็จรูปเสียเงินทุกข้อความ · ต้องใช้เบอร์แยกของร้าน'], '<button class="btn" disabled>เปิดภายหลัง</button>'],
+  ];
+  const conn = cards.map(([k, t, st, acc, ul, b]) => `<section class="card conn ${k === 'wa' ? 'off' : ''}"><div class="h">${chb(k, 20)}<b>${t}</b><span class="badge ${st[0]}">${st[1]}</span></div>
+      <div class="acc">${acc.map((x) => `<span>${x}</span>`).join('')}</div><ul>${ul.map((x) => `<li>${x}</li>`).join('')}</ul>${b}</section>`).join('');
+  const G = {
+    line: { steps: ['สร้าง LINE OA ของร้านที่ LINE Official Account Manager (เลือกแพ็กเกจฟรี)', 'เปิด Messaging API ในหน้าตั้งค่าของ LINE OA', 'คัดลอก "ที่อยู่รับข้อความ" ด้านขวาไปใส่ช่อง Webhook ใน LINE Developers แล้วเปิด Use webhook', 'คัดลอก Channel secret และ Channel access token จาก LINE Developers มาวางด้านขวา', 'กด "ทดสอบ" · ผ่านแล้วข้อความลูกค้าจะเข้าหน้าแชต'],
+      fields: [['ที่อยู่รับข้อความ (Webhook URL)', 'https://app.motocycle.example/api/webhooks/line/kt-7f3a', 'คัดลอก'], ['Channel secret', '•••••••••••••••• a91f', 'เปลี่ยน'], ['Channel access token', '•••••••••••••••• 7c2e', 'เปลี่ยน']] },
+    fb: { steps: ['ใช้บัญชี Facebook ที่เป็นแอดมินของเพจร้าน', 'สร้างแอปที่ Meta for Developers (ประเภทธุรกิจ) แล้วเพิ่ม Messenger', 'เชื่อมเพจของร้าน แล้วคัดลอก Page access token และ App secret มาวางด้านขวา', 'คัดลอก "ที่อยู่รับข้อความ" และ "รหัสยืนยัน" ไปใส่ในหน้า Webhooks ของแอป แล้วเลือกรับ messages', 'กด "ทดสอบ" · ใช้กับเพจของร้านเองได้ ไม่ต้องรอ Meta ตรวจแอป'],
+      fields: [['ที่อยู่รับข้อความ (Webhook URL)', 'https://app.motocycle.example/api/webhooks/meta/kt-7f3a', 'คัดลอก'], ['รหัสยืนยัน (Verify token)', 'mc-verify-5d81e2', 'คัดลอก'], ['Page access token', '•••••••••••••••• 19bd', 'เปลี่ยน'], ['App secret', '•••••••••••••••• e04c', 'เปลี่ยน']] },
+  }[S.guide];
+  const guide = `<section class="card guide"><div><h2>วิธีเชื่อมบัญชีของร้านคุณ</h2><span class="muted" style="font-size:13px">ร้านเชื่อมเองได้ ใช้บัญชี LINE / Facebook ของร้าน · ระบบเก็บรหัสแบบเข้ารหัส และแสดงแค่ 4 ตัวท้าย</span>
+      <div class="tabs" role="tablist"><button data-guide="line" aria-selected="${S.guide === 'line'}">${chb('line')}LINE</button><button data-guide="fb" aria-selected="${S.guide === 'fb'}">${chb('fb')}Messenger</button></div>
+      <ol class="steps">${G.steps.map((s) => `<li>${s}</li>`).join('')}</ol></div>
+    <div class="form swap" data-k="${S.guide}">${G.fields.map(([l, v, b]) => `<div class="fl"><label>${l}</label><div class="fv"><span class="t">${v}</span><button class="btn">${b === 'คัดลอก' ? ic(I.copy, 15) : ''}${b}</button></div></div>`).join('')}
+      <div style="display:flex;align-items:center;gap:12px"><button class="btn btn-primary">ทดสอบการเชื่อม</button><span class="okline">${ic(I.check, 18)}ทดสอบผ่าน · 26 พ.ย. 17:40</span></div></div></section>`;
+  const toggles = (rows) => rows.map(([a, b, on]) => `<div class="rrow"><span>${a}<small>${b}</small></span><button class="toggle" aria-pressed="${on}"><span class="sw"></span></button></div>`).join('');
+  const rules = `<section class="card rules"><div><h2>ใครเห็นและตอบแชต</h2>
+      ${toggles([['เจ้าของ', 'เห็นทุกแชต · ปิดเรื่องของคนอื่นได้', true], ['ผู้จัดการ', 'เห็นทุกแชต', true], ['พนักงาน', 'เห็นทุกแชต · ตอบได้', true]])}
+      <h2 style="margin-top:12px">เก็บข้อความ</h2><div class="rrow"><span>เก็บ 3 เดือน แล้วลบเอง<small>นับจากข้อความล่าสุด · แชตที่ผูกกับสัญญาที่ยังเปิดหรือมีข้อพิพาท เก็บจนปิด แล้วนับ 90 วัน · บอกลูกค้าในข้อความตอบรับ</small></span><span class="badge b-info">3 เดือน</span></div></div>
+    <div><h2>อัตโนมัติ</h2>
+      ${toggles([['ตอบรับอัตโนมัติทาง LINE', 'ฟรี ไม่นับโควตา · "ได้รับข้อความแล้ว พนักงานจะตอบภายใน 15 นาที"', true], ['เตือนเมื่อโควตา LINE ถึง 80%', 'แจ้งเจ้าของทางกระดิ่ง (240/300)', true], ['จับรหัสรถในข้อความ', 'ข้อความจากป้าย QR มีรหัสรถ = ผูกกับสัญญาที่เปิดอยู่', true], ['เตือนเมื่อไม่มีใครตอบเกิน 15 นาที', 'แจ้งเจ้าของทางกระดิ่ง', true], ['แปลข้อความลูกค้าต่างชาติเป็นไทย', 'ใช้บริการแปลภายนอก · ข้อความลูกค้าถูกส่งไปแปล · เดือนนี้แปลไป 23,400/100,000 ตัวอักษร (ตัวอย่าง) · เตือนที่ 80% · เต็มแล้วหยุดแปล ส่งไทยได้เสมอ', true], ['ร่างคำตอบภาษาอังกฤษจากที่พนักงานพิมพ์ไทย', 'พนักงานเลือกเองทุกครั้งว่าจะส่งไทยหรืออังกฤษ · ลูกค้าต่างชาติตั้งต้นเป็นอังกฤษ', true]])}</div></section>`;
+  return shellDesk(`<div class="ph"><div><div class="sub">ตั้งค่า · ลูกค้า · เห็นเฉพาะเจ้าของ</div><h1>ช่องทางแชต</h1><div class="sub">ช่วงแรกใช้ฟรี: LINE + Messenger · WhatsApp ยังไม่เปิด</div></div></div><div class="conns">${conn}</div>${guide}${rules}`, 'connect', false);
+}
+function connectMob() {
+  const rows = [['line', 'LINE Official Account', ['b-ok', 'เชื่อมแล้ว']], ['fb', 'Facebook Messenger', ['b-ok', 'เชื่อมแล้ว']], ['wa', 'WhatsApp Business', ['b-grey', 'ยังไม่เปิด']]];
+  return shellMob(`<div class="mlist"><div class="muted" style="font-size:13px">← ตั้งค่า</div><h1>ช่องทางแชต</h1>
+    <div class="card">${rows.map(([k, t, st]) => `<div class="conv" style="grid-template-columns:auto minmax(0,1fr) auto;align-items:center">${chb(k, 20)}<span class="nm" style="font-weight:var(--w-name)">${t}</span><span class="badge ${st[0]}">${st[1]}</span></div>`).join('')}</div>
+    <div class="card" style="padding:12px 16px;display:flex;flex-direction:column;gap:6px">${meter()}<span class="muted" style="font-size:12.5px">ตอบจากแชตนับโควตา · ตอบในแอป LINE OA ฟรี</span></div>
+    <div class="card" style="padding:12px 16px;font-size:13.5px">เก็บข้อความ <b style="font-weight:var(--w-name)">3 เดือน</b> แล้วลบเอง</div>
+    <p class="muted" style="font-size:13px;margin:0">กดแต่ละช่องทางเพื่อดูวิธีเชื่อม (ขั้นตอนเดียวกับบนคอม · แนะนำให้ทำบนคอมเพราะต้องคัดลอกรหัส)</p></div>`);
+}
+
+/* ---------- เรื่องราว ---------- */
+const STORY = {
+  inbox: { t: 'กล่องแชต · ช่วงฟรี (LINE + Messenger)', li: [
+    'ข้อความจาก <b>LINE และ Messenger</b> เข้ารายการเดียว · ปุ่มกรอง WhatsApp เป็นเส้นประ "ยังไม่เปิด"',
+    '<b>ลูกค้าคนเดียว = แชตเดียว</b> (คุณสมชาย: Messenger ถามราคา → LINE ขอจองวันนี้) · ใต้ข้อความบอกช่องทาง',
+    '<b>LINE ตอบได้ 2 ทาง</b>: ส่งจากที่นี่ (แถบบอก "ใช้โควตา 1 ข้อความ" + ยอดเดือนนี้) หรือ "ตอบฟรีในแอป LINE OA" · ลองสลับ "โควตา LINE" ด้านบน แล้วกดคุณสมชาย',
+    'ระบบ<b>ตอบรับอัตโนมัติทาง LINE ทันที</b> (ฟรี) แสดงเป็นแถบในแชต · คุณแพร: ตอบในแอป LINE OA แล้วกด "ตอบในแอป LINE OA แล้ว" แชตจึงไม่ค้างใน "ยังไม่ตอบ"',
+    'Messenger เกิน 24 ชม. (Daniel Kim): ช่วงฟรี<b>ไม่ใช้ข้อความเสียเงิน</b> · เสนอ "ทักใน WhatsApp บนเครื่อง" หรือโทรแทน',
+    'ลูกค้าที่มีเบอร์ WhatsApp: แผงขวามีปุ่ม<b>ทักใน WhatsApp บนเครื่อง</b> (แบบเดิม ฟรี)',
+    '<b>แปลภาษา (ลูกค้าต่างชาติ)</b>: สวิตช์ "แปลเป็นไทย" บนหัวแชต แสดงคำแปลใต้ข้อความลูกค้า · พนักงาน<b>พิมพ์ไทยได้เลย</b> ระบบร่างภาษาอังกฤษให้ใต้ช่องพิมพ์ · <b>เลือกเอง "ส่งอังกฤษ / ส่งไทย"</b> (ตั้งต้นอังกฤษ) · ปุ่มส่งบอกภาษาที่จะส่ง · แก้คำแปลได้ก่อนส่ง',
+    'ข้อความที่ส่งไปแล้วบอก "แปลจากไทย" และโชว์ว่าพนักงานพิมพ์ไว้ว่าอะไร (เก็บทั้งสองแบบ ตรวจย้อนได้) · ลูกค้าไทยไม่มีส่วนนี้ (ลองกดคุณสมชาย)',
+    'หัวประวัติแชตบอก<b>เก็บข้อความ 3 เดือน</b> (แชตที่ผูกกับสัญญาที่ยังเปิด/มีข้อพิพาท เก็บจนปิด) · ผูกกับสัญญา/รหัสรถ รับเรื่อง ปิดเรื่อง เหมือนรอบก่อน',
+  ] },
+  connect: { t: 'ตั้งค่า · ช่องทางแชต (ร้านเชื่อมเอง)', li: [
+    'การ์ดสถานะ 3 ช่องทาง: LINE + Messenger เชื่อมแล้ว · <b>WhatsApp "ยังไม่เปิด"</b> พร้อมเงื่อนไขถ้าเปิดภายหลัง',
+    '<b>วิธีเชื่อมบัญชีของร้านคุณ</b>: ขั้นตอนเป็นภาษาคน + ช่องคัดลอก/วางรหัส + ปุ่มทดสอบ (ลองสลับ LINE / Messenger)',
+    'แถบโควตา LINE · ตอบรับอัตโนมัติ · เตือนโควตา 80% · <b>เก็บข้อความ 3 เดือน</b> · <b>แปลภาษาเปิด</b> (แปลขาเข้า + ร่างอังกฤษจากไทย)',
+  ] },
+};
+
+/* ---------- วาด ---------- */
+function frame(html, w, h) { return `<div class="scaler" data-w="${w}" data-h="${h}"><div class="scr" style="width:${w}px;height:${h}px">${html}</div></div>`; }
+function render() {
+  const st = STORY[S.pg];
+  document.getElementById('story').innerHTML = `<h2>${st.t}</h2><ul>${st.li.map((x) => `<li>${x}</li>`).join('')}</ul><p class="hint">${S.pg === 'inbox' ? 'ลองกดแชตอื่น · แท็บ · ตัวกรองช่องทาง · รับเรื่อง · สลับโควตา LINE ด้านบน' : 'ฟอนต์ Prompt ตามแอปตอนนี้ · ถ้าเจ้าของเปลี่ยนฟอนต์ใน PR 2 หน้านี้เปลี่ยนตาม'}</p>`;
+  let html;
+  if (S.pg === 'inbox') html = S.sz === 'desk' ? frame(inboxDesk(), 1440, 900)
+    : `<div class="phones"><div class="phone"><p class="cap">รายการแชต</p>${frame(inboxMobList(), 390, 844)}</div><div class="phone"><p class="cap">บทสนทนา · ${cur().nm}</p>${frame(inboxMobThread(), 390, 844)}</div></div>`;
+  else html = S.sz === 'desk' ? frame(connectDesk(), 1440, 900) : `<div class="phones"><div class="phone">${frame(connectMob(), 390, 844)}</div></div>`;
+  document.getElementById('stage').innerHTML = html;
+  for (const [id, key, a] of [['pg', 'pg', 'k'], ['sz', 'sz', 's'], ['qt', 'q', 'q']]) for (const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(b.dataset[a] === S[key]));
+  fit();
+  for (const m of document.querySelectorAll('.msgs')) m.scrollTop = m.scrollHeight;
+}
+function fit() {
+  for (const s of document.querySelectorAll('.scaler')) {
+    const w = +s.dataset.w, h = +s.dataset.h, k = Math.min(1, s.parentElement.clientWidth / w);
+    s.style.width = w * k + 'px'; s.style.height = h * k + 'px'; s.firstElementChild.style.transform = `scale(${k})`;
+  }
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button,[data-c],[data-oa-open],[data-oa-back]');
+  if (!t || t.disabled) return;
+  if (t.closest('#pg')) { S.pg = t.dataset.k; return render(); }
+  if (t.closest('#sz')) { S.sz = t.dataset.s; return render(); }
+  if (t.closest('#qt')) { S.q = t.dataset.q; return render(); }
+  if (t.dataset.tab) { S.tab = +t.dataset.tab; return render(); }
+  if (t.dataset.chf) { S.chf = t.dataset.chf; return render(); }
+  if (t.dataset.guide) { S.guide = t.dataset.guide; return render(); }
+  if (t.dataset.c) { S.conv = t.dataset.c; cur().unread = 0; return render(); } // เปิดอ่าน = ล้างตัวเลข แต่ยังอยู่ใน "ยังไม่ตอบ" จนกว่าจะตอบ
+  if (t.dataset.claim) { S.claim[t.dataset.claim] = !S.claim[t.dataset.claim]; return render(); }
+  if (t.hasAttribute('data-tr')) { S.tr = !S.tr; return render(); }
+  if (t.dataset.lang) { S.lang[S.conv] = t.dataset.lang; return render(); }
+  if (t.hasAttribute('data-oa-open')) { S.oa[S.conv] = true; return render(); }
+  if (t.hasAttribute('data-oa-back')) { S.oa[S.conv] = false; return render(); }
+  if (t.dataset.oa) { S.oa[S.conv] = false; const c = cur(); c.wait = null; c.unread = 0; c.pv = 'ตอบในแอป LINE OA แล้ว'; c.msgs.push(['oa', 'เจ ตอบในแอป LINE OA แล้ว · ข้อความของร้านทางนั้นไม่แสดงที่นี่']); return render(); }
+  if (t.classList.contains('toggle')) { t.setAttribute('aria-pressed', String(t.getAttribute('aria-pressed') !== 'true')); }
+});
+addEventListener('resize', fit);
+document.fonts?.ready.then(fit);
+render();
+</script>
+</body>
+</html>

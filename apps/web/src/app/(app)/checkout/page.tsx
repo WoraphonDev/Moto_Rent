@@ -373,7 +373,7 @@ export default function CheckoutPage() {
   return (
     <form onSubmit={submit} className={styles.page}>
       <PageHeader
-        kicker="1/2 · เลือกรถ แล้วกรอกสัญญาด้านขวา"
+        kicker="1/2 · เลือกรถ แล้วกรอกสัญญา"
         title="ปล่อยเช่า"
         actions={
           <button type="button" className="btn" onClick={() => setScanning(true)}>
@@ -421,7 +421,7 @@ export default function CheckoutPage() {
               <input
                 className="input"
                 type="search"
-                placeholder="ค้นหารหัส สี ทะเบียน · หรือยิงเครื่องสแกน แล้ว Enter"
+                placeholder="ค้นรหัส สี ทะเบียน หรือสแกน"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => {

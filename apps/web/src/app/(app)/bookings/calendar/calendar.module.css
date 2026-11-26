@@ -71,7 +71,7 @@
   font-weight: 600;
 }
 .dayHead small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   font-weight: 400;
 }
@@ -97,7 +97,7 @@
   font-size: 13px;
 }
 .rowHead small {
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -109,12 +109,14 @@
   background-size: calc(100% / var(--days)) 100%;
 }
 .seg {
+  /* สัญญาสั้นมากยังเห็นเป็นแถบ ไม่เหลือแค่ตัวอักษรเดียว (QA U9) · ชื่อเต็มอยู่ใน title/aria-label */
+  min-width: 14px;
   position: absolute;
   top: 7px;
   bottom: 7px;
   border-radius: var(--radius-badge);
   padding: 0 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 30px;
   white-space: nowrap;
@@ -125,12 +127,15 @@
 .segRental {
   background: var(--info-soft);
   color: var(--info-text);
-  box-shadow: inset 0 0 0 1px var(--info-line);
+  /* เช่าอยู่ vs คืนแล้วแยกยาก (QA U9) → เช่าอยู่มีแถบซ้ายเข้ม · คืนแล้วเป็นเส้นประโปร่ง */
+  box-shadow: inset 3px 0 0 var(--info-text), inset 0 0 0 1px var(--info-line);
 }
 .segReturned {
-  background: var(--sunk);
+  background: var(--card);
   color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
 }
 .segBooking {
   background: var(--warn-soft);

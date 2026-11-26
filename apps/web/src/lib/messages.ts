@@ -118,7 +118,11 @@ export function messageFor(e: unknown): string {
     if (e.code === 'rate_limited' && typeof e.data.retryAfterSeconds === 'number') {
       return `${MESSAGES.rate_limited} (${Math.ceil(e.data.retryAfterSeconds / 60)} นาที)`;
     }
-    return MESSAGES[e.code] ?? `เกิดข้อผิดพลาด (${e.code})`;
+    if (MESSAGES[e.code]) return MESSAGES[e.code]!;
+    // รหัสดิบจากเซิร์ฟเวอร์/พร็อกซี (http_500, http_502 …) ไม่ใช่ภาษาคน (QA U13)
+    if (/^http_5\d\d$/.test(e.code)) return 'ระบบขัดข้องชั่วคราว ลองใหม่อีกครั้งในอีกสักครู่';
+    if (/^http_\d+$/.test(e.code)) return 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง';
+    return `เกิดข้อผิดพลาด (${e.code})`;
   }
   return 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง';
 }

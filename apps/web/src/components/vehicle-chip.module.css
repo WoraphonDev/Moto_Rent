@@ -239,6 +239,29 @@
   position: absolute;
   inset: -10px;
 }
+/* จอสัมผัส (QA U8 · U12): i เดิม 18px ตัว 10px เล็กเกินนิ้วและอ่านยาก → วงใหญ่ขึ้นให้เห็นชัดว่าเป็นอีกปุ่ม
+   พื้นที่แตะเพิ่มแค่ด้านนอกการ์ด ไม่กินพื้นที่เลือกรถ · ข้อความในไทล์เว้นที่ให้ i ไม่ซ้อนกัน */
+@media (pointer: coarse) {
+  .tileInfo {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+  .tileInfo::after {
+    inset: -8px -8px -4px -4px;
+  }
+  .tileBtn {
+    padding-right: 32px;
+  }
+  .tileLabel {
+    font-size: 12px;
+  }
+  .ii {
+    width: 20px;
+    height: 20px;
+    font-size: 11px;
+  }
+}
 
 /* รหัสในข้อความ */
 .inline {

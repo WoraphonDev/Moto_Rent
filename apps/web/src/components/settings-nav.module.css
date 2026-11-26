@@ -67,7 +67,7 @@
   text-overflow: ellipsis;
 }
 .own {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--muted);
   border: 1px solid var(--line);
@@ -79,8 +79,9 @@
   color: var(--muted);
   font-size: 18px;
 }
+/* เมนูที่ยังไม่เปิด: บอกด้วยหัวกลุ่ม ไม่ใช้ความจาง (จาง 0.8 ทำ contrast เหลือ 4.28:1) */
 .later {
-  opacity: 0.8;
+  opacity: 1;
 }
 .later summary {
   cursor: pointer;

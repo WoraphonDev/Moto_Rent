@@ -98,10 +98,10 @@ export default function HomePage() {
             <p className={styles.summary}>
               {t.dueToday.length > 0 ? (
                 <>
-                  วันนี้มีรถต้องรับคืน <b>{t.dueToday.length} สัญญา</b>
+                  วันนี้มีสัญญาต้องรับคืน <b>{t.dueToday.length}</b>
                 </>
               ) : (
-                'วันนี้ไม่มีรถที่ต้องรับคืนเพิ่ม'
+                'วันนี้ไม่มีสัญญาที่ต้องรับคืนเพิ่ม'
               )}
               {t.overdue.length > 0 && (
                 <>
@@ -125,7 +125,8 @@ export default function HomePage() {
         <div className={styles.stats}>
           {STATS.map((k) => {
             const n = k === 'available' ? (fleet.data ? available : null) : t ? (k === 'overdue' ? t.overdue.length : k === 'due' ? t.dueToday.length : t.activeCount) : null;
-            const label = k === 'available' ? 'ว่าง' : TAB[k].label;
+            // ตัวเลขบนการ์ดนับคนละหน่วย (QA U6): 3 ช่องแรกนับสัญญา · ช่องว่างนับคัน → บอกหน่วยในป้าย ไม่ให้ชนกับ "เช่าอยู่ X คัน" บนกระดานรถ
+            const label = k === 'available' ? 'คันว่าง' : k === 'active' ? 'สัญญาเช่าอยู่' : TAB[k].label;
             const body = (
               <>
                 <b>{n ?? '–'}</b>
