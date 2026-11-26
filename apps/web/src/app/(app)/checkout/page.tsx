@@ -723,7 +723,7 @@ export default function CheckoutPage() {
             <div className={styles.total}>
               <span>รวม</span>
               <b>
-                <CountUp value={total} format={baht} duration={500} />
+                <CountUp value={total} format={baht} />
               </b>
             </div>
           </section>

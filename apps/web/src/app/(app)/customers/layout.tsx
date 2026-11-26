@@ -20,21 +20,25 @@ export default function CustomersLayout({ children }: { children: ReactNode }) {
   const atIndex = pathname === '/customers';
   return (
     <div className={styles.page}>
-      <div className={styles.head} data-index={atIndex || undefined}>
-        <PageHeader
-          title="ลูกค้า"
-          actions={
-            <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-              + เพิ่มลูกค้า
-            </button>
-          }
-        />
-      </div>
       <div className={styles.md} data-index={atIndex || undefined}>
+        {/* หัวอยู่ในตาราง md (เต็มความกว้าง): จอแคบเปิดรายละเอียด = หัว+รายการหายพร้อมกัน ตารางไม่ขยับขึ้น (จอไม่กระโดด) */}
+        <div className={styles.head} data-index={atIndex || undefined}>
+          <PageHeader
+            title="ลูกค้า"
+            actions={
+              <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+                + เพิ่มลูกค้า
+              </button>
+            }
+          />
+        </div>
         <div className={styles.masterCol}>
           <CustomersList />
         </div>
-        <div className={styles.detailCol}>{children}</div>
+        {/* เปลี่ยนรายการ = เฉพาะฝั่งรายละเอียดจางเข้า 140ms · รายการซ้ายอยู่นิ่ง (ตำแหน่งเลื่อน/คำค้นหาคงอยู่) */}
+        <div key={pathname} className={`${styles.detailCol} motion-swap`}>
+          {children}
+        </div>
       </div>
       <Modal open={adding} onClose={() => setAdding(false)} title="ลูกค้าใหม่" width={640}>
         <div className="dialog-body">

@@ -7,7 +7,7 @@
  * - /api/*: ไม่เก็บเด็ดขาด (ข้อมูลลูกค้า/เงินต้องสดและไม่ค้างในเครื่อง) · งานที่ต้องส่งตอนออฟไลน์อยู่ใน lib/offline.ts
  */
 // เปลี่ยนเวอร์ชัน = ล้างหน้าที่เคยเก็บไว้ทั้งหมด (v2: เลิกเก็บหน้าบิล/หน้าจองเสร็จที่มีข้อมูลลูกค้า)
-const VERSION = 'rental-v3';
+const VERSION = 'rental-v4'; // v4: โลโก้ใหม่ (icon.svg เปลี่ยน) · ล้างของเก่าในเครื่องลูกค้า
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
@@ -74,7 +74,7 @@ self.addEventListener('push', (event) => {
     /* ข้อมูลอ่านไม่ได้ = ใช้ค่าเริ่มต้น */
   }
   const href = typeof data.href === 'string' && /^\/[A-Za-z0-9/_?=&.-]*$/.test(data.href) ? data.href : '/';
-  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: '/icon.svg', data: { href }, tag: href }));
+  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: '/icon-192.png', badge: '/icon-192.png', data: { href }, tag: href }));
 });
 
 self.addEventListener('notificationclick', (event) => {

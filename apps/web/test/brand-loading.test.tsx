@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe('แถบเปลี่ยนหน้า', () => {
-  it('กดลิงก์ภายในแอป → หลัง 120ms เห็นแถบ · หน้าใหม่มา → วิ่งสุดแล้วหาย', async () => {
+  it('กดลิงก์ภายในแอป → หลัง 150ms เห็นแถบ · หน้าใหม่มา → วิ่งสุดแล้วหาย', async () => {
     const { rerender } = render(
       <>
         <NavProgress />
@@ -27,7 +27,7 @@ describe('แถบเปลี่ยนหน้า', () => {
     fireEvent.click(screen.getByText('สัญญา'));
     expect(screen.queryByRole('progressbar')).toBeNull();
     await act(async () => {
-      vi.advanceTimersByTime(130);
+      vi.advanceTimersByTime(160);
     });
     expect(screen.getByRole('progressbar').getAttribute('data-phase')).toBe('run');
     pathname = '/rentals';
@@ -44,7 +44,7 @@ describe('แถบเปลี่ยนหน้า', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
-  it('หน้าเปิดเร็ว (< 120ms) ไม่เห็นแถบเลย · ลิงก์หน้าเดิม/แท็บใหม่/ภายนอก ไม่เริ่ม', async () => {
+  it('หน้าเปิดเร็ว (< 150ms) ไม่เห็นแถบเลย · ลิงก์หน้าเดิม/แท็บใหม่/ภายนอก ไม่เริ่ม', async () => {
     const { rerender } = render(
       <>
         <NavProgress />
@@ -77,6 +77,53 @@ describe('แถบเปลี่ยนหน้า', () => {
       vi.advanceTimersByTime(500);
     });
     expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+});
+
+describe('แถบเปลี่ยนหน้า (เหมือนของจริง)', () => {
+  it('ลิงก์ที่เรียก preventDefault เอง (แบบ next/link) ก็ยังเริ่มแถบ · แถวที่กดขึ้นสถานะกำลังเปิดทันที', async () => {
+    const { rerender } = render(
+      <>
+        <NavProgress />
+        <a href="/rentals/b" onClick={(e) => e.preventDefault()}>
+          สัญญา B
+        </a>
+      </>,
+    );
+    const link = screen.getByText('สัญญา B');
+    fireEvent.click(link);
+    expect(link.hasAttribute('data-nav-pending')).toBe(true);
+    await act(async () => {
+      vi.advanceTimersByTime(160);
+    });
+    expect(screen.getByRole('progressbar').getAttribute('data-phase')).toBe('run');
+    pathname = '/rentals/b';
+    rerender(
+      <>
+        <NavProgress />
+        <a href="/rentals/b" onClick={(e) => e.preventDefault()}>
+          สัญญา B
+        </a>
+      </>,
+    );
+    expect(link.hasAttribute('data-nav-pending')).toBe(false);
+  });
+
+  it('ย้อนกลับที่เปลี่ยนแค่ ?query (path เดิม) ไม่เริ่มแถบ · path ต่าง = เริ่ม', async () => {
+    render(<NavProgress />);
+    window.history.pushState({}, '', '/?tab=a');
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    window.history.pushState({}, '', '/fleet');
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      vi.advanceTimersByTime(160);
+    });
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    window.history.pushState({}, '', '/');
   });
 });
 

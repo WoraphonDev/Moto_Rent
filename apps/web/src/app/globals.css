@@ -392,7 +392,6 @@ input[type='radio'] {
   flex: none;
   background: url('/icon.svg') center / contain no-repeat;
 }
-/* บนพื้นเข้ม (แผงกรมท่า · แถบทีมแพลตฟอร์ม) = แผ่นขาวมุมมนรองโลโก้ ให้หมุดกรมท่าเห็นชัด */
 /* วงหมุนในปุ่มระหว่างส่งข้อมูล (components/busy) · สีตามตัวอักษรของปุ่ม */
 .btn-spin {
   width: 15px;
@@ -429,6 +428,7 @@ input[type='radio'] {
     animation: none;
   }
 }
+/* บนพื้นเข้ม (แผงกรมท่า · แถบทีมแพลตฟอร์ม) = แผ่นขาวมุมมนรองโลโก้ ให้หมุดกรมท่าเห็นชัด */
 .sun.sun-tile {
   width: 38px;
   height: 38px;
@@ -524,12 +524,14 @@ input[type='radio'] {
  * ===================================================================== */
 :root {
   --page-max: 1280px;
-  /* การเคลื่อนไหว (mock 8.W2) · ปิดเองเมื่อเครื่องตั้ง "ลดการเคลื่อนไหว" */
-  --m-dur: 550ms;
-  --m-dur-s: 350ms;
-  --m-dur-long: 1500ms;
-  --m-stagger: 85ms;
-  --m-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* การเคลื่อนไหว · ปิดเองเมื่อเครื่องตั้ง "ลดการเคลื่อนไหว"
+     ลื่น (27 พ.ย. 2569 · เจ้าของ: "แข็ง ไม่สมูท"): ทุกท่าสั้น · เปลี่ยนหน้าจางอย่างเดียว · ไม่ไล่แถว */
+  --m-dur: 200ms; /* ป้าย เส้นใต้แท็บ ตัวชี้ที่เลือก */
+  --m-dur-s: 120ms; /* hover สี ปุ่ม ขอบ ช่องกรอก */
+  --m-dur-page: 160ms; /* เปลี่ยนหน้า */
+  --m-dur-swap: 140ms; /* สลับเนื้อหา/รายละเอียด */
+  --m-dur-long: 600ms; /* กราฟ/วงความคืบหน้าตอนโหลดครั้งแรกเท่านั้น */
+  --m-ease: cubic-bezier(0.2, 0, 0, 1);
   --shadow-lift: 0 8px 20px rgb(26 26 26 / 0.14);
   --shadow-dialog: 0 24px 60px rgb(26 26 26 / 0.3);
 }
@@ -714,34 +716,22 @@ input[type='radio'] {
 @keyframes m-pop { 40% { scale: 1.18; } }
 @keyframes m-skel { 50% { opacity: 0.55; } }
 
-/* 1 · เปลี่ยนหน้า (template ใส่ .page-enter ใหม่ทุกครั้งที่ path เปลี่ยน) · มือถือจางอย่างเดียว */
+/* 1 · เปลี่ยนหมวด (ส่วนแรกของ path เปลี่ยน เช่น สัญญา → บิล) จางเข้าเบา ๆ อย่างเดียว ทุกขนาดจอ
+   รายการเดิมไม่เล่นซ้ำ · ไม่ไล่แถวทีละแถว (เดิมไล่ 7 แถว หน้านิ่งช้าราว 1 วินาที) */
 .page-enter {
-  animation: m-fade var(--m-dur) var(--m-ease) backwards;
+  animation: m-fade var(--m-dur-page) var(--m-ease) backwards;
 }
-@media (min-width: 761px) {
-  .page-enter {
-    animation-name: m-rise;
-  }
+/* ลิงก์/แถวที่เพิ่งกด (กำลังเปิดหน้าใหม่) = พื้นฟ้าอ่อนทันที ไม่ต้องรอข้อมูล */
+a[data-nav-pending]:not(.btn) {
+  background-color: var(--primary-soft);
 }
-/* 2 · แถว/การ์ดไล่กันตอนเปิดหน้าเท่านั้น ([data-entering] ถูกถอดหลังเปิดหน้า แถวที่เพิ่มทีหลังไม่ขยับซ้ำ) */
-[data-entering] :is(.motion-list > *, tbody tr, .kpis > *) {
-  animation: m-rise var(--m-dur) var(--m-ease) backwards;
-  animation-delay: calc(var(--mi, 0) * var(--m-stagger));
-}
-:is(.motion-list > *, tbody tr, .kpis > *):nth-child(2) { --mi: 1; }
-:is(.motion-list > *, tbody tr, .kpis > *):nth-child(3) { --mi: 2; }
-:is(.motion-list > *, tbody tr, .kpis > *):nth-child(4) { --mi: 3; }
-:is(.motion-list > *, tbody tr, .kpis > *):nth-child(5) { --mi: 4; }
-:is(.motion-list > *, tbody tr, .kpis > *):nth-child(6) { --mi: 5; }
-:is(.motion-list > *, tbody tr, .kpis > *):nth-child(7) { --mi: 6; }
-:is(.motion-list > *, tbody tr, .kpis > *):nth-child(n + 8) { --mi: 7; }
-/* เนื้อหาที่สลับ (แท็บ ตัวกรอง) จางเข้าเบาๆ */
+/* เนื้อหาที่สลับ (แท็บ ตัวกรอง รายละเอียดฝั่งขวา) จางเข้าเบา ๆ */
 .motion-swap {
-  animation: m-rise var(--m-dur) var(--m-ease) backwards;
+  animation: m-fade var(--m-dur-swap) var(--m-ease) backwards;
 }
 /* 5 · กดปุ่มยุบ · การ์ดที่กดได้ยกขึ้น · ป้ายเปลี่ยนสีนุ่ม · ติ๊กเด้ง */
 .btn {
-  transition: background-color var(--m-dur-s), border-color var(--m-dur-s), color var(--m-dur-s), scale 120ms ease;
+  transition: background-color var(--m-dur-s), border-color var(--m-dur-s), color var(--m-dur-s), scale 80ms ease;
 }
 .btn:active:not(:disabled) {
   scale: 0.97;
@@ -750,29 +740,29 @@ input[type='radio'] {
   transition: background-color var(--m-dur), color var(--m-dur);
 }
 .motion-lift {
-  transition: translate var(--m-dur) var(--m-ease), box-shadow var(--m-dur) ease, border-color var(--m-dur-s);
+  transition: translate var(--m-dur-s) var(--m-ease), box-shadow var(--m-dur-s) ease, border-color var(--m-dur-s);
 }
 @media (hover: hover) {
   .motion-lift:hover {
-    translate: 0 -3px;
+    translate: 0 -1px;
     border-color: var(--line-strong);
   }
 }
 input[type='checkbox']:checked:focus-visible,
 input[type='checkbox']:checked:active {
-  animation: m-pop 600ms var(--m-ease);
+  animation: m-pop 200ms var(--m-ease);
 }
 .alert {
   animation: m-fade var(--m-dur-s) ease;
 }
-/* 6 · แถบโตจาก 0 */
+/* 6 · แถบโตจาก 0 · ทุกแท่งพร้อมกัน 0.2 วินาที (ไม่ไล่ทีละแท่ง) */
 .motion-bar {
   transform-origin: left center;
-  animation: m-grow var(--m-dur-long) var(--m-ease) backwards;
+  animation: m-grow var(--m-dur) var(--m-ease) backwards;
 }
 .motion-bar-v {
   transform-origin: center bottom;
-  animation: m-grow-v var(--m-dur-long) var(--m-ease) backwards;
+  animation: m-grow-v var(--m-dur) var(--m-ease) backwards;
 }
 /* 8 · โครงหน้าระหว่างโหลด */
 .skeleton {
@@ -795,7 +785,8 @@ input[type='checkbox']:checked:active {
   animation: m-fade var(--m-dur-s) ease;
 }
 .overlay[data-closing] {
-  animation: m-fade-out 250ms ease both;
+  animation: m-fade-out var(--m-dur-s) ease both;
+  pointer-events: none;
 }
 .dialog {
   width: min(var(--dialog-w, 520px), 100%);
@@ -806,10 +797,10 @@ input[type='checkbox']:checked:active {
   box-shadow: var(--shadow-dialog);
   display: flex;
   flex-direction: column;
-  animation: m-dialog-in var(--m-dur) var(--m-ease);
+  animation: m-dialog-in 180ms var(--m-ease);
 }
 .overlay[data-closing] .dialog {
-  animation: m-dialog-out 250ms var(--m-ease) both;
+  animation: m-dialog-out var(--m-dur-s) var(--m-ease) both;
 }
 .dialog-head {
   position: sticky;
@@ -862,10 +853,10 @@ input[type='checkbox']:checked:active {
     width: 100%;
     max-height: 92dvh;
     border-radius: var(--radius-card) var(--radius-card) 0 0;
-    animation-name: m-sheet-in;
+    animation: m-sheet-in 240ms cubic-bezier(0.2, 0, 0, 1);
   }
   .overlay[data-closing] .dialog {
-    animation-name: m-sheet-out;
+    animation: m-sheet-out 200ms ease-in both;
   }
   .sheet-grip {
     display: block;
@@ -890,8 +881,7 @@ input[type='checkbox']:checked:active {
   .no-print {
     display: none !important;
   }
-  .page-enter,
-  [data-entering] * {
+  .page-enter {
     animation: none !important;
   }
 }

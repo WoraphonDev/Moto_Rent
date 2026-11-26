@@ -17,22 +17,26 @@ export default function RentalsLayout({ children }: { children: ReactNode }) {
   const atIndex = pathname === '/rentals';
   return (
     <div className={styles.page}>
-      {/* มือถือ: หน้ารายละเอียดไม่ต้องมีหัวรายการ (มี ← กลับอยู่แล้ว) */}
-      <div className={styles.head} data-index={atIndex || undefined}>
-        <PageHeader
-          title="สัญญา / รับคืน"
-          actions={
-            <Link className="btn btn-primary" href="/checkout">
-              + ปล่อยเช่า
-            </Link>
-          }
-        />
-      </div>
       <div className={styles.md} data-index={atIndex || undefined}>
+        {/* หัวอยู่ในตาราง md (เต็มความกว้าง): จอแคบเปิดรายละเอียด = หัว+รายการหายพร้อมกัน ตารางไม่ขยับขึ้น (จอไม่กระโดด) */}
+        {/* มือถือ: หน้ารายละเอียดไม่ต้องมีหัวรายการ (มี ← กลับอยู่แล้ว) */}
+        <div className={styles.head} data-index={atIndex || undefined}>
+          <PageHeader
+            title="สัญญา / รับคืน"
+            actions={
+              <Link className="btn btn-primary" href="/checkout">
+                + ปล่อยเช่า
+              </Link>
+            }
+          />
+        </div>
         <div className={styles.masterCol}>
           <RentalsList />
         </div>
-        <div className={styles.detailCol}>{children}</div>
+        {/* เปลี่ยนรายการ = เฉพาะฝั่งรายละเอียดจางเข้า 140ms · รายการซ้ายอยู่นิ่ง (ตำแหน่งเลื่อน/คำค้นหาคงอยู่) */}
+        <div key={pathname} className={`${styles.detailCol} motion-swap`}>
+          {children}
+        </div>
       </div>
     </div>
   );

@@ -382,7 +382,7 @@ function DailyChart({ daily }: { daily: ReportSummary['daily'] }) {
             <g key={d.date}>
               <rect
                 className="motion-bar-v"
-                style={{ transformBox: 'fill-box', animationDelay: `${Math.min(i, 20) * 30}ms` }}
+                style={{ transformBox: 'fill-box' }}
                 x={x + bw * 0.15}
                 y={top}
                 width={bw * 0.7}

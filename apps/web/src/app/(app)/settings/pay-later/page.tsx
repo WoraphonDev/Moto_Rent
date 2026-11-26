@@ -132,21 +132,24 @@ export default function PayLaterSettingsPage() {
           )}
         </ul>
       </form>
-      <form
-        className={`card ${f.form}`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void add();
-        }}
-      >
-        <h2 className={f.h2}>เพิ่มเหตุผล</h2>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input className={`input ${f.grow}`} aria-label="เหตุผลใหม่" maxLength={80} placeholder="เช่น ลูกค้าประจำ จ่ายตอนคืน" value={adding} onChange={(e) => setAdding(e.target.value)} />
-          <button className="btn" disabled={!adding.trim()}>
-            + เพิ่ม
-          </button>
-        </div>
-      </form>
+      {/* ช่องเพิ่มขึ้นหลังรายการมา: ไม่ให้รายการที่ยาวกว่าโครงโหลดดันช่องนี้ลง (จอไม่กระโดด) */}
+      {list.data && (
+        <form
+          className={`card ${f.form}`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add();
+          }}
+        >
+          <h2 className={f.h2}>เพิ่มเหตุผล</h2>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input className={`input ${f.grow}`} aria-label="เหตุผลใหม่" maxLength={80} placeholder="เช่น ลูกค้าประจำ จ่ายตอนคืน" value={adding} onChange={(e) => setAdding(e.target.value)} />
+            <button className="btn" disabled={!adding.trim()}>
+              + เพิ่ม
+            </button>
+          </div>
+        </form>
+      )}
       <SaveBar dirty={changed.length} busy={busy} formId="paylater-form" onReset={() => setDrafts({})} />
     </div>
   );

@@ -388,19 +388,15 @@ function LockScreen({ me, onUnlocked }: { me: Me; onUnlocked: () => void }) {
 }
 
 /**
- * กรอบหน้าเดียวกันทุกหน้า (กว้างสูงสุด 1280 จัดกลาง) + ท่าเปลี่ยนหน้า
- * key ตาม path: เปลี่ยนหน้า = เล่นท่าใหม่ · [data-entering] อยู่ช่วงสั้นๆ ให้แถวไล่กันเฉพาะตอนเปิดหน้า
+ * กรอบหน้าเดียวกันทุกหน้า (กว้างสูงสุด 1280 จัดกลาง) + ท่าเปลี่ยนหมวด
+ * key = ส่วนแรกของ path (หมวด) เท่านั้น: /rentals/a → /rentals/b ไม่สร้างใหม่ (รายการซ้าย ตำแหน่งเลื่อน คำค้นหาอยู่ครบ)
+ * /rentals → /bills = หมวดใหม่ จางเข้า 160ms · ไม่ไล่แถว
  */
-function PageFrame({ path, children }: { path: string; children: ReactNode }) {
-  const [entering, setEntering] = useState(true);
-  useEffect(() => {
-    setEntering(true);
-    const t = setTimeout(() => setEntering(false), 1400);
-    return () => clearTimeout(t);
-  }, [path]);
+export function PageFrame({ path, children }: { path: string; children: ReactNode }) {
+  const section = path.split('/')[1] ?? '';
   return (
-    // หน้าถ่ายรูปปล่อยรถเป็นกล่องเต็มจอ (position: fixed) · ไม่ใส่ animation เข้าหน้า (transform ทำให้แถบบนทับ)
-    <div key={path} className={/^\/rentals\/[^/]+\/release/.test(path) ? 'page-frame' : 'page-frame page-enter'} data-entering={entering || undefined}>
+    // หน้าถ่ายรูปปล่อยรถเป็นกล่องเต็มจอ (position: fixed) · ไม่ใส่ animation เข้าหน้า
+    <div key={section} className={/^\/rentals\/[^/]+\/release/.test(path) ? 'page-frame' : 'page-frame page-enter'}>
       {children}
     </div>
   );

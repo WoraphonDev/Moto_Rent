@@ -69,7 +69,7 @@
   background: var(--line-strong);
   position: relative;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background-color var(--m-dur-s);
 }
 .switch::after {
   content: '';
@@ -80,7 +80,7 @@
   height: 20px;
   border-radius: 4px;
   background: #fff;
-  transition: transform 0.15s;
+  transition: transform var(--m-dur-s);
 }
 .switch:checked {
   background: var(--ok-text);

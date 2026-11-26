@@ -145,10 +145,10 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], key?: s
 }
 
 /**
- * รอข้อมูลหลักก่อนแสดงทั้งหน้า (ไม่ให้ของโผล่ทีละชิ้นจนจอกระโดด) แต่ไม่เกิน ms
+ * รอข้อมูลหลักก่อนแสดงทั้งหน้า (ไม่ให้ของโผล่ทีละชิ้นจนจอกระโดด) แต่ไม่เกิน ms (0.15 วินาที · เกินนั้นแสดงหน้าพร้อม skeleton ของแต่ละส่วน)
  * เน็ตช้า/คำขอค้าง = แสดงหน้าเลยหลังเวลานี้ (ส่วนที่ยังไม่มาก็มี skeleton/ข้อความของตัวเอง) · ไม่ค้าง skeleton ทั้งหน้า
  */
-export function useReady(ready: boolean, ms = 800): boolean {
+export function useReady(ready: boolean, ms = 150): boolean {
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (ready) return;

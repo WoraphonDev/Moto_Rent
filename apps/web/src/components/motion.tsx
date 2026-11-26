@@ -82,12 +82,16 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** ตัวเลขนับขึ้นจาก 0 ครั้งแรกที่แสดง (mock 8.W2 ข้อ 6) · ค่าที่เปลี่ยนทีหลังนับจากค่าเดิม */
-export function CountUp({ value, format = (n) => n.toLocaleString('en-US'), duration = 1200 }: { value: number; format?: (n: number) => string; duration?: number }) {
-  const [shown, setShown] = useState(() => (reducedMotion() ? value : 0));
-  const from = useRef(0);
+/**
+ * ตัวเลขที่เปลี่ยน (เช่น ยอดรวมตอนเพิ่มรายการ) เลื่อนจากค่าเดิมไปค่าใหม่สั้น ๆ 200ms
+ * ครั้งแรกแสดงค่าจริงทันที (เดิมนับจาก 0 นาน 1.2 วินาทีทุกครั้งที่เปิดหน้า = ช้าและอ่านยอดเงินผิดชั่วขณะ)
+ */
+export function CountUp({ value, format = (n) => n.toLocaleString('en-US'), duration = 200 }: { value: number; format?: (n: number) => string; duration?: number }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
   useEffect(() => {
-    if (reducedMotion()) {
+    if (reducedMotion() || from.current === value) {
+      from.current = value;
       setShown(value);
       return;
     }
@@ -178,7 +182,7 @@ export function Modal({
         setMounted(false);
         setClosing(false);
         (opener.current as HTMLElement | null)?.focus?.();
-      }, reducedMotion() ? 0 : 250);
+      }, reducedMotion() ? 0 : window.matchMedia?.('(max-width: 760px)').matches ? 200 : 120);
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
