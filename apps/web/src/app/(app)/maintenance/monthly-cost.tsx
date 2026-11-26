@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/motion';
-import { Empty, Notice, useLoad } from '@/components/ui';
+import { Empty, getCached, Notice, putCached, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { MaintenanceKind, MaintenanceRecord } from '@/lib/api-p2';
 import { baht, dateText } from '@/lib/format';
 import styles from './maintenance.module.css';
 
 type Month = { month: string; total: number; jobs: number; vehicles: number; byKind: Partial<Record<MaintenanceKind, number>>; damage: number };
-type Monthly = { today: string; fleet: number; months: Month[] };
+export type Monthly = { today: string; fleet: number; months: Month[] };
 
 const KIND_LABEL: Record<MaintenanceKind, string> = {
   oil: 'น้ำมันเครื่อง',
@@ -44,21 +44,45 @@ const cell = (v: string | number) => {
 };
 
 /** แท็บค่าซ่อมรายเดือน (mock maint แบบ 1) */
+export const MONTHLY_KEY = 'maint:monthly';
+export const monthKey = (m: string) => `maint:month:${m}`;
+export const fetchMonth = (month: string) => api.get<MaintenanceRecord[]>(`/v1/maintenance?from=${month}-01&to=${lastDay(month)}`).then((r) => ({ month, rows: r.data }));
+
+let prefetching = false;
+/** โหลดสรุปรายเดือน + รายการเดือนล่าสุดเข้าที่จำไว้ (เรียกซ้ำได้ ทำครั้งเดียว) */
+export function prefetchMonthly() {
+  if (prefetching || getCached(MONTHLY_KEY) !== null) return;
+  prefetching = true;
+  api
+    .get<Monthly>('/v1/maintenance/monthly')
+    .then(async (r) => {
+      putCached(MONTHLY_KEY, r.data);
+      const m = r.data.months?.[0]?.month;
+      if (m) putCached(monthKey(m), await fetchMonth(m));
+    })
+    .catch(() => undefined)
+    .finally(() => (prefetching = false));
+}
+
 export function MonthlyCost() {
-  const data = useLoad(() => api.get<Monthly>('/v1/maintenance/monthly').then((r) => r.data));
-  const [month, setMonth] = useState<string | null>(null);
+  const data = useLoad(() => api.get<Monthly>('/v1/maintenance/monthly').then((r) => r.data), [], MONTHLY_KEY);
+  // เดือนแรกพร้อมตั้งแต่แรกเมื่อมีข้อมูลที่โหลดไว้แล้ว (ไม่ต้องรออีกรอบ render)
+  const [month, setMonth] = useState<string | null>(() => data.data?.months?.[0]?.month ?? null);
+  // โหลดเร็ว (< 200ms) = ไม่ต้องโชว์ skeleton แวบเดียว
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (!month && data.data?.months[0]) setMonth(data.data.months[0].month);
+    const t = setTimeout(() => setSlow(true), 200);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (!month && data.data?.months?.[0]) setMonth(data.data.months[0].month);
   }, [data.data, month]);
   // คำตอบติดเดือนไว้ · กดเปลี่ยนเดือนเร็วๆ แล้วคำตอบเก่ามาทีหลัง = ไม่ใช้ (ไม่ให้รายการเดือนหนึ่งขึ้นใต้หัวอีกเดือน)
-  const loaded = useLoad(
-    () => (month ? api.get<MaintenanceRecord[]>(`/v1/maintenance?from=${month}-01&to=${lastDay(month)}`).then((r) => ({ month, rows: r.data })) : Promise.resolve(null)),
-    [month],
-  );
+  const loaded = useLoad(() => (month ? fetchMonth(month) : Promise.resolve(null)), [month], month ? monthKey(month) : undefined);
   const records = { error: loaded.error, data: loaded.data && loaded.data.month === month ? loaded.data.rows : null };
 
   if (data.error) return <Notice notice={{ kind: 'danger', text: data.error }} />;
-  if (!data.data || !month) return <Skeleton h={240} />;
+  if (!data.data || !month) return slow ? <Skeleton h={240} /> : <div style={{ minHeight: 240 }} aria-busy="true" />;
   const months = data.data.months;
   const i = months.findIndex((m) => m.month === month);
   const cur = months[i]!;
@@ -201,8 +225,8 @@ export function MonthlyCost() {
           </div>
           {records.error && <Notice notice={{ kind: 'danger', text: records.error }} />}
           {!records.data && !records.error ? (
-            <div style={{ padding: 16 }}>
-              <Skeleton h={80} />
+            <div style={{ padding: 16, minHeight: 112 }} aria-busy="true">
+              {slow && <Skeleton h={80} />}
             </div>
           ) : rows.length === 0 ? (
             <Empty>ไม่มีรายการ</Empty>

@@ -43,7 +43,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
       )}
       <div className={styles.content}>
         {!atIndex && (
-          <Link href="/settings" className={`${styles.back} no-print`}>
+          <Link href="/settings" className={`${styles.back} tap no-print`}>
             ‹ ตั้งค่า
           </Link>
         )}

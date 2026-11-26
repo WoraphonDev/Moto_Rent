@@ -274,7 +274,8 @@ export default function AuditPage() {
   const [actors, setActors] = useState<AuditPage['actors']>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  // เริ่มที่ "กำลังโหลด" · เดิมเริ่ม false = เห็น "ไม่มีรายการ" แวบหนึ่งก่อน skeleton แล้วค่อยมีรายการ (กระพริบ)
+  const [loading, setLoading] = useState(true);
   const [shown, setShown] = useState(STEP);
 
   const query = useCallback(

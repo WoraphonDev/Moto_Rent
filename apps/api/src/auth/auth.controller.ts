@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { orgs, orgSettings, users, withTenant, type Db } from '@rental/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { CONFIG, type Config } from '../config.js';
@@ -168,6 +168,14 @@ export class AuthController {
   @Get('me')
   @UseGuards(SessionGuard)
   async me(@Auth() a: AuthCtx) {
+    // แถบบัญชีของเจ้าของ (ยังไม่ยืนยันอีเมล · มีคำขอกู้บัญชี) มากับ me เลย = แสดงพร้อมหน้าแรก ไม่โผล่ทีหลังดันหน้าลง
+    // ใช้ฟังก์ชัน auth.* ตัวเดียวกับ GET /v1/auth/email และ /recovery-pending · เฉพาะเจ้าของ ไม่ใช่โหมดลูกค้า
+    let account: { emailVerified: boolean; recoveryPending: { requestedAt: Date; waitUntil: Date | null } | null } | undefined;
+    if (a.role === 'owner' && !a.customerModeRentalId) {
+      const [e] = (await this.db.execute<{ verified: boolean }>(sql`select verified from auth.email_state(${a.userId})`)).rows;
+      const [r] = (await this.db.execute<{ created_at: Date; wait_until: Date | null }>(sql`select created_at, wait_until from auth.recovery_pending(${a.userId})`)).rows;
+      account = { emailVerified: !!e?.verified, recoveryPending: r ? { requestedAt: r.created_at, waitUntil: r.wait_until } : null };
+    }
     return withTenant(this.db, a, async (tx) => {
       const [user] = await tx
         .select({ id: users.id, username: users.username, displayName: users.displayName, phone: users.phone })
@@ -191,7 +199,7 @@ export class AuthController {
               contactInstagram: full.contactInstagram,
             }
           : full;
-      return { user, org, role: a.role, deviceId: a.deviceId, customerModeRentalId: a.customerModeRentalId, settings };
+      return { user, org, role: a.role, deviceId: a.deviceId, customerModeRentalId: a.customerModeRentalId, settings, ...(account ? { account } : {}) };
     });
   }
 

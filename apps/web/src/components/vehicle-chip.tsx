@@ -1,5 +1,6 @@
 'use client';
 
+import { prefetchAsset } from './asset-popup';
 import type { ReactNode } from 'react';
 import { AssetImage, visualKind } from '@/components/asset-visual';
 import { colorSwatch, vehicleLabel, vehicleModel, type VehicleRef } from '@/lib/vehicle';
@@ -147,6 +148,9 @@ export function VehicleTile({
         aria-pressed={onClick && pressed !== undefined ? pressed : undefined}
         aria-label={ariaLabel ?? vehicleLabel(v)}
         disabled={disabled}
+        // แตะ/ชี้ก่อนคลิกจริง ~100ms = เริ่มโหลดรายละเอียดรถไว้ก่อน (popup เปิดมาพร้อมข้อมูล)
+        onPointerEnter={() => !onClick && prefetchAsset(v.id)}
+        onPointerDown={() => prefetchAsset(v.id)}
         onClick={() => (onClick ? onClick(v.id) : onOpen(v.id))}
       >
         {body}

@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { useMe } from '@/components/shell';
 import { PageHeader, useLoad } from '@/components/ui';
+import { PageSkeleton } from '@/components/motion';
 import { api, type AssetType } from '@/lib/api';
 import type { SettingsResponse } from '@/lib/api-p2';
 import { thb } from '@/lib/api-p3';
@@ -25,12 +26,13 @@ const PRINT_CSS = `
 /** โปสเตอร์ QR หน้าจอง (mock 3.06) · พิมพ์ A5 วางในห้องพัก/ล็อบบี้ · QR ใส่แหล่งที่มาเพื่อดูในรายงาน */
 export default function PosterPage() {
   const { me } = useMe();
-  const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data));
-  const settings = useLoad(() => api.get<SettingsResponse>('/v1/settings').then((r) => r.data));
+  const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data), [], 'asset-types');
+  const settings = useLoad(() => api.get<SettingsResponse>('/v1/settings').then((r) => r.data), [], 'settings');
   const bookingOff = settings.data?.settings.publicBookingEnabled === false;
   const [source, setSource] = useState('hotel-lobby');
   const [origin, setOrigin] = useState('');
   const [svg, setSvg] = useState('');
+  const [qrDone, setQrDone] = useState(false);
 
   useEffect(() => setOrigin(window.location.origin), []);
 
@@ -42,10 +44,14 @@ export default function PosterPage() {
     // SVG ที่ไลบรารีสร้างจาก URL ของร้านเอง (ไม่มีข้อความจากผู้ใช้อื่น)
     QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1a1a1a', light: '#ffffff' } })
       .then(setSvg)
-      .catch(() => setSvg(''));
+      .catch(() => setSvg(''))
+      .finally(() => setQrDone(true));
   }, [url]);
 
   const priced = (types.data ?? []).filter((t) => t.tracking === 'quantity' || t.unitCount > 0);
+
+  // รอราคา + ค่าร้าน + QR ครบแล้วแสดงทั้งหน้า (ตัวอย่างโปสเตอร์ไม่ขยับตามของที่มาทีหลัง)
+  if (!qrDone || [types, settings].some((x) => x.data === null && x.error === null)) return <PageSkeleton />;
 
   return (
     <div className={styles.page}>
@@ -64,7 +70,7 @@ export default function PosterPage() {
           <div className="alert alert-warn" role="status">
             หน้าจองออนไลน์ยังปิดอยู่ · ลูกค้าสแกน QR แล้วจะเห็นว่า “ร้านไม่รับจองออนไลน์”{' '}
             {me.role === 'owner' ? (
-              <Link href="/settings/shop">เปิดที่ “กฎและข้อมูลร้าน”</Link>
+              <Link href="/settings/shop" className="tap">เปิดที่ “ข้อมูลร้าน”</Link>
             ) : (
               'ให้เจ้าของร้านเปิดก่อนพิมพ์'
             )}

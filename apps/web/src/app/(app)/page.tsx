@@ -47,9 +47,9 @@ const TAB: Record<Focus, { label: string; empty: string }> = {
 export default function HomePage() {
   const { me } = useMe();
   const [focus, setFocus] = useState<Focus>('overdue');
-  const today = useLoad(() => api.get<Today>('/v1/today').then((r) => r.data));
-  const fleet = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data));
-  const active = useLoad(() => api.get<RentalSummary[]>('/v1/rentals?status=active').then((r) => r.data));
+  const today = useLoad(() => api.get<Today>('/v1/today').then((r) => r.data), [], 'today');
+  const fleet = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data), [], 'assets');
+  const active = useLoad(() => api.get<RentalSummary[]>('/v1/rentals?status=active').then((r) => r.data), [], 'rentals:active');
   const [now, setNow] = useState(() => Date.now());
   const [openAsset, setOpenAsset] = useState<string | null>(null);
 
@@ -92,6 +92,8 @@ export default function HomePage() {
           <h1 className={styles.title}>
             {greeting(new Date().getHours())} {me.user.displayName}
           </h1>
+          {/* บรรทัดสรุปจองที่ไว้ตั้งแต่แรก (ข้อมูลยังไม่มา = ช่องว่างสูงเท่าเดิม) · ไม่ให้ตัวเลขและคิวงานกระโดดลงตอนข้อมูลมา */}
+          {!t && <p className={styles.summary} aria-hidden="true">&nbsp;</p>}
           {t && (
             <p className={styles.summary}>
               {t.dueToday.length > 0 ? (
@@ -295,7 +297,7 @@ function QueueList({
         const others = labels.filter((l) => l !== vehicle?.code);
         const wa = focus === 'overdue' ? waLink(r.phone) : null;
         const title = (
-          <Link href={`/rentals/${r.id}`} className={styles.titleLink}>
+          <Link href={`/rentals/${r.id}`} className={`${styles.titleLink} tap`}>
             {r.customerName}
             {r.hotelRoom ? ` · ห้อง ${r.hotelRoom}` : ''}
           </Link>
@@ -402,7 +404,7 @@ function FleetBoard({ assets, onOpen, now }: { assets: Asset[]; onOpen: (id: str
     <section className={`card ${styles.board}`}>
       <div className="card-head">
         <h2>กระดานรถ · {assets.length} คัน</h2>
-        <Link href="/fleet" style={{ fontSize: 13, fontWeight: 600 }}>
+        <Link href="/fleet" className="tap" style={{ fontSize: 13, fontWeight: 600 }}>
           รถทั้งหมด →
         </Link>
       </div>

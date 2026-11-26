@@ -70,7 +70,7 @@ export default function CustomerDetailPage() {
     <div className={styles.profile}>
       <PageHeader
         kicker={
-          <Link href="/customers" className={styles.back}>
+          <Link href="/customers" className={`${styles.back} tap`}>
             ← ลูกค้าทั้งหมด
           </Link>
         }

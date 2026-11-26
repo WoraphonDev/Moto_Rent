@@ -2,16 +2,17 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, type Me } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 
 /**
  * แถบในเนื้อหาทุกหน้า (เจ้าของ) · B8 Q1-B · ยืนยันอีเมลเป็นแถบบาง (mock home-layout)
  * แดง: มีคำขอกู้บัญชีเจ้าของรออยู่ (ยกเลิกได้ถ้าไม่ใช่ตัวเอง) · เหลือง: ยังไม่ยืนยันอีเมล (กู้เองไม่ได้)
  */
-export function AccountBanners() {
-  const [pending, setPending] = useState<{ requestedAt: string; waitUntil: string | null } | null>(null);
-  const [unverified, setUnverified] = useState(false);
+export function AccountBanners({ initial }: { initial?: Me['account'] }) {
+  // เริ่มจากค่าที่มากับ me (แสดงพร้อมหน้า ไม่โผล่ทีหลังดันเนื้อหาลง) แล้วค่อยตรวจซ้ำ
+  const [pending, setPending] = useState<{ requestedAt: string; waitUntil: string | null } | null>(initial?.recoveryPending ?? null);
+  const [unverified, setUnverified] = useState(initial ? !initial.emailVerified : false);
   const [mine, setMine] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
@@ -56,7 +57,7 @@ export function AccountBanners() {
           <span>
             <b>ยังไม่ได้ยืนยันอีเมล</b> · ถ้าลืมรหัสผ่านหรือมือถือหาย จะกู้บัญชีเองไม่ได้
           </span>
-          <Link href="/settings/account">
+          <Link href="/settings/account" className="tap">
             ยืนยันอีเมล <span aria-hidden="true">›</span>
           </Link>
         </div>

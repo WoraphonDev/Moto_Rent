@@ -1,5 +1,6 @@
 'use client';
 
+import { getCached, putCached } from './ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AssetImage, visualKind } from '@/components/asset-visual';
@@ -66,6 +67,28 @@ export function AssetPanel(p: AssetViewProps) {
   );
 }
 
+const assetKey = (id: string) => `asset:${id}`;
+const inflight = new Map<string, Promise<AssetDetail>>();
+function fetchAssetDetail(id: string): Promise<AssetDetail> {
+  let p = inflight.get(id);
+  if (!p) {
+    // เริ่มใน then = ข้อผิดพลาดทุกแบบกลายเป็น promise ที่ล้ม (การโหลดล่วงหน้าต้องไม่ทำให้หน้าพัง)
+    p = Promise.resolve()
+      .then(() => api.get<AssetDetail>(`/v1/assets/${encodeURIComponent(id)}/detail`))
+      .then((r) => {
+      putCached(assetKey(id), r.data);
+      return r.data;
+    });
+    p.finally(() => inflight.delete(id)).catch(() => undefined);
+    inflight.set(id, p);
+  }
+  return p;
+}
+/** แตะ/ชี้ไทล์รถ = เริ่มโหลดรายละเอียดไว้ก่อน (popup เปิดมาพร้อมข้อมูล) */
+export function prefetchAsset(id: string) {
+  if (getCached(assetKey(id)) === null) void fetchAssetDetail(id).catch(() => undefined);
+}
+
 function useAssetView({
   assetId,
   ids,
@@ -80,16 +103,25 @@ function useAssetView({
   const [d, setD] = useState<AssetDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  // โหลดเสร็จเร็ว (< 200ms) = ไม่ต้องโชว์ skeleton สีเทาแวบเดียว (ตัวการ "กระพริบ") · ช้ากว่านั้นค่อยโชว์
+  // นับเวลาต่อคัน (เดิมนับตอน popup ยังปิด → เปิดคันแรกแล้ว skeleton โผล่ 1 เฟรม)
+  const [slowFor, setSlowFor] = useState<string | null>(null);
+  const slow = !!assetId && slowFor === assetId;
+  useEffect(() => {
+    if (!assetId) return;
+    const t = setTimeout(() => setSlowFor(assetId), 200);
+    return () => clearTimeout(t);
+  }, [assetId]);
 
   useEffect(() => {
     if (!assetId) return;
     let alive = true;
-    setD(null);
+    // เคยเปิด/โหลดล่วงหน้าไว้ = แสดงทันที แล้วค่อยอัปเดตเงียบ ๆ (ไม่มีกล่องว่างกระพริบ)
+    setD(getCached<AssetDetail>(assetKey(assetId)));
     setError(null);
     setPhoto(null);
-    api
-      .get<AssetDetail>(`/v1/assets/${encodeURIComponent(assetId)}/detail`)
-      .then((r) => alive && setD(r.data))
+    fetchAssetDetail(assetId)
+      .then((v) => alive && setD(v))
       .catch((e) => alive && setError(messageFor(e)));
     return () => {
       alive = false;
@@ -166,7 +198,8 @@ function useAssetView({
   const body = (
     <>
       {error && <div className="alert alert-danger" style={{ margin: 16 }}>{error}</div>}
-      {!d && !error && (
+      {!d && !error && !slow && <div className={styles.grid} data-compact={compact || undefined} aria-busy="true" style={{ minHeight: 260 }} />}
+      {!d && !error && slow && (
         <div className={styles.grid} data-compact={compact || undefined}>
           <Skeleton h={260} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

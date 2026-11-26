@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AssetPopup, GearPopup } from '@/components/asset-popup';
 import { AssetImage, visualKind, type VisualKind } from '@/components/asset-visual';
-import { CountUp, Segmented, Skeleton } from '@/components/motion';
+import { CountUp, PageSkeleton, Segmented, Skeleton } from '@/components/motion';
 import { QrScanner } from '@/components/qr-scanner';
 import { useMe } from '@/components/shell';
-import { Empty, Notice, PageHeader, Stepper, useLoad } from '@/components/ui';
+import { Empty, getCached, Notice, PageHeader, putCached, Stepper, useLoad } from '@/components/ui';
 import { useScanResolver } from '@/components/use-scan';
 import { ColorDot, VehicleTile } from '@/components/vehicle-chip';
 import {
@@ -103,10 +103,10 @@ export default function CheckoutPage() {
   const [gearId, setGearId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
-  const assets = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data));
-  const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data));
-  const stays = useLoad(() => api.get<Accommodation[]>('/v1/accommodations').then((r) => r.data.filter((x) => x.active)));
-  const reasons = useLoad(() => api.get<PayLaterReason[]>('/v1/pay-later-reasons').then((r) => r.data.filter((x) => !x.hidden)));
+  const assets = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data), [], 'assets');
+  const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data), [], 'asset-types');
+  const stays = useLoad(() => api.get<Accommodation[]>('/v1/accommodations').then((r) => r.data.filter((x) => x.active)), [], 'accommodations:active');
+  const reasons = useLoad(() => api.get<PayLaterReason[]>('/v1/pay-later-reasons').then((r) => r.data.filter((x) => !x.hidden)), [], 'pay-later:visible');
 
   const stayAcc = stays.data?.find((s) => s.id === stayPick) ?? null;
   const partner: PartnerStay | null = stayAcc && (stayAcc.payLater || stayAcc.noDeposit) ? { payLater: stayAcc.payLater, noDeposit: stayAcc.noDeposit } : null;
@@ -362,6 +362,10 @@ export default function CheckoutPage() {
 
   const ref = (a: Asset): VehicleRef => ({ id: a.id, code: a.code, typeName: a.typeName, model: a.model, color: a.color, plate: a.plate, coverMediaId: a.coverMediaId ?? null });
 
+  // รอข้อมูลหลักครบก่อนแสดงทั้งหน้าในครั้งเดียว (ล้มก็แสดง พร้อมข้อความ) · ไม่ให้การ์ดที่พัก/วันกระโดดตามข้อมูลที่มาทีหลัง
+  const dataReady = [assets, types, stays, reasons].every((x) => x.data !== null || x.error !== null);
+  if (!dataReady) return <PageSkeleton />;
+
   return (
     <form onSubmit={submit} className={styles.page}>
       <PageHeader
@@ -436,8 +440,8 @@ export default function CheckoutPage() {
                 </Empty>
               )}
               {assets.data && available.length > 0 && filtered.length === 0 && <Empty>ไม่พบรถที่ค้นหา</Empty>}
-              {groups.map(([name, list]) => (
-                <div key={name} className={styles.group}>
+              {groups.map(([name, list], gi) => (
+                <div key={name || `g${gi}`} className={styles.group}>
                   <h3>
                     {name}
                     <span>
@@ -766,23 +770,35 @@ export default function CheckoutPage() {
 
 const KIND_LABEL: Record<CustomerKind, string> = { thai: 'คนไทย', foreign: 'ต่างชาติ' };
 
+const RECENT_KEY = 'customers:recent';
+
 function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick: (c: Picked | null) => void }) {
   const [q, setQ] = useState('');
-  const [results, setResults] = useState<CustomerSummary[]>([]);
+  // ลูกค้าล่าสุด (ยังไม่พิมพ์ค้น) จำไว้ · กลับมาหน้านี้เห็นทันที · ครั้งแรกจองที่ด้วย skeleton เท่าแถวจริง ไม่ให้การ์ดยืดดันการ์ดข้างล่าง
+  const [results, setResults] = useState<CustomerSummary[] | null>(() => getCached<CustomerSummary[]>(RECENT_KEY));
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     if (customer) return;
-    const t = setTimeout(() => {
-      api
-        .get<CustomerSummary[]>(`/v1/customers?q=${encodeURIComponent(q.trim())}`)
-        .then(({ data }) => {
-          setResults(data);
-          setError(null);
-        })
-        .catch((e) => setError(messageFor(e)));
-    }, 250);
+    const term = q.trim();
+    // ยังไม่พิมพ์ = โหลดทันที (ไม่ต้องรอพิมพ์หยุด)
+    const t = setTimeout(
+      () => {
+        api
+          .get<CustomerSummary[]>(`/v1/customers?q=${encodeURIComponent(term)}`)
+          .then(({ data }) => {
+            if (!term) putCached(RECENT_KEY, data);
+            setResults(data);
+            setError(null);
+          })
+          .catch((e) => {
+            setResults((r) => r ?? []);
+            setError(messageFor(e));
+          });
+      },
+      term ? 250 : 0,
+    );
     return () => clearTimeout(t);
   }, [q, customer]);
 
@@ -827,8 +843,14 @@ function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick
               <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="เช่น Emma, 204" autoComplete="off" />
             </label>
             {error && <div className="alert alert-danger">{error}</div>}
-            <ul className={styles.results}>
-              {results.slice(0, 5).map((c) => (
+            <ul className={styles.results} aria-busy={results === null || undefined}>
+              {results === null &&
+                [0, 1, 2, 3, 4].map((i) => (
+                  <li key={i}>
+                    <Skeleton h={52} />
+                  </li>
+                ))}
+              {(results ?? []).slice(0, 5).map((c) => (
                 <li key={c.id}>
                   <button type="button" className={styles.resultBtn} disabled={c.doNotRent} onClick={() => onPick(pickedOf(c))}>
                     <span style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
@@ -845,7 +867,7 @@ function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick
                   </button>
                 </li>
               ))}
-              {results.length === 0 && <li className="muted" style={{ fontSize: 13 }}>ไม่พบ · กด “+ ลูกค้าใหม่”</li>}
+              {results?.length === 0 && <li className="muted" style={{ fontSize: 13 }}>ไม่พบ · กด “+ ลูกค้าใหม่”</li>}
             </ul>
           </>
         )}

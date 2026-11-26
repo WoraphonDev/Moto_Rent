@@ -9,9 +9,13 @@
   padding: 0;
 }
 .alerts li {
-  padding: 10px 16px;
   border-top: 1px solid var(--line-subtle);
   font-size: 14px;
+}
+/* ทั้งแถวเป็นพื้นที่แตะ (นิ้ว) · เดิม padding อยู่ที่ li ปุ่มเหลือสูงแค่บรรทัดเดียว */
+.alerts li > .alertBtn {
+  min-height: 44px;
+  padding: 10px 16px;
 }
 .alerts li:first-child {
   border-top: 0;

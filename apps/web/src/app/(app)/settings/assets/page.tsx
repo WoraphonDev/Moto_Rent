@@ -6,6 +6,7 @@ import { visualKind } from '@/components/asset-visual';
 import { CoverUpload } from '@/components/cover-upload';
 import { useMe } from '@/components/shell';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
+import { PageSkeleton } from '@/components/motion';
 import { api, ApiError, type AssetType, type AssetVariant } from '@/lib/api';
 import type { StockAdjustment } from '@/lib/api-p2';
 import { baht, dateTimeText, parseBaht } from '@/lib/format';
@@ -21,7 +22,7 @@ const needsEnglish = (t: AssetType) => !t.publicName && /[\u0E00-\u0E7F]/.test(t
 export default function AssetTypesPage() {
   const { me } = useMe();
   const canEdit = me.role === 'owner' || me.role === 'manager';
-  const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data));
+  const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data), [], 'asset-types');
   // ประเภทที่เก็บเข้ากรุ (FIX-SET-03b) · ไว้นำกลับมาใช้
   const archived = useLoad(() => (canEdit ? api.get<Array<AssetType & { archivedAt: string | null }>>('/v1/asset-types?archived=1').then((r) => r.data) : Promise.resolve([])), [canEdit]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -51,6 +52,9 @@ export default function AssetTypesPage() {
       </div>
     );
   }
+
+  // รอรายการประเภทก่อนแสดงทั้งหน้า (คำเตือนชื่ออังกฤษและรายการโผล่พร้อมกัน ไม่ดันกันลงมา)
+  if (types.data === null && types.error === null) return <PageSkeleton />;
 
   return (
     <div className={styles.page}>

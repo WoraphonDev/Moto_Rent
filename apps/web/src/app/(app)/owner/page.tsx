@@ -234,7 +234,7 @@ export default function OwnerPage() {
                 ยังไม่นับรถวันนี้
               </Link>
             )}
-            <Link href="/fleet">ดูรถทั้งหมด ›</Link>
+            <Link href="/fleet" className="tap">ดูรถทั้งหมด ›</Link>
           </div>
         </section>
 
@@ -272,7 +272,7 @@ export default function OwnerPage() {
             })}
           </ul>
           <div className={styles.foot}>
-            <Link href="/bills">ดูบิลทั้งหมด ›</Link>
+            <Link href="/bills" className="tap">ดูบิลทั้งหมด ›</Link>
           </div>
         </section>
 
@@ -309,7 +309,7 @@ export default function OwnerPage() {
             <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setEv({ kind: 'mismatch' })}>
               ยอดไม่ตรง 7 วัน · {n.mismatches.length} กะ
             </button>
-            <Link href="/shift">ประวัติปิดกะ ›</Link>
+            <Link href="/shift" className="tap">ประวัติปิดกะ ›</Link>
           </div>
         </section>
 

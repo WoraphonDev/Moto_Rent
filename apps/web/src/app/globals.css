@@ -131,6 +131,22 @@ select {
 .muted {
   color: var(--muted);
 }
+/* ลิงก์ข้อความเดี่ยว (กลับ · ดูทั้งหมด): พื้นที่แตะใหญ่ขึ้นโดยหน้าตาเท่าเดิม (นิ้วบนมือถือ/แท็บเล็ต) */
+.tap {
+  position: relative;
+}
+.tap::after {
+  content: '';
+  position: absolute;
+  inset: -12px -8px;
+}
+/* ช่องติ๊ก/ตัวเลือกขนาดเดียวกันทั้งแอป (ค่าเริ่มต้นของเบราว์เซอร์เล็กเกินนิ้ว) */
+input[type='checkbox'],
+input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
 .sr-only {
   position: absolute;
   width: 1px;

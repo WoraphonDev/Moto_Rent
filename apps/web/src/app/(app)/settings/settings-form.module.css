@@ -89,9 +89,11 @@
 .check {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-height: 40px; /* แตะทั้งป้ายได้ · สูงพอสำหรับนิ้ว */
   font-size: 13.5px;
   white-space: nowrap;
+  cursor: pointer;
 }
 @media (max-width: 760px) {
   .row {

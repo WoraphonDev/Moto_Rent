@@ -35,6 +35,12 @@
   font-size: 14px;
   color: rgb(255 255 255 / 0.88);
 }
+/* จอแคบ บรรทัดสรุปตัดเป็น 2 บรรทัด · จองที่ไว้ 2 บรรทัดตั้งแต่แรก */
+@media (max-width: 600px) {
+  .summary {
+    min-height: calc(1.55em * 2);
+  }
+}
 .summary b {
   color: #fff;
 }

@@ -68,6 +68,9 @@ describe('AUTH-08 อีเมลตอนสมัคร + ยืนยัน',
 
   it('สมัครแล้วได้ลิงก์ยืนยัน · ยังไม่ยืนยัน = ขอกู้ไม่ได้ (ตอบเหมือนกัน ไม่ส่งอีเมล) · ยืนยันแล้วลิงก์ใช้ซ้ำไม่ได้', async () => {
     expect((await owner.get('/v1/auth/email')).body).toMatchObject({ verified: false, masked: 'o••@example.test' });
+    // แถบบัญชีมากับ me (แสดงพร้อมหน้าแรก): เจ้าของเห็นสถานะ · พนักงานไม่มีช่องนี้
+    expect((await owner.get('/v1/auth/me')).body.account).toEqual({ emailVerified: false, recoveryPending: null });
+    expect((await staff.get('/v1/auth/me')).body.account).toBeUndefined();
     const before = await valkey.llen(DEV_MAIL_KEY);
     const req0 = await request(app.getHttpServer()).post('/v1/auth/recovery').set(json).send({ identifier: user });
     expect(req0.status).toBe(202);
@@ -77,6 +80,7 @@ describe('AUTH-08 อีเมลตอนสมัคร + ยืนยัน',
     const token = tokenIn(m!.text, '/verify-email')!;
     expect((await request(app.getHttpServer()).post('/v1/auth/email/verify').set(json).send({ token })).status).toBe(200);
     expect((await owner.get('/v1/auth/email')).body.verified).toBe(true);
+    expect((await owner.get('/v1/auth/me')).body.account.emailVerified).toBe(true);
     expect((await request(app.getHttpServer()).post('/v1/auth/email/verify').set(json).send({ token })).status).toBe(404);
   });
 });

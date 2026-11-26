@@ -54,7 +54,7 @@ export default function BillPage() {
     <div className={styles.page}>
       <PageHeader
         kicker={
-          <Link href="/bills" style={{ fontSize: 13 }}>
+          <Link href="/bills" className="tap" style={{ fontSize: 13 }}>
             ← บิลทั้งหมด
           </Link>
         }

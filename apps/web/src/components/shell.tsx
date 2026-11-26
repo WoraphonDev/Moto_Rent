@@ -11,6 +11,7 @@ import { ACTIVITY_KEY, LOCK_KEY, readLocal, writeLocal } from '@/lib/storage';
 import { BOTTOM_NAV, ICONS, isActivePath, navFor, settingsFor } from '@/lib/nav';
 
 import { GlobalSearch } from './global-search';
+import { clearPageCache, setPageCacheOwner } from './ui';
 import styles from './shell.module.css';
 import { NotifyBell } from './notify-bell';
 import { AccountBanners } from './account-banners';
@@ -33,6 +34,7 @@ export function initials(name: string) {
 /** ออกจากระบบจริง: ปิด session แล้วล้างกล่องรอส่ง (เครื่องหน้าร้านใช้ร่วมกัน รายการของคนหนึ่งต้องไม่ถูกส่งในชื่ออีกคน) */
 async function signOut(): Promise<void> {
   await api.post('/v1/auth/logout').catch(() => undefined);
+  clearPageCache();
   setOutboxOwner(null, null);
   await clearOutbox();
 }
@@ -68,11 +70,14 @@ export function Shell({ children }: { children: ReactNode }) {
       const { data } = await api.get<Me>('/v1/auth/me');
       // เครื่องยังอยู่ในโหมดลูกค้า (ลูกค้าพิมพ์ URL อื่น) · พากลับหน้าเซ็นสัญญา ไม่โชว์เมนูพนักงาน
       if (data.customerModeRentalId) {
+        clearPageCache();
         router.replace(`/sign/${data.customerModeRentalId}`);
         return;
       }
       // กล่องรอส่งออฟไลน์ผูกกับคนที่เข้าระบบ · ส่งได้เฉพาะรายการของคนนี้
       setOutboxOwner(data.user.id, data.org.id);
+      // ข้อมูลที่จำไว้ของหน้าต่าง ๆ ผูกกับคนนี้ · คนอื่นเข้าเครื่องเดียวกัน = ล้าง
+      setPageCacheOwner(`${data.user.id}:${data.org.id}:${data.role}:${data.customerModeRentalId ?? ''}`);
       setMe(data);
       setLoadError(null);
     } catch (e) {
@@ -175,7 +180,7 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
         </nav>
         <main className={styles.main}>
-          {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners />}
+          {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners initial={me.account} />}
           <PageFrame path={pathname}>{children}</PageFrame>
         </main>
       </div>

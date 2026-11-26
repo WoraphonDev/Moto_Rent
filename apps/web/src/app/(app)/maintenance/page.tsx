@@ -3,12 +3,12 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMe } from '@/components/shell';
-import { Skeleton, Tabs, useShowMore } from '@/components/motion';
+import { PageSkeleton, Skeleton, Tabs, useShowMore } from '@/components/motion';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, type Asset, type AssetState } from '@/lib/api';
 import type { DueAsset, DueItem, MaintenanceKind, MaintenanceRecord, Urgency } from '@/lib/api-p2';
 import { baht, dateText, parseBaht, timeText } from '@/lib/format';
-import { MonthlyCost } from './monthly-cost';
+import { MonthlyCost, prefetchMonthly } from './monthly-cost';
 import { messageFor } from '@/lib/messages';
 import styles from './maintenance.module.css';
 
@@ -65,8 +65,8 @@ function MaintenancePage() {
   const params = useSearchParams();
   const router = useRouter();
   const canAdmin = me.role === 'owner' || me.role === 'manager';
-  const due = useLoad(() => api.get<{ today: string; assets: DueAsset[] }>('/v1/maintenance/due').then((r) => r.data));
-  const records = useLoad(() => api.get<MaintenanceRecord[]>('/v1/maintenance').then((r) => r.data));
+  const due = useLoad(() => api.get<{ today: string; assets: DueAsset[] }>('/v1/maintenance/due').then((r) => r.data), [], 'maint:due');
+  const records = useLoad(() => api.get<MaintenanceRecord[]>('/v1/maintenance').then((r) => r.data), [], 'maint:records');
   const [tab, setTab] = useState<'queue' | 'monthly'>('queue');
   const [selected, setSelected] = useState<string | null>(null);
   const [formAsset, setFormAsset] = useState<string>('');
@@ -185,6 +185,9 @@ function MaintenancePage() {
     );
   };
 
+  // รอคิวงานและรายการซ่อมครบก่อนแสดงทั้งหน้า (แผงรายละเอียดไม่กระโดดตามความสูงของคิว)
+  if ([due, records].some((x) => x.data === null && x.error === null)) return <PageSkeleton />;
+
   return (
     <div className={styles.page}>
       <PageHeader
@@ -217,6 +220,8 @@ function MaintenancePage() {
         </div>
       )}
 
+      {/* แตะ/ชี้แท็บ = เริ่มโหลดค่าซ่อมรายเดือนไว้ก่อน (กดแล้วขึ้นพร้อมข้อมูล ไม่มี skeleton แวบ) */}
+      <div onPointerOver={prefetchMonthly} onPointerDown={prefetchMonthly} onFocusCapture={prefetchMonthly} style={{ display: 'contents' }}>
       <Tabs
         label="มุมมองงานซ่อม"
         value={tab}
@@ -226,6 +231,7 @@ function MaintenancePage() {
           { value: 'monthly', label: 'ค่าซ่อมรายเดือน' },
         ]}
       />
+      </div>
 
       {tab === 'monthly' ? (
         <MonthlyCost />

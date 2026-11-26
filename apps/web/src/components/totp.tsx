@@ -1,11 +1,13 @@
 'use client';
 
+import { getCached, putCached } from './ui';
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import styles from './totp.module.css';
 
+export type TwoFactorStatus = Status;
 interface Status {
   enabled: boolean;
   backupLeft: number;
@@ -168,8 +170,9 @@ function CodeDialog({
 type Phase = { kind: 'idle' } | { kind: 'setup'; secret: string; svg: string } | { kind: 'codes'; codes: string[] } | { kind: 'disable' };
 
 /** การ์ดยืนยันตัวตน 2 ชั้น (mock 7.W1) */
-export function TwoFactorCard({ guard }: { guard: <T>(fn: () => Promise<T>) => Promise<T> }) {
-  const [status, setStatus] = useState<Status | null>(null);
+export function TwoFactorCard({ guard, initial }: { guard: <T>(fn: () => Promise<T>) => Promise<T>; initial?: TwoFactorStatus | null }) {
+  // หน้าแม่โหลดสถานะมาพร้อมข้อมูลหน้า (initial) = การ์ดขึ้นพร้อมหน้า ไม่โผล่ทีหลังดันของข้างล่าง
+  const [status, setStatus] = useState<Status | null>(() => initial ?? getCached<Status>('2fa'));
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [code, setCode] = useState('');
   const [saved, setSaved] = useState(false);
@@ -178,7 +181,9 @@ export function TwoFactorCard({ guard }: { guard: <T>(fn: () => Promise<T>) => P
 
   const load = useCallback(async () => {
     try {
-      setStatus((await api.get<Status>('/v1/auth/2fa')).data);
+      const s = (await api.get<Status>('/v1/auth/2fa')).data;
+      putCached('2fa', s);
+      setStatus(s);
     } catch (e) {
       setError(messageFor(e));
     }

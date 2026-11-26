@@ -160,7 +160,7 @@ export default function BillingPage() {
                     <tr key={i}>
                       <td>{dateTimeText(e.at)}</td>
                       <td>
-                        <Link href={`/rentals/${e.rentalId}`}>{e.code}</Link>
+                        <Link href={`/rentals/${e.rentalId}`} className="tap">{e.code}</Link>
                       </td>
                       <td>{e.staff}</td>
                       <td className={styles.r}>{e.kind === 'release' ? baht(e.amount) : <span className="badge badge-warn">ยกเลิกใน 15 นาที · {baht(e.amount)}</span>}</td>

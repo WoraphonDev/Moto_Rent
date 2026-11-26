@@ -72,8 +72,31 @@ export function ConfirmButton({ label, danger, onConfirm, className }: { label: 
 }
 
 /** โหลดข้อมูลจาก API + โหลดใหม่ · error เป็นข้อความไทยพร้อมแสดง */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
-  const [data, setData] = useState<T | null>(null);
+// ข้อมูลล่าสุดของแต่ละหน้า (ในหน่วยความจำของแท็บนี้เท่านั้น) · กลับมาหน้าเดิมแสดงทันทีแล้วค่อยอัปเดตเงียบ ๆ = ไม่มีของโผล่/จอกระโดด
+// ผูกกับผู้ใช้+ร้าน+สิทธิ์ (เครื่องหน้าร้านใช้ร่วมกัน) · เปลี่ยนคน/ออกจากระบบ = ล้างทิ้ง
+const pageCache = new Map<string, unknown>();
+let cacheOwner: string | null = null;
+export function setPageCacheOwner(owner: string | null) {
+  if (owner === cacheOwner) return;
+  pageCache.clear();
+  cacheOwner = owner;
+}
+export function clearPageCache() {
+  pageCache.clear();
+  cacheOwner = null;
+}
+const cached = <T,>(key?: string): T | null => (key && cacheOwner ? ((pageCache.get(`${cacheOwner}|${key}`) as T | undefined) ?? null) : null);
+/** สำหรับหน้าที่โหลดเอง (ไม่ใช้ useLoad) */
+export const getCached = cached;
+export function putCached(key: string, v: unknown) {
+  if (cacheOwner) pageCache.set(`${cacheOwner}|${key}`, v);
+}
+
+/**
+ * โหลดข้อมูลของหน้า · key = จำข้อมูลล่าสุดไว้ (กลับมาหน้าเดิมเห็นทันที) · key ต้องเปลี่ยนตามตัวกรองที่ใช้โหลด
+ */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], key?: string) {
+  const [data, setData] = useState<T | null>(() => cached<T>(key));
   const [error, setError] = useState<string | null>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, deps);
@@ -84,15 +107,21 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
     try {
       const v = await run();
       if (mine !== seq.current) return;
+      if (key && cacheOwner) pageCache.set(`${cacheOwner}|${key}`, v);
       setData(v);
       setError(null);
     } catch (e) {
       if (mine !== seq.current) return;
       setError(messageFor(e));
     }
-  }, [run]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run, key]);
   useEffect(() => {
+    // ตัวกรองเปลี่ยน (key ใหม่) แต่เคยโหลดไว้แล้ว = แสดงของที่จำไว้ทันทีระหว่างรอของใหม่
+    const c = cached<T>(key);
+    if (c !== null) setData(c);
     void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload]);
   return { data, error, reload, setData };
 }
