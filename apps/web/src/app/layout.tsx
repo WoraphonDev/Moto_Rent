@@ -12,6 +12,7 @@ import '@fontsource/prompt/latin-800.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { FormHints } from '@/components/form-hints';
 
 export const metadata: Metadata = {
   title: { default: 'ร้านเช่า', template: '%s · ร้านเช่า' },
@@ -31,7 +32,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="th">
-      <body>{children}</body>
+      <body>
+        <FormHints />
+        {children}
+      </body>
     </html>
   );
 }
