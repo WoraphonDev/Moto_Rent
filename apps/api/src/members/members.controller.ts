@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { CONFIG, type Config } from '../config.js';
 import { audit } from '../common/audit.js';
 import { AppError, parse, pgError } from '../common/http.js';
-import { RateLimiter } from '../common/rate-limit.js';
+import { clientKey, RateLimiter } from '../common/rate-limit.js';
 import { DB } from '../infra.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { hashPassword, newToken, tokenHash } from '../auth/crypto.js';
@@ -87,7 +87,7 @@ export class MembersController {
   /** หน้าตั้งรหัสเปิดลิงก์ (ยังไม่เข้าระบบ) */
   @Get('invitations/:token')
   async lookup(@Param('token') token: string, @Req() req: Request) {
-    await this.limiter.hit('invite-lookup', req.ip ?? 'unknown', 30, 600);
+    await this.limiter.hit('invite-lookup', clientKey(req), 30, 600);
     const r = await this.db.execute<Record<string, unknown>>(sql`select * from auth.invitation_lookup(${tokenHash(token)})`);
     const inv = r.rows[0];
     if (!inv) throw new AppError(HttpStatus.NOT_FOUND, 'invitation_invalid');
@@ -105,7 +105,7 @@ export class MembersController {
   @Post('invitations/:token/accept')
   @HttpCode(200)
   async accept(@Param('token') token: string, @Body() body: unknown, @Req() req: Request) {
-    await this.limiter.hit('invite-accept', req.ip ?? 'unknown', 10, 600);
+    await this.limiter.hit('invite-accept', clientKey(req), 10, 600);
     const { password } = parse(acceptBody, body);
     const r = await this.db.execute<{ username: string }>(sql`select * from auth.invitation_lookup(${tokenHash(token)})`);
     const inv = r.rows[0];

@@ -15,6 +15,7 @@ import { NavProgress } from './nav-progress';
 import { clearPageCache, setPageCacheOwner } from './ui';
 import styles from './shell.module.css';
 import { NotifyBell } from './notify-bell';
+import { ChatButton } from './chat-button';
 import { AccountBanners } from './account-banners';
 import { Busy } from '@/components/busy';
 
@@ -155,6 +156,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className={styles.dot} data-online={online} />
           <span className={styles.syncText}>{online ? 'ออนไลน์' : 'ออฟไลน์'}</span>
         </span>
+        {!me.customerModeRentalId && <ChatButton />}
         {(me.role === 'owner' || me.role === 'manager') && <NotifyBell />}
         <UserMenu me={me} onLock={() => setLocked(true)} onLogout={() => void logout()} />
       </header>
@@ -191,7 +193,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
       </div>
       {/* หน้าปล่อยเช่า/ถ่ายรูปปล่อยรถมีปุ่มของตัวเองติดล่าง (mock checkout · release) → ซ่อนปุ่มล่างของแอป */}
-      <nav className={styles.bottom} inert={blocked} aria-label="เมนูหลัก (มือถือ)" hidden={pathname.startsWith('/checkout') || /^\/rentals\/[^/]+\/release/.test(pathname) || undefined}>
+      <nav className={styles.bottom} data-bottom-nav="" inert={blocked} aria-label="เมนูหลัก (มือถือ)" hidden={pathname.startsWith('/checkout') || /^\/rentals\/[^/]+\/release/.test(pathname) || undefined}>
         {BOTTOM_NAV.map((n) => (
           <Link
             key={n.href}

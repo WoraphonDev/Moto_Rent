@@ -24,7 +24,8 @@ export class TodayController {
       const endOfDay = sql`((${localToday} + 1)::timestamp at time zone ${tz})`;
 
       const active = await tx
-        .select({ id: rentals.id, dueAt: rentals.dueAt, startAt: rentals.startAt, customerId: customers.id, customerName: customers.fullName, hotelRoom: stayRoomSql, phone: customers.phone })
+        // releasedAt (QA U4): null = รถยังไม่ออกจากร้าน → หน้าแรกให้ไปปล่อยรถ ไม่ใช่รับคืน
+        .select({ id: rentals.id, dueAt: rentals.dueAt, startAt: rentals.startAt, releasedAt: rentals.releasedAt, customerId: customers.id, customerName: customers.fullName, hotelRoom: stayRoomSql, phone: customers.phone })
         .from(rentals)
         .innerJoin(customers, eq(customers.id, rentals.customerId))
         .where(eq(rentals.status, 'active'))
@@ -62,8 +63,10 @@ export class TodayController {
 
       return {
         date: range!.date,
-        overdue: withItems.filter((r) => r.dueAt.getTime() < now),
-        dueToday: withItems.filter((r) => r.dueAt.getTime() >= now && r.dueAt.getTime() < end),
+        // QA U4: สัญญาที่รถยังไม่ออกจากร้าน ไม่ใช่ "เลยกำหนด/คืนวันนี้" (ยังไม่มีอะไรต้องรับคืน)
+        overdue: withItems.filter((r) => r.releasedAt !== null && r.dueAt.getTime() < now),
+        dueToday: withItems.filter((r) => r.releasedAt !== null && r.dueAt.getTime() >= now && r.dueAt.getTime() < end),
+        awaitingRelease: withItems.filter((r) => r.releasedAt === null).length,
         unpaidCheckouts,
         activeCount: active.length,
         moneyToday: money,

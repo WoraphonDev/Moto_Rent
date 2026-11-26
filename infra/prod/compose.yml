@@ -22,6 +22,7 @@ services:
     environment:
       DATABASE_OWNER_URL: postgres://rental_owner:${RENTAL_OWNER_PASSWORD}@postgres:5432/rental
       RENTAL_API_DB_PASSWORD: ${RENTAL_API_DB_PASSWORD}
+      RENTAL_WORKER_DB_PASSWORD: ${RENTAL_WORKER_DB_PASSWORD:?RENTAL_WORKER_DB_PASSWORD is required}
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
@@ -45,6 +46,21 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
       TOTP_ENC_KEY: ${TOTP_ENC_KEY:?TOTP_ENC_KEY is required}
+      # กุญแจเข้ารหัส token ของช่องทางแชต · openssl rand -base64 32 · ต้องไม่ซ้ำ TOTP_ENC_KEY
+      CHANNEL_ENC_KEY: ${CHANNEL_ENC_KEY:?CHANNEL_ENC_KEY is required}
+      # ADR 0003 · บริการแปล Azure AI Translator (แพ็กเกจฟรี F0) · ไม่ตั้ง = ปุ่มแปลซ่อน แชตทำงานปกติ
+      TRANSLATOR_KEY: ${TRANSLATOR_KEY:-}
+      TRANSLATOR_REGION: ${TRANSLATOR_REGION:-}
+      # โดเมนสาธารณะที่ LINE/Meta ส่ง webhook มา (ไม่ตั้ง = WEB_ORIGIN)
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      # งานเบื้องหลัง (แจ้งเตือน/เตือนบิล/กู้บัญชีครบ 72 ชม./ลบข้อมูลครบกำหนด)
+      DATABASE_WORKER_URL: postgres://rental_worker_api:${RENTAL_WORKER_DB_PASSWORD:?RENTAL_WORKER_DB_PASSWORD is required}@postgres:5432/rental
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}
+      WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
+      PLATFORM_PROVIDER_NAME: ${PLATFORM_PROVIDER_NAME:-}
+      PLATFORM_PROMPTPAY_ID: ${PLATFORM_PROMPTPAY_ID:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }

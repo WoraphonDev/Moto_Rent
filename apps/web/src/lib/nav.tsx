@@ -43,6 +43,7 @@ const P = {
   out: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.5 16.5 21 21',
   x: 'M6 6l12 12M18 6 6 18',
+  chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
 };
 
 export const ICONS = {
@@ -67,6 +68,7 @@ export const NAV: NavItem[] = [
   { href: '/rentals', label: 'สัญญา / รับคืน', short: 'สัญญา', icon: icon(P.ret), group: 'shop' },
   { href: '/bills', label: 'บิล', short: 'บิล', icon: icon(P.bill), group: 'shop' },
   { href: '/customers', label: 'ลูกค้า', short: 'ลูกค้า', icon: icon(P.user), group: 'shop' },
+  { href: '/inbox', label: 'แชตลูกค้า (LINE · Messenger)', short: 'แชต', icon: icon(P.chat), group: 'shop' },
   { href: '/fleet', label: 'รถและของ', short: 'รถ', icon: icon(P.bike), group: 'fleet' },
   { href: '/fleet-count', label: 'นับรถเช้า/เย็น', short: 'นับรถ', icon: icon(P.grid), group: 'fleet' },
   { href: '/maintenance', label: 'ซ่อมบำรุง', short: 'ซ่อม', icon: icon(P.wrench), group: 'fleet' },
@@ -125,6 +127,7 @@ export const SETTINGS_NAV: SettingsItem[] = [
   { href: '/settings/assets', label: 'ประเภทและราคา', hint: 'ประเภทรถ/ของ · ราคาต่อวัน', roles: ['owner', 'manager'], group: 'veh' },
   { href: '/settings/staff', label: 'พนักงานและเครื่อง', hint: 'เชิญ · สิทธิ์ · อนุมัติเครื่อง', roles: ['owner', 'manager'], group: 'ppl' },
   { href: '/settings/account', label: 'บัญชีของฉัน', hint: 'รหัสผ่าน · 2 ชั้น · อีเมล', roles: ['owner'], group: 'ppl', ownerOnly: true },
+  { href: '/settings/chat', label: 'ช่องทางแชต', hint: 'เชื่อม LINE OA · Messenger · แปลภาษา', roles: ['owner'], group: 'cust', ownerOnly: true },
   { href: '/settings/messages', label: 'ข้อความ WhatsApp', hint: 'ข้อความสำเร็จรูปถึงลูกค้า', roles: ['owner', 'manager'], group: 'cust' },
   { href: '/settings/notifications', label: 'การแจ้งเตือน', hint: 'เรื่องที่แจ้งเจ้าของ', roles: ['owner', 'manager'], group: 'sys' },
   { href: '/settings/security', label: 'เอกสารและความปลอดภัย', hint: 'ลบรูปเอกสาร · ล็อกหน้าจอ', roles: ['owner'], group: 'sys', ownerOnly: true },

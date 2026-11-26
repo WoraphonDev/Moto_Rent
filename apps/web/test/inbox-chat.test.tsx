@@ -1,0 +1,145 @@
+// ADR 0003 · กล่องแชตรวม: ลูกค้าต่างชาติ พนักงานพิมพ์ไทย ระบบร่างอังกฤษ พนักงานเลือกส่งไทย/อังกฤษเอง
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const get = vi.fn();
+const post = vi.fn();
+const patch = vi.fn();
+let search = 'c=c1';
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(search), usePathname: () => '/inbox' }));
+vi.mock('@/components/shell', () => ({ useMe: () => ({ me: { role: 'staff', user: { id: 'u1', displayName: 'เจ' } } }) }));
+vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), put: vi.fn(), patch: (...a: unknown[]) => patch(...a), delete: vi.fn() } }));
+const { default: InboxPage } = await import('../src/app/(app)/inbox/page');
+
+const summary = { unread: 1, waiting: 1, channels: { line: 'active' }, line: { used: 10, quota: 300, level: 'ok', month: '2026-11' }, translate: { available: true, configured: true, used: 0, cap: 100000, level: 'ok' } };
+const row = { id: 'c1', provider: 'line', displayName: 'Emma Larsen', status: 'open', unread: 1, lastMessageAt: '2026-11-27T03:00:00Z', lastInboundAt: '2026-11-27T03:00:00Z', preview: 'Is a scooter available?', lastDirection: 'in', customer: null, rental: null, assignedTo: null, disputeOpen: false, langOverride: null };
+const detail = (foreign: boolean, autoIncoming = false) => ({
+  conversation: { id: 'c1', provider: 'line', displayName: 'Emma Larsen', status: 'open', unread: 0, langOverride: null, foreign, disputeOpen: false, disputeClosedAt: null, assignedTo: null, lastInboundAt: '2026-11-27T03:00:00Z', freeReplyUntil: null, messengerWindowUntil: null, canSend: true, customer: null, rental: null },
+  channel: { status: 'active', displayName: 'OA', lastError: null },
+  translate: { available: true, autoIncoming },
+  messages: [{ id: 'm1', direction: 'in', kind: 'text', body: 'Is a scooter available tomorrow?', hasContent: false, lang: null, originalText: null, translatedText: null, sentBy: null, via: null, status: 'received', errorCode: null, createdAt: '2026-11-27T03:00:00Z' }],
+  hasMore: false,
+});
+
+function mockApi(foreign: boolean, autoIncoming = false) {
+  get.mockImplementation(async (url: string) => {
+    if (url.startsWith('/v1/chat/summary')) return { data: summary };
+    if (url.startsWith('/v1/chat/conversations?')) return { data: { rows: [row], nextBefore: null } };
+    if (url === '/v1/chat/conversations/c1') return { data: detail(foreign, autoIncoming) };
+    throw new Error(`unexpected ${url}`);
+  });
+  post.mockImplementation(async (url: string, body: { text?: string }) => {
+    if (url === '/v1/chat/translate/draft') return { data: { translated: `EN(${body.text})`, defaultSend: 'en', reason: null } };
+    if (url === '/v1/chat/messages/m1/translate') return { data: { id: 'm1', translatedText: 'มีสกู๊ตเตอร์ว่างพรุ่งนี้ไหม' } };
+    if (url.endsWith('/messages')) return { data: { id: 'o1', status: 'sent', direction: 'out' } };
+    return { data: {} };
+  });
+}
+
+beforeEach(() => {
+  search = 'c=c1';
+  get.mockReset();
+  post.mockReset();
+  patch.mockReset();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const box = () => screen.getByRole('textbox', { name: 'พิมพ์ข้อความตอบลูกค้า' });
+const sendCalls = () => post.mock.calls.filter(([u]) => String(u).endsWith('/messages'));
+
+describe('กล่องแชต · ลูกค้าต่างชาติ', () => {
+  it('พิมพ์ไทย → ระบบร่างอังกฤษให้ → ปุ่มตั้งต้น "ส่งอังกฤษ" ส่งคำแปลพร้อมข้อความไทยที่พิมพ์', async () => {
+    mockApi(true);
+    render(<InboxPage />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'พิมพ์ข้อความตอบลูกค้า' }), { target: { value: 'ว่างครับ' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+    expect(await screen.findByText('EN(ว่างครับ)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'ส่งอังกฤษ', pressed: true })).toBeTruthy();
+    const submit = screen.getAllByRole('button', { name: 'ส่งอังกฤษ' }).find((b) => b.getAttribute('type') === 'submit')!;
+    fireEvent.click(submit);
+    await waitFor(() => expect(sendCalls()).toHaveLength(1));
+    expect(sendCalls()[0]![1]).toMatchObject({ text: 'EN(ว่างครับ)', lang: 'en', originalText: 'ว่างครับ' });
+  });
+
+  it('เลือก "ส่งไทย" = ส่งตามที่พิมพ์ ไม่แปล', async () => {
+    mockApi(true);
+    render(<InboxPage />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'พิมพ์ข้อความตอบลูกค้า' }), { target: { value: 'ว่างครับ' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'ส่งไทย', pressed: false }));
+    expect(screen.getByText('ลูกค้าจะได้รับภาษาไทยตามที่พิมพ์ · ไม่แปล')).toBeTruthy();
+    fireEvent.submit(box().closest('form')!);
+    await waitFor(() => expect(sendCalls()).toHaveLength(1));
+    expect(sendCalls()[0]![1]).toMatchObject({ text: 'ว่างครับ', lang: 'th' });
+    expect((sendCalls()[0]![1] as { originalText?: string }).originalText).toBeUndefined();
+  });
+
+  it('แก้คำแปลก่อนส่งได้', async () => {
+    mockApi(true);
+    render(<InboxPage />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'พิมพ์ข้อความตอบลูกค้า' }), { target: { value: 'ว่างครับ' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'แก้คำแปล' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'แก้คำแปลภาษาอังกฤษ' }), { target: { value: 'Yes, it is available.' } });
+    fireEvent.submit(box().closest('form')!);
+    await waitFor(() => expect(sendCalls()).toHaveLength(1));
+    expect(sendCalls()[0]![1]).toMatchObject({ text: 'Yes, it is available.', lang: 'en', originalText: 'ว่างครับ' });
+  });
+
+  it('ปุ่ม "แปล" ใต้ข้อความลูกค้า แสดงคำแปลไทย', async () => {
+    mockApi(true);
+    render(<InboxPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'แปล' }));
+    expect(await screen.findByText('มีสกู๊ตเตอร์ว่างพรุ่งนี้ไหม')).toBeTruthy();
+  });
+});
+
+describe('กล่องแชต · แปลอัตโนมัติ (ค่าตั้งต้นของร้าน)', () => {
+  it('เปิดแชตลูกค้าต่างชาติ = แปลเป็นไทยให้เลย ไม่ต้องกดทีละข้อความ · ปิดสวิตช์ = ซ่อนคำแปล', async () => {
+    mockApi(true, true);
+    render(<InboxPage />);
+    expect(await screen.findByText('มีสกู๊ตเตอร์ว่างพรุ่งนี้ไหม')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'แปลเป็นไทย' }));
+    expect(screen.queryByText('มีสกู๊ตเตอร์ว่างพรุ่งนี้ไหม')).toBeNull();
+  });
+
+  it('รายการ: แชตที่รอตอบมีป้าย "รอ … นาที" · แท็บตั้งต้น = ยังไม่ตอบ', async () => {
+    mockApi(false);
+    render(<InboxPage />);
+    expect(await screen.findByRole('button', { name: 'ยังไม่ตอบ', pressed: true })).toBeTruthy();
+    expect(get.mock.calls.some(([u]) => String(u).startsWith('/v1/chat/conversations?filter=waiting'))).toBe(true);
+    expect(screen.getAllByText(/^รอ \d+ (นาที|ชม\.|วัน)$/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('กล่องแชต · ลูกค้าไทย', () => {
+  it('ไม่ร่างอังกฤษ · ไม่มีปุ่มเลือกภาษา · ส่งไทย', async () => {
+    mockApi(false);
+    render(<InboxPage />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'พิมพ์ข้อความตอบลูกค้า' }), { target: { value: 'ว่างครับ' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+    expect(post.mock.calls.some(([u]) => u === '/v1/chat/translate/draft')).toBe(false);
+    expect(screen.queryByRole('group', { name: 'ภาษาที่จะส่ง' })).toBeNull();
+    fireEvent.submit(box().closest('form')!);
+    await waitFor(() => expect(sendCalls()).toHaveLength(1));
+    expect(sendCalls()[0]![1]).toMatchObject({ text: 'ว่างครับ', lang: 'th' });
+  });
+
+  it('แถบ LINE บอกโควตาที่เหลือ', async () => {
+    mockApi(false);
+    render(<InboxPage />);
+    expect(await screen.findByText('LINE: ส่งจากที่นี่ใช้โควตา 1 · ใช้ไป 10/300 เดือนนี้ (เหลือ 290)')).toBeTruthy();
+  });
+});

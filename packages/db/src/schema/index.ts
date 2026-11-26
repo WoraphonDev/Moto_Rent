@@ -7,3 +7,4 @@ export * from './recovery.ts';
 export * from './support.ts';
 export * from './consents.ts';
 export * from './risk.ts';
+export * from './chat.ts';

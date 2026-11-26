@@ -7,7 +7,7 @@ API=${API:-http://127.0.0.1:4100}
 # เจ้าของร้านเข้าจากเครื่องใหม่ไม่ได้จนกว่าจะเปิดยืนยันตัวตน 2 ชั้น
 mkdir -p .data
 curl -s -c .data/dev-seed.cookies -X POST "$API/v1/auth/signup" -H 'content-type: application/json' \
-  -d '{"shopName":"ร้านทดลอง เกาะเต่า","slug":"dev-shop","username":"dev.owner","displayName":"เจ้าของ","password":"Dev-owner-2026"}'
+  -d '{"shopName":"ร้านทดลอง เกาะเต่า","slug":"dev-shop","username":"dev.owner","displayName":"เจ้าของ","password":"Dev-owner-2026","email":"dev.owner@example.test","termsVersion":"'"$(node -e "import('./packages/core/src/legal.ts').then(m=>process.stdout.write(m.LEGAL_VERSION))")"'"}'
 echo
 
 # พนักงานทดลอง (สร้างผ่านลิงก์เชิญในเครื่อง): dev.nok / Dev-nok-sunrise-77

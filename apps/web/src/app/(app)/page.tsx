@@ -286,7 +286,7 @@ function QueueList({
       ? today.overdue
       : focus === 'due'
         ? today.dueToday
-        : (active ?? []).map((r) => ({ id: r.id, dueAt: r.dueAt, customerId: r.customerId, customerName: r.customerName, hotelRoom: r.hotelRoom, phone: r.phone, items: r.items }));
+        : (active ?? []).map((r) => ({ id: r.id, dueAt: r.dueAt, releasedAt: r.releasedAt, customerId: r.customerId, customerName: r.customerName, hotelRoom: r.hotelRoom, phone: r.phone, items: r.items }));
   if (!list.length) return <Empty>{TAB[focus].empty}</Empty>;
   return (
     <ul className={`${styles.rows} motion-list`}>
@@ -303,8 +303,20 @@ function QueueList({
             {r.hotelRoom ? ` · ห้อง ${r.hotelRoom}` : ''}
           </Link>
         );
-        const badge = <span className={`badge ${late ? 'badge-danger' : 'badge-info'}`}>{late ? overdueText(r.dueAt, now) : dueText(r.dueAt)}</span>;
-        const actions =
+        // QA U4: สัญญาที่รถยังไม่ออกจากร้าน = ไปถ่ายรูป/ปล่อยรถ ไม่ใช่รับคืน
+        const notReleased = r.releasedAt === null;
+        const badge = notReleased ? (
+          <span className="badge badge-warn">ยังไม่ปล่อยรถ</span>
+        ) : (
+          <span className={`badge ${late ? 'badge-danger' : 'badge-info'}`}>{late ? overdueText(r.dueAt, now) : dueText(r.dueAt)}</span>
+        );
+        const actions = notReleased ? (
+          <span className={styles.acts}>
+            <Link className="btn btn-sm btn-primary" href={`/rentals/${r.id}/release`}>
+              ไปปล่อยรถ
+            </Link>
+          </span>
+        ) :
           focus === 'overdue' ? (
             <span className={styles.acts}>
               {wa && (

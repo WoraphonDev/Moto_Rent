@@ -7,7 +7,7 @@
  * - /api/*: ไม่เก็บเด็ดขาด (ข้อมูลลูกค้า/เงินต้องสดและไม่ค้างในเครื่อง) · งานที่ต้องส่งตอนออฟไลน์อยู่ใน lib/offline.ts
  */
 // เปลี่ยนเวอร์ชัน = ล้างหน้าที่เคยเก็บไว้ทั้งหมด (v2: เลิกเก็บหน้าบิล/หน้าจองเสร็จที่มีข้อมูลลูกค้า)
-const VERSION = 'rental-v4'; // v4: โลโก้ใหม่ (icon.svg เปลี่ยน) · ล้างของเก่าในเครื่องลูกค้า
+const VERSION = 'rental-v5'; // v5: ล้างหน้าที่มี token ในลิงก์ที่เคยถูกเก็บไว้ (เชิญ/กู้บัญชี/ยืนยันอีเมล) · v4: โลโก้ใหม่
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
@@ -35,6 +35,8 @@ self.addEventListener('fetch', (event) => {
   // หน้าบิลของลูกค้า (/b/…) หน้าเซ็นสัญญา (/sign/…) และหน้าจองเสร็จ (/book/…/done) มีข้อมูลส่วนตัว · ไม่เก็บในเครื่อง
   if (url.pathname === '/ops' || url.pathname.startsWith('/ops/')) return;
   if (url.pathname.startsWith('/b/') || url.pathname.startsWith('/sign/') || /^\/book\/[^/]+\/done\/?$/.test(url.pathname)) return;
+  // ลิงก์ที่มี token (เชิญ · กู้บัญชี · เปลี่ยน/ยืนยันอีเมล · QR) · เก็บไว้ในเครื่องร้านที่ใช้ร่วมกัน = token ค้างใน Cache Storage
+  if (/^\/(invite|recover|email-change|email-cancel|verify-email|q)\//.test(url.pathname)) return;
 
   if (isStatic(url)) {
     event.respondWith(

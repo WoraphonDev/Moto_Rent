@@ -12,6 +12,11 @@ import { AppError } from './http.js';
 export class RateLimiter {
   constructor(@Inject(VALKEY) private readonly valkey: Redis) {}
 
+  /** เกินเพดานแล้วหรือยัง (ไม่นับเพิ่ม) · ใช้คู่กับ hit() ที่นับเฉพาะคำขอที่ล้มเหลว */
+  async exceeded(bucket: string, key: string, limit: number): Promise<boolean> {
+    return Number((await this.valkey.get(`rl:${bucket}:${key}`)) ?? 0) >= limit;
+  }
+
   /** cost = จำนวนครั้งที่คำขอนี้กินโควตา (คำขอที่หนักกว่า เช่น ปฏิทิน 28 วัน คิดตามจำนวนวัน) */
   async hit(bucket: string, key: string, limit: number, windowSeconds: number, cost = 1): Promise<void> {
     const k = `rl:${bucket}:${key}`;

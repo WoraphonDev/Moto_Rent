@@ -57,4 +57,14 @@ describe('โหมดลูกค้า (ยื่นเครื่องใ�
     expect((await owner.get('/v1/customers')).status).toBe(200);
     expect((await owner.get('/v1/auth/me')).body.customerModeRentalId).toBeNull();
   });
+
+  it('ลูกค้าเดารหัสพนักงานผิดครบ 5 ครั้ง (นับต่อ session ใน 10 นาที) = เครื่องนี้ออกจากระบบ', async () => {
+    expect((await owner.post(`/v1/rentals/${rentalId}/customer-mode`).set(nobody)).status).toBe(204);
+    for (let i = 0; i < 3; i++) expect((await owner.post('/v1/auth/confirm-staff').set(json).send({ password: `guess-${i}` })).status).toBe(401);
+    expect((await owner.get('/v1/auth/me')).status).toBe(200);
+    for (let i = 3; i < 5; i++) expect((await owner.post('/v1/auth/confirm-staff').set(json).send({ password: `guess-${i}` })).status).toBe(401);
+    expect((await owner.get('/v1/auth/me')).status).toBe(401);
+    // รหัสถูกหลังถูกล็อกก็ไม่คืน session เดิม (ต้องเข้าระบบใหม่)
+    expect((await owner.post('/v1/auth/confirm-staff').set(json).send({ password: 'Owner-island-2026' })).status).toBe(401);
+  });
 });

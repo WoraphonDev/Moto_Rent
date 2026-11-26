@@ -70,6 +70,7 @@ export class OpsPaymentsController {
   }
 
   @Get('receivables')
+  @OpsRoles('admin', 'payments', 'billing')
   async receivables(@Ops() o: OpsCtx) {
     const db = this.db;
     const rows = await this.openInvoices(db);
@@ -92,6 +93,7 @@ export class OpsPaymentsController {
 
   /** PLT-10 ส่งเตือนการชำระถึงเจ้าของร้าน (กล่องแจ้งเตือน + บนเครื่อง) · ส่งซ้ำได้หลัง 24 ชม. */
   @Post('invoices/:id/remind')
+  @OpsRoles('admin', 'payments', 'billing')
   async remind(@Ops() o: OpsCtx, @Param('id') rawId: string) {
     const db = this.db;
     const id = uuidParam(rawId);

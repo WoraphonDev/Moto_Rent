@@ -8,6 +8,7 @@ import { CONFIG, type Config } from '../config.js';
 import { newToken, tokenHash } from '../auth/crypto.js';
 import { Mailer } from '../mail/mailer.js';
 import { VALKEY, WORKER_DB } from '../infra.js';
+import { isPushServiceEndpoint } from './push-endpoint.js';
 
 const LOCK_KEY = 'lock:notify';
 export const LAST_TICK_KEY = 'notify:last_tick';
@@ -180,6 +181,11 @@ export class NotifyService implements OnApplicationBootstrap, OnApplicationShutd
     for (const d of due) {
       // ล็อกไม่ใช่ของเราแล้ว = หยุด (รายการที่เหลือหมดเวลาจองแล้วเครื่องอื่นส่งต่อ · ไม่ส่งซ้ำพร้อมกัน)
       if (lease.lost) break;
+      // แถวเก่าที่ลงทะเบียนก่อนมีการตรวจ host: ไม่ยิงออก และปิดเครื่องนั้น
+      if (!isPushServiceEndpoint(d.endpoint)) {
+        await db.execute(sql`select app.push_result(${d.delivery_id}, false, ${'push endpoint not allowed'}, true)`);
+        continue;
+      }
       try {
         // เส้นตายจริงตามนาฬิกา (timeout ของ web-push คือ socket idle) · ทั้งชุด ≤ 10 × 8 วิ < เวลาจองรายการส่ง 2 นาที
         await withDeadline(

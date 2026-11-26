@@ -5,8 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, withTenant, type Db } from '../src/index.ts';
 
 const APP_URL = process.env.DATABASE_APP_URL ?? 'postgres://rental_api:rental_api_dev@localhost:54330/rental';
+const WORKER_URL = process.env.DATABASE_WORKER_URL ?? 'postgres://rental_worker_api:rental_worker_dev@localhost:54330/rental';
 const s = randomBytes(3).toString('hex');
 let db: Db;
+let worker: Db;
 interface Shop {
   orgId: string;
   owner: string;
@@ -41,11 +43,13 @@ let a: Shop;
 let b: Shop;
 beforeAll(async () => {
   db = createDb(APP_URL, 3);
+  worker = createDb(WORKER_URL, 1);
   a = await shop('csa');
   b = await shop('csb');
 });
 afterAll(async () => {
   await db.$client.end();
+  await worker.$client.end();
 });
 
 describe('consents', () => {
@@ -80,8 +84,8 @@ describe('consents', () => {
   });
 
   it('ลบคำขอสมัครเก่า: ตั้งสั้นกว่า 30 วันไม่ได้', async () => {
-    await rejects(db.execute(sql`select app.purge_signup_attempts(1)`), /retention_too_short/);
-    const r = await one<{ n: number }>(db.execute(sql`select app.purge_signup_attempts(90) as n`));
+    await rejects(worker.execute(sql`select app.purge_signup_attempts(1)`), /retention_too_short/);
+    const r = await one<{ n: number }>(worker.execute(sql`select app.purge_signup_attempts(90) as n`));
     expect(r.n).toBeGreaterThanOrEqual(0);
   });
 });

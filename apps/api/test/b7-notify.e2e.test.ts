@@ -48,7 +48,7 @@ async function cancelAfterRelease(reason: string) {
   return r.body.id as string;
 }
 const subscribe = (a: Agent, tag: string) =>
-  a.post('/v1/notifications/subscriptions').set(json).send({ endpoint: `https://push.example.invalid/${tag}-${s}`, keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) }, label: tag });
+  a.post('/v1/notifications/subscriptions').set(json).send({ endpoint: `https://fcm.googleapis.com/fcm/send/${tag}-${s}`, keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) }, label: tag });
 
 beforeAll(async () => {
   app = await startApp();
@@ -107,6 +107,20 @@ describe('NTF-01 ตั้งค่า', () => {
 });
 
 describe('Web Push', () => {
+  // SSRF: เซิร์ฟเวอร์ยิง POST ไปที่ endpoint ทุกครั้งที่มีแจ้งเตือน → รับเฉพาะ host ของบริการ push จริง
+  it.each([
+    'https://169.254.169.254/latest/meta-data',
+    'https://moto-postgres:5432/x',
+    'https://10.0.0.5/push',
+    'https://fcm.googleapis.com:8443/fcm/send/x',
+    'https://user:pw@fcm.googleapis.com/fcm/send/x',
+    'https://fcm.googleapis.com.evil.example/fcm/send/x',
+    'http://fcm.googleapis.com/fcm/send/x',
+  ])('ปฏิเสธ endpoint %s', async (endpoint) => {
+    const r = await owner.post('/v1/notifications/subscriptions').set(json).send({ endpoint, keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } });
+    expect(r.status).toBe(400);
+  });
+
   it('ส่งสำเร็จ → ส่งแล้ว · บริการ push ล่ม (503) → ลองใหม่ · ผู้รับปิดแจ้งเตือน (410) → หยุด + ปิดเครื่องนั้น', async () => {
     expect((await subscribe(owner, 'ok')).status).toBe(201);
     expect((await subscribe(staff, 'staff')).status).toBe(403);
@@ -137,7 +151,7 @@ describe('Web Push', () => {
     await pdb.execute(sql`select 1`);
     const appDbOwner = createDb(process.env.DATABASE_OWNER_URL!, 1);
     await appDbOwner.execute(sql`update notification_deliveries set next_attempt_at = now() where status = 'retrying'
-      and subscription_id in (select id from push_subscriptions where endpoint = ${`https://push.example.invalid/ok-${s}`})`);
+      and subscription_id in (select id from push_subscriptions where endpoint = ${`https://fcm.googleapis.com/fcm/send/ok-${s}`})`);
     await appDbOwner.$client.end();
     next = async () => {
       throw Object.assign(new Error('gone'), { statusCode: 410 });

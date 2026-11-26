@@ -929,3 +929,10 @@ input[type='checkbox']:checked:active {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* ADR 0003 · มือถือเปิดแชตอยู่ = ซ่อนแถบเมนูล่าง (ไม่ทับช่องพิมพ์) */
+@media (max-width: 760px) {
+  body[data-chat-thread] [data-bottom-nav] {
+    display: none;
+  }
+}

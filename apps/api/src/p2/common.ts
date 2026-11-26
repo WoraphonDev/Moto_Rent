@@ -34,7 +34,8 @@ export async function localToday(tx: Tx, tz: string): Promise<string> {
 export function csvCell(v: unknown): string {
   if (v === null || v === undefined) return '';
   let s = v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v);
-  if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  // นำหน้าด้วย tab/CR ก็ถูก Excel อ่านเป็นสูตรได้ (QA S5 · ฝั่ง ops กันแล้ว)
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

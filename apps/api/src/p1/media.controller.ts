@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { PASSPORT_RETENTION_DAYS } from '@rental/core';
 import { assets, assetTypes, media, orgSettings, users, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { Response } from 'express';
@@ -81,8 +82,21 @@ export class MediaController {
           if (input.kind === 'cover') return this.setCover(tx, a, input, { key, contentType: type.contentType, size: file.size });
           let deleteAfter: Date | null = null;
           if (input.kind === 'document') {
-            const [s] = await tx.select({ days: orgSettings.docRetentionDays }).from(orgSettings).where(eq(orgSettings.orgId, a.orgId));
-            deleteAfter = new Date(Date.now() + (s?.days ?? 90) * 86_400_000);
+            const [s] = await tx.select({ days: orgSettings.docRetentionDays, maxRentalDays: orgSettings.maxRentalDays }).from(orgSettings).where(eq(orgSettings.orgId, a.orgId));
+            let days = s?.days ?? 90;
+            // รูปพาสปอร์ต (PDPA · ADR 0002): ลบใน 30 วันหลังคืนรถ · ตัวตั้งค่าตอนคืน/ยกเลิก (retention.interceptor) ทำงานเฉพาะเมื่อมีการคืน
+            // ลูกค้าไม่มีสัญญาที่ยังเช่าอยู่ (ถ่ายก่อนเปิดสัญญา · หลังคืนแล้ว · ไม่มีสัญญา) อาจไม่มีการคืนมาตั้งให้ → เดิมค้างตามวันเก็บเอกสาร (สูงสุด 10 ปี)
+            // จำกัดที่ 30 วัน + วันเช่าสูงสุดของร้าน: ถ่ายก่อนเปิดสัญญาแล้วเช่ายาวสุด รูปยังอยู่จนคืน (คืนแล้วตั้งเป็นวันคืน + 30 ตามเดิม)
+            if (input.slot === 'passport') {
+              const [act] = (
+                await tx.execute<{ n: number }>(sql`
+                  select count(*)::int as n from rentals
+                   where status = 'active'
+                     and customer_id = coalesce(${input.customerId ?? null}::uuid, (select customer_id from rentals where id = ${input.rentalId ?? null}::uuid))`)
+              ).rows;
+              if (Number(act?.n ?? 0) === 0) days = Math.min(days, PASSPORT_RETENTION_DAYS + (s?.maxRentalDays ?? 365));
+            }
+            deleteAfter = new Date(Date.now() + days * 86_400_000);
           }
           const [row] = await tx
             .insert(media)

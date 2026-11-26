@@ -6,7 +6,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
-import { AppError, parse } from '../common/http.js';
+import { AppError, ODOMETER_MAX, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
@@ -75,7 +75,7 @@ const extendVoidBody = z.object({ requestId: z.string().uuid() });
 const releaseBody = z.object({ releasedAt: z.string().datetime({ offset: true }).optional() });
 const returnBody = z.object({
   returnedAt: z.string().datetime({ offset: true }).optional(),
-  odometer: z.number().int().min(0).optional(),
+  odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
   /** แก้ค่าคืนช้าที่ระบบเสนอ ต้องใส่เหตุผล */
   lateFeeOverride: z.object({ amount: money, reason: z.string().trim().min(2).max(300) }).optional(),
   fuel: money.optional(),
@@ -266,6 +266,8 @@ export class RentalsController {
           startAt: rentals.startAt,
           dueAt: rentals.dueAt,
           returnedAt: rentals.returnedAt,
+          // QA U4: null = รถยังไม่ออกจากร้าน · หน้าเว็บแสดง "ยังไม่ปล่อยรถ" แทน "รับคืน"
+          releasedAt: rentals.releasedAt,
           customerId: customers.id,
           customerName: customers.fullName,
           hotelRoom: stayRoomSql,

@@ -29,6 +29,11 @@ jobs:
       DATABASE_OWNER_URL: postgres://rental_owner:rental_owner_dev@localhost:54330/rental
       DATABASE_APP_URL: postgres://rental_api:rental_api_dev@localhost:54330/rental
       RENTAL_API_DB_PASSWORD: rental_api_dev
+      # บัญชีทีมงานแพลตฟอร์ม + งานเบื้องหลัง (เทสต์ ops / แจ้งเตือน / ลบข้อมูลครบกำหนด ใช้ · db:roles สร้างให้)
+      DATABASE_PLATFORM_URL: postgres://rental_platform_api:rental_platform_dev@localhost:54330/rental
+      RENTAL_PLATFORM_DB_PASSWORD: rental_platform_dev
+      DATABASE_WORKER_URL: postgres://rental_worker_api:rental_worker_dev@localhost:54330/rental
+      RENTAL_WORKER_DB_PASSWORD: rental_worker_dev
       VALKEY_URL: redis://localhost:63800
     steps:
       - uses: actions/checkout@v5
@@ -38,6 +43,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # dependency ที่ใช้จริงต้องไม่มีช่องโหว่ระดับ high ขึ้นไป (เคยเจอ nodemailer 7 มี 4 high)
+      - run: pnpm audit --prod --audit-level=high
       - run: pnpm db:migrate
       - run: pnpm db:roles
       - run: pnpm typecheck

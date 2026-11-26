@@ -11,13 +11,14 @@ import { RateLimiter } from '../common/rate-limit.js';
 import { CONFIG, type Config } from '../config.js';
 import { DB } from '../infra.js';
 import { NotifyService } from './notify.service.js';
+import { isPushServiceEndpoint } from './push-endpoint.js';
 
 const settingsBody = z.object({
   disabledKinds: z.array(z.enum(NOTIFY_KINDS)).max(NOTIFY_KINDS.length),
   managerIds: z.array(z.string().uuid()).max(50),
 });
 const subBody = z.object({
-  endpoint: z.string().url().regex(/^https:\/\//).max(1000),
+  endpoint: z.string().url().max(1000).refine(isPushServiceEndpoint, 'push_endpoint_not_allowed'),
   keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) }),
   label: z.string().trim().max(60).optional(),
 });

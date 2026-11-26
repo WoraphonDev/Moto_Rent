@@ -5,6 +5,22 @@ import { MESSAGES_P3 } from './messages-p3';
 import { MESSAGES_OWNER } from './messages-owner';
 
 const MESSAGES: Record<string, string> = {
+  // ADR 0003 · แชตรวม + แปลภาษา
+  chat_channel_disconnected: 'ช่องทางนี้เลิกเชื่อมแล้ว ให้เจ้าของเชื่อมใหม่ในตั้งค่า › ช่องทางแชต',
+  messenger_window_closed: 'Messenger ตอบได้ภายใน 24 ชม. หลังลูกค้าทักล่าสุด · ติดต่อทางอื่นแทน',
+  line_quota_full: 'โควตา LINE เดือนนี้หมด ตอบฟรีในแอป LINE OA แทน',
+  channel_token_invalid: 'รหัสที่วางใช้ไม่ได้ ตรวจว่าคัดลอกครบและเป็นของบัญชีนี้',
+  provider_unreachable: 'ติดต่อ LINE/Meta ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง',
+  translate_unconfigured: 'ยังไม่ได้เปิดบริการแปลของระบบ',
+  translate_disabled: 'ร้านปิดการแปลไว้',
+  translate_quota_full: 'โควตาแปลเดือนนี้หมดแล้ว',
+  translate_too_long: 'ข้อความยาวเกินจะแปล (1,000 ตัวอักษร)',
+  translate_unavailable: 'ระบบแปลไม่ตอบ ลองใหม่อีกครั้ง',
+  translate_not_needed: 'ข้อความนี้เป็นภาษาไทยอยู่แล้ว',
+  content_unavailable: 'เปิดรูปนี้ไม่ได้ (ผู้ให้บริการลบไปแล้ว หรือไม่ใช่รูป)',
+  destination_mismatch: 'มีข้อความจากบัญชี LINE อื่นส่งมาที่ URL นี้ · ตรวจว่าวาง Webhook URL ถูกบัญชี',
+  provider_error: 'ผู้ให้บริการตอบผิดพลาด ลองใหม่อีกครั้ง',
+  provider_timeout: 'ผู้ให้บริการตอบช้า ลองใหม่อีกครั้ง',
   // หน้าตาใหม่ ช่วง 2–5 (ที่พัก · เหตุผลจ่ายภายหลัง · ลูกค้าไทย/ต่างชาติ · ค่าร้าน · เกณฑ์ความเสี่ยง)
   stay_frozen: 'ที่พักของสัญญาที่ปล่อยแล้วแก้ไม่ได้ (บันทึกไว้ ณ ตอนปล่อยเช่า)',
   accommodation_inactive: 'ที่พักนี้ปิดใช้แล้ว เลือกที่พักอื่น',

@@ -302,6 +302,8 @@ export interface RentalSummary {
   customerName: string;
   hotelRoom: string | null;
   phone: string | null;
+  /** null = รถยังไม่ออกจากร้าน (QA U4) */
+  releasedAt?: string | null;
   overdue: boolean;
   items: RentalItem[];
 }
@@ -389,8 +391,9 @@ export type RefundMethod = 'cash' | 'promptpay' | 'transfer';
 
 export interface Today {
   date: string;
-  overdue: Array<{ id: string; dueAt: string; customerId: string; customerName: string; hotelRoom: string | null; phone: string | null; items: string[] }>;
-  dueToday: Array<{ id: string; dueAt: string; customerId: string; customerName: string; hotelRoom: string | null; phone: string | null; items: string[] }>;
+  /** releasedAt: null = รถยังไม่ออกจากร้าน (QA U4) */
+  overdue: Array<{ id: string; dueAt: string; releasedAt?: string | null; customerId: string; customerName: string; hotelRoom: string | null; phone: string | null; items: string[] }>;
+  dueToday: Array<{ id: string; dueAt: string; releasedAt?: string | null; customerId: string; customerName: string; hotelRoom: string | null; phone: string | null; items: string[] }>;
   unpaidCheckouts: Array<{ billId: string; customerId: string; customerName: string; hotelRoom: string | null; balance: number }>;
   activeCount: number;
   moneyToday: Array<{ method: PaymentMethod; total: number }>;

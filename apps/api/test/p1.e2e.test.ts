@@ -82,6 +82,19 @@ describe('รูปรถและเอกสาร', () => {
     expect(Buffer.compare(content.body as Buffer, JPEG)).toBe(0);
   });
 
+  it('รูปพาสปอร์ตของลูกค้าที่ไม่มีสัญญาเช่าอยู่: ลบใน 30 วัน + วันเช่าสูงสุดของร้าน แม้ร้านตั้งเก็บเอกสารนานกว่า (PDPA)', async () => {
+    // ร้านตั้งเก็บเอกสาร 10 ปี · วันเช่าสูงสุด 15 วัน (ค่าเริ่มต้น) → รูปพาสปอร์ตไม่เกิน 45 วัน
+    expect((await owner.patch('/v1/settings').set(json).send({ docRetentionDays: 3650 })).status).toBe(200);
+    const c = await staff.post('/v1/customers').set(json).send({ fullName: `No Rental ${randomUUID().slice(0, 5)}` });
+    expect(c.status).toBe(201);
+    const up = await staff.post('/v1/media').set(xrw).field('kind', 'document').field('slot', 'passport').field('customerId', c.body.id).attach('file', PNG, 'passport.png');
+    expect(up.status).toBe(201);
+    const days = (new Date(up.body.deleteAfter).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(44);
+    expect(days).toBeLessThan(46);
+    expect((await owner.patch('/v1/settings').set(json).send({ docRetentionDays: 90 })).status).toBe(200);
+  });
+
   it('เอกสารลูกค้า: มีกำหนดลบอัตโนมัติ และการเปิดดูทุกครั้งเข้าประวัติ', async () => {
     const up = await staff.post('/v1/media').set(xrw).field('kind', 'document').field('slot', 'passport').field('customerId', ids.customerId!).attach('file', PNG, 'passport.png');
     expect(up.status).toBe(201);

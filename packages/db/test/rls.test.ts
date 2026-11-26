@@ -135,8 +135,28 @@ describe('สิทธิ์ตามบทบาท', () => {
       withTenant(db, { userId: a.ownerId, orgId: a.orgId }, (tx) =>
         tx.execute(sql`update memberships set role = 'staff' where org_id = ${a.orgId} and user_id = ${a.ownerId}`),
       ),
-      /row-level security/,
+      // 0076: แก้คอลัมน์ role ไม่ได้เลย (สิทธิ์ระดับคอลัมน์) · ก่อนหน้านั้น policy เป็นตัวกัน
+      /row-level security|permission denied/,
     );
+  });
+
+  it('0076 · API แก้ memberships ได้เฉพาะ status/closed_at/discount_limit (ตั้งพนักงานเป็นเจ้าของ หรือย้าย user ไม่ได้)', async () => {
+    const owner = { userId: a.ownerId, orgId: a.orgId };
+    await rejectsWith(
+      withTenant(db, owner, (tx) => tx.execute(sql`update memberships set role = 'owner' where org_id = ${a.orgId} and user_id = ${staffA}`)),
+      /permission denied/,
+    );
+    await rejectsWith(
+      withTenant(db, owner, (tx) => tx.execute(sql`update memberships set user_id = ${a.ownerId} where org_id = ${a.orgId} and user_id = ${staffA}`)),
+      /permission denied/,
+    );
+    // คอลัมน์ที่ API ใช้จริงยังแก้ได้ (ตั้งวงเงินส่วนลดแล้วคืนค่าเดิม)
+    await withTenant(db, owner, async (tx) => {
+      const before = await tx.execute<{ discount_limit: number | null }>(sql`select discount_limit from memberships where org_id = ${a.orgId} and user_id = ${staffA}`);
+      const r = await tx.execute(sql`update memberships set discount_limit = 5000 where org_id = ${a.orgId} and user_id = ${staffA} returning user_id`);
+      expect(r.rows.length).toBe(1);
+      await tx.execute(sql`update memberships set discount_limit = ${before.rows[0]?.discount_limit ?? null} where org_id = ${a.orgId} and user_id = ${staffA}`);
+    });
   });
 
   it('พนักงานขอเพิ่มเครื่องได้ แต่อนุมัติเองไม่ได้', async () => {

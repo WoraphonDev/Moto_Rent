@@ -7,12 +7,20 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(self), geolocation=(), microphone=()"
 		# ใช้กับทุกคำตอบ (หน้าเว็บและ API) · Next ต้องการ inline script/style สำหรับ hydration
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		# ? = ตั้งเฉพาะเมื่อคำตอบยังไม่มี (API ตั้ง CSP ที่เข้มกว่าเองบางเส้นทาง เช่นรูปแชต default-src 'none' · ห้ามทับ)
+		?Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		-Server
 	}
+	# ลิงก์ที่มี token ใน path (กู้บัญชี · เชิญ · ยืนยันอีเมล · บิลลูกค้า · webhook แชต) ห้ามค้างใน log
+	# token = 32 ไบต์ base64url (43 ตัว) · UUID (36 ตัว) ไม่ถูกปิด จึงยังไล่ log ตามรหัสสัญญาได้
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "[A-Za-z0-9_-]{40,}" "REDACTED"
+			}
+		}
 	}
 
 	# health/ready ใช้ตรวจจากในเครือข่าย Docker เท่านั้น ไม่เปิดสู่ภายนอก

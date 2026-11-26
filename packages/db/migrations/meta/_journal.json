@@ -519,6 +519,41 @@
       "when": 1795632745809,
       "tag": "0073_risk_review_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1795720020363,
+      "tag": "0074_chat_inbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1795720025323,
+      "tag": "0075_chat_inbox_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1795721374283,
+      "tag": "0076_membership_column_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1795724438351,
+      "tag": "0077_chat_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795725242917,
+      "tag": "0078_purge_worker_role",
+      "breakpoints": true
     }
   ]
 }

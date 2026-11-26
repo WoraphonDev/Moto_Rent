@@ -96,6 +96,8 @@ put RENTAL_OWNER_PASSWORD "$(rnd)"
 put RENTAL_API_DB_PASSWORD "$(rnd)"
 put VALKEY_PASSWORD "$(rnd)"
 put TOTP_ENC_KEY "$(openssl rand -base64 32)"
+put CHANNEL_ENC_KEY "$(openssl rand -base64 32)"
+put RENTAL_WORKER_DB_PASSWORD "$(rnd)"
 sed -i "s/^TAG=.*//" .env && echo "TAG=$TAG" >> .env && sed -i '/^$/d' .env
 sed -i '/^ALLOW_LOCAL_STORAGE=/d' .env
 if grep -q '^S3_BUCKET=.' .env; then

@@ -8,6 +8,9 @@ export class AppError extends HttpException {
   }
 }
 
+/** เลขไมล์ต้องอยู่ในช่วง integer ของ Postgres (เกิน = ฐานข้อมูลโยน error เป็น 500) · 10 ล้านกม. พอสำหรับรถทุกคัน */
+export const ODOMETER_MAX = 10_000_000;
+
 export function parse<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
   const r = schema.safeParse(body);
   if (!r.success) {

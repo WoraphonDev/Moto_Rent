@@ -32,13 +32,16 @@ export function RentalsList() {
   const needle = q.trim().toLowerCase();
   const rows = needle ? all.filter((r) => [r.customerName, r.hotelRoom, ...r.items.map((i) => i.label)].some((v) => v?.toLowerCase().includes(needle))) : all;
   const { visible, more } = useShowMore(rows, 20);
-  const overdue = all.filter((r) => r.overdue).length;
+  // QA U4: สัญญาที่รถยังไม่ออกจากร้าน ไม่นับว่าเลยกำหนด · ปุ่มเป็น "ปล่อยรถ" แทน "รับคืน"
+  const notReleased = (r: RentalSummary) => r.status === 'active' && r.releasedAt === null;
+  const overdue = all.filter((r) => r.overdue && !notReleased(r)).length;
+  const waiting = all.filter(notReleased).length;
 
   return (
     <section className={`card ${styles.listCard}`} aria-live="polite" aria-label="รายการสัญญา">
       <div className={styles.listHead}>
         <span className="muted" style={{ fontSize: 12.5 }}>
-          {tab === 'active' ? `เช่าอยู่ ${all.length} · เลยกำหนด ${overdue}` : tab === 'returned' ? 'คืนแล้วล่าสุด' : 'ยกเลิกล่าสุด'}
+          {tab === 'active' ? `เช่าอยู่ ${all.length - waiting} · เลยกำหนด ${overdue}${waiting ? ` · รอปล่อยรถ ${waiting}` : ''}` : tab === 'returned' ? 'คืนแล้วล่าสุด' : 'ยกเลิกล่าสุด'}
         </span>
         <Segmented<Tab>
           label="สถานะสัญญา"
@@ -63,7 +66,7 @@ export function RentalsList() {
       {list.data && rows.length === 0 && <Empty>{needle ? 'ไม่พบสัญญาที่ค้นหา' : tab === 'active' ? 'ไม่มีสัญญาที่เช่าอยู่' : tab === 'returned' ? 'ยังไม่มีสัญญาที่คืนแล้ว' : 'ยังไม่มีสัญญาที่ยกเลิก'}</Empty>}
       <ul className={`${styles.list} motion-list`} key={tab}>
         {visible.map((r) => (
-          <li key={r.id} className={styles.row} data-overdue={r.overdue} aria-current={pathname === `/rentals/${r.id}` ? 'true' : undefined}>
+          <li key={r.id} className={styles.row} data-overdue={r.overdue && !notReleased(r)} aria-current={pathname === `/rentals/${r.id}` ? 'true' : undefined}>
             <Link href={`/rentals/${r.id}`} className={styles.main}>
               <span className={styles.who}>
                 <b>{r.customerName}</b>
@@ -74,7 +77,9 @@ export function RentalsList() {
               </span>
               <span className={styles.when}>
                 {r.status === 'active' ? (
-                  r.overdue ? (
+                  notReleased(r) ? (
+                    <span className="badge badge-warn">ยังไม่ปล่อยรถ</span>
+                  ) : r.overdue ? (
                     <span className="badge badge-danger">{overdueText(r.dueAt)}</span>
                   ) : (
                     <span className="badge badge-info">{dueText(r.dueAt)}</span>
@@ -86,7 +91,11 @@ export function RentalsList() {
                 )}
               </span>
             </Link>
-            {r.status === 'active' && (
+            {notReleased(r) ? (
+              <Link className={`btn btn-sm ${styles.returnBtn}`} href={`/rentals/${r.id}/release`}>
+                ปล่อยรถ
+              </Link>
+            ) : r.status === 'active' && (
               <Link className={`btn btn-sm ${r.overdue ? 'btn-primary' : ''} ${styles.returnBtn}`} href={`/rentals/${r.id}#return`}>
                 รับคืน
               </Link>

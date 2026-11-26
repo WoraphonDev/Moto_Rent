@@ -5,7 +5,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
-import { AppError, parse } from '../common/http.js';
+import { AppError, ODOMETER_MAX, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { assertTypesActive, lockTypeExclusive } from './type-lock.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
@@ -46,14 +46,14 @@ const assetBody = z.object({
   model: z.string().trim().max(60).optional(),
   plate: z.string().trim().max(20).optional(),
   color: z.string().trim().max(30).optional(),
-  odometer: z.number().int().min(0).optional(),
+  odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
   pricePerDay: money.nullable().optional(),
   /** จุดสังเกตของคัน (ช่วง 2c) */
   marks: z.string().trim().max(200).optional(),
 });
 const assetPatch = z.object({
   status: z.enum(['available', 'maintenance', 'retired']).optional(),
-  odometer: z.number().int().min(0).optional(),
+  odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
   model: z.string().trim().max(60).optional(),
   plate: z.string().trim().max(20).optional(),
   color: z.string().trim().max(30).optional(),

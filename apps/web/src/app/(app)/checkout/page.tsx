@@ -32,6 +32,7 @@ import { vehicleModel, type VehicleRef } from '@/lib/vehicle';
 import styles from './checkout.module.css';
 import { allowedDeposit, defaultTermsForStay, isRiskyTermsForStay, type DepositMethod, type PartnerStay, type PaymentMode } from '@/lib/rental-terms';
 import { Busy } from '@/components/busy';
+import { customerFieldErrors, emptyCustomer } from '../customers/customer-form';
 
 interface Picked {
   id: string;
@@ -41,6 +42,10 @@ interface Picked {
   doNotRent: boolean;
   kind: CustomerKind;
   kindConfirmed: boolean;
+  /** ยอดค้างในบิลที่เปิดอยู่ (สตางค์) · QA U2: เตือนตอนเลือกลูกค้า */
+  balance: number;
+  /** ที่พักของสัญญาล่าสุด ("ชื่อที่พัก · ห้อง 215") · QA U3: เติมที่พักให้เหมือนเลขห้อง */
+  lastStay: string | null;
 }
 
 const pickedOf = (c: Customer | CustomerSummary): Picked => ({
@@ -51,7 +56,17 @@ const pickedOf = (c: Customer | CustomerSummary): Picked => ({
   doNotRent: c.doNotRent,
   kind: c.kind ?? 'foreign',
   kindConfirmed: c.kindConfirmed ?? false,
+  balance: 'balance' in c ? (c.balance ?? 0) : (c.openBill?.balance ?? 0),
+  lastStay:
+    'lastStay' in c
+      ? (c.lastStay ?? null)
+      : ([...(('rentals' in c && c.rentals) || [])].filter((r) => r.status !== 'cancelled').sort((a, b) => b.startAt.localeCompare(a.startAt))[0]?.stayName ?? null),
 });
+
+/** ชื่อที่พักใน lastStay ตรงกับที่พักในรายการของร้านไหม ("ชื่อ" หรือ "ชื่อ · ห้อง …") */
+function stayMatches(lastStay: string | null, name: string): boolean {
+  return !!lastStay && (lastStay === name || lastStay.startsWith(`${name} · `));
+}
 
 function localDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -178,6 +193,16 @@ export default function CheckoutPage() {
     setStayRoom(customer.hotelRoom ?? '');
     setStayCheckout(customer.checkoutDate ?? '');
   }, [customer]);
+  // QA U3: เติมที่พักจากสัญญาล่าสุดด้วย (เดิมเติมแค่ห้อง ที่พักขึ้น "ไม่ระบุ" → สิทธิ์ที่พักคู่ค้าไม่ทำงาน)
+  // เติมครั้งเดียวต่อการเลือกลูกค้า · เฉพาะลูกค้าที่ยังไม่เลยวันเช็คเอาท์ · พนักงานเปลี่ยนเองได้
+  const stayAutoFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!customer || !stays.data || stayAutoFor.current === customer.id) return;
+    stayAutoFor.current = customer.id;
+    if (customer.checkoutDate && customer.checkoutDate < localDate(new Date())) return;
+    const hit = stays.data.find((s) => stayMatches(customer.lastStay, s.name));
+    if (hit) setStayPick(hit.id);
+  }, [customer, stays.data]);
 
   const all = useMemo(() => (assets.data ?? []).filter((a) => a.status !== 'retired'), [assets.data]);
   const available = useMemo(() => all.filter((a) => a.state === 'available'), [all]);
@@ -623,14 +648,30 @@ export default function CheckoutPage() {
             </div>
             <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {customer && terms && (
-                <span className={`badge ${depositMethod === terms.depositMethod ? 'badge-ok' : 'badge-warn'}`} style={{ alignSelf: 'flex-start' }}>
+                <span
+                  className={`badge ${depositMethod !== terms.depositMethod || (depositMethod === 'none' && !partner?.noDeposit) ? 'badge-warn' : 'badge-ok'}`}
+                  style={{ alignSelf: 'flex-start' }}
+                >
                   {depositMethod === terms.depositMethod
                     ? partner?.noDeposit
                       ? 'ค่าเริ่มต้น · ที่พักคู่ค้า ไม่ต้องมัดจำ'
                       : terms.depositMethod === 'cash'
                         ? 'ค่าเริ่มต้น · มัดจำที่ร้านตั้ง'
-                        : 'ค่าเริ่มต้น'
+                        : terms.depositMethod === 'none'
+                          ? 'ค่าเริ่มต้น · ร้านยังไม่ได้ตั้งยอดมัดจำ'
+                          : 'ค่าเริ่มต้น'
                     : 'เปลี่ยนจากค่าเริ่มต้น'}
+                </span>
+              )}
+              {/* QA U1: ร้านยังไม่ตั้งยอดมัดจำ → ค่าเริ่มต้นเป็นไม่มัดจำ (กติกา Q2-A) · บอกให้เห็นชัด ไม่เปลี่ยนเงียบ ๆ */}
+              {customer && terms?.depositMethod === 'none' && !partner?.noDeposit && depositMethod === 'none' && (
+                <span className="muted" style={{ fontSize: 13 }}>
+                  ยังไม่มีมัดจำ · เลือก &quot;ยึดพาสปอร์ต&quot; หรือ &quot;เงินสด&quot; ได้
+                  {me.role === 'owner' ? (
+                    <>
+                      {' '}· ตั้งยอดมัดจำเริ่มต้นที่ <Link href="/settings/rules">ตั้งค่า › กฎเช่าและเงิน</Link>
+                    </>
+                  ) : null}
                 </span>
               )}
               <div className={styles.payModes} role="radiogroup" aria-label="มัดจำ">
@@ -831,8 +872,14 @@ function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick
                 {KIND_LABEL[customer.kind]}
                 {!customer.kindConfirmed && ' · ยังไม่ระบุ'}
               </div>
+              {customer.balance > 0 && (
+                <div role="status" style={{ fontSize: 13, color: 'var(--warn-ink, #8a5a00)', marginTop: 2 }}>
+                  ค้างจ่ายอยู่ {baht(customer.balance)} · เก็บก่อนปล่อย หรือแจ้งลูกค้าว่ายอดจะรวมบิลเดิม
+                </div>
+              )}
             </div>
             {customer.doNotRent && <span className="badge badge-danger">ไม่ให้เช่า</span>}
+            {!customer.doNotRent && customer.balance > 0 && <span className="badge badge-warn">ค้าง {baht(customer.balance)}</span>}
           </div>
         ) : adding ? (
           <NewCustomerForm
@@ -909,6 +956,13 @@ function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
   async function create() {
     if (!fullName.trim()) {
       setError('ใส่ชื่อลูกค้า');
+      return;
+    }
+    // QA U5: บอกช่องที่ผิดก่อนส่ง (กติกาเดียวกับ API)
+    const fe = customerFieldErrors({ ...emptyCustomer, fullName, docNo, phone, email: kind === 'foreign' ? email : '' });
+    const firstErr = fe.phone ?? fe.docNo ?? fe.email;
+    if (firstErr) {
+      setError(firstErr);
       return;
     }
     setBusy(true);

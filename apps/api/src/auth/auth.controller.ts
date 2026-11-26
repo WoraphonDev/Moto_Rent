@@ -5,7 +5,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { CONFIG, type Config } from '../config.js';
 import { AppError, parse } from '../common/http.js';
-import { RateLimiter } from '../common/rate-limit.js';
+import { clientKey, RateLimiter } from '../common/rate-limit.js';
 import { DB } from '../infra.js';
 import { AuthService, SIGNUP_ATTEMPT_RE, type LoginResult } from './auth.service.js';
 import { Auth, DEVICE_COOKIE, SESSION_COOKIE, type AuthCtx } from './context.js';
@@ -77,9 +77,11 @@ export class AuthController {
   @HttpCode(200)
   async login(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const input = parse(loginBody, body);
-    const ip = req.ip ?? 'unknown';
+    const ip = clientKey(req);
     await this.limiter.hit('login-ip', ip, 30, 900);
-    await this.limiter.hit('login-id', input.identifier.toLowerCase(), 10, 900);
+    // เครื่องที่มี cookie เครื่องไม่นับเพดานต่อชื่อผู้ใช้: คนนอกยิงชื่อเจ้าของร้านรัว ๆ ต้องไม่ทำให้เครื่องที่อนุมัติแล้วเข้าไม่ได้
+    // (การเดารหัสยังติดเพดานต่อ IP และการล็อกบัญชีในฐานข้อมูล · ช่วงล็อกเครื่องใหม่ได้คำตอบเหมือนรหัสผิดเสมอ)
+    if (!this.deviceSecret(req)) await this.limiter.hit('login-id', input.identifier.toLowerCase(), 10, 900);
 
     let issuedSecret: string | undefined;
     const result = await this.auth.login(
@@ -95,7 +97,7 @@ export class AuthController {
   async pending(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const token: unknown = req.cookies?.[PENDING_COOKIE];
     if (typeof token !== 'string') return { status: 'expired' };
-    await this.limiter.hit('pending', req.ip ?? 'unknown', 120, 600);
+    await this.limiter.hit('pending', clientKey(req), 120, 600);
     const result = await this.auth.pendingStatus(token, req.ip ?? null);
     if (result.status === 'expired') {
       res.clearCookie(PENDING_COOKIE, this.cookieBase());
@@ -111,7 +113,7 @@ export class AuthController {
     const input = parse(totpBody, body);
     const token: unknown = req.cookies?.[TOTP_COOKIE];
     if (typeof token !== 'string') throw new AppError(401, 'totp_expired');
-    await this.limiter.hit('login-totp', req.ip ?? 'unknown', 20, 900);
+    await this.limiter.hit('login-totp', clientKey(req), 20, 900);
     const result = await this.auth.loginTotp(token, input, req.ip ?? null);
     if (result.status === 'expired') {
       res.clearCookie(TOTP_COOKIE, this.cookieBase());
@@ -125,7 +127,7 @@ export class AuthController {
   @HttpCode(201)
   async signup(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const input = parse(signupBody, body);
-    await this.limiter.hit('signup-ip', req.ip ?? 'unknown', 5, 3600);
+    await this.limiter.hit('signup-ip', clientKey(req), 5, 3600);
     const problems = passwordProblems(input.password, [input.username, input.phone, input.slug]);
     if (problems.length) throw new AppError(400, 'weak_password', { problems });
     // ไม่มีรหัสเครื่อง: ใช้รหัสที่ server ทำจากรหัสคำขอ (มีกุญแจ) → ส่งซ้ำ/พร้อมกันจากคำขอเดียวกันได้เครื่องเดียวกัน ไม่ซ้อน
@@ -145,7 +147,7 @@ export class AuthController {
   @HttpCode(200)
   async resolveSignup(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const input = parse(resolveBody, body);
-    await this.limiter.hit('signup-resolve-ip', req.ip ?? 'unknown', 30, 600);
+    await this.limiter.hit('signup-resolve-ip', clientKey(req), 30, 600);
     await this.limiter.hit('signup-resolve-attempt', tokenHash(input.attempt), 10, 600);
     const secret = this.deviceSecret(req) ?? this.auth.signupDeviceSecret(input.attempt);
     const outcome = await this.auth.resolveSignup(input.attempt, input.password, secret, { ip: req.ip ?? null, userAgent: req.get('user-agent') });

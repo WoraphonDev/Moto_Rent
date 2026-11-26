@@ -105,7 +105,20 @@ export class ConfirmStaffController {
     // หารหัสจาก id ของคนที่เข้าระบบอยู่ (ไม่หาจากชื่อผู้ใช้ ที่อาจชนกับเบอร์โทรของคนอื่น)
     const r = await this.db.execute<{ h: string | null }>(sql`select auth.password_hash_of(${a.userId}) as h`);
     const ok = await verifyPassword(r.rows[0]?.h ?? null, password);
-    if (!ok) throw new AppError(HttpStatus.UNAUTHORIZED, 'wrong_password');
+    if (!ok) {
+      // ลูกค้าถือเครื่องอยู่ (หน้าเซ็น): เดารหัสพนักงานผิดครบ 5 ครั้ง = ออกจากระบบเครื่องนี้ (พนักงานต้องเข้าระบบใหม่)
+      // ไม่งั้นเดาได้ ~1,440 ครั้ง/วัน โดยไม่มีการล็อก
+      if (a.customerModeRentalId) {
+        const locked = await this.limiter.hit('confirm-staff-fail', a.sessionId, 4, 600).then(() => false, () => true);
+        if (locked) {
+          await withTenant(this.db, a, async (tx) => {
+            await tx.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.id, a.sessionId));
+            await audit(tx, a, { action: 'rental.customer_mode_locked', entityType: 'rental', entityId: a.customerModeRentalId, risk: 'risky' });
+          });
+        }
+      }
+      throw new AppError(HttpStatus.UNAUTHORIZED, 'wrong_password');
+    }
     if (a.customerModeRentalId) {
       await withTenant(this.db, a, async (tx) => {
         await tx.update(sessions).set({ customerModeRentalId: null }).where(eq(sessions.id, a.sessionId));

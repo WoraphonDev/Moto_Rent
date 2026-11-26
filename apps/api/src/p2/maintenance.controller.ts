@@ -4,7 +4,7 @@ import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
-import { AppError, parse } from '../common/http.js';
+import { AppError, ODOMETER_MAX, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
@@ -21,7 +21,7 @@ const recordBody = z.object({
   kind: z.enum(['oil', 'tire', 'brake', 'repair', 'insurance', 'tax', 'other']),
   description: z.string().trim().min(1).max(300),
   cost: z.number().int().min(0).max(100_000_000).default(0),
-  odometer: z.number().int().min(0).optional(),
+  odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
   performedOn: date,
   /** ต่อ พ.ร.บ./ภาษี: วันหมดอายุใหม่ */
   newExpiry: date.optional(),
@@ -29,7 +29,7 @@ const recordBody = z.object({
 const serviceInfoBody = z.object({
   insuranceExpiresOn: date.nullable().optional(),
   taxExpiresOn: date.nullable().optional(),
-  nextServiceOdometer: z.number().int().min(0).nullable().optional(),
+  nextServiceOdometer: z.number().int().min(0).max(ODOMETER_MAX).nullable().optional(),
 });
 const intervalBody = z.object({ serviceIntervalKm: z.number().int().min(100).max(100_000).nullable() });
 

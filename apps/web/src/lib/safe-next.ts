@@ -7,6 +7,8 @@ export function safeNext(next: string | null, origin = window.location.origin): 
   try {
     const u = new URL(next, origin);
     if (u.origin !== origin) return '/';
+    // /.//evil.com ผ่านการเทียบ origin แต่ pathname ที่ได้เป็น //evil.com (router ถือเป็นอีกเว็บ)
+    if (!u.pathname.startsWith('/') || u.pathname.startsWith('//') || u.pathname.startsWith('/\\')) return '/';
     return `${u.pathname}${u.search}${u.hash}`;
   } catch {
     return '/';

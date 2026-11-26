@@ -72,6 +72,27 @@ const schema = z.object({
   /** อายุ session ทีมงาน (ชั่วโมง) · ไม่ใช้งานเกิน OPS_IDLE_MINUTES = หมด */
   OPS_SESSION_HOURS: z.coerce.number().int().positive().default(8),
   OPS_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
+  /**
+   * ADR 0003 แชตรวม · กุญแจเข้ารหัส token/secret ของ LINE/Messenger ที่ร้านวาง (base64 ยาว 32 ไบต์) · production ต้องตั้ง
+   * เครื่องพัฒนาไม่ตั้งได้ (ใช้กุญแจคงที่สำหรับพัฒนาเท่านั้น)
+   */
+  CHANNEL_ENC_KEY: z.string().optional(),
+  /** ที่อยู่สาธารณะที่ LINE/Meta ส่ง webhook มา (โดเมนที่ Caddy ส่ง /api/* ไป API) · ค่าเริ่มต้น = WEB_ORIGIN */
+  PUBLIC_ORIGIN: z.string().url().optional(),
+  /** ที่อยู่ API ของผู้ให้บริการ · เปลี่ยนได้เพื่อเทสต์เท่านั้น (production ต้องเป็น https) */
+  LINE_API_BASE: z.string().url().default('https://api.line.me'),
+  LINE_DATA_BASE: z.string().url().default('https://api-data.line.me'),
+  META_GRAPH_BASE: z.string().url().default('https://graph.facebook.com/v21.0'),
+  /** อายุ reply token ของ LINE ที่ระบบยอมใช้ (วินาที) · ยังไม่ได้วัดจริง (T3) จึงตั้งต่ำไว้ก่อน */
+  LINE_REPLY_TOKEN_SECONDS: z.coerce.number().int().min(5).max(600).default(50),
+  /** บริการแปล Azure AI Translator (แพ็กเกจฟรี F0) · ไม่ตั้ง key = ปุ่มแปลซ่อน ระบบแชตทำงานปกติ */
+  TRANSLATOR_KEY: z.string().trim().min(10).optional(),
+  TRANSLATOR_REGION: z.string().trim().max(40).optional(),
+  TRANSLATOR_ENDPOINT: z.string().url().default('https://api.cognitive.microsofttranslator.com'),
+  /** เพดานรวมทั้งระบบต่อเดือน (ตัวอักษร) · บัญชี Azure เดียวใช้ร่วมทุกร้าน · F0 ฟรี 2 ล้าน → เผื่อไว้ 5% */
+  TRANSLATE_PLATFORM_MONTHLY_CHARS: z.coerce.number().int().min(0).max(1_000_000_000).default(1_900_000),
+  /** เพดานสูงสุดที่เจ้าของร้านตั้งได้ต่อเดือน (ร้านเดียวต้องใช้โควตาฟรีของทุกร้านหมดไม่ได้) */
+  TRANSLATE_SHOP_MAX_CHARS: z.coerce.number().int().min(0).max(100_000_000).default(200_000),
   /** เจ้าของร้านต้องเปิดยืนยันตัวตน 2 ชั้นก่อนเข้าจากเครื่องใหม่ */
   OWNER_TOTP_REQUIRED: z
     .enum(['true', 'false'])
@@ -91,6 +112,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (parsed.data.NODE_ENV === 'production') {
     const key = parsed.data.TOTP_ENC_KEY ? Buffer.from(parsed.data.TOTP_ENC_KEY, 'base64') : null;
     if (!key || key.length !== 32) throw new Error('invalid environment: TOTP_ENC_KEY (base64, 32 bytes) is required in production');
+    const ck = parsed.data.CHANNEL_ENC_KEY ? Buffer.from(parsed.data.CHANNEL_ENC_KEY, 'base64') : null;
+    if (!ck || ck.length !== 32) throw new Error('invalid environment: CHANNEL_ENC_KEY (base64, 32 bytes) is required in production');
+    if (ck.equals(key)) throw new Error('invalid environment: CHANNEL_ENC_KEY must differ from TOTP_ENC_KEY');
+    for (const k of ['LINE_API_BASE', 'LINE_DATA_BASE', 'META_GRAPH_BASE', 'TRANSLATOR_ENDPOINT'] as const) {
+      if (!parsed.data[k].startsWith('https://')) throw new Error(`invalid environment: ${k} must be https in production`);
+    }
   }
   return parsed.data;
 }
@@ -104,6 +131,17 @@ export function totpKey(config: Config): Buffer {
   }
   if (config.NODE_ENV === 'production') throw new Error('TOTP_ENC_KEY is required in production');
   return createHash('sha256').update('rental-dev-only-totp-key').digest();
+}
+
+/** กุญแจของ token/secret ช่องทางแชต · เครื่องพัฒนาไม่ตั้งได้ */
+export function channelKey(config: Config): Buffer {
+  if (config.CHANNEL_ENC_KEY) {
+    const key = Buffer.from(config.CHANNEL_ENC_KEY, 'base64');
+    if (key.length !== 32) throw new Error('CHANNEL_ENC_KEY must be 32 bytes (base64)');
+    return key;
+  }
+  if (config.NODE_ENV === 'production') throw new Error('CHANNEL_ENC_KEY is required in production');
+  return createHash('sha256').update('rental-dev-only-channel-key').digest();
 }
 
 export const CONFIG = Symbol('CONFIG');
