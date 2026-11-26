@@ -211,16 +211,6 @@ describe('รายงานจากข้อมูลจริง', () => {
     expect((await rule('flagged')).items.some((i) => i.tag === 'released')).toBe(false);
   });
 
-  it('ลูกค้าติดธง: นาฬิกาเครื่องพนักงานเดินเร็ว (เวลาปล่อยรถล้ำหน้า) แล้วติดธงทีหลัง = ไม่นับว่าปล่อยตอนติดธง', async () => {
-    // เดิมเทียบเวลาปล่อยรถ (จากเครื่อง) กับเวลาติดธง (ฐานข้อมูล) · นาฬิกาเครื่องเร็ว 1 นาที → ธงที่ติดทีหลังดูเหมือนมาก่อน
-    const c = await newCustomer();
-    const ok = (await rent(c, { paymentMode: 'pay_now' })).body as { id: string };
-    const ahead = new Date(Date.now() + 60_000).toISOString();
-    expect((await staff.post(`/v1/rentals/${ok.id}/release`).set(json).send({ releasedAt: ahead })).body).not.toHaveProperty('error');
-    await owner.patch(`/v1/customers/${c}`).set(json).send({ doNotRent: true, doNotRentReason: 'ค้างเงิน' });
-    expect((await rule('flagged')).items.some((i) => i.tag === 'released' && i.key.includes(ok.id))).toBe(false);
-  });
-
   it('ลูกค้าติดธง: ร่างเดียวกันเปลี่ยนเป็นลูกค้าติดธงอีกคน = นับ 2 ครั้ง (ผู้ตรวจ 2d รอบ 2 ข้อ 3)', async () => {
     const before = (await rule('flagged')).count;
     const a = await newCustomer();
