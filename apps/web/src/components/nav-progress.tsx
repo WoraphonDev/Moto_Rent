@@ -54,7 +54,18 @@ export function NavProgress() {
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
       const url = new URL(a.href, location.href);
-      if (url.origin !== location.origin || url.pathname === location.pathname) return;
+      if (url.origin !== location.origin) return;
+      if (url.pathname === location.pathname) {
+        // กดลิงก์หน้าเดิมระหว่างรอหน้าอื่น = Next ยกเลิกการเปิดหน้าเดิม → เลิกแสดงแถบ/ไฮไลต์ (ไม่ค้าง 10 วินาที)
+        if (started.current) {
+          clear();
+          started.current = false;
+          pendingEl.current?.removeAttribute('data-nav-pending');
+          pendingEl.current = null;
+          setPhase('idle');
+        }
+        return;
+      }
       pendingEl.current?.removeAttribute('data-nav-pending');
       a.setAttribute('data-nav-pending', '');
       pendingEl.current = a;

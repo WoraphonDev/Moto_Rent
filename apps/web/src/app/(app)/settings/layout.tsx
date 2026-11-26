@@ -47,7 +47,10 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
             ‹ ตั้งค่า
           </Link>
         )}
-        {children}
+        {/* เปลี่ยนหน้าย่อยตั้งค่า = เฉพาะเนื้อหาจางเข้า 140ms · เมนูซ้ายอยู่นิ่ง */}
+        <div key={pathname} className="motion-swap">
+          {children}
+        </div>
       </div>
     </div>
   );

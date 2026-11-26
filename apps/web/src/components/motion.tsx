@@ -89,6 +89,7 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.
 export function CountUp({ value, format = (n) => n.toLocaleString('en-US'), duration = 200 }: { value: number; format?: (n: number) => string; duration?: number }) {
   const [shown, setShown] = useState(value);
   const from = useRef(value);
+  const last = useRef(value);
   useEffect(() => {
     if (reducedMotion() || from.current === value) {
       from.current = value;
@@ -101,12 +102,17 @@ export function CountUp({ value, format = (n) => n.toLocaleString('en-US'), dura
     const tick = (t: number) => {
       const p = Math.min(1, (t - start) / duration);
       const eased = 1 - Math.pow(1 - p, 3);
-      setShown(Math.round(a + (value - a) * eased));
+      last.current = Math.round(a + (value - a) * eased);
+      setShown(last.current);
       if (p < 1) raf = requestAnimationFrame(tick);
       else from.current = value;
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    // ค่าเปลี่ยนอีกระหว่างเลื่อน = เริ่มรอบใหม่จากตัวเลขที่เห็นอยู่ (ไม่กระตุกกลับค่าเก่า)
+    return () => {
+      cancelAnimationFrame(raf);
+      from.current = last.current;
+    };
   }, [value, duration]);
   return <span aria-label={format(value)}>{format(shown)}</span>;
 }

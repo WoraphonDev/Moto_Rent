@@ -755,14 +755,14 @@ input[type='checkbox']:checked:active {
 .alert {
   animation: m-fade var(--m-dur-s) ease;
 }
-/* 6 · แถบโตจาก 0 · ทุกแท่งพร้อมกัน 0.2 วินาที (ไม่ไล่ทีละแท่ง) */
+/* 6 · แถบโตจาก 0 · ทุกแท่งพร้อมกัน 0.12 วินาที (ไม่ไล่ทีละแท่ง · ข้อมูลมาแล้วนิ่งเร็ว) */
 .motion-bar {
   transform-origin: left center;
-  animation: m-grow var(--m-dur) var(--m-ease) backwards;
+  animation: m-grow var(--m-dur-s) var(--m-ease) backwards;
 }
 .motion-bar-v {
   transform-origin: center bottom;
-  animation: m-grow-v var(--m-dur) var(--m-ease) backwards;
+  animation: m-grow-v var(--m-dur-s) var(--m-ease) backwards;
 }
 /* 8 · โครงหน้าระหว่างโหลด */
 .skeleton {
@@ -854,6 +854,9 @@ input[type='checkbox']:checked:active {
     max-height: 92dvh;
     border-radius: var(--radius-card) var(--radius-card) 0 0;
     animation: m-sheet-in 240ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .overlay[data-closing] {
+    animation-duration: 200ms;
   }
   .overlay[data-closing] .dialog {
     animation: m-sheet-out 200ms ease-in both;

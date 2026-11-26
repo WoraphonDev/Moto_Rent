@@ -133,7 +133,7 @@ export default function PayLaterSettingsPage() {
         </ul>
       </form>
       {/* ช่องเพิ่มขึ้นหลังรายการมา: ไม่ให้รายการที่ยาวกว่าโครงโหลดดันช่องนี้ลง (จอไม่กระโดด) */}
-      {list.data && (
+      {(list.data || list.error) && (
         <form
           className={`card ${f.form}`}
           onSubmit={(e) => {

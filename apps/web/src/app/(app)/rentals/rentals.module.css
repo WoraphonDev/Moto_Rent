@@ -130,7 +130,8 @@
   padding: 12px;
   border-bottom: 1px solid var(--line-subtle);
 }
-.row[aria-current='true'] {
+.row[aria-current='true'],
+.row:has(> a[data-nav-pending]) {
   background: var(--primary-soft);
 }
 @media (max-width: 1000px) {

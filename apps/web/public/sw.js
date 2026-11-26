@@ -74,7 +74,7 @@ self.addEventListener('push', (event) => {
     /* ข้อมูลอ่านไม่ได้ = ใช้ค่าเริ่มต้น */
   }
   const href = typeof data.href === 'string' && /^\/[A-Za-z0-9/_?=&.-]*$/.test(data.href) ? data.href : '/';
-  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: '/icon-192.png', badge: '/icon-192.png', data: { href }, tag: href }));
+  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: '/icon-192.png', data: { href }, tag: href }));
 });
 
 self.addEventListener('notificationclick', (event) => {

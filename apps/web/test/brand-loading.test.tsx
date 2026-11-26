@@ -109,6 +109,31 @@ describe('แถบเปลี่ยนหน้า (เหมือนขอ�
     expect(link.hasAttribute('data-nav-pending')).toBe(false);
   });
 
+  it('กดลิงก์หน้าอื่นแล้วกดลิงก์หน้าเดิมก่อนหน้าใหม่มา = แถบและไฮไลต์หายทันที (ไม่ค้าง 10 วินาที)', async () => {
+    render(
+      <>
+        <NavProgress />
+        <a href="/rentals/b" onClick={(e) => e.preventDefault()}>
+          สัญญา B
+        </a>
+        <a href="/?tab=x" onClick={(e) => e.preventDefault()}>
+          หน้าเดิม
+        </a>
+      </>,
+    );
+    fireEvent.click(screen.getByText('สัญญา B'));
+    await act(async () => {
+      vi.advanceTimersByTime(160);
+    });
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    fireEvent.click(screen.getByText('หน้าเดิม'));
+    await act(async () => {
+      vi.advanceTimersByTime(10);
+    });
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByText('สัญญา B').hasAttribute('data-nav-pending')).toBe(false);
+  });
+
   it('ย้อนกลับที่เปลี่ยนแค่ ?query (path เดิม) ไม่เริ่มแถบ · path ต่าง = เริ่ม', async () => {
     render(<NavProgress />);
     window.history.pushState({}, '', '/?tab=a');
