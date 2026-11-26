@@ -297,7 +297,7 @@ function QueueList({
         const others = labels.filter((l) => l !== vehicle?.code);
         const wa = focus === 'overdue' ? waLink(r.phone) : null;
         const title = (
-          <Link href={`/rentals/${r.id}`} className={`${styles.titleLink} tap`}>
+          <Link href={`/rentals/${r.id}`} className={styles.titleLink}>
             {r.customerName}
             {r.hotelRoom ? ` · ห้อง ${r.hotelRoom}` : ''}
           </Link>

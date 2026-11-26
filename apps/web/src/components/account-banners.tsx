@@ -15,10 +15,16 @@ export function AccountBanners({ initial }: { initial?: Me['account'] }) {
   const [unverified, setUnverified] = useState(initial ? !initial.emailVerified : false);
   const [mine, setMine] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // me โหลดใหม่ทุกครั้งที่เปลี่ยนหน้า → ใช้ค่าจาก me (ไม่ยิงซ้ำ) · ไม่มี initial (เผื่อเรียกที่อื่น) ค่อยถามเอง
   useEffect(() => {
+    if (initial) {
+      setPending(initial.recoveryPending);
+      setUnverified(!initial.emailVerified);
+      return;
+    }
     api.get<{ pending: { requestedAt: string; waitUntil: string | null } | null }>('/v1/auth/recovery-pending').then((r) => setPending(r.data.pending)).catch(() => undefined);
     api.get<{ verified: boolean; email: string | null }>('/v1/auth/email').then((r) => setUnverified(!r.data.verified)).catch(() => undefined);
-  }, []);
+  }, [initial]);
 
   async function cancel() {
     try {

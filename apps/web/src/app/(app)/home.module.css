@@ -214,6 +214,13 @@
 }
 .titleLink {
   color: var(--ink);
+  /* ชื่อลูกค้าในคิว: พื้นที่แตะสูงพอนิ้ว (ช่องชื่อตัดด้วย overflow · ขยายด้วย ::after ไม่ได้) */
+  display: block;
+  padding-block: 6px;
+  margin-block: -2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .titleLink:hover {
   color: var(--primary);

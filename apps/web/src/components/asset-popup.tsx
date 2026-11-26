@@ -1,6 +1,6 @@
 'use client';
 
-import { getCached, putCached } from './ui';
+import { getCached, pageCacheOwner, putCached } from './ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AssetImage, visualKind } from '@/components/asset-visual';
@@ -70,17 +70,20 @@ export function AssetPanel(p: AssetViewProps) {
 const assetKey = (id: string) => `asset:${id}`;
 const inflight = new Map<string, Promise<AssetDetail>>();
 function fetchAssetDetail(id: string): Promise<AssetDetail> {
-  let p = inflight.get(id);
+  // แยกตามคนที่เข้าระบบ · คำตอบของคนก่อนไม่ถูกเก็บไว้ใต้ชื่อคนใหม่
+  const owner = pageCacheOwner();
+  const k = `${owner}|${id}`;
+  let p = inflight.get(k);
   if (!p) {
     // เริ่มใน then = ข้อผิดพลาดทุกแบบกลายเป็น promise ที่ล้ม (การโหลดล่วงหน้าต้องไม่ทำให้หน้าพัง)
     p = Promise.resolve()
       .then(() => api.get<AssetDetail>(`/v1/assets/${encodeURIComponent(id)}/detail`))
       .then((r) => {
-      putCached(assetKey(id), r.data);
+      putCached(assetKey(id), r.data, owner);
       return r.data;
     });
-    p.finally(() => inflight.delete(id)).catch(() => undefined);
-    inflight.set(id, p);
+    p.finally(() => inflight.delete(k)).catch(() => undefined);
+    inflight.set(k, p);
   }
   return p;
 }

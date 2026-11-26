@@ -23,6 +23,8 @@ function send(method: string, path: string, body?: unknown): Promise<Response> {
       ...(body ? { 'content-type': 'application/json' } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
+    // อ่านข้อมูลค้างนานเกิน 20 วินาที (เน็ตเกาะ) = ล้มให้หน้าบอก + ลองใหม่ได้ แทนค้างไม่จบ · คำขอเขียนไม่ตัด (มีคิวออฟไลน์ของตัวเอง)
+    signal: method === 'GET' && typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(20_000) : undefined,
   });
 }
 

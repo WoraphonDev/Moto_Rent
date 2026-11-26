@@ -149,8 +149,14 @@ export function VehicleTile({
         aria-label={ariaLabel ?? vehicleLabel(v)}
         disabled={disabled}
         // แตะ/ชี้ก่อนคลิกจริง ~100ms = เริ่มโหลดรายละเอียดรถไว้ก่อน (popup เปิดมาพร้อมข้อมูล)
-        onPointerEnter={() => !onClick && prefetchAsset(v.id)}
-        onPointerDown={() => prefetchAsset(v.id)}
+        // ชี้ค้าง 120ms (ไม่ใช่แค่เลื่อนเมาส์ผ่าน) หรือแตะ = โหลดไว้ก่อน · ไทล์ที่แตะเพื่อเลือก (มี onClick) ไม่ต้องโหลด
+        onPointerEnter={(e) => {
+          if (onClick || e.pointerType !== 'mouse') return;
+          const el = e.currentTarget;
+          const t = setTimeout(() => prefetchAsset(v.id), 120);
+          el.addEventListener('pointerleave', () => clearTimeout(t), { once: true });
+        }}
+        onPointerDown={() => !onClick && prefetchAsset(v.id)}
         onClick={() => (onClick ? onClick(v.id) : onOpen(v.id))}
       >
         {body}

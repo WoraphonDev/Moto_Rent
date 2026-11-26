@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useEffect, useState, type ReactNode } from 'react';
+import { DATA_CHANGED } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import styles from './ui.module.css';
 
@@ -76,7 +77,13 @@ export function ConfirmButton({ label, danger, onConfirm, className }: { label: 
 // ผูกกับผู้ใช้+ร้าน+สิทธิ์ (เครื่องหน้าร้านใช้ร่วมกัน) · เปลี่ยนคน/ออกจากระบบ = ล้างทิ้ง
 const pageCache = new Map<string, unknown>();
 let cacheOwner: string | null = null;
+let listening = false;
 export function setPageCacheOwner(owner: string | null) {
+  // บันทึก/แก้ข้อมูลที่ใดก็ตาม (DATA_CHANGED จาก api) = ของที่จำไว้อาจเก่าแล้ว → ล้างทิ้ง · หน้าที่เปิดอยู่โหลดใหม่เองอยู่แล้ว
+  if (!listening && typeof window !== 'undefined') {
+    window.addEventListener(DATA_CHANGED, () => pageCache.clear());
+    listening = true;
+  }
   if (owner === cacheOwner) return;
   pageCache.clear();
   cacheOwner = owner;
@@ -85,31 +92,38 @@ export function clearPageCache() {
   pageCache.clear();
   cacheOwner = null;
 }
+/** เจ้าของที่จำไว้ตอนนี้ (จับไว้ตอนเริ่มคำขอ · คำตอบมาหลังเปลี่ยนคน = ไม่เก็บ) */
+export const pageCacheOwner = () => cacheOwner;
 const cached = <T,>(key?: string): T | null => (key && cacheOwner ? ((pageCache.get(`${cacheOwner}|${key}`) as T | undefined) ?? null) : null);
 /** สำหรับหน้าที่โหลดเอง (ไม่ใช้ useLoad) */
 export const getCached = cached;
-export function putCached(key: string, v: unknown) {
-  if (cacheOwner) pageCache.set(`${cacheOwner}|${key}`, v);
+/** เก็บเมื่อเจ้าของยังเป็นคนเดียวกับตอนเริ่มคำขอ (owner) เท่านั้น */
+export function putCached(key: string, v: unknown, owner: string | null = cacheOwner) {
+  if (cacheOwner && owner === cacheOwner) pageCache.set(`${cacheOwner}|${key}`, v);
 }
 
 /**
  * โหลดข้อมูลของหน้า · key = จำข้อมูลล่าสุดไว้ (กลับมาหน้าเดิมเห็นทันที) · key ต้องเปลี่ยนตามตัวกรองที่ใช้โหลด
+ * ใช้ key กับข้อมูลที่ "แสดง" เท่านั้น · ฟอร์มแก้ไขห้ามเริ่มจากของที่จำไว้ (อาจเก่า → กดบันทึกแล้วทับค่าใหม่) · fresh = ได้จากเครือข่ายแล้วในรอบนี้
  */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], key?: string) {
   const [data, setData] = useState<T | null>(() => cached<T>(key));
   const [error, setError] = useState<string | null>(null);
+  const [fresh, setFresh] = useState(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, deps);
   // คำตอบของคำขอเก่าที่มาช้ากว่าคำขอใหม่ = ทิ้ง (เช่น สลับเดือน/ตัวกรองเร็วๆ)
   const seq = useRef(0);
   const reload = useCallback(async () => {
     const mine = ++seq.current;
+    const owner = cacheOwner;
     try {
       const v = await run();
       if (mine !== seq.current) return;
-      if (key && cacheOwner) pageCache.set(`${cacheOwner}|${key}`, v);
+      if (key) putCached(key, v, owner);
       setData(v);
       setError(null);
+      setFresh(true);
     } catch (e) {
       if (mine !== seq.current) return;
       setError(messageFor(e));
@@ -120,10 +134,25 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], key?: s
     // ตัวกรองเปลี่ยน (key ใหม่) แต่เคยโหลดไว้แล้ว = แสดงของที่จำไว้ทันทีระหว่างรอของใหม่
     const c = cached<T>(key);
     if (c !== null) setData(c);
+    setFresh(false);
     void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload]);
-  return { data, error, reload, setData };
+  return { data, error, reload, setData, fresh };
+}
+
+/**
+ * รอข้อมูลหลักก่อนแสดงทั้งหน้า (ไม่ให้ของโผล่ทีละชิ้นจนจอกระโดด) แต่ไม่เกิน ms
+ * เน็ตช้า/คำขอค้าง = แสดงหน้าเลยหลังเวลานี้ (ส่วนที่ยังไม่มาก็มี skeleton/ข้อความของตัวเอง) · ไม่ค้าง skeleton ทั้งหน้า
+ */
+export function useReady(ready: boolean, ms = 800): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (ready) return;
+    const t = setTimeout(() => setLate(true), ms);
+    return () => clearTimeout(t);
+  }, [ready, ms]);
+  return ready || late;
 }
 
 /** โหลดข้อมูลไม่ได้ · บอกตรง ๆ + ลองใหม่ (แทน skeleton ที่ค้างตลอด) */

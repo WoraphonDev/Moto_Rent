@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { initials, useMe } from '@/components/shell';
 import { TwoFactorCard, useTotpPrompt, type TwoFactorStatus } from '@/components/totp';
-import { getCached, PageHeader, putCached } from '@/components/ui';
+import { getCached, PageHeader, pageCacheOwner, putCached, useReady } from '@/components/ui';
 import { PageSkeleton } from '@/components/motion';
 import { api, ApiError, type Device, type Member, type PendingInvitation } from '@/lib/api';
 import { dateTimeOf, messageFor, ROLE_LABEL } from '@/lib/messages';
@@ -53,6 +53,7 @@ function StaffAdmin() {
   const [devices, setDevices] = useState<Device[]>(first?.devices ?? []);
   const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(first?.twoFactor ?? null);
   const [loaded, setLoaded] = useState(!!first);
+  const [tfDone, setTfDone] = useState(!!first || !isOwner);
   const [link, setLink] = useState<InviteLink | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'danger' | 'warn'; text: string } | null>(null);
   // งานสำคัญถามรหัส 6 หลัก (ถ้ายังไม่ได้ยืนยันใน 15 นาที)
@@ -61,24 +62,33 @@ function StaffAdmin() {
   // โหลดแยกกัน: อันหนึ่งล้ม อีกอันยังแสดงข้อมูลล่าสุด (FIX-SET-06b)
   const [loadError, setLoadError] = useState<{ members: string | null; devices: string | null }>({ members: null, devices: null });
   const load = useCallback(async () => {
-    const [m, d, t] = await Promise.allSettled([
+    const owner = pageCacheOwner();
+    const [m, d] = await Promise.allSettled([
       api.get<{ members: Member[]; pendingInvitations: PendingInvitation[] }>('/v1/members'),
       api.get<Device[]>('/v1/devices'),
-      isOwner ? api.get<TwoFactorStatus>('/v1/auth/2fa') : Promise.resolve(null),
     ]);
     if (m.status === 'fulfilled') {
       setMembers(m.value.data.members);
       setInvites(m.value.data.pendingInvitations);
     }
     if (d.status === 'fulfilled') setDevices(d.value.data);
-    const tf = t.status === 'fulfilled' && t.value ? t.value.data : null;
-    if (tf) {
-      setTwoFactor(tf);
-      putCached('2fa', tf);
-    }
-    if (m.status === 'fulfilled' && d.status === 'fulfilled') putCached('staff', { members: m.value.data.members, invites: m.value.data.pendingInvitations, devices: d.value.data, twoFactor: tf });
+    if (m.status === 'fulfilled' && d.status === 'fulfilled') putCached('staff', { members: m.value.data.members, invites: m.value.data.pendingInvitations, devices: d.value.data, twoFactor: getCached<TwoFactorStatus>('2fa') }, owner);
     setLoadError({ members: m.status === 'rejected' ? messageFor(m.reason) : null, devices: d.status === 'rejected' ? messageFor(d.reason) : null });
     setLoaded(true);
+  }, [isOwner]);
+
+  // สถานะ 2 ชั้นโหลดครั้งเดียวตอนเปิดหน้า (ไม่ถามซ้ำทุก 10 วินาที) · การ์ดขึ้นพร้อมหน้า
+  useEffect(() => {
+    if (!isOwner) return;
+    const owner = pageCacheOwner();
+    api
+      .get<TwoFactorStatus>('/v1/auth/2fa')
+      .then((r) => {
+        putCached('2fa', r.data, owner);
+        setTwoFactor(r.data);
+      })
+      .catch(() => undefined)
+      .finally(() => setTfDone(true));
   }, [isOwner]);
 
   useEffect(() => {
@@ -102,8 +112,10 @@ function StaffAdmin() {
   const pending = devices.filter((d) => d.status === 'pending');
   const others = devices.filter((d) => d.status !== 'pending');
   const active = members.filter((m) => m.status === 'active').length;
+  // รอรายชื่อ + เครื่อง + สถานะ 2 ชั้น (ไม่เกิน 0.8 วิ) แล้วแสดงทั้งหน้าในครั้งเดียว
+  const pageReady = useReady(loaded && tfDone);
 
-  if (!loaded) return <PageSkeleton />;
+  if (!pageReady) return <PageSkeleton />;
 
   return (
     <div className={styles.page}>

@@ -8,7 +8,7 @@ import { AssetImage, visualKind, type VisualKind } from '@/components/asset-visu
 import { CountUp, PageSkeleton, Segmented, Skeleton } from '@/components/motion';
 import { QrScanner } from '@/components/qr-scanner';
 import { useMe } from '@/components/shell';
-import { Empty, getCached, Notice, PageHeader, putCached, Stepper, useLoad } from '@/components/ui';
+import { Empty, getCached, Notice, PageHeader, pageCacheOwner, putCached, Stepper, useLoad, useReady } from '@/components/ui';
 import { useScanResolver } from '@/components/use-scan';
 import { ColorDot, VehicleTile } from '@/components/vehicle-chip';
 import {
@@ -103,8 +103,9 @@ export default function CheckoutPage() {
   const [gearId, setGearId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
-  const assets = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data), [], 'assets');
-  const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data), [], 'asset-types');
+  // รถว่าง/ราคา = จากเครือข่ายเสมอ (ไม่ใช้ของที่จำไว้ · ราคาหรือสถานะรถเก่าห้ามขึ้นตอนปล่อยเช่า)
+  const assets = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data));
+  const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data));
   const stays = useLoad(() => api.get<Accommodation[]>('/v1/accommodations').then((r) => r.data.filter((x) => x.active)), [], 'accommodations:active');
   const reasons = useLoad(() => api.get<PayLaterReason[]>('/v1/pay-later-reasons').then((r) => r.data.filter((x) => !x.hidden)), [], 'pay-later:visible');
 
@@ -181,6 +182,8 @@ export default function CheckoutPage() {
   const gearTypes = useMemo(() => (types.data ?? []).filter((t) => t.tracking === 'quantity' && t.variants.length > 0), [types.data]);
 
   const resolveScan = useScanResolver(assets.data ?? []);
+  // รอรถ + ประเภทก่อนแสดงทั้งหน้า (ไม่เกิน 0.8 วิ · เน็ตช้าก็แสดงหน้าพร้อม skeleton ของกระดาน ไม่ค้างทั้งหน้า)
+  const dataReady = useReady([assets, types].every((x) => x.data !== null || x.error !== null));
   const lines = useMemo(() => {
     const out: Array<{ key: string; label: string; sub: string; amount: number; cover: string | null; kind: VisualKind; color: string | null; gear: boolean }> = [];
     for (const a of available.filter((x) => selected.has(x.id))) {
@@ -363,7 +366,6 @@ export default function CheckoutPage() {
   const ref = (a: Asset): VehicleRef => ({ id: a.id, code: a.code, typeName: a.typeName, model: a.model, color: a.color, plate: a.plate, coverMediaId: a.coverMediaId ?? null });
 
   // รอข้อมูลหลักครบก่อนแสดงทั้งหน้าในครั้งเดียว (ล้มก็แสดง พร้อมข้อความ) · ไม่ให้การ์ดที่พัก/วันกระโดดตามข้อมูลที่มาทีหลัง
-  const dataReady = [assets, types, stays, reasons].every((x) => x.data !== null || x.error !== null);
   if (!dataReady) return <PageSkeleton />;
 
   return (
@@ -782,13 +784,14 @@ function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick
   useEffect(() => {
     if (customer) return;
     const term = q.trim();
+    const owner = pageCacheOwner();
     // ยังไม่พิมพ์ = โหลดทันที (ไม่ต้องรอพิมพ์หยุด)
     const t = setTimeout(
       () => {
         api
           .get<CustomerSummary[]>(`/v1/customers?q=${encodeURIComponent(term)}`)
           .then(({ data }) => {
-            if (!term) putCached(RECENT_KEY, data);
+            if (!term) putCached(RECENT_KEY, data, owner);
             setResults(data);
             setError(null);
           })

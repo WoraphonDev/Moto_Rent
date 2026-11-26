@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/motion';
-import { Empty, getCached, Notice, putCached, useLoad } from '@/components/ui';
+import { Empty, getCached, Notice, pageCacheOwner, putCached, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { MaintenanceKind, MaintenanceRecord } from '@/lib/api-p2';
 import { baht, dateText } from '@/lib/format';
@@ -49,18 +49,20 @@ export const monthKey = (m: string) => `maint:month:${m}`;
 export const fetchMonth = (month: string) => api.get<MaintenanceRecord[]>(`/v1/maintenance?from=${month}-01&to=${lastDay(month)}`).then((r) => ({ month, rows: r.data }));
 
 let prefetching = false;
-/** โหลดสรุปรายเดือน + รายการเดือนล่าสุดเข้าที่จำไว้ (เรียกซ้ำได้ ทำครั้งเดียว) */
+let failedAt = 0;
+/** โหลดสรุปรายเดือน + รายการเดือนล่าสุดเข้าที่จำไว้ (เรียกซ้ำได้ ทำครั้งเดียว · ล้มแล้วพัก 10 วินาที) */
 export function prefetchMonthly() {
-  if (prefetching || getCached(MONTHLY_KEY) !== null) return;
+  if (prefetching || Date.now() - failedAt < 10_000 || getCached(MONTHLY_KEY) !== null) return;
   prefetching = true;
-  api
-    .get<Monthly>('/v1/maintenance/monthly')
+  const owner = pageCacheOwner();
+  Promise.resolve()
+    .then(() => api.get<Monthly>('/v1/maintenance/monthly'))
     .then(async (r) => {
-      putCached(MONTHLY_KEY, r.data);
+      putCached(MONTHLY_KEY, r.data, owner);
       const m = r.data.months?.[0]?.month;
-      if (m) putCached(monthKey(m), await fetchMonth(m));
+      if (m) putCached(monthKey(m), await fetchMonth(m), owner);
     })
-    .catch(() => undefined)
+    .catch(() => (failedAt = Date.now()))
     .finally(() => (prefetching = false));
 }
 

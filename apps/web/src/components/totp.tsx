@@ -1,6 +1,6 @@
 'use client';
 
-import { getCached, putCached } from './ui';
+import { getCached, pageCacheOwner, putCached } from './ui';
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
@@ -172,7 +172,8 @@ type Phase = { kind: 'idle' } | { kind: 'setup'; secret: string; svg: string } |
 /** การ์ดยืนยันตัวตน 2 ชั้น (mock 7.W1) */
 export function TwoFactorCard({ guard, initial }: { guard: <T>(fn: () => Promise<T>) => Promise<T>; initial?: TwoFactorStatus | null }) {
   // หน้าแม่โหลดสถานะมาพร้อมข้อมูลหน้า (initial) = การ์ดขึ้นพร้อมหน้า ไม่โผล่ทีหลังดันของข้างล่าง
-  const [status, setStatus] = useState<Status | null>(() => initial ?? getCached<Status>('2fa'));
+  // ของที่จำไว้ล่าสุด ('2fa' · อัปเดตทุกครั้งที่เปิด/ปิด 2 ชั้น) ใหม่กว่า snapshot ของหน้า
+  const [status, setStatus] = useState<Status | null>(() => getCached<Status>('2fa') ?? initial ?? null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [code, setCode] = useState('');
   const [saved, setSaved] = useState(false);
@@ -181,8 +182,9 @@ export function TwoFactorCard({ guard, initial }: { guard: <T>(fn: () => Promise
 
   const load = useCallback(async () => {
     try {
+      const owner = pageCacheOwner();
       const s = (await api.get<Status>('/v1/auth/2fa')).data;
-      putCached('2fa', s);
+      putCached('2fa', s, owner);
       setStatus(s);
     } catch (e) {
       setError(messageFor(e));

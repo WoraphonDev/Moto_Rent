@@ -172,8 +172,12 @@ export class AuthController {
     // ใช้ฟังก์ชัน auth.* ตัวเดียวกับ GET /v1/auth/email และ /recovery-pending · เฉพาะเจ้าของ ไม่ใช่โหมดลูกค้า
     let account: { emailVerified: boolean; recoveryPending: { requestedAt: Date; waitUntil: Date | null } | null } | undefined;
     if (a.role === 'owner' && !a.customerModeRentalId) {
-      const [e] = (await this.db.execute<{ verified: boolean }>(sql`select verified from auth.email_state(${a.userId})`)).rows;
-      const [r] = (await this.db.execute<{ created_at: Date; wait_until: Date | null }>(sql`select created_at, wait_until from auth.recovery_pending(${a.userId})`)).rows;
+      const [es, rs] = await Promise.all([
+        this.db.execute<{ verified: boolean }>(sql`select verified from auth.email_state(${a.userId})`),
+        this.db.execute<{ created_at: Date; wait_until: Date | null }>(sql`select created_at, wait_until from auth.recovery_pending(${a.userId})`),
+      ]);
+      const [e] = es.rows;
+      const [r] = rs.rows;
       account = { emailVerified: !!e?.verified, recoveryPending: r ? { requestedAt: r.created_at, waitUntil: r.wait_until } : null };
     }
     return withTenant(this.db, a, async (tx) => {

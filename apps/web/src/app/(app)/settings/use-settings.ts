@@ -14,7 +14,8 @@ export type Run = (f: () => Promise<unknown>, ok: string | null, opts?: { remoun
 /** ข้อมูลตั้งค่าร้าน + run (บันทึกแล้วโหลดใหม่ทั้งหน้าและข้อมูลผู้ใช้) ใช้ร่วมกันทุกหน้าตั้งค่าร้าน */
 export function useShopSettings() {
   const { me, reload: reloadMe } = useMe();
-  const data = useLoad(() => api.get<SettingsResponse>('/v1/settings').then((r) => r.data), [], 'settings');
+  // ฟอร์มแก้ค่าร้าน = ไม่ใช้ข้อมูลที่จำไว้ (ค่าเก่าในฟอร์มกดบันทึกแล้วจะทับค่าใหม่)
+  const data = useLoad(() => api.get<SettingsResponse>('/v1/settings').then((r) => r.data));
   const [notice, setNotice] = useState<NoticeT>(null);
   /** เลขรอบบันทึกสำเร็จ · ใส่ใน key ของฟอร์มให้เริ่มใหม่จากค่าบนเซิร์ฟเวอร์ (แม้ค่าที่ระบบปรับรูปแบบแล้วเท่าค่าเดิม) */
   const [version, setVersion] = useState(0);

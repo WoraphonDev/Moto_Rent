@@ -138,7 +138,8 @@ select {
 .tap::after {
   content: '';
   position: absolute;
-  inset: -12px -8px;
+  /* ไม่เกินระยะห่างแถวในตาราง/ท้ายการ์ด (เดิม -12px ทับแถวข้างเคียง) */
+  inset: -8px -6px;
 }
 /* ช่องติ๊ก/ตัวเลือกขนาดเดียวกันทั้งแอป (ค่าเริ่มต้นของเบราว์เซอร์เล็กเกินนิ้ว) */
 input[type='checkbox'],
@@ -235,6 +236,12 @@ input[type='radio'] {
   padding: 0 10px;
   font-size: 13px;
   border-radius: var(--radius-tile);
+}
+/* จอสัมผัส (มือถือ/แท็บเล็ต): ปุ่มเล็กสูงพอสำหรับนิ้ว */
+@media (pointer: coarse) {
+  .btn-sm {
+    min-height: 38px;
+  }
 }
 
 .field {

@@ -62,6 +62,54 @@ describe('useLoad จำข้อมูลล่าสุด', () => {
   });
 });
 
+describe('ของที่จำไว้ต้องไม่เก่า/ไม่ข้ามคน', () => {
+  it('บันทึกข้อมูลที่ใดก็ตาม (DATA_CHANGED) = ล้างของที่จำไว้ · เปิดหน้าใหม่ต้องรอของจริง', async () => {
+    ui.setPageCacheOwner('u1:o1:owner:');
+    get.mockResolvedValueOnce({ data: 'ก่อนบันทึก' });
+    const a = render(<Probe k="x" />);
+    await screen.findByText('ก่อนบันทึก');
+    a.unmount();
+    window.dispatchEvent(new Event('rental:data-changed'));
+    get.mockImplementation(() => new Promise(() => {}));
+    render(<Probe k="x" />);
+    expect(screen.getByText('กำลังโหลด')).toBeTruthy();
+  });
+
+  it('คำตอบที่มาหลังเปลี่ยนคน ไม่ถูกเก็บไว้ใต้ชื่อคนใหม่', () => {
+    ui.setPageCacheOwner('u1:o1:owner:');
+    const owner = ui.pageCacheOwner();
+    ui.setPageCacheOwner('u2:o1:staff:');
+    ui.putCached('x', 'ของคนเก่า', owner);
+    expect(ui.getCached('x')).toBeNull();
+    ui.putCached('x', 'ของคนนี้');
+    expect(ui.getCached('x')).toBe('ของคนนี้');
+  });
+});
+
+describe('useReady: รอข้อมูลหลักแต่ไม่ค้างทั้งหน้า', () => {
+  function R({ ok }: { ok: boolean }) {
+    return <p>{ui.useReady(ok, 800) ? 'แสดงหน้า' : 'skeleton'}</p>;
+  }
+  it('ข้อมูลมา = แสดงทันที · คำขอค้าง = แสดงหน้าเองหลัง 0.8 วิ', async () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<R ok={false} />);
+    expect(screen.getByText('skeleton')).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(799);
+    });
+    expect(screen.getByText('skeleton')).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(2);
+    });
+    expect(screen.getByText('แสดงหน้า')).toBeTruthy();
+    vi.useRealTimers();
+    cleanup();
+    render(<R ok={true} />);
+    expect(screen.getByText('แสดงหน้า')).toBeTruthy();
+    rerender;
+  });
+});
+
 describe('แถบบัญชีเจ้าของมากับ me', () => {
   it('ยังไม่ยืนยันอีเมล → แถบขึ้นทันทีตั้งแต่ render แรก (ไม่รอคำตอบ API)', () => {
     get.mockImplementation(() => new Promise(() => {}));

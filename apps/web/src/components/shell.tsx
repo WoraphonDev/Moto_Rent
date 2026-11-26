@@ -181,7 +181,10 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <main className={styles.main}>
           {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners initial={me.account} />}
-          <PageFrame path={pathname}>{children}</PageFrame>
+          {/* เปลี่ยนคน (อีกแท็บเข้าระบบเป็นคนอื่น) = หน้าเริ่มใหม่ทั้งหมด · ข้อมูลของคนก่อนที่ค้างใน state ไม่โผล่ใต้เมนูของคนใหม่ */}
+          <PageFrame key={`${me.user.id}:${me.org.id}:${me.role}`} path={pathname}>
+            {children}
+          </PageFrame>
         </main>
       </div>
       {/* หน้าปล่อยเช่า/ถ่ายรูปปล่อยรถมีปุ่มของตัวเองติดล่าง (mock checkout · release) → ซ่อนปุ่มล่างของแอป */}

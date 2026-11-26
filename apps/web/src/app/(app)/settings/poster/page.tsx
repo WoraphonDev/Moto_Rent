@@ -4,7 +4,7 @@ import Link from 'next/link';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { useMe } from '@/components/shell';
-import { PageHeader, useLoad } from '@/components/ui';
+import { PageHeader, useLoad, useReady } from '@/components/ui';
 import { PageSkeleton } from '@/components/motion';
 import { api, type AssetType } from '@/lib/api';
 import type { SettingsResponse } from '@/lib/api-p2';
@@ -49,9 +49,10 @@ export default function PosterPage() {
   }, [url]);
 
   const priced = (types.data ?? []).filter((t) => t.tracking === 'quantity' || t.unitCount > 0);
+  const posterReady = useReady(qrDone && [types, settings].every((x) => x.data !== null || x.error !== null));
 
   // รอราคา + ค่าร้าน + QR ครบแล้วแสดงทั้งหน้า (ตัวอย่างโปสเตอร์ไม่ขยับตามของที่มาทีหลัง)
-  if (!qrDone || [types, settings].some((x) => x.data === null && x.error === null)) return <PageSkeleton />;
+  if (!posterReady) return <PageSkeleton />;
 
   return (
     <div className={styles.page}>
