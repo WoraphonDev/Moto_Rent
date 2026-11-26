@@ -7,6 +7,7 @@ import { Notice, PageHeader, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
+import { Busy } from '@/components/busy';
 
 interface EmailState {
   email: string | null;
@@ -117,7 +118,7 @@ export default function AccountPage() {
               </div>
               {errors.form && <div className="alert alert-danger">{errors.form}</div>}
               <button className="btn btn-primary" disabled={busy || !password || code.length !== 6}>
-                {busy ? 'กำลังส่ง…' : 'ส่งลิงก์ยืนยันไปอีเมลใหม่'}
+                {busy ? <Busy>กำลังส่ง…</Busy> : 'ส่งลิงก์ยืนยันไปอีเมลใหม่'}
               </button>
             </form>
           )}

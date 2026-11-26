@@ -12,6 +12,7 @@ import { messageFor } from '@/lib/messages';
 import { enqueue } from '@/lib/offline';
 import { clearDraft, readDraft, type ReleaseDraft } from '@/lib/release-draft';
 import styles from './release.module.css';
+import { Busy } from '@/components/busy';
 
 /**
  * ปล่อยรถ: ถ่ายรูปครบทุกมุม → กดปล่อย (ADR 0002 · canvas "ปล่อยรถ 2/2")
@@ -138,7 +139,7 @@ export default function ReleasePage() {
           {units.length > 0 && progress && !progress.complete && <span className={styles.missing}>ยังขาด: {missingText}</span>}
           {progress?.queued && <span className="badge badge-warn" style={{ alignSelf: 'center' }}>มีรูปรอส่งในเครื่อง · จะส่งเองเมื่อเน็ตกลับมา</span>}
           <button type="button" className={`btn btn-primary btn-block ${styles.go}`} data-ready={(units.length === 0 || canRelease) || undefined} disabled={units.length > 0 ? !canRelease : busy} onClick={() => void release()}>
-            {busy ? 'กำลังบันทึก…' : progress?.uploading ? 'กำลังส่งรูป…' : 'ปล่อยรถ'}
+            {busy ? <Busy>กำลังบันทึก…</Busy> : progress?.uploading ? <Busy>กำลังส่งรูป…</Busy> : 'ปล่อยรถ'}
           </button>
         </div>
       </aside>

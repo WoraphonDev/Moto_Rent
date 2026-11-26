@@ -23,6 +23,7 @@ import {
 import { legalVersionLabel } from '@/lib/legal';
 import { REMEMBERED_USERNAME, resetIdleLock, writeLocal } from '@/lib/storage';
 import styles from './signup.module.css';
+import { Busy } from '@/components/busy';
 
 const EMPTY: SignupForm = { shopName: '', slug: '', displayName: '', username: '', email: '', phone: '', password: '' };
 const ORDER: SignupField[] = ['shopName', 'slug', 'displayName', 'username', 'email', 'phone', 'password'];
@@ -161,7 +162,7 @@ export default function SignupPage() {
     <main className={styles.wrap}>
       <section className={styles.brand} aria-label="ระบบทำอะไรให้ร้าน">
         <div className={styles.brandName}>
-          <span className="sun" aria-hidden="true" />
+          <span className="sun sun-tile" aria-hidden="true" />
           ระบบหลังร้าน
         </div>
         <div>
@@ -339,7 +340,7 @@ export default function SignupPage() {
             </div>
 
             <button className="btn btn-primary btn-block" disabled={busy || !passwordReady || !!unrecoverable}>
-              {busy ? 'กำลังสร้างร้าน…' : 'สร้างร้าน'}
+              {busy ? <Busy>กำลังสร้างร้าน…</Busy> : 'สร้างร้าน'}
             </button>
             {busy && (
               <p role="status" className="muted" style={{ fontSize: 13, textAlign: 'center', margin: 0 }}>

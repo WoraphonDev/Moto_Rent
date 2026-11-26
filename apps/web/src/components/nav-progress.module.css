@@ -1,0 +1,50 @@
+/* แถบฟ้า 3px ใต้แถบบน (แถบบนสูง 60 · มือถือ 56) */
+.bar {
+  position: fixed;
+  top: 60px;
+  left: 0;
+  z-index: 30;
+  height: 3px;
+  width: 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+  pointer-events: none;
+  animation: run 2.2s cubic-bezier(0.1, 0.6, 0.3, 1) forwards;
+}
+.bar[data-phase='done'] {
+  animation: done 0.35s ease-out forwards;
+}
+@keyframes run {
+  from {
+    width: 0;
+  }
+  to {
+    width: 85%;
+  }
+}
+@keyframes done {
+  0% {
+    width: 85%;
+    opacity: 1;
+  }
+  60% {
+    width: 100%;
+    opacity: 1;
+  }
+  100% {
+    width: 100%;
+    opacity: 0;
+  }
+}
+@media (max-width: 900px) {
+  .bar {
+    top: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+    width: 100%;
+    opacity: 0.6;
+  }
+}

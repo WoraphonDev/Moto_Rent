@@ -13,6 +13,7 @@ import { messageFor } from '@/lib/messages';
 import { CustomerForm, toPayload, type CustomerValues } from '../customer-form';
 import styles from '../customers.module.css';
 import docStyles from './docs.module.css';
+import { Busy } from '@/components/busy';
 
 const RENTAL_STATUS: Record<RentalStatus, { label: string; badge: string }> = {
   active: { label: 'เช่าอยู่', badge: 'badge-info' },
@@ -453,7 +454,7 @@ function DocumentsCard({ customerId, onError }: { customerId: string; onError: (
           {DOC_SLOTS.map(({ slot, label }) => (
             <span key={slot}>
               <label htmlFor={`doc-${slot}`} className="btn btn-block" aria-disabled={busy !== null}>
-                {busy === slot ? 'กำลังส่ง…' : `+ ถ่าย${label}`}
+                {busy === slot ? <Busy>กำลังส่ง…</Busy> : `+ ถ่าย${label}`}
               </label>
               <input
                 id={`doc-${slot}`}

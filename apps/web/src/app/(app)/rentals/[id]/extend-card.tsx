@@ -7,6 +7,7 @@ import { baht, dateTimeText, timeText } from '@/lib/format';
 import { messageFor, UNRESOLVED_STORAGE_BLOCKED } from '@/lib/messages';
 import { clearUnresolved, getUnresolved, outboxOwner, saveUnresolved, type OutboxOwner, type Unresolved } from '@/lib/offline';
 import styles from './rental.module.css';
+import { Busy } from '@/components/busy';
 
 /** การกดต่อเวลาหนึ่งรอบ · requestId สร้างครั้งเดียว ใช้ซ้ำจนรู้ผลแน่นอน (ส่งซ้ำแล้วระบบไม่ต่อซ้ำ · FIX-DAY-05a) */
 interface Attempt {
@@ -273,13 +274,13 @@ export function ExtendCard({
             </div>
             {(phase === 'unsure' || phase === 'remembered') && (
               <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void check()}>
-                {busy ? 'กำลังตรวจ…' : 'ตรวจผล'}
+                {busy ? <Busy>กำลังตรวจ…</Busy> : 'ตรวจผล'}
               </button>
             )}
             {phase === 'notyet' && (
               <>
                 <button type="button" className="btn btn-primary btn-block" disabled={busy || !online} aria-describedby={!online ? 'extend-offline' : undefined} onClick={() => void submit()}>
-                  {busy ? 'กำลังบันทึก…' : `ส่งอีกครั้ง (คำขอเดิม · +${attempt.days} วัน)`}
+                  {busy ? <Busy>กำลังบันทึก…</Busy> : `ส่งอีกครั้ง (คำขอเดิม · +${attempt.days} วัน)`}
                 </button>
                 <button type="button" className="btn btn-block" disabled={busy || !online} onClick={() => void voidAttempt()}>
                   ไม่ต่อแล้ว (ยกเลิกคำขอนี้)
@@ -326,7 +327,7 @@ export function ExtendCard({
             </div>
             {offlineNote}
             <button type="button" className="btn btn-primary btn-block" disabled={busy || !online} aria-describedby={!online ? 'extend-offline' : undefined} onClick={() => void submit()}>
-              {busy ? 'กำลังบันทึก…' : `ยืนยันต่อ ${showDays} วัน`}
+              {busy ? <Busy>กำลังบันทึก…</Busy> : `ยืนยันต่อ ${showDays} วัน`}
             </button>
           </>
         )}

@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { baht, dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { RESOLUTION_LABEL, SAFETY_NOTE, STATUS_BADGE, STATUS_LABEL, TOPIC_LABEL, type SupportMessage, type SupportStatus, type SupportTopic } from '@/lib/support';
+import { Busy } from '@/components/busy';
 
 interface CaseDetail {
   id: string;
@@ -134,7 +135,7 @@ export default function HelpCasePage() {
             )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn btn-primary" disabled={busy || !reply.trim()}>
-                {busy ? 'กำลังส่ง…' : 'ส่ง'}
+                {busy ? <Busy>กำลังส่ง…</Busy> : 'ส่ง'}
               </button>
               <ConfirmButton label="ปิดเรื่อง (แก้ได้แล้ว)" onConfirm={() => void close()} />
             </div>

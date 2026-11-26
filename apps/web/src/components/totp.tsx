@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { api, ApiError } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import styles from './totp.module.css';
+import { Busy } from '@/components/busy';
 
 export type TwoFactorStatus = Status;
 interface Status {
@@ -159,7 +160,7 @@ function CodeDialog({
             ยกเลิก
           </button>
           <button className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} disabled={busy}>
-            {busy ? 'กำลังตรวจสอบ…' : submitLabel}
+            {busy ? <Busy>กำลังตรวจสอบ…</Busy> : submitLabel}
           </button>
         </div>
       </form>
@@ -314,7 +315,7 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
             ) : (
               !status.enabled && (
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void start()}>
-                  {busy ? 'กำลังเตรียม…' : 'เริ่มตั้งค่า'}
+                  {busy ? <Busy>กำลังเตรียม…</Busy> : 'เริ่มตั้งค่า'}
                 </button>
               )
             )}

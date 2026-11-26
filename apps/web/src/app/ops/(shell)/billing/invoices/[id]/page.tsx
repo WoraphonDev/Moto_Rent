@@ -8,6 +8,7 @@ import { LoadFailed } from '@/components/ui';
 import { api } from '@/lib/api';
 import { baht, hasOpsRole, INVOICE_LINE_LABEL, INVOICE_STATUS_LABEL, OPS_ACTION_LABEL, thaiDateTime, type OpsInvoice } from '@/lib/api-ops';
 import styles from '../../../../ops.module.css';
+import { Busy } from '@/components/busy';
 
 /** PLT-08 · บิลค่าระบบ (มุมทีมงาน) + ปรับยอด · บรรทัดที่ตรึงแล้วแก้ไม่ได้ */
 export default function OpsInvoicePage() {
@@ -287,7 +288,7 @@ function AdjustDialog({ inv, onClose, onDone }: { inv: OpsInvoice; onClose: () =
           {errors.form && <div className="alert alert-danger">{errors.form}</div>}
           <div className={styles.actions}>
             <button className="btn btn-primary" disabled={busy}>
-              {busy ? 'กำลังบันทึก…' : 'บันทึกการปรับยอด'}
+              {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึกการปรับยอด'}
             </button>
             <button type="button" className="btn" onClick={onClose}>
               ยกเลิก
@@ -341,7 +342,7 @@ function ReverseDialog({ matchId, onClose, onDone }: { matchId: string; onClose:
             )}
           </div>
           <button className="btn btn-danger" disabled={busy}>
-            {busy ? 'กำลังบันทึก…' : 'ยกเลิกการยืนยัน'}
+            {busy ? <Busy>กำลังบันทึก…</Busy> : 'ยกเลิกการยืนยัน'}
           </button>
         </form>
       </div>

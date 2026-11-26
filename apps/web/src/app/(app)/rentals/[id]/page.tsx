@@ -15,6 +15,7 @@ import { cancelWindow, clockOffset } from '@/lib/rental-time';
 import { useForgetWhenClosed } from '@/lib/use-forget-closed';
 import { ExtendCard } from './extend-card';
 import styles from './rental.module.css';
+import { Busy } from '@/components/busy';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 
@@ -523,7 +524,7 @@ function ReturnCard({
           </div>
         )}
         <button className="btn btn-primary btn-block" disabled={busy || !p || (holdsDeposit && !depositBack)}>
-          {busy ? 'กำลังบันทึก…' : 'ยืนยันรับคืน'}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : 'ยืนยันรับคืน'}
         </button>
       </div>
     </form>

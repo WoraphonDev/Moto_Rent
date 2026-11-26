@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { baht, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { STATUS_LABEL, type SupportStatus } from '@/lib/support';
+import { Busy } from '@/components/busy';
 
 interface CaseRow {
   id: string;
@@ -96,7 +97,7 @@ export function DisputeSection({ invoiceId, total, canDispute = true }: { invoic
             )}
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn btn-primary" disabled={busy}>
-                {busy ? 'กำลังส่ง…' : 'ส่งเรื่องโต้แย้ง'}
+                {busy ? <Busy>กำลังส่ง…</Busy> : 'ส่งเรื่องโต้แย้ง'}
               </button>
               <button type="button" className="btn" onClick={() => setOpen(false)}>
                 ยกเลิก

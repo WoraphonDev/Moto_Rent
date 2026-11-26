@@ -13,6 +13,7 @@ import { timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { vehicleModel } from '@/lib/vehicle';
 import styles from './fleet-count.module.css';
+import { Busy } from '@/components/busy';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 
@@ -267,7 +268,7 @@ function Board({ count, busy, onScan, onFound, onComplete, onOpen }: { count: Fl
             ⌗ สแกน QR
           </button>
           <button type="button" className="btn" style={{ minHeight: 48 }} disabled={busy} onClick={onComplete}>
-            {busy ? 'กำลังสรุป…' : 'จบการนับ'}
+            {busy ? <Busy>กำลังสรุป…</Busy> : 'จบการนับ'}
           </button>
         </div>
       )}

@@ -6,6 +6,7 @@ import { baht, METHOD_LABEL, parseBaht, timeText } from '@/lib/format';
 import { messageFor, OUTBOX_UNREADABLE_BLOCKED, UNRESOLVED_STORAGE_BLOCKED } from '@/lib/messages';
 import { clearUnresolved, getUnresolved, listQueuedStrict, OUTBOX_EVENT, outboxOwner, removeQueued, saveUnresolved, type OutboxOwner, type QueuedRequest, type Unresolved } from '@/lib/offline';
 import styles from './bill.module.css';
+import { Busy } from '@/components/busy';
 
 const METHODS: PaymentMethod[] = ['cash', 'promptpay', 'transfer', 'card'];
 
@@ -534,13 +535,13 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
           {pending}
           {(phase === 'unsure' || phase === 'remembered' || phase === 'sent') && (
             <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void check()}>
-              {busy ? 'กำลังตรวจ…' : 'ตรวจยอดล่าสุด'}
+              {busy ? <Busy>กำลังตรวจ…</Busy> : 'ตรวจยอดล่าสุด'}
             </button>
           )}
           {phase === 'notyet' && (
             <>
               <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void send(attempt)}>
-                {busy ? 'กำลังรับเงิน…' : 'ส่งอีกครั้ง (รายการเดิม)'}
+                {busy ? <Busy>กำลังรับเงิน…</Busy> : 'ส่งอีกครั้ง (รายการเดิม)'}
               </button>
               <button type="button" className="btn btn-block" disabled={busy} onClick={() => setPhase('voidask')}>
                 ไม่รับรายการนี้แล้ว
@@ -553,7 +554,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
           {phase === 'voidask' && (
             <>
               <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void voidAttempt()}>
-                {busy ? 'กำลังยกเลิก…' : 'ยืนยัน ไม่รับรายการนี้'}
+                {busy ? <Busy>กำลังยกเลิก…</Busy> : 'ยืนยัน ไม่รับรายการนี้'}
               </button>
               <button type="button" className="btn btn-block" disabled={busy} onClick={() => setPhase('notyet')}>
                 กลับ
@@ -665,7 +666,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
           </span>
         )}
         <button className="btn btn-primary btn-block" aria-describedby={!busy && (remaining < 0 || paying <= 0 || !valid) ? 'pay-why' : undefined} disabled={busy || !valid || remaining < 0 || paying <= 0}>
-          {busy ? 'กำลังบันทึก…' : remaining === 0 ? `รับ ${baht(paying)} · ปิดบิล` : `รับ ${baht(paying)}`}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : remaining === 0 ? `รับ ${baht(paying)} · ปิดบิล` : `รับ ${baht(paying)}`}
         </button>
       </div>
     </form>

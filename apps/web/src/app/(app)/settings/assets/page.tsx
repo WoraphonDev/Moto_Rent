@@ -12,6 +12,7 @@ import type { StockAdjustment } from '@/lib/api-p2';
 import { baht, dateTimeText, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './assets.module.css';
+import { Busy } from '@/components/busy';
 
 type NoticeT = { kind: 'ok' | 'danger'; text: string } | null;
 
@@ -269,7 +270,7 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
         </div>
       )}
       <button className="btn btn-primary btn-block" disabled={busy}>
-        {busy ? 'กำลังบันทึก…' : 'บันทึกประเภท'}
+        {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึกประเภท'}
       </button>
     </form>
   );

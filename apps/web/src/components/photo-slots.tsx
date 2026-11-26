@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { mediaUrl, resizeImage, uploadForm, type Media } from '@/lib/api-p1';
 import { messageFor } from '@/lib/messages';
 import styles from './photo-slots.module.css';
+import { Busy } from '@/components/busy';
 
 export const PHOTO_SLOTS = [
   { slot: 'front', label: 'ด้านหน้า' },
@@ -141,7 +142,7 @@ export function PhotoSlots({
                     </button>
                   ) : null}
                   <label htmlFor={inputId} className={`btn btn-sm${photo ? '' : ' btn-primary'} ${styles.shoot}`} aria-disabled={busy}>
-                    {busy ? 'กำลังส่ง…' : photo ? 'ถ่ายใหม่' : 'ถ่ายรูป'}
+                    {busy ? <Busy>กำลังส่ง…</Busy> : photo ? 'ถ่ายใหม่' : 'ถ่ายรูป'}
                   </label>
                   <input
                     id={inputId}

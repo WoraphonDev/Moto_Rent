@@ -4,6 +4,18 @@
   align-items: center;
   justify-content: center;
   color: var(--muted);
+  background: var(--bg);
+}
+.boot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.boot b {
+  font-size: 18px;
+  color: var(--navy);
 }
 
 /* แถบบนสีพื้น สูง 60 (mock home-soft 26 พ.ย. 2569 · เดิมกรมท่าทึบ) · ชื่อร้าน · สถานะเน็ต · แจ้งเตือน · เมนูชื่อ */
@@ -31,16 +43,10 @@
   font-size: 16px;
   overflow: hidden;
 }
-/* โลโก้: กล่องกรมท่ามุมโค้ง จุดเหลือง */
+/* โลโก้ 3C */
 .brand :global(.sun) {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-control);
-  background: var(--navy);
-}
-.brand :global(.sun)::after {
-  width: 14px;
-  height: 14px;
+  width: 34px;
+  height: 34px;
 }
 .orgName {
   white-space: nowrap;

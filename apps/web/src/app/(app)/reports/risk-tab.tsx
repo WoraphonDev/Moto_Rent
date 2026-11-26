@@ -9,6 +9,7 @@ import { REVIEW_SHOWN_MAX, riskHref, type RiskLevel, type RiskReport, type RiskR
 import { baht, dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './reports.module.css';
+import { Busy } from '@/components/busy';
 
 const LEVEL: Record<RiskLevel, { label: string; cls: string; rank: number }> = {
   high: { label: 'สูง', cls: 'badge-danger', rank: 0 },
@@ -232,7 +233,7 @@ function RuleDetail({ rule, month, actor, actorName, names, clearActor, onReview
           {rule.review ? `ตรวจแล้ว ${dateTimeText(rule.review.reviewedAt)}${rule.review.stale ? ' · มีรายการใหม่หลังตรวจ' : ''}` : 'ยังไม่ได้ตรวจ'}
         </span>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void review()}>
-          {busy ? 'กำลังบันทึก…' : 'ตรวจแล้ว'}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : 'ตรวจแล้ว'}
         </button>
       </div>
     </div>

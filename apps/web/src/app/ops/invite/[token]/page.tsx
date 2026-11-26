@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { OPS_ROLE_LABEL, opsMessage, type OperatorRole } from '@/lib/api-ops';
 import { passwordChecks } from '@/lib/messages';
 import styles from '../../ops.module.css';
+import { Busy } from '@/components/busy';
 
 interface Invite {
   username: string;
@@ -56,7 +57,7 @@ export default function OpsInvitePage() {
       <header className={styles.top}>
         <div className={styles.topRow}>
           <span className={styles.brand}>
-            <span className="sun" aria-hidden="true" />
+            <span className="sun sun-tile" aria-hidden="true" />
             <span className={styles.tag}>ทีมแพลตฟอร์ม</span>
           </span>
         </div>
@@ -90,7 +91,7 @@ export default function OpsInvitePage() {
             </ul>
             {error && <span className="field-error">{error}</span>}
             <button className="btn btn-primary btn-block" disabled={busy}>
-              {busy ? 'กำลังบันทึก…' : 'ตั้งรหัสผ่าน'}
+              {busy ? <Busy>กำลังบันทึก…</Busy> : 'ตั้งรหัสผ่าน'}
             </button>
           </form>
         )}

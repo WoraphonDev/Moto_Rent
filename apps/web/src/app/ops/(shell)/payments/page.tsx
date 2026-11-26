@@ -7,6 +7,7 @@ import { LoadFailed } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { baht, hasOpsRole, thaiDate, thaiDateTime, type OpsOpenInvoice, type OpsPaymentQueue } from '@/lib/api-ops';
 import styles from '../../ops.module.css';
+import { Busy } from '@/components/busy';
 
 type Target = { invoice: OpsOpenInvoice; reportId?: string; reported?: { amount: number; at: string; hasSlip: boolean } };
 
@@ -275,7 +276,7 @@ function MatchDialog({ target, onClose, onDone }: { target: Target; onClose: () 
         </p>
         {errors.form && <div className="alert alert-danger">{errors.form}</div>}
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'กำลังยืนยัน…' : 'ยืนยันเงินเข้า'}
+          {busy ? <Busy>กำลังยืนยัน…</Busy> : 'ยืนยันเงินเข้า'}
         </button>
       </form>
     </Dialog>
@@ -315,7 +316,7 @@ function RejectDialog({ target, onClose, onDone }: { target: { reportId: string;
           )}
         </div>
         <button className="btn btn-danger" disabled={busy}>
-          {busy ? 'กำลังบันทึก…' : 'ปฏิเสธการแจ้งโอน'}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : 'ปฏิเสธการแจ้งโอน'}
         </button>
       </form>
     </Dialog>

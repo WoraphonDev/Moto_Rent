@@ -6,6 +6,7 @@ import { ApiError, isUncertainOutcome } from '@/lib/api';
 import type { PlatformInvoice } from '@/lib/api-owner';
 import { baht, dateText, dateTimeText, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
+import { Busy } from '@/components/busy';
 
 /** ส่งการแจ้งโอน (JSON หรือ multipart เมื่อมีสลิป) · โยน ApiError เหมือน api.post */
 async function sendReport(invoiceId: string, f: { clientId: string; amount: number; transferredAt: string; bankRef: string; slip: File | null }): Promise<PlatformInvoice> {
@@ -251,7 +252,7 @@ function ReportDialog({ inv, onClose, onDone }: { inv: PlatformInvoice; onClose:
           </div>
           {errors.form && <div className="alert alert-danger">{errors.form}</div>}
           <button className="btn btn-primary" disabled={busy}>
-            {busy ? 'กำลังส่ง…' : unsure ? 'ส่งอีกครั้ง' : 'ส่งการแจ้งโอน'}
+            {busy ? <Busy>กำลังส่ง…</Busy> : unsure ? 'ส่งอีกครั้ง' : 'ส่งการแจ้งโอน'}
           </button>
         </form>
       </div>

@@ -73,7 +73,7 @@ export default function OpsShellLayout({ children }: { children: ReactNode }) {
       <header className={styles.top}>
         <div className={styles.topRow}>
           <span className={styles.brand}>
-            <span className="sun" aria-hidden="true" />
+            <span className="sun sun-tile" aria-hidden="true" />
             <span className={styles.tag}>ทีมแพลตฟอร์ม</span>
           </span>
           <nav className={styles.nav} aria-label="เมนูทีมแพลตฟอร์ม">

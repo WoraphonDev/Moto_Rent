@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import type { CustomerKind } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import styles from './customers.module.css';
+import { Busy } from '@/components/busy';
 
 /**
  * ฟอร์มลูกค้า (ช่วง 4 · ไทย/ต่างชาติ)
@@ -117,7 +118,7 @@ export function CustomerForm({ initial, submitLabel, onSubmit, docMasked }: { in
         </div>
       )}
       <button className="btn btn-primary btn-block" disabled={busy || !v.fullName.trim()}>
-        {busy ? 'กำลังบันทึก…' : submitLabel}
+        {busy ? <Busy>กำลังบันทึก…</Busy> : submitLabel}
       </button>
     </form>
   );

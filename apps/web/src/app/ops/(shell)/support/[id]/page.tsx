@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { baht, hasOpsRole, thaiDateTime } from '@/lib/api-ops';
 import { RESOLUTION_LABEL, STATUS_BADGE, STATUS_LABEL, TOPIC_LABEL, type SupportMessage, type SupportStatus, type SupportTopic } from '@/lib/support';
 import styles from '../../../ops.module.css';
+import { Busy } from '@/components/busy';
 
 interface Detail {
   id: string;
@@ -184,7 +185,7 @@ export default function OpsSupportCasePage() {
               </div>
             )}
             <button className="btn btn-primary" disabled={busy}>
-              {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+              {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึก'}
             </button>
           </div>
         </form>

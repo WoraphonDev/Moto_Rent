@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import styles from '../login/login.module.css';
+import { Busy } from '@/components/busy';
 
 /** AUTH-06 · เจ้าของขอลิงก์กู้บัญชีทางอีเมล (Q1-B) · ตอบเหมือนกันเสมอ */
 export default function RecoverRequestPage() {
@@ -52,7 +53,7 @@ export default function RecoverRequestPage() {
                 )}
               </div>
               <button className="btn btn-primary btn-block" disabled={busy}>
-                {busy ? 'กำลังส่ง…' : 'ส่งลิงก์กู้บัญชีไปที่อีเมล'}
+                {busy ? <Busy>กำลังส่ง…</Busy> : 'ส่งลิงก์กู้บัญชีไปที่อีเมล'}
               </button>
               <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                 พนักงานลืมรหัส: ขอให้เจ้าของร้านส่งลิงก์ตั้งรหัสใหม่ (ไม่ใช่หน้านี้)

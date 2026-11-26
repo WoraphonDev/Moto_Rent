@@ -38,10 +38,11 @@
   font-size: 17px;
 }
 .logo :global(.sun) {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
+  padding: 4px;
   border-radius: var(--radius-control);
-  background: var(--primary);
+  background: #fff url('/icon.svg') center / 32px no-repeat;
 }
 .eyebrow {
   font-size: 12px;

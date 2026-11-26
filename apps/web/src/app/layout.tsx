@@ -20,6 +20,8 @@ export const metadata: Metadata = {
   applicationName: 'ร้านเช่า',
   appleWebApp: { capable: true, title: 'ร้านเช่า', statusBarStyle: 'default' },
   robots: { index: false, follow: false },
+  // favicon = โลโก้ 3C (SVG คมทุกขนาด) · ไอคอนหน้าจอโฮม iPhone/iPad 180
+  icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }], apple: [{ url: '/apple-icon.png', sizes: '180x180' }] },
 };
 
 export const viewport: Viewport = {

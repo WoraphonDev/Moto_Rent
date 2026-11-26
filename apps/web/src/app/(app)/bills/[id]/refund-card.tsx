@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { api, ApiError, isUncertainOutcome, type Bill, type RefundMethod } from '@/lib/api';
 import { baht, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
+import { Busy } from '@/components/busy';
 
 const METHODS: Array<[RefundMethod, string]> = [
   ['cash', 'เงินสด'],
@@ -105,7 +106,7 @@ export function RefundCard({ bill, role, onDone }: { bill: Bill; role: 'owner' |
               </span>
             </div>
             <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void check(unsure)}>
-              {busy ? 'กำลังตรวจ…' : 'ตรวจผล'}
+              {busy ? <Busy>กำลังตรวจ…</Busy> : 'ตรวจผล'}
             </button>
             {errors.form && <span className="field-error">{errors.form}</span>}
           </>
@@ -171,7 +172,7 @@ export function RefundCard({ bill, role, onDone }: { bill: Bill; role: 'owner' |
                 {errors.form && <div className="alert alert-danger">{errors.form}</div>}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>
-                    {busy ? 'กำลังบันทึก…' : 'ยืนยันคืนเงิน'}
+                    {busy ? <Busy>กำลังบันทึก…</Busy> : 'ยืนยันคืนเงิน'}
                   </button>
                   <button type="button" className="btn" onClick={() => setOpen(false)} disabled={busy}>
                     ยกเลิก

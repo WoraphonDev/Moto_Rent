@@ -31,6 +31,7 @@ import { saveDraft } from '@/lib/release-draft';
 import { vehicleModel, type VehicleRef } from '@/lib/vehicle';
 import styles from './checkout.module.css';
 import { allowedDeposit, defaultTermsForStay, isRiskyTermsForStay, type DepositMethod, type PartnerStay, type PaymentMode } from '@/lib/rental-terms';
+import { Busy } from '@/components/busy';
 
 interface Picked {
   id: string;
@@ -736,7 +737,7 @@ export default function CheckoutPage() {
               <b className={styles.mobileTotal}>{baht(total)}</b>
             </div>
             <button className="btn btn-primary" disabled={!ready} aria-describedby={!ready && !busy ? 'checkout-why' : undefined}>
-              {busy ? 'กำลังบันทึก…' : 'ต่อไป: ถ่ายรูปรถ'}
+              {busy ? <Busy>กำลังบันทึก…</Busy> : 'ต่อไป: ถ่ายรูปรถ'}
             </button>
           </div>
           {!ready && !busy && (
@@ -993,7 +994,7 @@ function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
         </div>
       )}
       <button type="button" className="btn btn-primary" style={{ minHeight: 48, gridColumn: '1 / -1' }} disabled={busy} onClick={create}>
-        {busy ? 'กำลังบันทึก…' : 'บันทึกลูกค้าแล้วเลือก'}
+        {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึกลูกค้าแล้วเลือก'}
       </button>
     </div>
   );

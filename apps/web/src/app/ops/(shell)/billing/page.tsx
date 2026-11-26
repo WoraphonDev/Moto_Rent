@@ -8,6 +8,7 @@ import { LoadFailed } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { baht, hasOpsRole, INVOICE_STATUS_LABEL, thaiDateTime, type OpsPeriodPreview, type OpsPeriods } from '@/lib/api-ops';
 import styles from '../../ops.module.css';
+import { Busy } from '@/components/busy';
 
 /** PLT-07 · รอบบิลค่าระบบ: ตรวจก่อนออก → ออกบิล (พิมพ์ชื่อเดือนยืนยัน) · ยอดตรึง แก้ไม่ได้ */
 function Billing() {
@@ -200,7 +201,7 @@ function IssueDialog({
           </div>
           <div className={styles.actions}>
             <button className="btn btn-primary" disabled={busy}>
-              {busy ? 'กำลังออกบิล…' : 'ออกบิล'}
+              {busy ? <Busy>กำลังออกบิล…</Busy> : 'ออกบิล'}
             </button>
             <button type="button" className="btn" onClick={onClose}>
               ยกเลิก

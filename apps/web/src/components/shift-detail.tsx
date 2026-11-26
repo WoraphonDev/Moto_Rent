@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import type { Shift } from '@/lib/api-owner';
 import { baht, dateTimeText, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
+import { Busy } from '@/components/busy';
 
 /**
  * รายละเอียดกะ (FIX-DAY-11b · ใช้ในภาพรวมร้านด้วย)
@@ -150,7 +151,7 @@ function Reopen({ id, name, onDone }: { id: string; name: string; onDone: () => 
           ยกเลิก
         </button>
         <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void submit()}>
-          {busy ? 'กำลังบันทึก…' : 'เปิดกะใหม่'}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : 'เปิดกะใหม่'}
         </button>
       </span>
     </div>

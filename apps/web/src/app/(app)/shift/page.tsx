@@ -11,6 +11,7 @@ import type { CurrentShift, Shift } from '@/lib/api-owner';
 import { baht, dateText, dateTimeText, parseBaht, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './shift.module.css';
+import { Busy } from '@/components/busy';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 
@@ -138,7 +139,7 @@ function OpenShift({ suggested, onOpened, onError }: { suggested: number; onOpen
           <input className="input" inputMode="decimal" value={float} onChange={(e) => setFloat(e.target.value)} />
         </label>
         <button type="button" className="btn btn-primary" style={{ minHeight: 48, alignSelf: 'flex-start' }} disabled={busy} onClick={() => void open()}>
-          {busy ? 'กำลังบันทึก…' : 'เปิดกะ'}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : 'เปิดกะ'}
         </button>
       </div>
     </section>
@@ -325,7 +326,7 @@ function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: S
             </span>
           </div>
           <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} disabled={busy || (needReason && note.trim().length < 2)} onClick={() => void submit()}>
-            {busy ? 'กำลังส่ง…' : 'ส่งปิดยอด'}
+            {busy ? <Busy>กำลังส่ง…</Busy> : 'ส่งปิดยอด'}
           </button>
         </div>
       </div>

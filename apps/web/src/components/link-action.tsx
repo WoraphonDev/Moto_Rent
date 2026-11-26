@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import styles from '@/app/login/login.module.css';
+import { Busy } from '@/components/busy';
 
 /**
  * หน้าจากลิงก์ในอีเมล (ยืนยันอีเมล / เปลี่ยนอีเมล / ยกเลิก) · ต้องกดปุ่มก่อนจึงทำงาน
@@ -62,7 +63,7 @@ export function LinkAction({
               <p style={{ margin: 0 }}>{intro}</p>
               {err && <div className="alert alert-danger">{err}</div>}
               <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'} btn-block`} disabled={state === 'busy'} onClick={() => void go()}>
-                {state === 'busy' ? 'กำลังดำเนินการ…' : action}
+                {state === 'busy' ? <Busy>กำลังดำเนินการ…</Busy> : action}
               </button>
             </>
           )}

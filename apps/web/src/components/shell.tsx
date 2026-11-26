@@ -6,15 +6,17 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import { api, ApiError, type LoginResponse, type Me } from '@/lib/api';
 import { messageFor, ROLE_LABEL } from '@/lib/messages';
 import { clearOutbox, listQueued, setOutboxOwner } from '@/lib/offline';
-import { PageSkeleton, useSlidingIndicator } from '@/components/motion';
+import { useSlidingIndicator } from '@/components/motion';
 import { ACTIVITY_KEY, LOCK_KEY, readLocal, writeLocal } from '@/lib/storage';
 import { BOTTOM_NAV, ICONS, isActivePath, navFor, settingsFor } from '@/lib/nav';
 
 import { GlobalSearch } from './global-search';
+import { NavProgress } from './nav-progress';
 import { clearPageCache, setPageCacheOwner } from './ui';
 import styles from './shell.module.css';
 import { NotifyBell } from './notify-bell';
 import { AccountBanners } from './account-banners';
+import { Busy } from '@/components/busy';
 
 const MeContext = createContext<{ me: Me; reload: () => Promise<void>; logout: () => void } | null>(null);
 
@@ -140,6 +142,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <MeContext.Provider value={{ me, reload, logout: () => void logout() }}>
+      <NavProgress />
       <header className={styles.top} inert={blocked}>
         <div className={styles.brand}>
           <span className="sun" aria-hidden="true" />
@@ -377,7 +380,7 @@ function LockScreen({ me, onUnlocked }: { me: Me; onUnlocked: () => void }) {
           <input className="input" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} required />
         </label>
         {error && <div className="alert alert-danger" role="alert" style={{ width: '100%' }}>{error}</div>}
-        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'กำลังตรวจสอบ…' : 'ปลดล็อก'}</button>
+        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? <Busy>กำลังตรวจสอบ…</Busy> : 'ปลดล็อก'}</button>
         <button type="button" className="btn btn-block" onClick={() => router.replace('/login')}>เปลี่ยนผู้ใช้</button>
       </form>
     </div>
@@ -425,10 +428,22 @@ function ShellError({ pending, onRetry }: { pending: { n: number; text: string }
   );
 }
 
+/** เปิดแอปครั้งแรก (ยังไม่รู้ว่าใครเข้า): โลโก้โยกเบา ๆ + "กำลังเปิดร้าน…" (mock brand · โหลดแบบ 1) · เร็วกว่า 0.3 วินาทีไม่ต้องเห็น */
 function ShellSkeleton() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShow(true), 300);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <div className={styles.loading} style={{ alignItems: 'flex-start', padding: '72px 24px' }}>
-      <PageSkeleton />
+    <div className={styles.loading} role="status" aria-busy="true" aria-label="กำลังเปิดร้าน">
+      {show && (
+        <div className={styles.boot}>
+          <span className="sun boot-logo" aria-hidden="true" style={{ width: 76, height: 76 }} />
+          <b>ร้านเช่า</b>
+          <span className="muted">กำลังเปิดร้าน…</span>
+        </div>
+      )}
     </div>
   );
 }

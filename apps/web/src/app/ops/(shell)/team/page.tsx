@@ -7,6 +7,7 @@ import { LoadFailed } from '@/components/ui';
 import { api } from '@/lib/api';
 import { hasOpsRole, OPS_ROLE_LABEL, OPS_ROLES, thaiDateTime, type OperatorRole, type OpsInvitation, type OpsTeamRow } from '@/lib/api-ops';
 import styles from '../../ops.module.css';
+import { Busy } from '@/components/busy';
 
 type Dialog = { kind: 'invite' } | { kind: 'link'; url: string; username: string } | { kind: 'roles'; op: OpsTeamRow } | { kind: 'disable'; op: OpsTeamRow } | null;
 
@@ -269,7 +270,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
         {errors.form && <div className="alert alert-danger">{errors.form}</div>}
         <p className={styles.note}>ได้ลิงก์ใช้ครั้งเดียว หมดอายุ 72 ชม. · ผู้ถูกเชิญตั้งรหัสเอง แล้วต้องตั้ง 2 ชั้นตอนเข้าครั้งแรก</p>
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'กำลังสร้าง…' : 'สร้างลิงก์เชิญ'}
+          {busy ? <Busy>กำลังสร้าง…</Busy> : 'สร้างลิงก์เชิญ'}
         </button>
       </form>
     </Modal>
@@ -336,7 +337,7 @@ function RolesDialog({ op, lastAdmin, onClose, onDone }: { op: OpsTeamRow; lastA
         {err && <div className="alert alert-danger">{err}</div>}
         <p className={styles.note}>มีผลทันทีกับคำขอถัดไปของคนนั้น · บันทึกในประวัติการกระทำ</p>
         <button className="btn btn-primary" disabled={busy || removingLastAdmin || !roles.length}>
-          {busy ? 'กำลังบันทึก…' : 'บันทึกบทบาท'}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึกบทบาท'}
         </button>
       </form>
     </Modal>
@@ -376,7 +377,7 @@ function DisableDialog({ op, onClose, onDone }: { op: OpsTeamRow; onClose: () =>
           {err && <span id="dis-reason-err" className="field-error">{err}</span>}
         </div>
         <button className="btn btn-danger" disabled={busy}>
-          {busy ? 'กำลังปิด…' : 'ปิดบัญชี'}
+          {busy ? <Busy>กำลังปิด…</Busy> : 'ปิดบัญชี'}
         </button>
       </form>
     </Modal>

@@ -8,6 +8,7 @@ import { messageFor, ROLE_LABEL } from '@/lib/messages';
 import { readLocal, REMEMBERED_USERNAME, resetIdleLock, writeLocal } from '@/lib/storage';
 import { safeNext } from '@/lib/safe-next';
 import styles from './login.module.css';
+import { Busy } from '@/components/busy';
 
 type Step =
   | { kind: 'form' }
@@ -237,7 +238,7 @@ export default function LoginPage() {
                     </details>
                   </div>
                   <button className={`btn btn-primary btn-block ${styles.cta}`} disabled={busy}>
-                    {busy ? 'กำลังตรวจสอบ…' : 'เข้าสู่ระบบ'}
+                    {busy ? <Busy>กำลังตรวจสอบ…</Busy> : 'เข้าสู่ระบบ'}
                     {!busy && <Icon d={I.arrow} />}
                   </button>
                   <p className={styles.note}>
@@ -479,7 +480,7 @@ function TotpStep({ username, onDone, onBack }: { username: string; onDone: (r: 
           </label>
         )}
         <button className={`btn btn-primary btn-block ${styles.cta}`} disabled={busy}>
-          {busy ? 'กำลังตรวจสอบ…' : 'ยืนยัน'}
+          {busy ? <Busy>กำลังตรวจสอบ…</Busy> : 'ยืนยัน'}
         </button>
         <button
           type="button"

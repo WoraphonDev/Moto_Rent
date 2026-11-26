@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { SAFETY_NOTE, STATUS_BADGE, STATUS_LABEL, TOPIC_LABEL, type SupportStatus, type SupportTopic } from '@/lib/support';
+import { Busy } from '@/components/busy';
 
 interface CaseRow {
   id: string;
@@ -103,7 +104,7 @@ export default function HelpPage() {
             โต้แย้งยอดค่าบริการ: เปิดจากหน้าใบแจ้งค่าบริการ (<Link href="/settings/billing">ค่าบริการระบบ</Link>)
           </span>
           <button className="btn btn-primary" disabled={busy}>
-            {busy ? 'กำลังส่ง…' : 'ส่งเรื่อง'}
+            {busy ? <Busy>กำลังส่ง…</Busy> : 'ส่งเรื่อง'}
           </button>
         </form>
       </section>

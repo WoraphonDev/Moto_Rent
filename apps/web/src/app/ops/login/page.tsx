@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { opsMessage, type OpsMe } from '@/lib/api-ops';
 import styles from '../ops.module.css';
+import { Busy } from '@/components/busy';
 
 type Step = { kind: 'form' } | { kind: 'totp' } | { kind: 'enroll'; secret: string | null; svg: string | null } | { kind: 'done' };
 
@@ -94,7 +95,7 @@ export default function OpsLoginPage() {
       <header className={styles.top}>
         <div className={styles.topRow}>
           <span className={styles.brand}>
-            <span className="sun" aria-hidden="true" />
+            <span className="sun sun-tile" aria-hidden="true" />
             <span className={styles.tag}>ทีมแพลตฟอร์ม</span>
           </span>
           <span className={styles.who}>ไม่ใช่หน้าเข้าระบบของร้าน</span>
@@ -119,7 +120,7 @@ export default function OpsLoginPage() {
               <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
             </label>
             <button className="btn btn-primary btn-block" disabled={busy || !username.trim() || !password}>
-              {busy ? 'กำลังตรวจ…' : 'ต่อไป'}
+              {busy ? <Busy>กำลังตรวจ…</Busy> : 'ต่อไป'}
             </button>
           </form>
         )}
@@ -132,7 +133,7 @@ export default function OpsLoginPage() {
               <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus required />
             </label>
             <button className="btn btn-primary btn-block" disabled={busy || code.length !== 6}>
-              {busy ? 'กำลังตรวจ…' : 'เข้าระบบ'}
+              {busy ? <Busy>กำลังตรวจ…</Busy> : 'เข้าระบบ'}
             </button>
             <p className={styles.note}>เข้าแล้วใช้ได้ 8 ชม. · ไม่ได้ใช้งาน 30 นาทีต้องเข้าใหม่</p>
           </form>
@@ -149,7 +150,7 @@ export default function OpsLoginPage() {
             </div>
             {!step.secret ? (
               <button type="button" className="btn btn-primary btn-block" onClick={startEnroll} disabled={busy}>
-                {busy ? 'กำลังสร้าง…' : 'เริ่มตั้ง 2 ชั้น'}
+                {busy ? <Busy>กำลังสร้าง…</Busy> : 'เริ่มตั้ง 2 ชั้น'}
               </button>
             ) : (
               <>
@@ -164,7 +165,7 @@ export default function OpsLoginPage() {
                   <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required />
                 </label>
                 <button className="btn btn-primary btn-block" disabled={busy || code.length !== 6}>
-                  {busy ? 'กำลังตรวจ…' : 'เปิดใช้'}
+                  {busy ? <Busy>กำลังตรวจ…</Busy> : 'เปิดใช้'}
                 </button>
               </>
             )}

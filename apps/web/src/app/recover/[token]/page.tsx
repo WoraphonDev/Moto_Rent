@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { messageFor, passwordChecks } from '@/lib/messages';
 import styles from '../../login/login.module.css';
+import { Busy } from '@/components/busy';
 
 type Stage = { kind: 'loading' } | { kind: 'bad' } | { kind: 'choose' } | { kind: 'pw' } | { kind: 'waiting'; until: string } | { kind: 'ready' } | { kind: 'codes'; codes: string[] } | { kind: 'done_pw' };
 
@@ -152,7 +153,7 @@ export default function RecoverLinkPage() {
                 <span>ทุกเครื่องของบัญชีเจ้าของจะออกจากระบบ · ยืนยัน 2 ชั้นยังเปิดอยู่</span>
               </div>
               <button className="btn btn-primary btn-block" disabled={busy}>
-                {busy ? 'กำลังบันทึก…' : 'บันทึกรหัสผ่าน'}
+                {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึกรหัสผ่าน'}
               </button>
             </form>
           )}
@@ -208,7 +209,7 @@ export default function RecoverLinkPage() {
                 <span>รหัสสำรองเดิม แอปในมือถือเครื่องเก่า และทุกเครื่องของเจ้าของ ใช้ไม่ได้อีก · เครื่องพนักงานไม่ได้รับผล</span>
               </div>
               <button className="btn btn-primary btn-block" disabled={busy || !qr}>
-                {busy ? 'กำลังบันทึก…' : 'เสร็จ · บันทึก'}
+                {busy ? <Busy>กำลังบันทึก…</Busy> : 'เสร็จ · บันทึก'}
               </button>
             </form>
           )}

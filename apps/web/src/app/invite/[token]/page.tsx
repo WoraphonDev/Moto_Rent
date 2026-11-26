@@ -7,6 +7,7 @@ import { api, type InvitationInfo } from '@/lib/api';
 import { dateTimeOf, messageFor, passwordChecks, ROLE_LABEL } from '@/lib/messages';
 import { writeLocal, REMEMBERED_USERNAME } from '@/lib/storage';
 import styles from './invite.module.css';
+import { Busy } from '@/components/busy';
 
 /** เปิดลิงก์เชิญ / ลิงก์ตั้งรหัสใหม่ (mock 1.01b) · ตั้งรหัสเองแล้วไปเข้าระบบ ซึ่งจะขออนุมัติเครื่อง */
 export default function InvitePage() {
@@ -107,7 +108,7 @@ export default function InvitePage() {
         </ul>
         {error && <div className="alert alert-danger" role="alert">{error}</div>}
         <button className="btn btn-primary btn-block" disabled={!ready || busy}>
-          {busy ? 'กำลังบันทึก…' : 'บันทึกรหัสผ่าน'}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึกรหัสผ่าน'}
         </button>
       </form>
       <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>ลิงก์นี้ใช้ได้ครั้งเดียว · ไม่ได้ขอ? แจ้งเจ้าของร้าน</p>

@@ -14,6 +14,7 @@ import { useForgetWhenClosed } from '@/lib/use-forget-closed';
 import { PayCard } from './pay-card';
 import { RefundCard } from './refund-card';
 import { ReleaseBanner } from './release-banner';
+import { Busy } from '@/components/busy';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 type AddKind = 'discount' | 'fuel' | 'damage' | 'gear' | 'other';
@@ -338,7 +339,7 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
           </label>
         )}
         <button className="btn btn-block" disabled={busy}>
-          {busy ? 'กำลังบันทึก…' : kind === 'discount' ? 'เพิ่มส่วนลด' : 'เพิ่มรายการ'}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : kind === 'discount' ? 'เพิ่มส่วนลด' : 'เพิ่มรายการ'}
         </button>
       </div>
     </form>

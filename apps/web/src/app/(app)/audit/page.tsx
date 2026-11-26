@@ -11,6 +11,7 @@ import type { AuditItem, AuditPage } from '@/lib/api-p2';
 import { baht, dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './audit.module.css';
+import { Busy } from '@/components/busy';
 
 /** ชื่อเหตุการณ์เป็นภาษาไทย · ไม่รู้จัก = แสดงรหัสเดิม */
 const ACTION_LABEL: Record<string, string> = {
@@ -441,7 +442,7 @@ export default function AuditPage() {
                   setShown((n) => n + STEP);
                 }}
               >
-                {loading ? 'กำลังดึงรายการ…' : `แสดงอีก ${STEP} รายการ`}
+                {loading ? <Busy>กำลังดึงรายการ…</Busy> : `แสดงอีก ${STEP} รายการ`}
               </button>
             </div>
           )}

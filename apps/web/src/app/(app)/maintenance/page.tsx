@@ -11,6 +11,7 @@ import { baht, dateText, parseBaht, timeText } from '@/lib/format';
 import { MonthlyCost, prefetchMonthly } from './monthly-cost';
 import { messageFor } from '@/lib/messages';
 import styles from './maintenance.module.css';
+import { Busy } from '@/components/busy';
 
 type NoticeT = { kind: 'ok' | 'danger'; text: string } | null;
 
@@ -541,7 +542,7 @@ function RecordForm({ assets, assetId, setAssetId, initialKind, today, run }: { 
         </div>
       )}
       <button className="btn btn-primary btn-block" disabled={busy}>
-        {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+        {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึก'}
       </button>
     </form>
   );

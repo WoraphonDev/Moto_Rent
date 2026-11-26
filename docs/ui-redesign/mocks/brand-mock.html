@@ -1,0 +1,533 @@
+<title>โลโก้และการโหลด</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · โลโก้ 3 แบบ (การ์ดเท่ากัน) → favicon ทุกขนาด → การโหลด 3 แบบ (เล่นจริง) · สีธีม Booking แบบนุ่ม · สีเรียบ ไม่ไล่เฉด */
+:root{
+  --page:#eef1f6; --card:#fff; --field:#f6f7fa; --line:#e2e6ee; --ink:#1a1a1a; --ink-soft:#333; --muted:#595959;
+  --navy:#003b95; --brand:#006ce4; --brand-soft:#ebf3ff; --sun:#ffb700; --sea:#7cc4ff;
+  --r-card:14px; --r-ctl:10px; --r-chip:6px;
+  --shadow:0 1px 2px rgb(16 40 90 / .05),0 12px 28px -18px rgb(16 40 90 / .22);
+  --font:'Prompt',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:#f7f8fb;color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+.doc-head{display:flex;flex-direction:column;gap:10px;max-width:76ch}
+h1{margin:0;font-size:28px;font-weight:700;line-height:1.25;text-wrap:balance}
+h2{margin:0;font-size:21px;font-weight:700}
+h3{margin:0;font-size:16px;font-weight:700}
+p{margin:0}
+.muted{color:var(--muted)}
+.story{max-width:80ch;color:var(--ink-soft)}
+.story b{color:var(--ink)}
+.sec{display:flex;flex-direction:column;gap:14px}
+.tag{font-size:12px;font-weight:600;border-radius:var(--r-chip);padding:2px 9px;background:var(--line);color:var(--ink-soft)}
+.tag.rec{background:var(--sun);color:var(--ink)}
+.card{background:var(--card);border-radius:var(--r-card);box-shadow:var(--shadow);border:1px solid rgb(16 40 90 / .05)}
+
+/* ---------- โลโก้ ---------- */
+.logos{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.lg{padding:20px;display:flex;flex-direction:column;gap:16px}
+.lg-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border-radius:var(--r-ctl);display:grid;place-items:center;padding:18px 10px;min-height:120px}
+.tile.light{background:var(--page)}
+.tile.dark{background:var(--navy)}
+.lockup{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:var(--r-ctl);background:var(--page)}
+.lockup b{font-size:17px}
+.lockup span{display:block;font-size:12px;color:var(--muted);font-weight:400;line-height:1.2}
+.lockup.dark{background:var(--navy);color:#fff}
+.lockup.dark span{color:rgb(255 255 255 / .75)}
+.lg ul{margin:0;padding-left:18px;color:var(--ink-soft);font-size:13.5px;display:flex;flex-direction:column;gap:3px}
+
+/* ---------- favicon ---------- */
+.fav{padding:20px;display:flex;flex-direction:column;gap:16px}
+.sizes{display:flex;flex-wrap:wrap;align-items:flex-end;gap:22px}
+.size{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.size .px{image-rendering:pixelated}
+.browser{border-radius:var(--r-ctl);background:#dfe3ea;padding:8px 8px 0;max-width:520px}
+.tabs{display:flex;gap:4px}
+.btab{display:flex;align-items:center;gap:8px;background:#fff;border-radius:8px 8px 0 0;padding:7px 12px;font-size:12.5px;min-width:0;max-width:220px}
+.btab.off{background:transparent;color:var(--muted)}
+.btab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.addr{background:#fff;padding:8px 12px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+.home{display:grid;grid-template-columns:repeat(4,64px);gap:14px 18px;padding:18px;border-radius:18px;background:#1f2b45;width:fit-content}
+.app{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;color:#fff}
+.app i{width:56px;height:56px;border-radius:13px;background:#3b4a6b;display:block}
+
+/* ---------- การโหลด ---------- */
+.loads{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.ld{padding:20px;display:flex;flex-direction:column;gap:12px}
+.screen{border-radius:var(--r-ctl);background:var(--page);height:300px;position:relative;overflow:hidden;display:grid;place-items:center}
+.boot{display:flex;flex-direction:column;align-items:center;gap:14px}
+.boot .name{font-weight:600;color:var(--navy)}
+.boot .hint{font-size:12.5px;color:var(--muted)}
+/* พระอาทิตย์ขึ้นจากทะเล วนช้า ๆ */
+.rise .sunc{animation:rise 1.8s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes rise{0%{transform:translateY(9px);opacity:.35}45%{transform:translateY(0);opacity:1}80%{transform:translateY(0);opacity:1}100%{transform:translateY(9px);opacity:.35}}
+.rise .wave1{animation:drift 1.8s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(-3px)}}
+/* แถบบางบนสุดตอนเปลี่ยนหน้า */
+.mini{position:absolute;inset:0;display:flex;flex-direction:column}
+.mini .top{height:44px;background:var(--page);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;font-weight:600}
+.mini .top i{width:22px;height:22px;border-radius:7px;background:var(--navy);display:grid;place-items:center}
+.mini .top i::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--sun)}
+.bar{position:absolute;top:44px;left:0;height:3px;background:var(--brand);border-radius:0 3px 3px 0;animation:bar 2.4s ease-out infinite}
+@keyframes bar{0%{width:0;opacity:1}55%{width:72%}80%{width:92%;opacity:1}92%{width:100%;opacity:1}100%{width:100%;opacity:0}}
+.mini .body{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px}
+.sk{border-radius:8px;background:#e3e8f0}
+.sk.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+/* ปุ่มกำลังบันทึก */
+.btns{display:flex;flex-direction:column;gap:10px;width:min(280px,100%)}
+.btn{height:46px;border-radius:var(--r-ctl);display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;font-size:14.5px;background:var(--brand);color:#fff}
+.btn.busy{background:#4d97ea;cursor:progress}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid #c6cdd9}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgb(255 255 255 / .4);border-top-color:#fff;animation:spin .8s linear infinite}
+.btn.ghost .spin{border-color:#c6cdd9;border-top-color:var(--brand)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ld ul{margin:0;padding-left:18px;color:var(--ink-soft);font-size:13.5px;display:flex;flex-direction:column;gap:3px}
+.minis{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;padding:12px 14px;border-radius:var(--r-ctl);background:var(--page)}
+.minis span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:var(--muted)}
+/* D: หมุดเด้งลง + เงาย่อขยาย */
+.boot-pin .pin{animation:drop 1.6s cubic-bezier(.3,0,.3,1) infinite;transform-origin:32px 54px}
+.boot-pin .pinshadow{animation:shadow 1.6s cubic-bezier(.3,0,.3,1) infinite;transform-origin:32px 55px}
+@keyframes drop{0%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}60%{transform:translateY(0) scale(1.03,.97)}75%{transform:translateY(-1.5px)}}
+@keyframes shadow{0%,100%{transform:scaleX(1);opacity:1}40%{transform:scaleX(.6);opacity:.6}60%{transform:scaleX(1.05)}}
+/* 3C: รถโยกเบา ๆ เหมือนกำลังวิ่ง */
+.drive svg{animation:sway 1.2s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes sway{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg) translateY(-1px)}}
+/* G1/G3: ล้อหมุนช้า ๆ */
+.spinwheel .wheel{animation:turn 2.4s linear infinite}
+/* H: แฉกหมุนช้า ๆ ตามเข็ม (ทิศรับ) */
+.turn .rays{animation:turn 6s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+/* F: เส้นกลางถนนวิ่ง */
+.road .dash{animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-14}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.summary{padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+.summary ul{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- แบบ A · พระอาทิตย์เหนือทะเล (ต่อยอดจากโลโก้ตอนนี้ · เกาะ) -->
+    <symbol id="mA" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <g class="sunc"><circle cx="32" cy="27" r="11" fill="#ffb700"/></g>
+      <path class="wave1" d="M10 41c5-3.5 9-3.5 14 0s9 3.5 14 0 9-3.5 14 0" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+      <path d="M16 50c4-2.6 7-2.6 11 0s7 2.6 11 0 7-2.6 11 0" fill="none" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <!-- แบบ B · ป้ายกุญแจเช่า -->
+    <symbol id="mB" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <path d="M22 14h20a6 6 0 0 1 6 6v22a6 6 0 0 1-2.2 4.6L35.8 54a6 6 0 0 1-7.6 0l-10-7.4A6 6 0 0 1 16 42V20a6 6 0 0 1 6-6z" fill="#ffffff"/>
+      <circle cx="32" cy="26" r="6.5" fill="#ffb700"/>
+      <circle cx="32" cy="26" r="2.6" fill="#003b95"/>
+      <path d="M24 38h16M24 44h10" stroke="#006ce4" stroke-width="3.4" stroke-linecap="round"/>
+    </symbol>
+    <!-- แบบ C · ล้อ (รถเช่า) มีพระอาทิตย์เป็นดุมล้อ -->
+    <symbol id="mC" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <circle cx="32" cy="32" r="18" fill="none" stroke="#ffffff" stroke-width="5"/>
+      <path d="M32 14v10M32 40v10M14 32h10M40 32h10M19.3 19.3l7 7M37.7 37.7l7 7M44.7 19.3l-7 7M26.3 37.7l-7 7" stroke="#7cc4ff" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="32" r="7.5" fill="#ffb700"/>
+    </symbol>
+    <!-- แบบ G · ภูเขาหนุนหลัง น้ำโอบหน้า (背山面水) พระอาทิตย์ขึ้นกลางเขา -->
+    <symbol id="mG" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <clipPath id="gclip"><rect x="0" y="0" width="64" height="40"/></clipPath>
+      <g clip-path="url(#gclip)"><circle class="sunc" cx="32" cy="22" r="8.5" fill="#ffb700"/></g>
+      <path d="M6 40l14-17c1.3-1.6 3.7-1.6 5 0L32 31l7-8c1.3-1.6 3.7-1.6 5 0L58 40z" fill="#7cc4ff"/>
+      <path d="M14 40l9-9c1-1 2.6-1 3.6 0L32 36.5l5.4-5.5c1-1 2.6-1 3.6 0l9 9z" fill="#ffffff"/>
+      <path class="wave1" d="M13 47c6 5.5 32 5.5 38 0" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+      <path d="M20 54c4.5 3 19.5 3 24 0" fill="none" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <!-- 3C (เจ้าของส่งมา) วาดใหม่เป็นเวกเตอร์ · สีธีมปัจจุบัน · หมุดปลายแหลมเดิม · ถนนไหลออกทางปลายหมุด -->
+    <symbol id="m3C" viewBox="0 0 64 64">
+      <path d="M32 3C18.2 3 8 13.2 8 26.4c0 12.6 13 25.6 22.6 34.4a2 2 0 0 0 2.8 0C43 52 56 39 56 26.4 56 13.2 45.8 3 32 3z" fill="#003b95"/>
+      <g class="scooter" transform="translate(32 27) scale(1.32) translate(-32 -27)">
+        <path d="M23.4 17.6l3 3M40.6 17.6l-3 3" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="21.6" cy="15.6" r="3" fill="#ffffff"/><circle cx="42.4" cy="15.6" r="3" fill="#ffffff"/>
+        <rect x="18.5" y="20" width="27" height="3" rx="1.5" fill="#ffffff"/>
+        <circle cx="32" cy="21.8" r="4.6" fill="#ffffff"/><circle cx="32" cy="21.8" r="2.4" fill="none" stroke="#003b95" stroke-width="1.3"/>
+        <path d="M25.5 27c0-1.6 2.6-2.6 6.5-2.6s6.5 1 6.5 2.6l1.4 10.2c.3 2.2-1.2 3.8-3.4 3.8h-9c-2.2 0-3.7-1.6-3.4-3.8z" fill="#ffffff"/>
+        <path d="M27.6 38.6c0-3.6 2-6 4.4-6s4.4 2.4 4.4 6" fill="none" stroke="#003b95" stroke-width="1.5"/>
+        <rect x="29.6" y="35.5" width="4.8" height="10.5" rx="2.4" fill="#ffffff" stroke="#003b95" stroke-width="1.1"/>
+      </g>
+      <path class="dash3c" d="M32 50c-6 .8-7.5 2.6-3 4.2s4.4 3.2 1 4.8" fill="none" stroke="#ffb700" stroke-width="3.4" stroke-linecap="round"/>
+    </symbol>
+    <!-- 3C-ฮวงจุ้ย · ปลายหมุดมน (ไม่แหลมชี้ลง) · ถนนโค้งย้อนเข้าหาตัวรถ จบในหมุด (เงินไม่ไหลออก) · ตั้งบนน้ำโค้งรับ -->
+    <symbol id="m3Cf" viewBox="0 0 64 64">
+      <path d="M32 3C18.2 3 8 13.2 8 26.4c0 10.8 9.6 21.4 18.4 29.2 3.3 2.9 7.9 2.9 11.2 0C46.4 47.8 56 37.2 56 26.4 56 13.2 45.8 3 32 3z" fill="#003b95"/>
+      <g transform="translate(32 25) scale(1.2) translate(-32 -27)"><use href="#scooterOnly"/></g>
+      <path d="M22.5 54c5 0 8-1 9-3s.5-2.6.5-3.4" fill="none" stroke="#ffb700" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M19 61c6 2.6 20 2.6 26 0" fill="none" stroke="#7cc4ff" stroke-width="2.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="scooterOnly" viewBox="0 0 64 64">
+      <path d="M23.4 17.6l3 3M40.6 17.6l-3 3" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="21.6" cy="15.6" r="3" fill="#ffffff"/><circle cx="42.4" cy="15.6" r="3" fill="#ffffff"/>
+      <rect x="18.5" y="20" width="27" height="3" rx="1.5" fill="#ffffff"/>
+      <circle cx="32" cy="21.8" r="4.6" fill="#ffb700"/><circle cx="32" cy="21.8" r="2.2" fill="#ffffff"/>
+      <path d="M25.5 27c0-1.6 2.6-2.6 6.5-2.6s6.5 1 6.5 2.6l1.4 10.2c.3 2.2-1.2 3.8-3.4 3.8h-9c-2.2 0-3.7-1.6-3.4-3.8z" fill="#ffffff"/>
+      <path d="M27.6 38.6c0-3.6 2-6 4.4-6s4.4 2.4 4.4 6" fill="none" stroke="#003b95" stroke-width="1.5"/>
+      <rect x="29.6" y="35.5" width="4.8" height="10.5" rx="2.4" fill="#ffffff" stroke="#003b95" stroke-width="1.1"/>
+    </symbol>
+    <!-- 3C ในกล่องมุมมน (สำหรับ favicon/ไอคอนแอป · กล่องกรมท่า รถขาว ถนนเหลือง) -->
+    <symbol id="m3Cbox" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <g transform="translate(32 28) scale(1.28) translate(-32 -28)"><use href="#scooterOnly"/></g>
+      <path d="M20 58.5c6 0 10-1.2 11.2-3.4s.8-3 .8-4" fill="none" stroke="#ffb700" stroke-width="3.4" stroke-linecap="round"/>
+    </symbol>
+    <!-- G1 · พระอาทิตย์เป็นล้อ 8 ก้าน (ล้อรถ + เลข 8) -->
+    <symbol id="mG1" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <clipPath id="g1clip"><rect x="0" y="0" width="64" height="40"/></clipPath>
+      <g clip-path="url(#g1clip)"><g class="sunc"><g class="wheel" style="transform-origin:32px 21px">
+        <circle cx="32" cy="21" r="9.5" fill="#ffb700"/>
+        <circle cx="32" cy="21" r="6.4" fill="none" stroke="#003b95" stroke-width="1.6"/>
+        <path d="M32 14.6v12.8M25.6 21h12.8M27.5 16.5l9 9M36.5 16.5l-9 9" stroke="#003b95" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="32" cy="21" r="2" fill="#003b95"/>
+      </g></g></g>
+      <path d="M6 40l14-17c1.3-1.6 3.7-1.6 5 0L32 31l7-8c1.3-1.6 3.7-1.6 5 0L58 40z" fill="#7cc4ff"/>
+      <path d="M14 40l9-9c1-1 2.6-1 3.6 0L32 36.5l5.4-5.5c1-1 2.6-1 3.6 0l9 9z" fill="#ffffff"/>
+      <path d="M13 47c6 5.5 32 5.5 38 0" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+      <path d="M20 54c4.5 3 19.5 3 24 0" fill="none" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <!-- G2 · เส้นโค้งหน้าเป็นถนน (มีเส้นกลาง) โอบเข้าหาตัว · น้ำยังอยู่เส้นล่าง -->
+    <symbol id="mG2" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <clipPath id="g2clip"><rect x="0" y="0" width="64" height="40"/></clipPath>
+      <g clip-path="url(#g2clip)"><circle class="sunc" cx="32" cy="22" r="8.5" fill="#ffb700"/></g>
+      <path d="M6 40l14-17c1.3-1.6 3.7-1.6 5 0L32 31l7-8c1.3-1.6 3.7-1.6 5 0L58 40z" fill="#7cc4ff"/>
+      <path d="M14 40l9-9c1-1 2.6-1 3.6 0L32 36.5l5.4-5.5c1-1 2.6-1 3.6 0l9 9z" fill="#ffffff"/>
+      <path d="M11 46c6 6.5 36 6.5 42 0" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>
+      <path class="dash" d="M11 46c6 6.5 36 6.5 42 0" fill="none" stroke="#003b95" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 4"/>
+      <path d="M21 56c4.5 2.6 17.5 2.6 22 0" fill="none" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <!-- G3 · รวม: พระอาทิตย์เป็นล้อ + ถนนโอบหน้า -->
+    <symbol id="mG3" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <clipPath id="g3clip"><rect x="0" y="0" width="64" height="40"/></clipPath>
+      <g clip-path="url(#g3clip)"><g class="sunc"><g class="wheel" style="transform-origin:32px 21px">
+        <circle cx="32" cy="21" r="9.5" fill="#ffb700"/>
+        <circle cx="32" cy="21" r="6.4" fill="none" stroke="#003b95" stroke-width="1.6"/>
+        <path d="M32 14.6v12.8M25.6 21h12.8M27.5 16.5l9 9M36.5 16.5l-9 9" stroke="#003b95" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="32" cy="21" r="2" fill="#003b95"/>
+      </g></g></g>
+      <path d="M6 40l14-17c1.3-1.6 3.7-1.6 5 0L32 31l7-8c1.3-1.6 3.7-1.6 5 0L58 40z" fill="#7cc4ff"/>
+      <path d="M14 40l9-9c1-1 2.6-1 3.6 0L32 36.5l5.4-5.5c1-1 2.6-1 3.6 0l9 9z" fill="#ffffff"/>
+      <path d="M11 46c6 6.5 36 6.5 42 0" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>
+      <path class="dash" d="M11 46c6 6.5 36 6.5 42 0" fill="none" stroke="#003b95" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 4"/>
+      <path d="M21 56c4.5 2.6 17.5 2.6 22 0" fill="none" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <!-- แบบ H · พระอาทิตย์ 8 แฉก (เลข 8 รุ่งเรือง) ในวงกลมเต็ม (โลหะ = มั่งคั่ง สมบูรณ์) ตั้งบนน้ำโอบ -->
+    <symbol id="mH" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <circle cx="32" cy="28" r="17" fill="none" stroke="#ffffff" stroke-width="3.5"/>
+      <g class="rays" style="transform-origin:32px 28px">
+        <path d="M32 15.5v4.5M32 36v4.5M19.5 28h4.5M40 28h4.5M23.2 19.2l3.2 3.2M37.6 33.6l3.2 3.2M40.8 19.2l-3.2 3.2M26.4 33.6l-3.2 3.2" stroke="#7cc4ff" stroke-width="2.6" stroke-linecap="round"/>
+      </g>
+      <circle cx="32" cy="28" r="7" fill="#ffb700"/>
+      <path d="M14 51c6 4.5 30 4.5 36 0" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+    </symbol>
+    <!-- แบบ I · ทางโค้งรูปมังกร (S) พาขึ้นไปสู่เขาและพระอาทิตย์ · ทางโค้งไม่พุ่งตรง = ชี่ไหลเข้าดี -->
+    <symbol id="mI" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <circle cx="32" cy="17" r="6.5" fill="#ffb700"/>
+      <path d="M7 34c6-6 10-9 14-9s7 4 11 4 7-4 11-4 8 3 14 9" fill="none" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M32 57c-11 0-14-5-7-9s9-6 2-9 3-5 5-6" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="dash" d="M32 57c-11 0-14-5-7-9s9-6 2-9 3-5 5-6" fill="none" stroke="#003b95" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 4"/>
+    </symbol>
+    <!-- แบบ D · หมุดสถานที่ มีพระอาทิตย์ข้างใน (ที่เที่ยวไหนก็ได้) -->
+    <symbol id="mD" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <g class="pin"><path d="M32 10c-9.4 0-17 7.4-17 16.6C15 38.4 32 54 32 54s17-15.6 17-27.4C49 17.4 41.4 10 32 10z" fill="#ffffff"/>
+      <circle cx="32" cy="27" r="8.5" fill="#ffb700"/></g>
+      <ellipse class="pinshadow" cx="32" cy="55.5" rx="7" ry="2" fill="#7cc4ff"/>
+    </symbol>
+    <!-- แบบ E · พระอาทิตย์เหนือเส้นขอบฟ้า (เป็นทะเลหรือภูเขาก็ได้) -->
+    <symbol id="mE" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <clipPath id="eclip"><rect x="0" y="0" width="64" height="38"/></clipPath>
+      <g clip-path="url(#eclip)"><circle class="sunc" cx="32" cy="38" r="14" fill="#ffb700"/></g>
+      <path d="M12 38h40" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+      <path d="M18 46h28" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M25 53h14" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <!-- แบบ F · ถนนคดไปทางเขา มีพระอาทิตย์ (เช่ารถไปเที่ยว) -->
+    <symbol id="mF" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#003b95"/>
+      <circle cx="44" cy="19" r="6.5" fill="#ffb700"/>
+      <path d="M8 36l13-12 9 8 8-7 18 15" fill="none" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M36 56c-10-4-12-9-3-13s7-8 1-11" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>
+      <path class="dash" d="M36 56c-10-4-12-9-3-13s7-8 1-11" fill="none" stroke="#003b95" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="3 4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>โลโก้ · favicon · การโหลด</h1>
+    <p class="story">ตอนนี้แอปใช้วงกลมเหลืองในกล่องกรมท่าเป็นโลโก้ ซึ่งยังไม่บอกว่าเป็นระบบอะไร แท็บเบราว์เซอร์ยังไม่มีไอคอน และตอนเปิดแอปครั้งแรกเป็นจอเปล่า mock นี้เสนอโลโก้ 3 แบบ ทุกแบบใช้สีชุดเดิม (กรมท่า ฟ้า เหลือง) มุมโค้ง 15 และเป็นสีเรียบ ไม่ไล่เฉด ต่อด้วยหน้าตา favicon ทุกขนาด และการโหลด 3 แบบที่เล่นให้ดูจริงในหน้านี้</p>
+  </header>
+
+  <section class="sec">
+    <h2>รอบ 5 · แบบ 3C ที่เจ้าของส่งมา (หมุด + สกู๊ตเตอร์ + ถนน)</h2>
+    <p class="story"><b>ที่มา:</b> ภาพ <code>output/logo-concepts-2026-11-26/theme-variants/3C-theme.png</code> เป็นภาพที่เครื่องมือสร้างภาพทำไว้ ใช้สีธีมเก่า (เขียวหัวเป็ด/ครีม/ส้ม จาก checkout เดิม) · ด้านล่างวาดใหม่เป็นเวกเตอร์ (คมทุกขนาด ใช้ทำ favicon ได้) และเปลี่ยนเป็นสีธีมปัจจุบัน (กรมท่า/ขาว/เหลือง)</p>
+    <div class="logos">
+      <article class="card lg">
+        <div class="lg-head"><h3>3C · สีธีมปัจจุบัน (ทรงเดิม)</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="80" height="80"><use href="#m3C"/></svg></div>
+          <div class="tile dark" style="background:#eef1f6"><svg width="56" height="56"><use href="#m3C"/></svg></div>
+        </div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#m3C"/></svg>16</span><span><svg width="32" height="32"><use href="#m3C"/></svg>32</span></div>
+        <ul><li>บอก "เช่ารถไปเที่ยว" ชัดที่สุดในทุกแบบ: หมุดสถานที่ + สกู๊ตเตอร์ + ถนน</li><li>เป็นกลาง ใช้ได้ทุกที่เที่ยว</li><li><b>ฮวงจุ้ย:</b> ปลายหมุดแหลมชี้ลง และถนนไหลออกทางปลายหมุด (ตีความได้ว่าเงินไหลออก)</li><li>ที่ 16px กระจก/แฮนด์หายหมด เหลือก้อนขาวในหมุด</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>3C-ฮวงจุ้ย · ปรับตามหลัก</h3><span class="tag rec">แนะนำ</span></div>
+        <div class="stage">
+          <div class="tile light"><svg width="80" height="80"><use href="#m3Cf"/></svg></div>
+          <div class="tile light"><svg width="64" height="64"><use href="#m3Cbox"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="34" height="34"><use href="#m3Cf"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#m3Cbox"/></svg>16 (กล่อง)</span><span><svg width="32" height="32"><use href="#m3Cbox"/></svg>32 (กล่อง)</span><span class="anim drive"><svg width="56" height="56"><use href="#m3Cf"/></svg>โหลด: รถโยกเบา ๆ เหมือนกำลังวิ่ง</span></div>
+        <ul><li><b>ปลายหมุดมน</b> ไม่แหลมชี้ลง (ไม่มีมุมแหลม)</li><li><b>ถนนโค้งวิ่งเข้าหาตัวรถ</b> (ทางมาหาร้าน ไม่ใช่ไหลออกทางปลายหมุด) = เงินไม่ไหลออก</li><li><b>น้ำโค้งรับ</b>ใต้หมุด + ไฟหน้าเป็นพระอาทิตย์สีเหลืองทอง</li><li>favicon/ไอคอนแอปใช้รุ่น "กล่องมุมมน" (รถ + ถนน) ให้เข้าชุดกับไอคอนอื่นบนมือถือ · ที่ 16px ยังเห็นรถขาวกับเส้นเหลือง</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>เทียบกับ G1 ที่แนะนำรอบก่อน</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mG1"/></svg></div>
+          <div class="tile light"><svg width="72" height="72"><use href="#m3Cbox"/></svg></div>
+        </div>
+        <ul><li><b>3C</b> บอก "รถเช่า" ทันทีที่เห็น เหมาะกับร้านที่ให้เช่าสกู๊ตเตอร์เป็นหลัก</li><li><b>G1</b> บอก "ที่เที่ยว + มงคล" มากกว่า รถเป็นแค่ล้อ · ใช้ได้กับร้านเช่าทุกอย่าง (รถ ATV อุปกรณ์ดำน้ำ จักรยาน)</li><li>ถ้าระบบจะขายให้ร้านเช่าหลายแบบในอนาคต (Marketplace) G1 กว้างกว่า · ถ้าเน้นร้านเช่ารถ 3C ชัดกว่า</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>รอบ 4 · แบบ G + เรื่องรถเช่า</h2>
+    <p class="story"><b>คำถามเจ้าของ:</b> “แบบ G เกี่ยวอะไรกับรถเช่า” · <b>ตอบตรง ๆ:</b> G เดิมบอกแค่ “ที่เที่ยว + ฮวงจุ้ย” ไม่มีอะไรบอกว่าเช่ารถ · 3 แบบนี้ใส่เรื่องรถเข้าไปโดยไม่เสียหลักฮวงจุ้ย (เขาหนุนหลัง · โค้งโอบหน้า · ขึ้น · เลข 8 · ไม่มีมุมแหลม)</p>
+    <div class="logos">
+      <article class="card lg">
+        <div class="lg-head"><h3>G1 · พระอาทิตย์เป็นล้อรถ</h3><span class="tag rec">แนะนำ</span></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mG1"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mG1"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mG1"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#mG1"/></svg>16</span><span><svg width="32" height="32"><use href="#mG1"/></svg>32</span><span class="anim rise spinwheel"><svg width="56" height="56"><use href="#mG1"/></svg>โหลด: ล้อขึ้นจากหลังเขาแล้วหมุน</span></div>
+        <ul><li>พระอาทิตย์ = ล้อรถ 8 ก้าน (ล้อ = รถเช่า · 8 = รุ่งเรือง)</li><li>“ล้อขึ้นเหมือนพระอาทิตย์” = กิจการรถเช่ารุ่งเรือง</li><li>เปลี่ยนจาก G น้อยที่สุด ยังเรียบ · 16px เห็นจุดเหลืองเหมือนเดิม</li><li>ตอนโหลด ล้อหมุนช้า ๆ = รถกำลังวิ่ง</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>G2 · โค้งหน้าเป็นถนน</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mG2"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mG2"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mG2"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#mG2"/></svg>16</span><span><svg width="32" height="32"><use href="#mG2"/></svg>32</span><span class="anim road"><svg width="56" height="56"><use href="#mG2"/></svg>โหลด: เส้นกลางถนนวิ่ง</span></div>
+        <ul><li>เส้นโค้งหน้าเป็นถนนมีเส้นกลาง = ขี่รถไปเที่ยว</li><li>ถนนโค้งโอบเข้าหาตัว (ไม่พุ่งตรง) · น้ำยังอยู่เส้นล่าง</li><li>เส้นกลางถนนเล็ก ที่ 16px มองไม่เห็น</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>G3 · ล้อ + ถนน</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mG3"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mG3"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mG3"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#mG3"/></svg>16</span><span><svg width="32" height="32"><use href="#mG3"/></svg>32</span><span class="anim rise spinwheel road"><svg width="56" height="56"><use href="#mG3"/></svg>โหลด: ล้อหมุน + ถนนวิ่ง</span></div>
+        <ul><li>บอกเรื่องรถชัดที่สุด (ล้อ + ถนน)</li><li>รายละเอียดเยอะสุดใน 3 แบบ</li><li>เล็ก ๆ ดูแน่นกว่า G1</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>รอบ 3 · แบบกลาง ๆ + หลักฮวงจุ้ย (สีตามธีมเดิม)</h2>
+    <p class="story"><b>สีเดิมตรงกับธาตุมงคลอยู่แล้ว:</b> น้ำเงิน/กรมท่า = ธาตุน้ำ (เงินทองไหลเข้า ลูกค้าไหลมา) · เหลืองทอง = ธาตุดิน/ทอง (มั่นคง มั่งคั่ง) · ขาว = ธาตุโลหะ (สมบูรณ์ ชัดเจน) · น้ำเกื้อหนุนกิจการค้าขาย ดินและโลหะช่วยให้เงินที่ไหลเข้ามา "อยู่" ไม่รั่วไหล</p>
+    <div class="card summary">
+      <h3>หลักที่ใช้กับทั้ง 3 แบบ</h3>
+      <ul>
+        <li><b>ภูเขาหนุนหลัง น้ำอยู่หน้า</b> (背山面水): ตำแหน่งที่ดีที่สุดตามฮวงจุ้ย = มีที่พึ่งพิงข้างหลัง มีโชคลาภไหลมาข้างหน้า · ใช้ได้ทั้งร้านริมทะเลและบนดอย</li>
+        <li><b>น้ำโค้งโอบเข้าหาตัว</b> (玉带水 สายคาดหยก): เส้นน้ำโค้งรับไม่ใช่โค้งหนี = เงินทองไหลเข้าไม่ไหลออก</li>
+        <li><b>รูปทรงปิดสมบูรณ์ ไม่มีช่องรั่ว:</b> วงกลมเต็ม กล่องมุมมน = เงินไม่รั่ว · ไม่มีมุมแหลม (ฮวงจุ้ยถือว่ามุมแหลม "ยิงพิษ" 煞) · ไม่มีสิ่งชี้ลง</li>
+        <li><b>ทิศขึ้น:</b> พระอาทิตย์ขึ้น ทางพาขึ้นเขา = กิจการเติบโต · ไม่ใช้พระอาทิตย์ตก</li>
+        <li><b>เลขมงคล:</b> แฉกพระอาทิตย์ 8 แฉก (เลข 8 = รุ่งเรือง เจริญไม่สิ้นสุด) · ไม่มีส่วนที่นับได้ 4</li>
+        <li><b>ทางโค้ง ไม่พุ่งตรง:</b> ถนนตรงพุ่งเข้าหา = พลังแรงพุ่งชน · ทางโค้งแบบมังกร = พลังดี (ชี่) ไหลเข้าอย่างนุ่มนวล</li>
+      </ul>
+    </div>
+    <div class="logos">
+      <article class="card lg">
+        <div class="lg-head"><h3>G · ภูเขาหนุน น้ำโอบ</h3><span class="tag rec">แนะนำ</span></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mG"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mG"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mG"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="lockup dark"><svg width="36" height="36"><use href="#mG"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#mG"/></svg>16</span><span><svg width="32" height="32"><use href="#mG"/></svg>32</span><span class="anim rise"><svg width="56" height="56"><use href="#mG"/></svg>โหลด: พระอาทิตย์ขึ้นกลางเขา</span></div>
+        <ul><li>ครบหลักใหญ่ที่สุด: เขาหนุนหลัง น้ำโค้งโอบหน้า พระอาทิตย์ขึ้น</li><li>เขาสองชั้นไม่แหลม ยอดมน</li><li>เป็นกลาง: ทะเล ภูเขา ดอย ใช้ได้หมด</li><li>ที่ 16px เห็นจุดเหลือง + เขาขาว + เส้นน้ำ</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>H · พระอาทิตย์ 8 แฉกในวงกลม</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mH"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mH"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mH"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="lockup dark"><svg width="36" height="36"><use href="#mH"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#mH"/></svg>16</span><span><svg width="32" height="32"><use href="#mH"/></svg>32</span><span class="anim turn"><svg width="56" height="56"><use href="#mH"/></svg>โหลด: แฉกหมุนช้า ๆ</span></div>
+        <ul><li>วงกลมเต็ม = ธาตุโลหะ ความสมบูรณ์ มั่งคั่ง (เหมือนเหรียญ)</li><li>8 แฉก = เลขรุ่งเรือง · ตั้งบนน้ำโค้งรับ</li><li>ดูเป็นตราประทับ ทางการที่สุด</li><li>บอกเรื่องเที่ยว/เช่าน้อยกว่า G</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>I · ทางโค้งมังกรขึ้นเขา</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mI"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mI"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mI"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="lockup dark"><svg width="36" height="36"><use href="#mI"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#mI"/></svg>16</span><span><svg width="32" height="32"><use href="#mI"/></svg>32</span><span class="anim road"><svg width="56" height="56"><use href="#mI"/></svg>โหลด: เส้นทางวิ่งขึ้นเขา</span></div>
+        <ul><li>ทางโค้งแบบมังกร (S) = พลังดีไหลเข้าอย่างนุ่มนวล ไม่พุ่งชน</li><li>พาขึ้นไปสู่เขาและพระอาทิตย์ = เติบโต</li><li>ตรงกับ "เช่ารถไปเที่ยว" ที่สุด</li><li>รายละเอียดมาก ที่ 16px เหลือเส้นขาว + จุดเหลือง</li></ul>
+      </article>
+    </div>
+    <p class="muted" style="font-size:13px">หมายเหตุ: ฮวงจุ้ยมีหลายสำนัก การตีความต่างกันได้ · ถ้าจะใช้จริงและให้ความสำคัญมาก ควรให้ซินแสที่นับถือดูประกอบ (เช่น ดูกับวันเกิด/ธาตุเจ้าของ)</p>
+  </section>
+
+  <section class="sec">
+    <h2>รอบ 2 · แบบกลาง ๆ ใช้ได้ทุกที่เที่ยว</h2>
+    <p class="story"><b>โจทย์:</b> ระบบนี้ใช้ได้กับร้านเช่าทุกที่ ทั้งทะเล ภูเขา บนดอย และเมืองเก่า โลโก้จึงไม่ควรเป็นทะเลอย่างเดียว ทั้ง 3 แบบนี้บอกเรื่อง "ไปเที่ยว" โดยไม่ผูกกับที่ใดที่หนึ่ง ยังใช้สีเดิม มุม 15 สีเรียบ และแต่ละแบบมีท่าโหลดของตัวเอง (เล่นให้ดูในกล่องสีเทา)</p>
+    <div class="logos">
+      <article class="card lg">
+        <div class="lg-head"><h3>D · หมุดสถานที่</h3><span class="tag rec">แนะนำ</span></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mD"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mD"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mD"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="lockup dark"><svg width="36" height="36"><use href="#mD"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#mD"/></svg>16</span><span><svg width="32" height="32"><use href="#mD"/></svg>32</span><span class="anim boot-pin"><svg width="56" height="56"><use href="#mD"/></svg>โหลด: หมุดเด้งลงพื้น</span></div>
+        <ul><li>หมุดบนแผนที่ = "ที่เที่ยว" คนทั่วโลกเข้าใจทันที</li><li>จุดเหลืองตรงกลางคือพระอาทิตย์ ต่อจากโลโก้เดิม</li><li>ที่ 16px ยังเห็นหมุดขาว + จุดเหลืองชัด</li><li>ใช้ได้กับทะเล ภูเขา ดอย เมือง</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>E · พระอาทิตย์เหนือขอบฟ้า</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mE"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mE"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mE"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="lockup dark"><svg width="36" height="36"><use href="#mE"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#mE"/></svg>16</span><span><svg width="32" height="32"><use href="#mE"/></svg>32</span><span class="anim rise"><svg width="56" height="56"><use href="#mE"/></svg>โหลด: พระอาทิตย์ขึ้น</span></div>
+        <ul><li>เรียบที่สุดใน 3 แบบ เส้นขอบฟ้าจะเป็นทะเลหรือภูเขาก็ได้</li><li>ความหมาย "เริ่มวันใหม่/เปิดร้าน"</li><li>บอกเรื่องเช่าน้อยกว่าแบบอื่น</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>F · ถนนคดไปทางเขา</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mF"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mF"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mF"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="lockup dark"><svg width="36" height="36"><use href="#mF"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="minis"><span><svg width="16" height="16"><use href="#mF"/></svg>16</span><span><svg width="32" height="32"><use href="#mF"/></svg>32</span><span class="anim road"><svg width="56" height="56"><use href="#mF"/></svg>โหลด: เส้นกลางถนนวิ่ง</span></div>
+        <ul><li>"เช่ารถออกไปเที่ยว" ตรงกับงานของร้านที่สุด</li><li>เขา + ถนน ใช้ได้ทั้งดอยและริมทะเล</li><li>รายละเอียดเยอะสุด ที่ 16px เหลือเส้นขาวกับจุดเหลือง</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>รอบแรก · โลโก้ 3 แบบ</h2>
+    <div class="logos">
+      <article class="card lg">
+        <div class="lg-head"><h3>A · พระอาทิตย์เหนือทะเล</h3><span class="tag rec">แนะนำ</span></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mA"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mA"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mA"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="lockup dark"><svg width="36" height="36"><use href="#mA"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <ul><li>ต่อยอดจากวงกลมเหลืองที่ใช้อยู่ คนในร้านจำได้ทันที</li><li>บอกความเป็นเกาะ: พระอาทิตย์กับคลื่นทะเล</li><li>ใช้เป็นการโหลดได้ด้วย (พระอาทิตย์ขึ้นจากทะเล ดูด้านล่าง)</li><li>ย่อเหลือ 16px ยังเห็นจุดเหลือง + เส้นขาว</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>B · ป้ายกุญแจเช่า</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mB"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mB"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mB"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="lockup dark"><svg width="36" height="36"><use href="#mB"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <ul><li>ป้ายห้อยกุญแจที่ร้านใช้จริง บอกว่า "ของเช่า"</li><li>ใช้กับร้านเช่าแบบอื่นได้ (ไม่ผูกกับรถหรือเกาะ)</li><li>ที่ 16px เหลือแค่รูปป้ายขาว รายละเอียดหาย</li></ul>
+      </article>
+      <article class="card lg">
+        <div class="lg-head"><h3>C · ล้อรถ ดุมเป็นพระอาทิตย์</h3></div>
+        <div class="stage">
+          <div class="tile light"><svg width="72" height="72"><use href="#mC"/></svg></div>
+          <div class="tile dark"><svg width="72" height="72"><use href="#mC"/></svg></div>
+        </div>
+        <div class="lockup"><svg width="36" height="36"><use href="#mC"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <div class="lockup dark"><svg width="36" height="36"><use href="#mC"/></svg><b>ร้านเช่า<span>ระบบหลังร้าน</span></b></div>
+        <ul><li>บอกตรง ๆ ว่าเช่ารถ</li><li>หมุนเป็นตัวโหลดได้</li><li>เส้นก้านล้อเยอะ ที่ 16px จะดูเป็นวงกลมเฉย ๆ</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>favicon (ใช้แบบ A)</h2>
+    <p class="story"><b>เรื่องเล่า:</b> พนักงานเปิดระบบไว้หลายแท็บในคอมหน้าร้าน แท็บของระบบมีไอคอนพระอาทิตย์เหนือทะเล หาเจอเร็ว ส่วนเจ้าของกด "เพิ่มไปยังหน้าจอโฮม" บนมือถือ ได้ไอคอนเต็มขนาดเหมือนแอป ไม่ใช่ภาพหน้าจอย่อ</p>
+    <div class="card fav">
+      <div class="sizes">
+        <div class="size"><svg class="px" width="16" height="16"><use href="#mA"/></svg>16 แท็บ</div>
+        <div class="size"><svg width="32" height="32"><use href="#mA"/></svg>32 แท็บจอชัด</div>
+        <div class="size"><svg width="48" height="48"><use href="#mA"/></svg>48 Windows</div>
+        <div class="size"><svg width="96" height="96"><use href="#mA"/></svg>180 iPhone/iPad</div>
+        <div class="size"><svg width="96" height="96" style="border-radius:50%"><use href="#mA"/></svg>512 Android (ตัดวงกลม)</div>
+      </div>
+      <div class="browser" aria-label="ตัวอย่างแท็บเบราว์เซอร์">
+        <div class="tabs">
+          <div class="btab"><svg width="16" height="16"><use href="#mA"/></svg><span>หน้าหลัก · ร้านเช่า</span></div>
+          <div class="btab off"><svg width="16" height="16"><use href="#mA"/></svg><span>สัญญา · ร้านเช่า</span></div>
+          <div class="btab off"><span>Gmail</span></div>
+        </div>
+        <div class="addr">ร้านเช่า · หน้าหลัก</div>
+      </div>
+      <div class="home" aria-label="ตัวอย่างหน้าจอโฮมมือถือ">
+        <div class="app"><i></i>LINE</div><div class="app"><svg width="56" height="56"><use href="#mA"/></svg>ร้านเช่า</div><div class="app"><i></i>Maps</div><div class="app"><i></i>Photos</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>การโหลด 3 แบบ</h2>
+    <div class="loads">
+      <article class="card ld">
+        <h3>1 · เปิดแอปครั้งแรก</h3>
+        <div class="screen"><div class="boot rise"><svg width="76" height="76"><use href="#mA"/></svg><span class="name">ร้านเช่า</span><span class="hint">กำลังเปิดร้าน…</span></div></div>
+        <ul><li>แทนจอเปล่าตอนเปิดแอป/โหลดข้อมูลผู้ใช้</li><li>พระอาทิตย์ค่อย ๆ ขึ้นจากทะเลวนช้า ๆ (ไม่กระพริบ)</li><li>ขึ้นเฉพาะเมื่อรอนานกว่า 0.3 วินาที · เร็วกว่านั้นข้ามไปเลย</li><li>เครื่องที่ตั้งลดการเคลื่อนไหว = นิ่ง</li></ul>
+      </article>
+      <article class="card ld">
+        <h3>2 · เปลี่ยนหน้า</h3>
+        <div class="screen"><div class="mini"><div class="top"><i></i>ร้านทดลอง เกาะเต่า</div><div class="bar"></div><div class="body"><div class="sk" style="height:18px;width:40%"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:60px"></div></div></div></div>
+        <ul><li>แถบฟ้าบาง 3px ใต้แถบบน วิ่งระหว่างรอหน้าใหม่</li><li>บอกว่า "กำลังไป" ทันทีที่กด แม้หน้าใหม่ยังไม่พร้อม</li><li>เนื้อหาเดิมยังอยู่จนหน้าใหม่พร้อม (ไม่มีจอว่าง)</li><li>หน้าที่เคยเปิดแล้วขึ้นทันที แถบแทบไม่เห็น</li></ul>
+      </article>
+      <article class="card ld">
+        <h3>3 · ปุ่มกำลังบันทึก</h3>
+        <div class="screen"><div class="btns"><div class="btn">บันทึก</div><div class="btn busy"><span class="spin"></span>กำลังบันทึก…</div><div class="btn ghost"><span class="spin"></span>กำลังตรวจสอบ…</div></div></div>
+        <ul><li>วงหมุนในปุ่ม + คำบอกว่ากำลังทำอะไร</li><li>ปุ่มขนาดเท่าเดิม (ไม่ยืด/หด) กดซ้ำไม่ได้ระหว่างรอ</li><li>ใช้กับปุ่มหลักทุกปุ่มที่ส่งข้อมูล (บันทึก · ปล่อยรถ · รับคืน · รับเงิน · เข้าสู่ระบบ)</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="card summary">
+    <h3>ถ้าเลือกแบบ A จะเปลี่ยน</h3>
+    <ul>
+      <li>โลโก้บนแถบบน หน้าเข้าระบบ หน้าสมัคร หน้าลูกค้า (จอง · เซ็นสัญญา · QR) เป็นแบบ A</li>
+      <li>favicon 16/32/48 + ไอคอนหน้าจอโฮม iPhone 180 + Android 192/512 + ชื่อแอปบนหน้าจอโฮม "ร้านเช่า"</li>
+      <li>เปิดแอปครั้งแรก = จอพระอาทิตย์ขึ้น (แทนจอเปล่า/โครงเทา) · เปลี่ยนหน้า = แถบฟ้าบาง · ปุ่มส่งข้อมูล = วงหมุนในปุ่ม</li>
+      <li>ไม่ใช้ชื่อ/โลโก้ของแบรนด์อื่น · ชื่อในโลโก้ใช้ "ร้านเช่า" ตามชื่อแอปตอนนี้ (ถ้ามีชื่อระบบจริงที่อยากใช้ บอกได้)</li>
+    </ul>
+  </section>
+</div>

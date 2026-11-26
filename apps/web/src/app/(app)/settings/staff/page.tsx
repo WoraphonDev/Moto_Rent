@@ -10,6 +10,7 @@ import { dateTimeOf, messageFor, ROLE_LABEL } from '@/lib/messages';
 import { normalizePhone, phoneProblem, usernameProblem } from '@/lib/signup';
 import Link from 'next/link';
 import styles from './staff.module.css';
+import { Busy } from '@/components/busy';
 
 interface InviteLink {
   title: string;
@@ -488,7 +489,7 @@ function InviteForm({ onCreated, guard }: { onCreated: (l: InviteLink) => void; 
         ))}
       </fieldset>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
-      <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'กำลังสร้าง…' : 'สร้างลิงก์เชิญ'}</button>
+      <button className="btn btn-primary btn-block" disabled={busy}>{busy ? <Busy>กำลังสร้าง…</Busy> : 'สร้างลิงก์เชิญ'}</button>
       <span className="muted" style={{ fontSize: 12 }}>ลิงก์ใช้ได้ครั้งเดียว หมดอายุ 24 ชม. · พนักงานตั้งรหัสเอง</span>
     </form>
   );

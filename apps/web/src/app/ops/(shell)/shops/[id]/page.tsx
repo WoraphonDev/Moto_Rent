@@ -23,6 +23,7 @@ import {
   type ReadinessKey,
 } from '@/lib/api-ops';
 import styles from '../../../ops.module.css';
+import { Busy } from '@/components/busy';
 
 type Tab = 'overview' | 'owner' | 'usage' | 'notes' | 'history';
 
@@ -246,7 +247,7 @@ function NotesTab({ id }: { id: string }) {
         </div>
         <div>
           <button className="btn btn-primary" disabled={busy}>
-            {busy ? 'กำลังบันทึก…' : 'บันทึกโน้ต'}
+            {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึกโน้ต'}
           </button>
         </div>
       </form>

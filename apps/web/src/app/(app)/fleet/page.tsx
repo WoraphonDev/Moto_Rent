@@ -18,6 +18,7 @@ import { messageFor } from '@/lib/messages';
 import { vehicleModel } from '@/lib/vehicle';
 import styles from './fleet.module.css';
 import { useFleetQuery } from './use-fleet-query';
+import { Busy } from '@/components/busy';
 
 type Filter = 'all' | AssetState;
 const FILTERS: Array<[Filter, string]> = [
@@ -378,7 +379,7 @@ function AddAsset({ types, onDone }: { types: AssetType[]; onDone: (text: string
         </div>
       )}
       <button className="btn btn-primary btn-block" disabled={busy || !typeId}>
-        {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+        {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึก'}
       </button>
     </form>
   );
@@ -503,7 +504,7 @@ function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; t
           </div>
         )}
         <button className="btn btn-primary btn-block card-foot" disabled={busy}>
-          {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+          {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึก'}
         </button>
       </form>
     </div>

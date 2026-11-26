@@ -1,6 +1,7 @@
 'use client';
 
 import styles from './save-bar.module.css';
+import { Busy } from '@/components/busy';
 
 /**
  * แถบบันทึกจุดเดียวของหน้าตั้งค่า (mock settings แบบ 1): แก้ช่องไหนก็ได้ แถบขึ้นด้านล่าง "แก้ N ช่อง · ยกเลิก · บันทึก"
@@ -15,7 +16,7 @@ export function SaveBar({ dirty, busy, formId, onReset }: { dirty: number; busy?
         ยกเลิก
       </button>
       <button type="submit" form={formId} className="btn btn-primary" disabled={busy}>
-        {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+        {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึก'}
       </button>
     </div>
   );
