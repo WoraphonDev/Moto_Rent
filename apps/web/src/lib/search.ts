@@ -20,7 +20,7 @@ export function matchVehicles(assets: Asset[], term: string, limit = 6): Asset[]
     else if (code.startsWith(q)) score = 80;
     else if (a.plate && squash(a.plate).includes(q)) score = 60;
     else if (a.hotelRoom && squash(a.hotelRoom) === q) score = 50;
-    else if (a.customerName && a.customerName.toLowerCase().includes(raw)) score = 40;
+    else if (raw.length >= 2 && a.customerName && a.customerName.toLowerCase().includes(raw)) score = 40;
     else if (raw.length >= 2 && `${a.model ?? ''} ${a.typeName} ${a.color ?? ''}`.toLowerCase().includes(raw)) score = 20;
     if (score) scored.push([score, a]);
   }

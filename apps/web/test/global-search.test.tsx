@@ -109,6 +109,51 @@ describe('GlobalSearch', () => {
     expect(await screen.findByText('ไม่พบรถหรือลูกค้าที่ตรงกับ “zz”')).toBeTruthy();
   });
 
+  it('คำตอบลูกค้าที่มาช้าหลังลบเหลือตัวเดียว ไม่โผล่ · ผลเก่าไม่ค้างระหว่างค้นคำใหม่ · Tab ออก = ปิด', async () => {
+    let release: (v: unknown) => void = () => {};
+    get.mockImplementation((url: string) =>
+      url === '/v1/assets'
+        ? Promise.resolve({ data: FLEET })
+        : new Promise((r) => {
+            release = r;
+          }),
+    );
+    render(
+      <>
+        <GlobalSearch />
+        <button>ถัดไป</button>
+      </>,
+    );
+    const box = screen.getByRole('combobox');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: 'so' } });
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.change(box, { target: { value: 's' } });
+    await act(async () => {
+      release({ data: [{ id: 'old', fullName: 'Sophie Martin', hotelRoom: null, phone: null, doNotRent: false }] });
+    });
+    expect(screen.queryByText('Sophie Martin')).toBeNull();
+
+    fireEvent.blur(box, { relatedTarget: screen.getByRole('button', { name: 'ถัดไป' }) });
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('ล็อกจอ/มีหน้าต่างซ้อน (aria-modal) → กด / ไม่เปิดช่องค้นหาข้างหลัง', () => {
+    render(
+      <>
+        <GlobalSearch />
+        <div role="dialog" aria-modal="true">
+          ล็อก
+        </div>
+      </>,
+    );
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.activeElement).not.toBe(screen.getByRole('combobox'));
+  });
+
   it('กด / ที่ไหนก็ได้ = ไปช่องค้นหา · แต่ไม่ขโมย / ตอนพิมพ์ในช่องอื่น', () => {
     render(
       <>

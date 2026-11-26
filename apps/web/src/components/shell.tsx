@@ -123,6 +123,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const nav = navFor(me.role);
   const hasSettings = settingsFor(me.role).length > 0;
   const isActive = (href: string) => isActivePath(pathname, href);
+  // ล็อกจอ/ถามก่อนออก: แอปข้างหลังกด/พิมพ์/ค้นไม่ได้ (ค้นลูกค้าข้างหลังหน้าล็อกไม่ได้)
+  const blocked = locked || !!confirmOut;
 
   async function logout() {
     const p = await pendingSummary();
@@ -133,7 +135,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <MeContext.Provider value={{ me, reload, logout: () => void logout() }}>
-      <header className={styles.top}>
+      <header className={styles.top} inert={blocked}>
         <div className={styles.brand}>
           <span className="sun" aria-hidden="true" />
           <span className={styles.orgName}>{me.org.name}</span>
@@ -148,7 +150,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {(me.role === 'owner' || me.role === 'manager') && <NotifyBell />}
         <UserMenu me={me} onLock={() => setLocked(true)} onLogout={() => void logout()} />
       </header>
-      <div className={styles.body}>
+      <div className={styles.body} inert={blocked}>
         <nav ref={sideRef} className={styles.side} aria-label="เมนูหลัก">
           {nav.map((n, i) => (
             <span key={n.href} className={styles.railItem}>
@@ -178,7 +180,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
       </div>
       {/* หน้าปล่อยเช่า/ถ่ายรูปปล่อยรถมีปุ่มของตัวเองติดล่าง (mock checkout · release) → ซ่อนปุ่มล่างของแอป */}
-      <nav className={styles.bottom} aria-label="เมนูหลัก (มือถือ)" hidden={pathname.startsWith('/checkout') || /^\/rentals\/[^/]+\/release/.test(pathname) || undefined}>
+      <nav className={styles.bottom} inert={blocked} aria-label="เมนูหลัก (มือถือ)" hidden={pathname.startsWith('/checkout') || /^\/rentals\/[^/]+\/release/.test(pathname) || undefined}>
         {BOTTOM_NAV.map((n) => (
           <Link
             key={n.href}

@@ -40,7 +40,8 @@ export function GlobalSearch() {
     try {
       setAssets((await api.get<Asset[]>('/v1/assets')).data);
     } catch {
-      loadedAt.current = 0;
+      // ล้มเหลว = ลองใหม่ได้อีกใน 10 วินาที (ไม่ยิงซ้ำทุกตัวที่พิมพ์)
+      loadedAt.current = Date.now() - ASSET_TTL + 10_000;
     }
   }, []);
 
@@ -50,12 +51,13 @@ export function GlobalSearch() {
   // ลูกค้า: ค้นที่เซิร์ฟเวอร์ (2 ตัวขึ้นไป) · รอพิมพ์หยุด 250ms · คำตอบเก่าที่มาช้าไม่ทับคำตอบใหม่
   const q = term.trim();
   useEffect(() => {
+    // คำค้นเปลี่ยน = คำตอบของคำค้นเก่าใช้ไม่ได้แล้ว และไม่ให้ผลเก่าค้างให้กดผิดคนระหว่างรอ
+    const mine = ++seq.current;
+    setCustomers(null);
     if (q.length < 2) {
-      setCustomers(null);
       setLoadingCustomers(false);
       return;
     }
-    const mine = ++seq.current;
     setLoadingCustomers(true);
     const t = setTimeout(async () => {
       try {
@@ -92,12 +94,13 @@ export function GlobalSearch() {
     router.push(h.href);
   }
 
-  // "/" = ไปที่ช่องค้นหา (ไม่ทำงานตอนพิมพ์ในช่องอื่น)
+  // "/" = ไปที่ช่องค้นหา (ไม่ทำงานตอนพิมพ์ในช่องอื่น · ตอนล็อกจอหรือมีหน้าต่างซ้อนอยู่)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelector('[aria-modal="true"]') || t?.closest('[role="dialog"], [inert]')) return;
       e.preventDefault();
       if (window.matchMedia('(max-width: 900px)').matches) setMobileOpen(true);
       inputRef.current?.focus();
@@ -141,7 +144,7 @@ export function GlobalSearch() {
           role="combobox"
           aria-label="ค้นหารถหรือลูกค้า"
           aria-expanded={showList}
-          aria-controls={listId}
+          aria-controls={showList ? listId : undefined}
           aria-autocomplete="list"
           aria-activedescendant={showList && hits[active] ? optId(active) : undefined}
           placeholder="ค้นรหัสรถ ทะเบียน ชื่อลูกค้า ห้อง"
@@ -157,6 +160,10 @@ export function GlobalSearch() {
           onFocus={() => {
             setOpen(true);
             void loadAssets();
+          }}
+          // กด Tab ออกไปนอกกล่อง = ปิดรายการ (คลิกผลค้นหาไม่ทำให้ช่องเสียโฟกัส)
+          onBlur={(e) => {
+            if (!boxRef.current?.contains(e.relatedTarget as Node | null)) close();
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -188,27 +195,30 @@ export function GlobalSearch() {
       </div>
       {showList && (
         <div className={styles.panel}>
-          <ul id={listId} role="listbox" aria-label="ผลค้นหา" className={styles.list}>
-            {vehicles.length > 0 && (
-              <li role="presentation" className={styles.group}>
-                รถ
-              </li>
-            )}
-            {hits.map((h, i) => {
-              const first = h.kind === 'customer' && (i === 0 || hits[i - 1]!.kind !== 'customer');
+          <div id={listId} role="listbox" aria-label="ผลค้นหา" className={styles.list}>
+            {(['asset', 'customer'] as const).map((kind) => {
+              const rows = hits.map((h, i) => [h, i] as const).filter(([h]) => h.kind === kind);
+              if (!rows.length) return null;
+              const label = kind === 'asset' ? 'รถ' : 'ลูกค้า';
               return (
-                <HitRow
-                  key={h.kind === 'asset' ? `a${h.a.id}` : `c${h.c.id}`}
-                  hit={h}
-                  id={optId(i)}
-                  selected={i === active}
-                  groupBefore={first ? 'ลูกค้า' : null}
-                  onHover={() => setActive(i)}
-                  onPick={() => go(h)}
-                />
+                <div key={kind} role="group" aria-label={label}>
+                  <div className={styles.group} aria-hidden="true">
+                    {label}
+                  </div>
+                  {rows.map(([h, i]) => (
+                    <HitRow
+                      key={h.kind === 'asset' ? `a${h.a.id}` : `c${h.c.id}`}
+                      hit={h}
+                      id={optId(i)}
+                      selected={i === active}
+                      onHover={() => setActive(i)}
+                      onPick={() => go(h)}
+                    />
+                  ))}
+                </div>
               );
             })}
-          </ul>
+          </div>
           {loadingCustomers && <p className={styles.note}>กำลังค้นลูกค้า…</p>}
           {nothing && <p className={styles.note}>ไม่พบรถหรือลูกค้าที่ตรงกับ “{q}”</p>}
           {q.length === 1 && !loadingCustomers && <p className={styles.note}>พิมพ์อย่างน้อย 2 ตัวเพื่อค้นลูกค้า</p>}
@@ -222,14 +232,12 @@ function HitRow({
   hit,
   id,
   selected,
-  groupBefore,
   onHover,
   onPick,
 }: {
   hit: Hit;
   id: string;
   selected: boolean;
-  groupBefore: string | null;
   onHover: () => void;
   onPick: () => void;
 }) {
@@ -268,13 +276,7 @@ function HitRow({
       </>
     );
   return (
-    <>
-      {groupBefore && (
-        <li role="presentation" className={styles.group}>
-          {groupBefore}
-        </li>
-      )}
-      <li
+    <div
         id={id}
         role="option"
         aria-selected={selected}
@@ -285,7 +287,6 @@ function HitRow({
         onClick={onPick}
       >
         {body}
-      </li>
-    </>
+    </div>
   );
 }
