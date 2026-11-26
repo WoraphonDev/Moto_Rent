@@ -170,7 +170,7 @@ function CodeDialog({
 type Phase = { kind: 'idle' } | { kind: 'setup'; secret: string; svg: string } | { kind: 'codes'; codes: string[] } | { kind: 'disable' };
 
 /** การ์ดยืนยันตัวตน 2 ชั้น (mock 7.W1) */
-export function TwoFactorCard({ guard, initial }: { guard: <T>(fn: () => Promise<T>) => Promise<T>; initial?: TwoFactorStatus | null }) {
+export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: () => Promise<T>) => Promise<T>; initial?: TwoFactorStatus | null; onSettled?: () => void }) {
   // หน้าแม่โหลดสถานะมาพร้อมข้อมูลหน้า (initial) = การ์ดขึ้นพร้อมหน้า ไม่โผล่ทีหลังดันของข้างล่าง
   // ของที่จำไว้ล่าสุด ('2fa' · อัปเดตทุกครั้งที่เปิด/ปิด 2 ชั้น) ใหม่กว่า snapshot ของหน้า
   const [status, setStatus] = useState<Status | null>(() => getCached<Status>('2fa') ?? initial ?? null);
@@ -180,6 +180,8 @@ export function TwoFactorCard({ guard, initial }: { guard: <T>(fn: () => Promise
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const onSettledRef = useRef(onSettled);
+  onSettledRef.current = onSettled;
   const load = useCallback(async () => {
     try {
       const owner = pageCacheOwner();
@@ -188,6 +190,8 @@ export function TwoFactorCard({ guard, initial }: { guard: <T>(fn: () => Promise
       setStatus(s);
     } catch (e) {
       setError(messageFor(e));
+    } finally {
+      onSettledRef.current?.();
     }
   }, []);
   useEffect(() => {

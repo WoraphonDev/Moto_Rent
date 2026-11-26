@@ -51,7 +51,7 @@ function StaffAdmin() {
   const [members, setMembers] = useState<Member[]>(first?.members ?? []);
   const [invites, setInvites] = useState<PendingInvitation[]>(first?.invites ?? []);
   const [devices, setDevices] = useState<Device[]>(first?.devices ?? []);
-  const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(first?.twoFactor ?? null);
+  const [twoFactor] = useState<TwoFactorStatus | null>(first?.twoFactor ?? null);
   const [loaded, setLoaded] = useState(!!first);
   const [tfDone, setTfDone] = useState(!!first || !isOwner);
   const [link, setLink] = useState<InviteLink | null>(null);
@@ -75,20 +75,6 @@ function StaffAdmin() {
     if (m.status === 'fulfilled' && d.status === 'fulfilled') putCached('staff', { members: m.value.data.members, invites: m.value.data.pendingInvitations, devices: d.value.data, twoFactor: getCached<TwoFactorStatus>('2fa') }, owner);
     setLoadError({ members: m.status === 'rejected' ? messageFor(m.reason) : null, devices: d.status === 'rejected' ? messageFor(d.reason) : null });
     setLoaded(true);
-  }, [isOwner]);
-
-  // สถานะ 2 ชั้นโหลดครั้งเดียวตอนเปิดหน้า (ไม่ถามซ้ำทุก 10 วินาที) · การ์ดขึ้นพร้อมหน้า
-  useEffect(() => {
-    if (!isOwner) return;
-    const owner = pageCacheOwner();
-    api
-      .get<TwoFactorStatus>('/v1/auth/2fa')
-      .then((r) => {
-        putCached('2fa', r.data, owner);
-        setTwoFactor(r.data);
-      })
-      .catch(() => undefined)
-      .finally(() => setTfDone(true));
   }, [isOwner]);
 
   useEffect(() => {
@@ -115,10 +101,12 @@ function StaffAdmin() {
   // รอรายชื่อ + เครื่อง + สถานะ 2 ชั้น (ไม่เกิน 0.8 วิ) แล้วแสดงทั้งหน้าในครั้งเดียว
   const pageReady = useReady(loaded && tfDone);
 
-  if (!pageReady) return <PageSkeleton />;
 
+  // ระหว่างรอ: หน้าจริง mount อยู่แต่ซ่อน (การ์ด 2 ชั้นโหลดสถานะครั้งเดียว) · พร้อมแล้วแสดงทั้งหน้าในครั้งเดียว
   return (
-    <div className={styles.page}>
+    <>
+    {!pageReady && <PageSkeleton />}
+    <div className={styles.page} hidden={!pageReady}>
       <PageHeader
         kicker={`ตั้งค่า · ${isOwner ? 'เจ้าของเท่านั้นที่แก้ได้' : 'ดูได้อย่างเดียว'}`}
         title="พนักงานและเครื่อง"
@@ -146,7 +134,8 @@ function StaffAdmin() {
         </div>
       )}
 
-      {isOwner && <TwoFactorCard guard={guard} initial={twoFactor} />}
+      {/* การ์ดโหลดสถานะ 2 ชั้นเองครั้งเดียว (ไม่ยิงซ้ำ) · โหลดเสร็จแล้วบอกหน้า = รอครบก่อนแสดงทั้งหน้า */}
+      {isOwner && <TwoFactorCard guard={guard} initial={twoFactor} onSettled={() => setTfDone(true)} />}
       {dialog}
 
       {pending.length > 0 && (
@@ -329,6 +318,7 @@ function StaffAdmin() {
         </aside>
       </div>
     </div>
+    </>
   );
 }
 

@@ -106,8 +106,9 @@ export default function CheckoutPage() {
   // รถว่าง/ราคา = จากเครือข่ายเสมอ (ไม่ใช้ของที่จำไว้ · ราคาหรือสถานะรถเก่าห้ามขึ้นตอนปล่อยเช่า)
   const assets = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data));
   const types = useLoad(() => api.get<AssetType[]>('/v1/asset-types').then((r) => r.data));
-  const stays = useLoad(() => api.get<Accommodation[]>('/v1/accommodations').then((r) => r.data.filter((x) => x.active)), [], 'accommodations:active');
-  const reasons = useLoad(() => api.get<PayLaterReason[]>('/v1/pay-later-reasons').then((r) => r.data.filter((x) => !x.hidden)), [], 'pay-later:visible');
+  // ที่พักคู่ค้า/เหตุผลจ่ายภายหลัง กำหนดเงื่อนไขเริ่มต้น (จ่ายทีหลัง · ไม่มัดจำ · ต้องถามเหตุผล) = จากเครือข่ายเสมอ ไม่ใช้ของที่จำไว้
+  const stays = useLoad(() => api.get<Accommodation[]>('/v1/accommodations').then((r) => r.data.filter((x) => x.active)));
+  const reasons = useLoad(() => api.get<PayLaterReason[]>('/v1/pay-later-reasons').then((r) => r.data.filter((x) => !x.hidden)));
 
   const stayAcc = stays.data?.find((s) => s.id === stayPick) ?? null;
   const partner: PartnerStay | null = stayAcc && (stayAcc.payLater || stayAcc.noDeposit) ? { payLater: stayAcc.payLater, noDeposit: stayAcc.noDeposit } : null;
