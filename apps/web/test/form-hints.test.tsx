@@ -46,6 +46,82 @@ describe('FormHints', () => {
     expect(user.getAttribute('aria-invalid')).toBe('true');
     expect(user).toHaveProperty('ownerDocument.activeElement', user);
     expect(screen.queryByText(/Please fill/)).toBeNull();
+    // ข้อความไม่ปนกับชื่อช่อง (อ่านผ่าน aria-describedby แทน)
+    expect(screen.getByRole('textbox', { name: 'ชื่อผู้ใช้' })).toBe(user);
+    expect(screen.getByRole('textbox', { name: 'ชื่อผู้ใช้', description: 'กรอกช่องนี้ก่อน' })).toBe(user);
+  });
+
+  it('เบราว์เซอร์จริงรัน microtask คั่นระหว่าง invalid แต่ละช่อง → ยังโฟกัสช่องแรก', async () => {
+    render(<Form onSubmit={vi.fn()} />);
+    const user = screen.getByLabelText('ชื่อผู้ใช้') as HTMLInputElement;
+    const email = screen.getByLabelText('อีเมล') as HTMLInputElement;
+    user.dispatchEvent(new Event('invalid', { cancelable: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+    email.dispatchEvent(new Event('invalid', { cancelable: true }));
+    await Promise.resolve();
+    expect(document.activeElement).toBe(user);
+  });
+
+  it('หน้า lang="en" (ลูกค้าจอง) → ข้อความอังกฤษ', () => {
+    render(
+      <div lang="en">
+        <FormHints />
+        <form>
+          <label className="field">
+            Email
+            <input type="email" name="e" />
+          </label>
+        </form>
+      </div>,
+    );
+    const email = screen.getByLabelText('Email') as HTMLInputElement;
+    fireEvent.input(email, { target: { value: 'abc' } });
+    email.form!.requestSubmit();
+    expect(screen.getByText('Please check the email address')).toBeTruthy();
+    expect(screen.queryByText('อีเมลไม่ถูกต้อง')).toBeNull();
+  });
+
+  it('หน้ามีข้อความผิดของช่องเองแล้ว → ไม่ซ้อน · aria-invalid เดิมของหน้าได้คืน', () => {
+    render(
+      <>
+        <FormHints />
+        <form>
+          <label className="field">
+            เบอร์
+            <input name="p" required aria-invalid="false" />
+          </label>
+          <label className="field">
+            อีเมลบัญชี
+            <input name="m" type="email" aria-describedby="m-err" />
+            <span id="m-err" className="field-error">อีเมลนี้มีคนใช้แล้ว</span>
+          </label>
+        </form>
+      </>,
+    );
+    const phone = screen.getByLabelText('เบอร์') as HTMLInputElement;
+    const mail = screen.getByLabelText(/อีเมลบัญชี/) as HTMLInputElement;
+    fireEvent.input(mail, { target: { value: 'x@' } });
+    phone.form!.requestSubmit();
+    expect(screen.queryByText('อีเมลไม่ถูกต้อง')).toBeNull();
+    expect(phone.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.input(phone, { target: { value: '0812345678' } });
+    expect(phone.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('ข้อความเฉพาะชนิด: วันที่ไม่ครบ · รหัสตัวเลข', () => {
+    render(
+      <>
+        <input aria-label="d" type="date" />
+        <input aria-label="otp" inputMode="numeric" pattern="[0-9]{6}" />
+      </>,
+    );
+    const otp = screen.getByLabelText('otp') as HTMLInputElement;
+    fireEvent.input(otp, { target: { value: '12' } });
+    expect(hintFor(otp)).toBe('ใส่ตัวเลขให้ครบ');
+    const d = screen.getByLabelText('d') as HTMLInputElement;
+    Object.defineProperty(d, 'validity', { value: { ...d.validity, valid: false, badInput: true } });
+    expect(hintFor(d)).toBe('วันที่ไม่ครบ');
   });
 
   it('กรอกแล้วข้อความหาย · อีเมลผิดรูปแบบเปลี่ยนข้อความ · ครบแล้วส่งได้', async () => {
