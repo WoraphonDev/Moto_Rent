@@ -263,10 +263,16 @@ export async function riskItems(tx: Tx, id: RiskRuleId, r: RiskRange): Promise<R
       const released = await rows(tx, sql`
         select r.id, r.released_by, r.released_at, c.full_name from rentals r join customers c on c.id = r.customer_id
         where r.released_at >= ${S} and r.released_at < ${E}
+          -- สถานะธง "ตอนที่ปล่อยรถจริง" ตัดสินจากลำดับในบันทึกการใช้งาน (เลขรายการเรียงตามที่บันทึก · นาฬิกาเดียวกัน)
+          -- เดิมเทียบ released_at (เวลาจากเครื่องพนักงาน/ส่งตอนออฟไลน์) กับเวลาฐานข้อมูล = นาฬิกาคนละเรือน ลำดับสลับได้
+          -- ไม่มีบันทึกการปล่อย (ข้อมูลเก่า) = ใช้เวลาเหมือนเดิม
           and (select l.action from audit_log l
                 where l.org_id = c.org_id and l.entity_type = 'customer' and l.entity_id = c.id::text
-                  and l.action in ('customer.flagged_do_not_rent', 'customer.unflagged') and l.created_at < r.released_at
-                order by l.created_at desc, l.id desc limit 1) = 'customer.flagged_do_not_rent'`);
+                  and l.action in ('customer.flagged_do_not_rent', 'customer.unflagged')
+                  and coalesce(
+                    l.id < (select min(rl.id) from audit_log rl where rl.org_id = r.org_id and rl.entity_type = 'rental' and rl.entity_id = r.id::text and rl.action = 'rental.released'),
+                    l.created_at < r.released_at)
+                order by l.id desc limit 1) = 'customer.flagged_do_not_rent'`);
       return [
         ...released.map((v): RiskItem => ({ at: iso(v.released_at), actorId: (v.released_by as string) ?? null, ref: { kind: 'rental', id: v.id as string }, tag: 'released', text: `ปล่อยรถให้ ${v.full_name} ที่ติดธงแล้ว` })),
         ...attempts.map((v): RiskItem => ({ at: iso(v.created_at), actorId: (v.actor_user_id as string) ?? null, ref: { kind: 'customer', id: v.entity_id as string }, tag: 'attempt', text: `พยายามเปิดสัญญาให้ ${v.full_name ?? 'ลูกค้าติดธง'} · ระบบปฏิเสธ` })),
