@@ -140,7 +140,7 @@ export default function HomePage() {
                 type="button"
                 className={styles.stat}
                 data-hot={k === 'overdue' && (n ?? 0) > 0 ? '' : undefined}
-                aria-pressed={focus === k}
+                aria-controls="queue-panel"
                 onClick={() => {
                   setFocus(k);
                   document.getElementById(`queue-tab-${k}`)?.focus();

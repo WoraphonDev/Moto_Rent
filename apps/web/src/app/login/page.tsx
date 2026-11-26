@@ -172,6 +172,8 @@ export default function LoginPage() {
                       >
                         ไม่ใช่ฉัน
                       </button>
+                      {/* ให้ตัวจัดการรหัสผ่านจับคู่บัญชีได้ (ไม่มีช่องชื่อให้เห็น) */}
+                      <input type="text" className="sr-only" name="username" autoComplete="username" value={identifier} readOnly tabIndex={-1} aria-hidden="true" />
                     </div>
                   ) : (
                     <label className="field">
@@ -465,9 +467,11 @@ function TotpStep({ username, onDone, onBack }: { username: string; onDone: (r: 
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="[0-9]{6}"
-                maxLength={6}
+                // ไม่จำกัดความยาวที่ช่อง: วาง "123 456" ได้ (ตัดเหลือตัวเลข 6 ตัวตอนพิมพ์)
+                maxLength={12}
                 required
                 autoFocus
+                aria-invalid={error ? true : undefined}
                 value={value}
                 onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 6))}
               />

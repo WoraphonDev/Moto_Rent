@@ -32,7 +32,7 @@
 .listCol {
   position: sticky;
   top: 76px; /* แถบบน 60 + 16 */
-  max-height: calc(100dvh - 80px);
+  max-height: calc(100dvh - 92px);
   overflow-y: auto;
   min-width: 0;
 }

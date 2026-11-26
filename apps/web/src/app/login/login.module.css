@@ -492,7 +492,7 @@
 .otp:focus-within .otpBox[data-on] {
   background: var(--card);
   border: 1.5px solid var(--primary);
-  box-shadow: 0 0 0 4px var(--primary-soft);
+  box-shadow: var(--focus-ring);
 }
 .otp:has(.otpInput[aria-invalid='true']) .otpBox {
   border-color: var(--danger);

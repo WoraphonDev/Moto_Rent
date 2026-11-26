@@ -32,6 +32,6 @@
 }
 @media (max-width: 900px) {
   .bar {
-    bottom: calc(72px + env(safe-area-inset-bottom));
+    bottom: var(--bottom-nav-space);
   }
 }

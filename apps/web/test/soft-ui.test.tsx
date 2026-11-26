@@ -49,6 +49,19 @@ describe('หน้าเข้าระบบแบบนุ่ม', () => {
     fireEvent.change(otp, { target: { value: '481902' } });
     await waitFor(() => expect(post).toHaveBeenLastCalledWith('/v1/auth/login/totp', { code: '481902' }));
   });
+
+  it('รหัส 6 หลักวางแบบมีช่องว่าง "123 456" ได้ (ช่องไม่ตัดความยาวก่อนล้างช่องว่าง)', async () => {
+    post.mockResolvedValueOnce({ data: { status: 'totp_required', pendingToken: 't', expiresInSeconds: 300 } });
+    render(<LoginPage />);
+    fireEvent.change(screen.getByLabelText(/ชื่อผู้ใช้ หรือ เบอร์โทร/), { target: { value: 'boss' } });
+    fireEvent.change(screen.getByLabelText(/^รหัสผ่าน/), { target: { value: 'x' } });
+    fireEvent.submit(screen.getByLabelText(/^รหัสผ่าน/).closest('form')!);
+    const otp = (await screen.findByLabelText(/รหัส 6 หลักจากแอป/)) as HTMLInputElement;
+    expect(otp.maxLength).toBeGreaterThanOrEqual(7);
+    post.mockResolvedValueOnce({ data: { status: 'ok' } });
+    fireEvent.change(otp, { target: { value: '123 456' } });
+    await waitFor(() => expect(post).toHaveBeenLastCalledWith('/v1/auth/login/totp', { code: '123456' }));
+  });
 });
 
 describe('rentalProgress', () => {

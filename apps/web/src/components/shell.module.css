@@ -287,14 +287,11 @@
     padding: 4px;
   }
   .main {
-    padding: 12px 12px calc(96px + env(safe-area-inset-bottom));
+    padding: 12px 12px calc(var(--bottom-nav-space) + 12px);
   }
   .bottom {
     display: flex;
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
     z-index: 20;
     /* การ์ดลอยสีขาว (mock home-soft) */
     left: 10px;

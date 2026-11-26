@@ -69,6 +69,10 @@
   /* การ์ดลอยด้วยเงาจาง แทนเส้นขอบเข้ม */
   --shadow-card: 0 1px 2px rgb(16 40 90 / 0.05), 0 12px 28px -18px rgb(16 40 90 / 0.22);
   --card-edge: rgb(16 40 90 / 0.06);
+  /* วงแสงรอบช่องที่กำลังกรอก (ต้องเห็นชัดบนพื้นขาว) */
+  --focus-ring: 0 0 0 3px rgb(0 108 228 / 0.35);
+  /* มือถือ: ที่ว่างเหนือแถบล่างลอย (สูง 64 + ห่างขอบ 10 + ช่องว่าง 10) · แถบติดล่างของหน้าใช้ค่านี้ */
+  --bottom-nav-space: calc(84px + env(safe-area-inset-bottom));
   --control-h: 40px;
   --tap: 48px;
 
@@ -245,7 +249,7 @@ select {
   outline: none;
   background: var(--card);
   border-color: var(--primary);
-  box-shadow: 0 0 0 4px var(--primary-soft);
+  box-shadow: var(--focus-ring);
 }
 .input:focus-visible {
   outline: none;
@@ -254,6 +258,11 @@ select {
   border: 1.5px solid var(--danger);
   background: var(--card);
   box-shadow: 0 0 0 4px var(--danger-soft);
+}
+/* ช่องที่ผิดอยู่แล้วได้โฟกัส: วงแดงเข้มขึ้น (ไม่งั้นกด Tab มาแล้วมองไม่ออก) */
+.input[aria-invalid='true']:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgb(184 58 38 / 0.45);
 }
 .check {
   display: flex;
