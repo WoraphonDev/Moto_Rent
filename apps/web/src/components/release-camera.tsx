@@ -253,7 +253,8 @@ export function ReleaseCamera({ rentalId, units, existing, onProgress, full }: {
   const unitShots = shots.filter((s) => s.assetId === unit.assetId);
 
   return (
-    <div className={styles.wrap} data-full={full || undefined}>
+    // เต็มจอ = ทับทั้งแอป · ปุ่มลัดของแอป (เช่น / ค้นหา) ไม่ทำงานระหว่างนี้
+    <div className={styles.wrap} data-full={full || undefined} data-overlay={full || undefined}>
       {units.length > 1 && (
         <div className={styles.units} role="tablist" aria-label="คันที่กำลังถ่าย">
           {units.map((u, i) => {

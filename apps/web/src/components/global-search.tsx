@@ -100,7 +100,7 @@ export function GlobalSearch() {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (document.querySelector('[aria-modal="true"]') || t?.closest('[role="dialog"], [inert]')) return;
+      if (document.querySelector('[aria-modal="true"], [data-overlay]') || t?.closest('[role="dialog"], [inert]')) return;
       e.preventDefault();
       if (window.matchMedia('(max-width: 900px)').matches) setMobileOpen(true);
       inputRef.current?.focus();
@@ -161,9 +161,10 @@ export function GlobalSearch() {
             setOpen(true);
             void loadAssets();
           }}
-          // กด Tab ออกไปนอกกล่อง = ปิดรายการ (คลิกผลค้นหาไม่ทำให้ช่องเสียโฟกัส)
+          // กด Tab ไปช่องอื่นนอกกล่อง = ปิดรายการ · ไม่มีปลายทาง (ซ่อนแป้นพิมพ์บน iPad/มือถือ · สลับหน้าต่าง) = เปิดค้างไว้
           onBlur={(e) => {
-            if (!boxRef.current?.contains(e.relatedTarget as Node | null)) close();
+            const to = e.relatedTarget;
+            if (to instanceof Element && !boxRef.current?.contains(to)) close();
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -194,7 +195,8 @@ export function GlobalSearch() {
         </button>
       </div>
       {showList && (
-        <div className={styles.panel}>
+        // แตะที่ว่างในกล่องผล (หัวกลุ่ม · ข้อความ) ไม่ทำให้ช่องค้นหาเสียโฟกัส
+        <div className={styles.panel} onPointerDown={(e) => e.preventDefault()}>
           <div id={listId} role="listbox" aria-label="ผลค้นหา" className={styles.list}>
             {(['asset', 'customer'] as const).map((kind) => {
               const rows = hits.map((h, i) => [h, i] as const).filter(([h]) => h.kind === kind);

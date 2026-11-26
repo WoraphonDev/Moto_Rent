@@ -136,8 +136,27 @@ describe('GlobalSearch', () => {
     });
     expect(screen.queryByText('Sophie Martin')).toBeNull();
 
+    // ซ่อนแป้นพิมพ์บน iPad/มือถือ = เสียโฟกัสโดยไม่มีปลายทาง → รายการยังอยู่
+    fireEvent.blur(box, { relatedTarget: null });
+    expect(screen.getByRole('listbox')).toBeTruthy();
     fireEvent.blur(box, { relatedTarget: screen.getByRole('button', { name: 'ถัดไป' }) });
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('กล้องเต็มจอ (data-overlay) → กด / ไม่เปิดช่องค้นหาข้างหลัง', () => {
+    render(
+      <>
+        <GlobalSearch />
+        <div data-overlay="true">
+          <button>ถ่ายรูป</button>
+        </div>
+      </>,
+    );
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+    const shoot = screen.getByRole('button', { name: 'ถ่ายรูป' });
+    shoot.focus();
+    fireEvent.keyDown(shoot, { key: '/' });
+    expect(document.activeElement).toBe(shoot);
   });
 
   it('ล็อกจอ/มีหน้าต่างซ้อน (aria-modal) → กด / ไม่เปิดช่องค้นหาข้างหลัง', () => {
