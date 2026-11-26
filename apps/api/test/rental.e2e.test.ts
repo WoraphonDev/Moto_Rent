@@ -102,6 +102,10 @@ describe('ปล่อยเช่า', () => {
     const fleet = await staff.get('/v1/assets');
     const state = Object.fromEntries(fleet.body.map((a: { code: string; state: string }) => [a.code, a.state]));
     expect(state).toEqual({ 'C-01': 'overdue', 'C-02': 'available' });
+    // แถบเวลาเช่าบนกระดาน (หน้าหลักแบบนุ่ม): คันที่มีสัญญามีเวลาเริ่มก่อนวันคืน · คันว่างไม่มี
+    const byCode = Object.fromEntries(fleet.body.map((a: { code: string }) => [a.code, a])) as Record<string, { startAt: string | null; dueAt: string | null }>;
+    expect(new Date(byCode['C-01']!.startAt!).getTime()).toBeLessThan(new Date(byCode['C-01']!.dueAt!).getTime());
+    expect(byCode['C-02']!.startAt).toBeNull();
   });
 });
 

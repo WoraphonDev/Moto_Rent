@@ -1,0 +1,312 @@
+<title>หน้าเข้าระบบ แบบนุ่ม</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แต่ละแบบมีจอคอม + มือถือ · อ้างอิงบรรยากาศจากเทมเพลตที่เจ้าของส่งมา (พื้นอุ่น มุมโค้งมาก เงานุ่ม แผงเข้มซ้าย) แต่สีเรียบไม่ไล่เฉด และเนื้อหาเป็นของร้านเช่ารถเอง */
+:root{
+  /* สีชุด 1 · เขียวน้ำทะเล + ครีม (ใกล้เทมเพลต) */
+  --page:#ece8df; --paper:#f7f5f0; --card:#ffffff; --field:#f3f1ec; --line:#e4dfd4; --line-strong:#cfc8b9;
+  --ink:#14213a; --ink-soft:#3b4658; --muted:#6b7280;
+  --brand:#0e8f89; --brand-dark:#0b6f6a; --brand-soft:#e3f3f1; --mint:#6fe0c8;
+  --panel:#11223d; --panel-2:#1a2f50; --panel-line:rgb(255 255 255 / .10); --panel-ink:#ffffff; --panel-muted:rgb(255 255 255 / .68);
+  --gold:#f2b544; --ok:#1f9d6b; --warn:#c98a12; --danger:#c2412d; --danger-soft:#fbe7e3;
+  --r-card:14px; --r-inner:12px; --r-field:10px; --r-small:8px; --r-chip:6px;
+  --font:'Prompt',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+.doc-head{display:flex;flex-direction:column;gap:10px;max-width:74ch}
+.doc-head h1{margin:0;font-size:28px;font-weight:700;line-height:1.25;text-wrap:balance}
+.doc-head p{margin:0;color:var(--ink-soft)}
+.ver{display:flex;flex-direction:column;gap:14px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{margin:0;font-size:21px;font-weight:700}
+.tag{font-size:12px;font-weight:600;border-radius:var(--r-chip);padding:2px 10px;background:var(--line);color:var(--ink-soft)}
+.tag.rec{background:var(--brand);color:#fff}
+.story{margin:0;max-width:80ch;color:var(--ink-soft)}
+.story b{color:var(--ink)}
+.cap{font-size:12.5px;color:var(--muted);margin-top:6px;max-width:62ch}
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,340px));gap:20px}
+.changes{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px;max-width:84ch}
+.ask{background:#fff;border:1px dashed var(--line-strong);border-radius:var(--r-inner);padding:14px 16px;max-width:84ch;color:var(--ink-soft)}
+.ask b{color:var(--ink)}
+
+/* สีชุด 2 · ธีม Booking เดิม (กรมท่า/ฟ้า/เหลือง) ในโครงเดียวกัน */
+.booking{--page:#eef1f6; --paper:#f5f5f5; --field:#f2f4f8; --line:#e2e6ee; --line-strong:#c6cdd9;
+  --ink:#1a1a1a; --ink-soft:#333; --muted:#595959;
+  --brand:#006ce4; --brand-dark:#0057b8; --brand-soft:#ebf3ff; --mint:#ffb700;
+  --panel:#003b95; --panel-2:#0b4aa8; --gold:#ffb700}
+
+/* ---------- จอจำลอง ---------- */
+.scr{background:var(--page);border-radius:var(--r-card);overflow:hidden;position:relative;font-size:14px;border:1px solid var(--line)}
+.scr.desk{height:640px;display:grid;grid-template-columns:47% minmax(0,1fr);padding:12px;gap:12px}
+.scr.phone{width:340px;max-width:100%;height:700px;display:flex;flex-direction:column;padding:10px;gap:10px}
+
+/* แผงเข้มซ้าย */
+.hero{background:var(--panel);color:var(--panel-ink);border-radius:var(--r-card);padding:26px;display:flex;flex-direction:column;gap:18px;position:relative;overflow:hidden}
+.hero .dots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero > *:not(.dots):not(.float){position:relative}
+.hero > .float{width:max-content;z-index:1}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px}
+.logo .mk{width:34px;height:34px;border-radius:var(--r-small);background:var(--brand);display:grid;place-items:center}
+.logo .mk i{width:14px;height:14px;border-radius:50%;background:var(--gold);display:block}
+.eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.08em;color:var(--mint)}
+.hero h3{margin:0;font-size:32px;line-height:1.25;font-weight:600}
+.hero h3 em{font-style:normal;color:var(--mint)}
+.board{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;padding:14px;border-radius:var(--r-inner);background:var(--panel-2);border:1px solid var(--panel-line)}
+.tile{height:46px;border-radius:var(--r-small);background:rgb(255 255 255 / .06);border:1px solid var(--panel-line);display:flex;flex-direction:column;justify-content:center;padding:0 8px;font-size:11px;line-height:1.2;color:var(--panel-muted)}
+.tile b{font-size:12.5px;color:#fff;font-weight:600}
+.tile.out{background:rgb(111 224 200 / .16);border-color:rgb(111 224 200 / .45)}
+.tile.late{background:rgb(242 181 68 / .18);border-color:rgb(242 181 68 / .55)}
+.tile.fix{background:transparent;border-style:dashed}
+.booking .tile.out{background:rgb(255 255 255 / .16);border-color:rgb(255 255 255 / .45)}
+.float{position:absolute;display:flex;align-items:center;gap:10px;background:var(--panel-2);border:1px solid var(--panel-line);border-radius:var(--r-field);padding:9px 12px;box-shadow:0 14px 30px -18px rgb(0 0 0 / .6)}
+.float .ic{width:30px;height:30px;border-radius:var(--r-chip);background:rgb(255 255 255 / .1);display:grid;place-items:center;color:var(--mint)}
+.float b{display:block;font-size:13px;font-weight:600}
+.float span{font-size:11.5px;color:var(--panel-muted)}
+.trust{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--panel-muted);margin-top:auto}
+.trust span{display:inline-flex;align-items:center;gap:6px}
+.trust svg{color:var(--mint)}
+
+/* ฝั่งฟอร์ม */
+.side{display:flex;flex-direction:column;padding:6px 10px 0}
+.top{display:flex;justify-content:flex-end;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.pillbtn{border:1px solid var(--line-strong);background:#fff;border-radius:var(--r-small);padding:6px 14px;font-weight:600;color:var(--ink);font-size:13px}
+.formcol{width:100%;max-width:380px;margin:auto;display:flex;flex-direction:column;gap:16px}
+.hello{display:inline-flex;align-items:center;gap:6px;width:fit-content;background:var(--brand-soft);color:var(--brand-dark);border-radius:var(--r-chip);padding:4px 12px;font-size:12.5px;font-weight:600}
+.formcol h4{margin:-4px 0 0;font-size:28px;font-weight:600;line-height:1.2;color:var(--ink)}
+.formcol .sub{margin:-10px 0 0;color:var(--muted);font-size:13.5px}
+.fl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--ink-soft)}
+.fl .lab{display:flex;justify-content:space-between}
+.fl .lab a{color:var(--brand);font-weight:600;text-decoration:none}
+.inp{height:50px;border-radius:var(--r-field);background:var(--field);border:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px;font-size:15px;color:var(--ink);font-weight:400}
+.inp svg{color:var(--muted);flex:none}
+.inp .ph{color:#9a9ca3}
+.inp .end{margin-left:auto}
+.inp.focus{background:#fff;border:1.5px solid var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.inp.bad{background:#fff;border:1.5px solid var(--danger);box-shadow:0 0 0 4px var(--danger-soft)}
+.err{font-size:12px;color:var(--danger);font-weight:500}
+.alert{display:flex;gap:10px;align-items:flex-start;background:var(--danger-soft);color:#8e2a1b;border-radius:var(--r-field);padding:10px 14px;font-size:13px}
+.alert svg{flex:none;margin-top:2px}
+.chk{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-soft)}
+.chk i{width:20px;height:20px;border-radius:5px;background:var(--brand);display:grid;place-items:center;color:#fff;font-style:normal;font-size:12px}
+.cta{height:50px;border-radius:var(--r-field);background:var(--brand);color:#fff;font-weight:600;font-size:15.5px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 12px 24px -14px var(--brand)}
+.cta.ghost{background:#fff;color:var(--ink);border:1px solid var(--line-strong);box-shadow:none}
+.textlink{text-align:center;color:var(--brand);font-weight:600;font-size:13.5px}
+.note{border:1px dashed var(--line-strong);border-radius:var(--r-field);padding:10px 14px;font-size:12.5px;color:var(--muted);display:flex;gap:10px;background:#fff}
+.note svg{color:var(--brand);flex:none;margin-top:2px}
+.who{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:var(--r-inner);padding:10px 12px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--panel);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
+.who .nm{flex:1;min-width:0;font-weight:600;line-height:1.3}
+.who .nm span{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.who .sw{font-size:12.5px;font-weight:600;color:var(--brand)}
+.otp{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.otp div{height:54px;border-radius:var(--r-field);background:var(--field);border:1px solid var(--line);display:grid;place-items:center;font-size:22px;font-weight:600}
+.otp div.on{background:#fff;border:1.5px solid var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.code{font-size:38px;font-weight:700;letter-spacing:8px;text-align:center;color:var(--ink);background:#fff;border-radius:var(--r-inner);padding:14px 0;border:1px solid var(--line)}
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--ink-soft)}
+.steps li{display:flex;gap:10px;align-items:flex-start}
+.steps li b{width:22px;height:22px;border-radius:50%;background:var(--brand-soft);color:var(--brand-dark);display:grid;place-items:center;font-size:12px;flex:none}
+.wait{display:flex;align-items:center;gap:8px;background:#fff6e3;color:#7a5200;border-radius:var(--r-small);padding:7px 14px;font-size:13px;width:fit-content}
+.wait i{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.wait b{font-variant-numeric:tabular-nums}
+
+/* มือถือ: แผงเข้มย่อเป็นการ์ดบน */
+.phone .hero{padding:16px;gap:10px;flex:none}
+.phone .hero h3{font-size:20px}
+.phone .formcol{margin:4px auto 0;gap:14px;padding:4px 8px}
+.phone .formcol h4{font-size:23px}
+.phone .mini{display:flex;gap:8px}
+.phone .mini .float{position:static;box-shadow:none;padding:7px 10px}
+.phone .mini .float .ic{width:24px;height:24px}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="dotgrid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="rgb(255 255 255 / .09)"/></pattern>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v5M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l8-8M16 6l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="6" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 16h5l2-6h-4M14 10l-2-3H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-device" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 17h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าเข้าระบบ แบบนุ่ม ตามเทมเพลตที่ส่งมา</h1>
+    <p>เทมเพลตนี้ได้ความรู้สึกนุ่มจาก 4 อย่าง คือ พื้นสีอุ่น มุมโค้งเยอะ (การ์ดราว 22 ปุ่มเป็นแคปซูล · รอบนี้ลดเหลือการ์ด 14 ช่องกรอกและปุ่ม 10 ป้าย 6) เงาจางที่ทำให้การ์ดดูลอย และแผงเข้มทางซ้ายที่โชว์ตัวงานจริงแทนพื้นที่ว่าง mock นี้ใช้ทั้ง 4 อย่าง แต่สีเป็นแบบเรียบ ไม่ไล่เฉดตามกติกาเดิม และเนื้อหาทุกชิ้นเป็นของร้านเช่ารถเอง ไม่ลอกโลโก้หรือรูปของเทมเพลตมา</p>
+  </header>
+
+  <section class="ver">
+    <div class="ver-head"><h2>ชุดสี 1 · เขียวน้ำทะเล + ครีม</h2><span class="tag rec">ใกล้เทมเพลตที่สุด</span></div>
+    <p class="story"><b>เรื่องเล่า:</b> เช้าวันแรกของเดือน พี่นกเปิดคอมหน้าร้าน ฝั่งซ้ายของจอเป็นแผงสีเข้ม มีกระดานรถของร้านย่อส่วนให้เห็นว่าระบบนี้ใช้ทำอะไร ทั้งคันที่ออกไปแล้ว คันที่เลยกำหนด และคันที่ซ่อมอยู่ ฝั่งขวาเป็นฟอร์มเข้าระบบ ช่องกรอกมีไอคอนนำหน้า กดช่องไหนช่องนั้นจะมีวงแสงจาง ๆ รอบ ถ้าลืมรหัสมีลิงก์อยู่ข้างคำว่า “รหัสผ่าน” เลย ไม่ต้องเลื่อนลงไปหา</p>
+    <div>
+      <div class="scr desk">
+        <div class="hero">
+          <svg class="dots" aria-hidden="true"><rect width="100%" height="100%" fill="url(#dotgrid)"/></svg>
+          <div class="logo"><span class="mk"><i></i></span>ระบบหลังร้าน</div>
+          <div>
+            <div class="eyebrow">ร้านเช่ารถและอุปกรณ์</div>
+            <h3>ทุกคัน ทุกสัญญา<br><em>ตรงกันทุกเครื่อง</em></h3>
+          </div>
+          <div class="board" aria-label="ตัวอย่างกระดานรถ">
+            <div class="tile out"><b>C-01</b>ออก</div><div class="tile"><b>C-02</b>ว่าง</div><div class="tile out"><b>C-03</b>ออก</div><div class="tile late"><b>C-04</b>เลย 1 ชม.</div><div class="tile"><b>C-05</b>ว่าง</div><div class="tile out"><b>C-06</b>ออก</div>
+            <div class="tile out"><b>C-07</b>คืน 17:00</div><div class="tile"><b>C-08</b>ว่าง</div><div class="tile fix"><b>C-09</b>ซ่อม</div><div class="tile out"><b>A-01</b>ออก</div><div class="tile"><b>A-02</b>ว่าง</div><div class="tile out"><b>A-03</b>ออก</div>
+          </div>
+          <div class="float" style="right:22px;top:118px"><span class="ic"><svg width="16" height="16"><use href="#i-bike"/></svg></span><span><b>ออกอยู่ 7 คัน</b><span>คืนวันนี้ 3 · เลยกำหนด 1</span></span></div>
+          <div class="float" style="left:40px;bottom:96px"><span class="ic"><svg width="16" height="16"><use href="#i-check"/></svg></span><span><b>ปล่อยรถแล้ว</b><span>09:41 · C-07 · ถ่ายรูปครบ 4 ด้าน</span></span></div>
+          <div class="trust">
+            <span><svg width="14" height="14"><use href="#i-device"/></svg>เข้าได้เฉพาะเครื่องที่อนุมัติ</span>
+            <span><svg width="14" height="14"><use href="#i-key"/></svg>ทุกคนใช้บัญชีของตัวเอง</span>
+            <span><svg width="14" height="14"><use href="#i-lock"/></svg>ไม่แตะนานจะล็อกเอง</span>
+          </div>
+        </div>
+        <div class="side">
+          <div class="top">ยังไม่มีร้าน? <span class="pillbtn">สมัครร้านใหม่</span></div>
+          <div class="formcol">
+            <span class="hello">ยินดีต้อนรับ</span>
+            <h4>เข้าสู่ระบบร้าน</h4>
+            <p class="sub">ใช้ชื่อผู้ใช้หรือเบอร์โทรที่ร้านลงทะเบียนให้</p>
+            <label class="fl">ชื่อผู้ใช้ หรือ เบอร์โทร<span class="inp focus"><svg width="18" height="18"><use href="#i-user"/></svg><span class="ph">เช่น nok.front หรือ 081…</span></span></label>
+            <label class="fl"><span class="lab">รหัสผ่าน<a>เข้าไม่ได้? ลืมรหัส</a></span><span class="inp"><svg width="18" height="18"><use href="#i-lock"/></svg><span class="ph">รหัสผ่าน</span><svg class="end" width="18" height="18"><use href="#i-eye"/></svg></span></label>
+            <span class="chk"><i>✓</i>จำชื่อผู้ใช้ในเครื่องนี้ (ไม่จำรหัสผ่าน)</span>
+            <span class="cta">เข้าสู่ระบบ <svg width="18" height="18"><use href="#i-arrow"/></svg></span>
+            <div class="note"><svg width="16" height="16"><use href="#i-info"/></svg><span>เครื่องใหม่ของพนักงานต้องให้เจ้าของอนุมัติก่อน · เจ้าของเข้าจากเครื่องใหม่จะถามรหัส 6 หลักต่อ</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="cap">จอคอม · ครั้งแรกบนเครื่องนี้ · กระดานรถด้านซ้ายเป็นภาพตัวอย่าง (ไม่ใช่ข้อมูลร้านจริง และเปิดก่อนเข้าระบบได้โดยไม่เห็นข้อมูลใคร)</p>
+    </div>
+
+    <div class="phones">
+      <div>
+        <div class="scr phone">
+          <div class="hero">
+            <svg class="dots" aria-hidden="true"><rect width="100%" height="100%" fill="url(#dotgrid)"/></svg>
+            <div class="logo"><span class="mk"><i></i></span>ระบบหลังร้าน</div>
+            <h3>ทุกคัน ทุกสัญญา <em>ตรงกันทุกเครื่อง</em></h3>
+          </div>
+          <div class="formcol">
+            <span class="hello">ยินดีต้อนรับกลับ</span>
+            <div class="who"><span class="av">นก</span><span class="nm">พี่นก<span>nok.front</span></span><span class="sw">ไม่ใช่ฉัน</span></div>
+            <label class="fl"><span class="lab">รหัสผ่าน<a>ลืมรหัส?</a></span><span class="inp focus"><svg width="18" height="18"><use href="#i-lock"/></svg><span>••••••••</span><svg class="end" width="18" height="18"><use href="#i-eye"/></svg></span></label>
+            <span class="cta">เข้าสู่ระบบ <svg width="18" height="18"><use href="#i-arrow"/></svg></span>
+          </div>
+        </div>
+        <p class="cap">มือถือ · เครื่องที่จำชื่อไว้ เหลือช่องรหัสผ่านช่องเดียว</p>
+      </div>
+      <div>
+        <div class="scr phone">
+          <div class="hero">
+            <svg class="dots" aria-hidden="true"><rect width="100%" height="100%" fill="url(#dotgrid)"/></svg>
+            <div class="logo"><span class="mk"><i></i></span>ระบบหลังร้าน</div>
+          </div>
+          <div class="formcol">
+            <h4>เข้าสู่ระบบร้าน</h4>
+            <div class="alert"><svg width="16" height="16"><use href="#i-info"/></svg><span><b>ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</b><br>ลองพิมพ์อีกครั้ง หรือกด “ลืมรหัส?”</span></div>
+            <label class="fl">ชื่อผู้ใช้ หรือ เบอร์โทร<span class="inp"><svg width="18" height="18"><use href="#i-user"/></svg>nok.front</span></label>
+            <label class="fl"><span class="lab">รหัสผ่าน<a>ลืมรหัส?</a></span><span class="inp bad"><svg width="18" height="18"><use href="#i-lock"/></svg><span class="ph">พิมพ์รหัสผ่านใหม่</span><svg class="end" width="18" height="18"><use href="#i-eye"/></svg></span></label>
+            <span class="cta">เข้าสู่ระบบ <svg width="18" height="18"><use href="#i-arrow"/></svg></span>
+          </div>
+        </div>
+        <p class="cap">พิมพ์รหัสผิด · ข้อความอยู่ในฟอร์ม ช่องที่ต้องแก้มีวงแดงจาง ๆ</p>
+      </div>
+      <div>
+        <div class="scr phone">
+          <div class="hero">
+            <svg class="dots" aria-hidden="true"><rect width="100%" height="100%" fill="url(#dotgrid)"/></svg>
+            <div class="logo"><span class="mk"><i></i></span>ระบบหลังร้าน</div>
+          </div>
+          <div class="formcol">
+            <span class="hello">เครื่องใหม่ · trial.boss</span>
+            <h4>ยืนยันว่าเป็นคุณ</h4>
+            <p class="sub">เปิดแอปยืนยันตัวตนในมือถือ แล้วใส่รหัส 6 หลัก</p>
+            <div class="otp"><div>4</div><div>8</div><div>1</div><div class="on"></div><div></div><div></div></div>
+            <span class="cta">ยืนยัน</span>
+            <span class="textlink">มือถือไม่อยู่? ใช้รหัสสำรองแทน</span>
+            <div class="note"><svg width="16" height="16"><use href="#i-check"/></svg><span>ยืนยันครั้งเดียว เครื่องนี้จะถูกจำไว้</span></div>
+          </div>
+        </div>
+        <p class="cap">เจ้าของเข้าจากเครื่องใหม่ · รหัส 6 ช่อง ใส่ครบแล้วระบบส่งเอง</p>
+      </div>
+      <div>
+        <div class="scr phone">
+          <div class="hero">
+            <svg class="dots" aria-hidden="true"><rect width="100%" height="100%" fill="url(#dotgrid)"/></svg>
+            <div class="logo"><span class="mk"><i></i></span>ระบบหลังร้าน</div>
+          </div>
+          <div class="formcol">
+            <span class="hello">รหัสผ่านถูกต้อง</span>
+            <h4>รอเจ้าของร้านอนุมัติเครื่องนี้</h4>
+            <div class="code">482 913</div>
+            <ol class="steps"><li><b>1</b>บอกรหัสนี้กับเจ้าของร้าน</li><li><b>2</b>เจ้าของเปิด “พนักงานและเครื่อง” แล้วพิมพ์รหัส</li><li><b>3</b>หน้านี้จะเข้าระบบให้เอง</li></ol>
+            <span class="wait"><i></i>กำลังรอ · หมดอายุใน <b>9:42</b></span>
+            <span class="cta ghost">ยกเลิก</span>
+          </div>
+        </div>
+        <p class="cap">พนักงานเข้าจากเครื่องใหม่ · ขั้นตอนเป็นข้อ 1-2-3 เพราะต้องทำตามลำดับ</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver booking">
+    <div class="ver-head"><h2>ชุดสี 2 · โครงเดียวกัน แต่ใช้สีธีม Booking เดิม</h2><span class="tag">ไม่ต้องเปลี่ยนสีทั้งแอป</span></div>
+    <p class="story"><b>เรื่องเล่า:</b> หน้าตาและความนุ่มเหมือนชุดสี 1 ทุกอย่าง ต่างกันแค่สี ใช้กรมท่า ฟ้า และเหลือง ที่เลือกไว้เมื่อ 25 พ.ย. ถ้าเลือกชุดนี้ หน้าในแอปไม่ต้องเปลี่ยนสี เปลี่ยนแค่มุมและเงา</p>
+    <div>
+      <div class="scr desk">
+        <div class="hero">
+          <svg class="dots" aria-hidden="true"><rect width="100%" height="100%" fill="url(#dotgrid)"/></svg>
+          <div class="logo"><span class="mk"><i></i></span>ระบบหลังร้าน</div>
+          <div>
+            <div class="eyebrow">ร้านเช่ารถและอุปกรณ์</div>
+            <h3>ทุกคัน ทุกสัญญา<br><em>ตรงกันทุกเครื่อง</em></h3>
+          </div>
+          <div class="board" aria-label="ตัวอย่างกระดานรถ">
+            <div class="tile out"><b>C-01</b>ออก</div><div class="tile"><b>C-02</b>ว่าง</div><div class="tile out"><b>C-03</b>ออก</div><div class="tile late"><b>C-04</b>เลย 1 ชม.</div><div class="tile"><b>C-05</b>ว่าง</div><div class="tile out"><b>C-06</b>ออก</div>
+            <div class="tile out"><b>C-07</b>คืน 17:00</div><div class="tile"><b>C-08</b>ว่าง</div><div class="tile fix"><b>C-09</b>ซ่อม</div><div class="tile out"><b>A-01</b>ออก</div><div class="tile"><b>A-02</b>ว่าง</div><div class="tile out"><b>A-03</b>ออก</div>
+          </div>
+          <div class="float" style="right:22px;top:118px"><span class="ic"><svg width="16" height="16"><use href="#i-bike"/></svg></span><span><b>ออกอยู่ 7 คัน</b><span>คืนวันนี้ 3 · เลยกำหนด 1</span></span></div>
+          <div class="float" style="left:40px;bottom:96px"><span class="ic"><svg width="16" height="16"><use href="#i-check"/></svg></span><span><b>ปล่อยรถแล้ว</b><span>09:41 · C-07 · ถ่ายรูปครบ 4 ด้าน</span></span></div>
+          <div class="trust">
+            <span><svg width="14" height="14"><use href="#i-device"/></svg>เข้าได้เฉพาะเครื่องที่อนุมัติ</span>
+            <span><svg width="14" height="14"><use href="#i-key"/></svg>ทุกคนใช้บัญชีของตัวเอง</span>
+            <span><svg width="14" height="14"><use href="#i-lock"/></svg>ไม่แตะนานจะล็อกเอง</span>
+          </div>
+        </div>
+        <div class="side">
+          <div class="top">ยังไม่มีร้าน? <span class="pillbtn">สมัครร้านใหม่</span></div>
+          <div class="formcol">
+            <span class="hello">ยินดีต้อนรับ</span>
+            <h4>เข้าสู่ระบบร้าน</h4>
+            <p class="sub">ใช้ชื่อผู้ใช้หรือเบอร์โทรที่ร้านลงทะเบียนให้</p>
+            <label class="fl">ชื่อผู้ใช้ หรือ เบอร์โทร<span class="inp focus"><svg width="18" height="18"><use href="#i-user"/></svg><span class="ph">เช่น nok.front หรือ 081…</span></span></label>
+            <label class="fl"><span class="lab">รหัสผ่าน<a>เข้าไม่ได้? ลืมรหัส</a></span><span class="inp"><svg width="18" height="18"><use href="#i-lock"/></svg><span class="ph">รหัสผ่าน</span><svg class="end" width="18" height="18"><use href="#i-eye"/></svg></span></label>
+            <span class="chk"><i>✓</i>จำชื่อผู้ใช้ในเครื่องนี้ (ไม่จำรหัสผ่าน)</span>
+            <span class="cta">เข้าสู่ระบบ <svg width="18" height="18"><use href="#i-arrow"/></svg></span>
+            <div class="note"><svg width="16" height="16"><use href="#i-info"/></svg><span>เครื่องใหม่ของพนักงานต้องให้เจ้าของอนุมัติก่อน · เจ้าของเข้าจากเครื่องใหม่จะถามรหัส 6 หลักต่อ</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="cap">จอคอม · สีกรมท่า/ฟ้า/เหลือง ในโครงแบบนุ่ม</p>
+    </div>
+  </section>
+
+  <section class="ver">
+    <div class="ver-head"><h2>สิ่งที่เปลี่ยน และเรื่องที่ต้องตัดสินใจ</h2></div>
+    <ul class="changes">
+      <li>แผงซ้ายมีของจริงให้ดู เป็นกระดานรถย่อส่วนกับการ์ดลอย 2 ใบ ไม่ใช่พื้นสีว่าง ๆ เหมือนเดิม · บนมือถือย่อเหลือการ์ดหัวสั้น ๆ</li>
+      <li>ช่องกรอกมีไอคอนนำหน้า พื้นเทาอุ่น กดแล้วมีวงแสงสีหลัก · ลิงก์ลืมรหัสย้ายไปอยู่ข้างคำว่า “รหัสผ่าน”</li>
+      <li>ปุ่มหลักมุม 10 (ไม่เป็นแคปซูลแล้ว) มีลูกศร · ข้อความแนะนำเครื่องใหม่อยู่ในกรอบเส้นประใต้ปุ่ม</li>
+      <li>กติกาความปลอดภัยเหมือนเดิมทุกข้อ ทั้งรหัส 6 หลักของเจ้าของ การอนุมัติเครื่อง และการจำแค่ชื่อแต่ไม่จำรหัสผ่าน · ไม่มีปุ่มเข้าด้วยบัญชีบริษัท (SSO) หรือ Passkey เพราะระบบเรายังไม่มี</li>
+    </ul>
+    <div class="ask"><b>ต้องตัดสินใจ:</b> รอบนี้มุมเป็นการ์ด 14 · ช่องกรอกและปุ่ม 10 · ป้าย 6 · ช่องรถ 8 (เดิมในแอป 6/4/3) ยังโค้งกว่าแอปตอนนี้ ถ้าชอบแบบนี้ ต้องเลือกว่าจะใช้ <b>เฉพาะหน้าเข้าระบบและหน้าลูกค้า</b> หรือจะ <b>เปลี่ยนทั้งแอป</b> ถ้าเปลี่ยนทั้งแอป ผมจะทำ mock หน้าหลักในสไตล์นี้ให้ดูก่อน แล้วค่อยไล่แก้ทุกหน้า</div>
+  </section>
+</div>

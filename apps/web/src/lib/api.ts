@@ -167,6 +167,8 @@ export interface Asset {
   assetTypeId: string;
   typeName: string;
   rentalId: string | null;
+  /** เริ่มสัญญาที่ใช้อยู่ (ไว้วาดแถบเวลาเช่า) · ไม่มีสัญญา = null */
+  startAt?: string | null;
   dueAt: string | null;
   customerName: string | null;
   hotelRoom: string | null;

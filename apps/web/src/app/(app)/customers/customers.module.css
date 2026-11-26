@@ -150,7 +150,7 @@
 }
 .masterCol {
   position: sticky;
-  top: 64px;
+  top: 76px; /* แถบบน 60 + 16 */
   max-height: calc(100dvh - 80px);
   overflow-y: auto;
   min-width: 0;

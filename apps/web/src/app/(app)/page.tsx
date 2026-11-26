@@ -10,6 +10,7 @@ import { VehicleRow, VehicleTile } from '@/components/vehicle-chip';
 import { Empty, Notice, useLoad } from '@/components/ui';
 import { api, type Asset, type AssetState, type PaymentMethod, type RentalSummary, type Today } from '@/lib/api';
 import { baht, dueText, METHOD_LABEL, overdueText, STATE_LABEL } from '@/lib/format';
+import { rentalProgress } from '@/lib/rental-progress';
 import { vehicleModel, type VehicleRef } from '@/lib/vehicle';
 import styles from './home.module.css';
 
@@ -29,6 +30,8 @@ const waLink = (phone: string | null) => {
 const CHANNEL_ORDER: PaymentMethod[] = ['cash', 'promptpay', 'transfer', 'card'];
 const CHANNEL_COLOR: Record<PaymentMethod, string> = { cash: 'var(--ch-cash)', promptpay: 'var(--ch-promptpay)', transfer: 'var(--ch-transfer)', card: 'var(--ch-card)' };
 
+const STATS = ['overdue', 'due', 'active', 'available'] as const;
+
 const TAB: Record<Focus, { label: string; empty: string }> = {
   overdue: { label: 'เลยกำหนด', empty: 'ไม่มีรถเลยกำหนด' },
   unpaid: { label: 'ค้างจ่าย', empty: 'ไม่มีบิลเช็คเอาท์ค้างจ่าย' },
@@ -37,9 +40,9 @@ const TAB: Record<Focus, { label: string; empty: string }> = {
 };
 
 /**
- * หน้าหลัก (mock home-layout แบบ 2 + 3 · ธีม Booking)
- * แถบทักทายกรมท่า · ซ้าย: คิวงานแท็บ (เลยกำหนด / ค้างจ่าย / คืนวันนี้ / เช่าอยู่) + เงินเข้าวันนี้แยกช่องทาง · ขวา: กระดานรถแยกรุ่น
- * คนเลยกำหนดอยู่ที่เดียว (ไม่มีการ์ด "ตอนนี้" และตัวเลข 4 ช่องซ้ำ)
+ * หน้าหลัก (mock home-layout แบบ 2 + 3 · ธีม Booking · ชั้นแบบนุ่ม mock home-soft 26 พ.ย. 2569)
+ * การ์ดทักทายกรมท่า + ตัวเลขวันนี้ 4 ช่อง · ซ้าย: คิวงานแท็บ (เลยกำหนด / ค้างจ่าย / คืนวันนี้ / เช่าอยู่) + เงินเข้าวันนี้แยกช่องทาง
+ * ขวา: กระดานรถแยกรุ่น (ช่องที่เช่าอยู่มีแถบเวลาเช่าที่ใช้ไป)
  */
 export default function HomePage() {
   const { me } = useMe();
@@ -65,6 +68,7 @@ export default function HomePage() {
   const byCode = useMemo(() => new Map(assets.map((a) => [a.code, a])), [assets]);
   const dateLabel = new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
+  const available = assets.filter((a) => a.state === 'available').length;
   const counts: Record<Focus, string | null> = {
     overdue: t ? String(t.overdue.length) : null,
     unpaid: t ? baht(t.unpaidCheckouts.reduce((s, u) => s + u.balance, 0)) : null,
@@ -75,11 +79,37 @@ export default function HomePage() {
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
+        <svg className={styles.dots} aria-hidden="true">
+          <defs>
+            <pattern id="home-dots" width="18" height="18" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1" fill="rgb(255 255 255 / 0.11)" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#home-dots)" />
+        </svg>
         <div className={styles.heroText}>
           <p className={styles.date}>{dateLabel}</p>
           <h1 className={styles.title}>
             {greeting(new Date().getHours())} {me.user.displayName}
           </h1>
+          {t && (
+            <p className={styles.summary}>
+              {t.dueToday.length > 0 ? (
+                <>
+                  วันนี้มีรถต้องรับคืน <b>{t.dueToday.length} สัญญา</b>
+                </>
+              ) : (
+                'วันนี้ไม่มีรถที่ต้องรับคืนเพิ่ม'
+              )}
+              {t.overdue.length > 0 && (
+                <>
+                  {' '}
+                  · เลยกำหนดอยู่ <b>{t.overdue.length} สัญญา</b>
+                </>
+              )}
+              {fleet.data && <> · ว่างพร้อมปล่อย {available} คัน</>}
+            </p>
+          )}
         </div>
         <div className={styles.heroActions}>
           <Link className={`btn ${styles.cta}`} href="/checkout">
@@ -88,6 +118,38 @@ export default function HomePage() {
           <Link className={`btn ${styles.ghost}`} href="/rentals">
             รับคืน
           </Link>
+        </div>
+        {/* ตัวเลขวันนี้ในการ์ดทักทาย (mock home-soft) · ช่องที่ต้องรีบดู (เลยกำหนด > 0) เป็นสีเหลือง · แตะแล้วเปิดแท็บคิวงานนั้น */}
+        <div className={styles.stats}>
+          {STATS.map((k) => {
+            const n = k === 'available' ? (fleet.data ? available : null) : t ? (k === 'overdue' ? t.overdue.length : k === 'due' ? t.dueToday.length : t.activeCount) : null;
+            const label = k === 'available' ? 'ว่าง' : TAB[k].label;
+            const body = (
+              <>
+                <b>{n ?? '–'}</b>
+                <span>{label}</span>
+              </>
+            );
+            return k === 'available' ? (
+              <Link key={k} href="/fleet" className={styles.stat}>
+                {body}
+              </Link>
+            ) : (
+              <button
+                key={k}
+                type="button"
+                className={styles.stat}
+                data-hot={k === 'overdue' && (n ?? 0) > 0 ? '' : undefined}
+                aria-pressed={focus === k}
+                onClick={() => {
+                  setFocus(k);
+                  document.getElementById(`queue-tab-${k}`)?.focus();
+                }}
+              >
+                {body}
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -115,6 +177,9 @@ export default function HomePage() {
       <div className={styles.cols}>
         <div className={styles.left}>
           <section className="card" aria-label="งานที่ต้องทำ">
+            <div className={styles.queueHead}>
+              <h2>คิวงาน</h2>
+            </div>
             <div
               className={styles.tabs}
               role="tablist"
@@ -156,7 +221,7 @@ export default function HomePage() {
           <MoneyCard today={t} />
         </div>
 
-        <FleetBoard assets={assets} onOpen={setOpenAsset} />
+        <FleetBoard assets={assets} onOpen={setOpenAsset} now={now} />
       </div>
       <AssetPopup assetId={openAsset} ids={assets.map((a) => a.id)} onNavigate={setOpenAsset} onClose={() => setOpenAsset(null)} />
     </div>
@@ -324,7 +389,7 @@ function MoneyCard({ today }: { today: Today | null }) {
 const STATE_ORDER: AssetState[] = ['available', 'rented', 'overdue', 'maintenance'];
 
 /** กระดานรถแยกรุ่น: ว่างกี่คันจากทั้งหมด · แตะไทล์เปิด popup รถ */
-function FleetBoard({ assets, onOpen }: { assets: Asset[]; onOpen: (id: string) => void }) {
+function FleetBoard({ assets, onOpen, now }: { assets: Asset[]; onOpen: (id: string) => void; now: number }) {
   const groups = useMemo(() => {
     const m = new Map<string, Asset[]>();
     for (const a of assets) {
@@ -360,6 +425,7 @@ function FleetBoard({ assets, onOpen }: { assets: Asset[]; onOpen: (id: string) 
                     v={toRef(a)}
                     state={a.state}
                     label={a.rentalId && a.dueAt ? (a.state === 'overdue' ? 'เลยกำหนด' : dueText(a.dueAt).replace('คืน ', '')) : STATE_LABEL[a.state]}
+                    progress={rentalProgress(a, now)}
                     onOpen={onOpen}
                   />
                 ))}

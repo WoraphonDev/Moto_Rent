@@ -111,15 +111,16 @@
 }
 .tileBtn {
   width: 100%;
-  min-height: 52px;
+  min-height: 58px;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
   gap: 1px;
-  padding: 6px 22px 6px 8px;
+  padding: 7px 22px 7px 9px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tile);
   background: var(--card);
   color: var(--ink);
   text-align: left;
@@ -137,10 +138,12 @@
 .tile[data-state='rented'] .tileBtn {
   background: var(--info-soft);
   border-color: var(--info-line);
+  color: var(--info-text);
 }
 .tile[data-state='overdue'] .tileBtn {
   background: var(--danger-soft);
   border-color: var(--danger-line);
+  color: var(--danger-text);
 }
 .tile[data-state='maintenance'] .tileBtn,
 .tile[data-state='retired'] .tileBtn {
@@ -185,6 +188,29 @@
   gap: 5px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  /* รหัสไม่ตกบรรทัด ("A-02" เคยแยก 2 บรรทัดในช่องแคบ) */
+  white-space: nowrap;
+}
+/* แถบเวลาเช่าที่ใช้ไป */
+.tileProg {
+  align-self: stretch;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgb(0 87 184 / 0.15);
+  overflow: hidden;
+}
+.tileProg i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--info-text);
+}
+.tile[data-state='overdue'] .tileProg {
+  background: rgb(184 58 38 / 0.15);
+}
+.tile[data-state='overdue'] .tileProg i {
+  background: var(--danger);
 }
 .tileLabel {
   font-size: 11.5px;

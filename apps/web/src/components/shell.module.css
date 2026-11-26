@@ -6,18 +6,19 @@
   color: var(--muted);
 }
 
-/* แถบบนสีเข้ม สูง 48 (mock home-layout · ส่วนที่ใช้กับทุกหน้า) · เหลือแค่แจ้งเตือนกับเมนูชื่อ */
+/* แถบบนสีพื้น สูง 60 (mock home-soft 26 พ.ย. 2569 · เดิมกรมท่าทึบ) · ชื่อร้าน · สถานะเน็ต · แจ้งเตือน · เมนูชื่อ */
 .top {
   position: sticky;
   top: 0;
   z-index: 20;
-  height: 48px;
+  height: 60px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 16px;
-  background: var(--topbar);
-  color: var(--topbar-ink);
+  gap: 10px;
+  padding: 0 24px 0 16px;
+  background: var(--bg);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
 }
 .brand {
   flex: 0 1 auto;
@@ -26,17 +27,20 @@
   align-items: center;
   gap: 10px;
   font-family: var(--font-head);
-  font-weight: 600;
-  font-size: 14.5px;
+  font-weight: 700;
+  font-size: 16px;
   overflow: hidden;
 }
+/* โลโก้: กล่องกรมท่ามุมโค้ง จุดเหลือง */
 .brand :global(.sun) {
-  width: 22px;
-  height: 22px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: var(--navy);
 }
 .brand :global(.sun)::after {
-  width: 11px;
-  height: 11px;
+  width: 14px;
+  height: 14px;
 }
 .orgName {
   white-space: nowrap;
@@ -50,42 +54,38 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-badge);
+  background: var(--ok-soft);
   font-size: 12.5px;
-  color: var(--topbar-muted);
+  color: var(--ok-text);
+}
+.sync:has(.dot[data-online='false']) {
+  background: var(--warn-soft);
+  color: var(--warn-text);
 }
 .dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #6fcf97;
+  background: var(--ok-text);
 }
 .dot[data-online='false'] {
-  background: var(--accent);
+  background: var(--accent-line);
 }
 
-/* บนแถบกรมท่า กรอบโฟกัสฟ้ามองไม่เห็น (2:1) → เหลือง (5.8:1) */
-.top > * > :focus-visible,
-.top > :focus-visible,
-.userMenu > .userBtn:focus-visible {
-  outline-color: var(--accent);
-}
-/* ในเมนูชื่อ/แผงแจ้งเตือนที่เปิดลงมา (พื้นขาว) กลับเป็นฟ้า */
-.menu :focus-visible,
-.top [role='dialog'] :focus-visible {
-  outline-color: var(--primary);
-}
 
 /* ปุ่มบนแถบ (แจ้งเตือน) */
 .topBtn,
 .iconBtn {
   position: relative;
-  min-width: 34px;
-  height: 34px;
-  padding: 0 8px;
-  border: 0;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background: var(--topbar-field);
-  color: var(--topbar-ink);
+  background: var(--card);
+  color: var(--ink-soft);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -95,7 +95,7 @@
 }
 .topBtn:hover,
 .iconBtn:hover {
-  background: var(--topbar-line);
+  background: var(--hover);
 }
 .count {
   position: absolute;
@@ -104,7 +104,7 @@
   min-width: 15px;
   height: 15px;
   padding: 0 3px;
-  border-radius: var(--radius-control);
+  border-radius: 5px;
   background: var(--accent);
   color: var(--accent-on);
   font-size: 10px;
@@ -121,24 +121,24 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
-  padding: 4px 10px 4px 4px;
-  border: 0;
+  height: 40px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background: var(--topbar-field);
-  color: var(--topbar-ink);
+  background: var(--card);
+  color: var(--ink);
   font-size: 13px;
   cursor: pointer;
 }
 .userBtn:hover {
-  background: var(--topbar-line);
+  background: var(--hover);
 }
 .avatar {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--peach);
-  color: var(--accent-text);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-tile);
+  background: var(--navy);
+  color: #fff;
   display: grid;
   place-items: center;
   font-size: 12px;
@@ -206,21 +206,21 @@
 /* เมนูซ้ายเป็นแถบไอคอน 76px · ที่เลือกอยู่ = พื้นส้มอ่อน ตัวส้ม */
 .body {
   display: flex;
-  min-height: calc(100dvh - 48px);
+  min-height: calc(100dvh - 60px);
 }
 .side {
   position: sticky;
-  top: 48px;
+  top: 60px;
   align-self: flex-start;
-  height: calc(100dvh - 48px);
-  width: 76px;
+  height: calc(100dvh - 60px);
+  width: 80px;
   flex: none;
-  background: var(--bg);
+  background: var(--card);
   border-right: 1px solid var(--line);
-  padding: 8px 6px;
+  padding: 10px 8px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   overflow-y: auto;
   scrollbar-width: none;
   isolation: isolate;
@@ -238,10 +238,10 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 5px 2px;
+  padding: 7px 2px;
   border-radius: var(--radius-control);
-  color: var(--ink-soft);
-  font-size: 10.5px;
+  color: var(--muted);
+  font-size: 11px;
   line-height: 1.2;
   text-align: center;
   transition: color var(--m-dur-s), background-color var(--m-dur-s);
@@ -261,7 +261,7 @@
 .main {
   flex: 1;
   min-width: 0;
-  padding: 16px 24px 32px;
+  padding: 18px 24px 32px;
 }
 
 .bottom {
@@ -279,14 +279,15 @@
     display: none;
   }
   .top {
+    height: 56px;
     padding: 0 12px;
-    gap: 10px;
+    gap: 8px;
   }
   .userBtn {
     padding: 4px;
   }
   .main {
-    padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
+    padding: 12px 12px calc(96px + env(safe-area-inset-bottom));
   }
   .bottom {
     display: flex;
@@ -295,10 +296,15 @@
     right: 0;
     bottom: 0;
     z-index: 20;
-    height: calc(60px + env(safe-area-inset-bottom));
-    padding: 0 4px env(safe-area-inset-bottom);
-    border-top: 1px solid var(--line);
+    /* การ์ดลอยสีขาว (mock home-soft) */
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    height: 64px;
+    padding: 0 6px;
+    border-radius: 16px;
     background: var(--card);
+    box-shadow: 0 10px 30px -12px rgb(16 40 90 / 0.35), 0 0 0 1px var(--card-edge);
   }
   .bottomLink {
     flex: 1;
@@ -325,15 +331,19 @@
     color: var(--primary);
     font-weight: 600;
   }
+  /* ปุ่มกลาง "ปล่อยเช่า" ใหญ่สุด · ฟ้ามีกรอบเหลือง (เหมือนปุ่มหลักบนการ์ดทักทาย) */
   .bottomPrimary .bottomIcon {
-    width: 30px;
+    width: 40px;
+    height: 32px;
     border-radius: var(--radius-control);
     background: var(--primary);
     color: var(--primary-on);
+    box-shadow: 0 0 0 3px var(--accent);
+    margin-bottom: 2px;
   }
   .bottomPrimary .bottomIcon svg {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
   }
 }
 

@@ -109,6 +109,7 @@ export function VehicleTile({
   pressed,
   disabled,
   ariaLabel,
+  progress,
 }: {
   v: VehicleRef;
   /** คำอ่านของปุ่มไทล์ (ไม่ใส่ = รหัส รุ่น สี ทะเบียน) เช่น "เลือก C03 …" */
@@ -121,6 +122,8 @@ export function VehicleTile({
   onClick?: (id: string) => void;
   pressed?: boolean;
   disabled?: boolean;
+  /** แถบเวลาเช่าที่ใช้ไปแล้ว 0–1 (กระดานรถหน้าหลัก · mock home-soft) · ไม่ใส่ = ไม่มีแถบ */
+  progress?: number | null;
 }) {
   const body = (
     <>
@@ -129,6 +132,11 @@ export function VehicleTile({
         {v.code}
       </b>
       {label && <small className={styles.tileLabel}>{label}</small>}
+      {progress != null && (
+        <span className={styles.tileProg} aria-hidden="true">
+          <i style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
+        </span>
+      )}
     </>
   );
   return (

@@ -223,6 +223,8 @@ export class AssetsController {
           notes: assets.notes,
           marks: assets.marks,
           rentalId: rentals.id,
+          // แถบเวลาเช่าบนกระดานรถ (mock home-soft) · ใช้คู่กับ dueAt
+          startAt: rentals.startAt,
           dueAt: rentals.dueAt,
           customerName: customers.fullName,
           hotelRoom: stayRoomSql,

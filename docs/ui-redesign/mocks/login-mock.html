@@ -1,0 +1,347 @@
+<title>หน้าเข้าระบบใหม่</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: เอกสาร mock แนวตั้ง · แบบละแถว จอคอม + มือถือวางข้างกัน · สีจริงของแอป (ธีม Booking · โทนสว่างอย่างเดียวเหมือนแอป) */
+:root{
+  --bg:#f5f5f5; --card:#fff; --sunk:#ededed; --line:#e2e2e2; --line-strong:#bdbdbd;
+  --ink:#1a1a1a; --ink-soft:#333; --muted:#595959;
+  --primary:#006ce4; --primary-soft:#ebf3ff; --navy:#003b95; --accent:#ffb700; --accent-text:#7a5200; --peach-soft:#fff8e1;
+  --ok-text:#007a33; --ok-soft:#e5f5ea; --warn-text:#6a4b0c; --warn-soft:#f6e7c1;
+  --danger:#b83a26; --danger-text:#8e2216; --danger-soft:#fde4df; --danger-line:#f2c2b8;
+  --font:'Prompt',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+.doc-head{display:flex;flex-direction:column;gap:10px;max-width:72ch}
+.doc-head h1{margin:0;font-size:28px;font-weight:800;line-height:1.25;text-wrap:balance}
+.doc-head p{margin:0;color:var(--ink-soft)}
+.ver{display:flex;flex-direction:column;gap:14px}
+.ver-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
+.ver-head h2{margin:0;font-size:21px;font-weight:800}
+.tag{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;background:var(--sunk);color:var(--ink-soft)}
+.tag.rec{background:var(--accent);color:var(--ink)}
+.story{margin:0;max-width:78ch;color:var(--ink-soft)}
+.story b{color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.row.phones{grid-template-columns:repeat(auto-fill,minmax(300px,340px))}
+@media (max-width:1000px){.row{grid-template-columns:minmax(0,1fr)}}
+.cap{font-size:12.5px;color:var(--muted);margin-top:6px;max-width:60ch}
+.changes{margin:0;padding-left:20px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px;max-width:80ch}
+
+/* ---------- จอจำลอง ---------- */
+.scr{border:1px solid var(--line-strong);border-radius:6px;overflow:hidden;background:var(--bg);font-size:14px;position:relative}
+.scr.desk{height:560px}
+.scr.phone{width:340px;max-width:100%;height:660px}
+
+/* แบบ A: แถบกรมท่าบน + การ์ดลอยกลาง */
+.a .band{background:var(--navy);color:#fff;height:210px;padding:22px 26px;display:flex;flex-direction:column;gap:6px}
+.phone.a .band{height:150px;padding:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+.sun{width:26px;height:26px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgb(255 255 255 / .25);flex:none}
+.band .sub{font-size:13px;color:rgb(255 255 255 / .85);padding-left:36px}
+.a .stage{position:absolute;inset:118px 0 0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 16px}
+.phone.a .stage{inset:96px 0 0;padding:0 12px}
+.card{width:100%;max-width:392px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:22px;display:flex;flex-direction:column;gap:14px}
+.phone .card{padding:18px}
+.card h3{margin:0;font-size:22px;font-weight:800;line-height:1.2}
+.card .lead{margin:-8px 0 0;font-size:13px;color:var(--muted)}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600}
+.in{height:44px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;display:flex;align-items:center;padding:0 12px;font-weight:400;font-size:15px;color:var(--ink)}
+.in.focus{border:2px solid var(--primary);padding:0 11px}
+.in.bad{border:2px solid var(--danger);padding:0 11px}
+.in .ph{color:#8c8c8c}
+.in .dots{letter-spacing:3px}
+.in .eye{margin-left:auto;font-size:12.5px;font-weight:600;background:var(--sunk);border-radius:3px;padding:4px 10px}
+.err{font-size:12px;font-weight:500;color:var(--danger-text)}
+.inline-alert{display:flex;gap:10px;align-items:flex-start;background:var(--danger-soft);border:1px solid var(--danger-line);color:var(--danger-text);border-radius:4px;padding:9px 12px;font-size:13px}
+.inline-alert b{font-weight:700}
+.who{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:4px;padding:8px 10px;background:var(--primary-soft)}
+.av{width:32px;height:32px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.who .nm{flex:1;min-width:0;font-weight:600;font-size:14px;line-height:1.3}
+.who .nm span{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.who .sw{font-size:12.5px;font-weight:600;color:var(--primary)}
+.opts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;font-size:13px;color:var(--ink-soft)}
+.chk{display:inline-flex;align-items:center;gap:8px}
+.chk i{width:18px;height:18px;border-radius:3px;background:var(--primary);display:inline-grid;place-items:center;color:#fff;font-style:normal;font-size:12px;font-weight:700}
+.lnk{color:var(--primary);font-weight:600}
+.btn{height:46px;border-radius:4px;background:var(--primary);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line-strong);font-weight:600}
+.btn.link{background:none;color:var(--primary);height:auto;font-size:13.5px}
+.foot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;font-size:13px;color:var(--muted)}
+.trust{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;font-size:12px;color:var(--muted)}
+.trust span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok-text);margin-right:6px;vertical-align:middle}
+.otp{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.otp div{height:50px;border:1px solid var(--line-strong);border-radius:4px;display:grid;place-items:center;font-size:22px;font-weight:700;background:#fff}
+.otp div.on{border:2px solid var(--primary)}
+.note{font-size:12.5px;color:var(--ok-text);background:var(--ok-soft);border-radius:4px;padding:8px 10px}
+.code{font-size:40px;font-weight:800;letter-spacing:8px;text-align:center;color:var(--navy);line-height:1.1}
+.wait{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--warn-text);background:var(--warn-soft);border-radius:4px;padding:8px 10px}
+.wait b{font-variant-numeric:tabular-nums}
+.steps{margin:0;padding-left:20px;font-size:13px;color:var(--ink-soft);display:flex;flex-direction:column;gap:2px}
+
+/* แบบ B: เรียบ ไม่มีแถบสี · โลโก้ในการ์ด */
+.b{display:flex;align-items:center;justify-content:center;padding:16px}
+.b .col{width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px}
+.b .brand{color:var(--navy);justify-content:center;font-size:17px}
+.b .brand .sun{box-shadow:0 0 0 4px var(--peach-soft)}
+.b .card{border-top:4px solid var(--navy)}
+
+/* ---------- รอบ 2: นุ่มลง · ลองมุม 3 ระดับ ---------- */
+.soft{--rc:6px;--ri:4px;--rb:3px}
+.soft.r2{--rc:10px;--ri:6px;--rb:4px}
+.soft.r3{--rc:14px;--ri:8px;--rb:6px}
+.soft{border-radius:var(--rc)}
+.soft .band{height:190px;position:relative;overflow:hidden}
+.phone.soft .band{height:168px}
+.soft .band svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:46px;display:block}
+.soft .card{border:0;border-radius:var(--rc);box-shadow:0 1px 2px rgb(0 40 100 / .06),0 10px 28px rgb(0 40 100 / .10);gap:16px}
+.soft .card h3{font-weight:700;font-size:21px}
+.soft .fld{font-weight:500;color:var(--ink-soft)}
+.soft .in{border-color:#d4d4d4;border-radius:var(--ri);background:#fafafa}
+.soft .in.focus{background:#fff}
+.soft .in .eye{border-radius:var(--rb);background:transparent;color:var(--primary)}
+.soft .btn{border-radius:var(--ri);font-weight:600}
+.soft .btn.ghost{border-color:#d4d4d4}
+.soft .who{border:0;border-radius:var(--ri)}
+.soft .inline-alert{border:0;border-radius:var(--ri)}
+.soft .chk i{border-radius:var(--rb)}
+.soft .otp div{border-radius:var(--ri);border-color:#d4d4d4;background:#fafafa}
+.soft .otp div.on{background:#fff}
+.soft .note,.soft .wait{border-radius:var(--ri)}
+.soft .greet{font-size:13px;color:rgb(255 255 255 / .85);padding-left:36px}
+.cmp-label{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;font-size:13.5px;font-weight:600}
+.cmp-label span{font-weight:400;color:var(--muted);font-size:12.5px}
+</style>
+
+<div class="wrap">
+  <header class="doc-head">
+    <h1>หน้าเข้าระบบ ออกแบบใหม่ทั้งหน้า</h1>
+    <p>หน้าเดิมแบ่งจอครึ่งซ้ายเป็นสีฟ้าล้วนที่ไม่มีอะไรให้ทำ ฟอร์มจึงถูกดันไปอยู่ขวาสุด ข้อความผิดเป็นกล่องชมพูใหญ่ลอยอยู่นอกฟอร์ม และช่องที่ผิดก็ไม่บอกว่าผิดตรงไหน</p>
+    <p>แบบใหม่ทำให้หน้านี้มีงานเดียว คือ <b>เข้าระบบให้เร็ว</b> ฟอร์มอยู่กลางจอ ใช้สีกรมท่าเหมือนแถบบนของแอป เข้าแล้วจะรู้สึกว่าเป็นระบบเดียวกัน</p>
+  </header>
+
+  <section class="ver">
+    <div class="ver-head"><h2>รอบ 2 · แบบ A ที่นุ่มลง</h2><span class="tag rec">ดูอันนี้ก่อน</span></div>
+    <p class="story"><b>ทำไมรอบแรกดูแข็ง:</b> มุมไม่ใช่ต้นเหตุอย่างเดียว ยังมีอีก 4 อย่างที่ทำให้ดูแข็ง แถบกรมท่าตัดเป็นสี่เหลี่ยมตรง ๆ การ์ดกับช่องกรอกมีเส้นขอบเข้มทุกชิ้น ตัวหนังสือหนามาก และทุกอย่างเป็นกล่องซ้อนกล่อง รอบนี้แก้ทั้ง 4 อย่าง ขอบล่างของแถบเป็นคลื่นทะเลแบบสีเรียบ ไม่ไล่เฉด การ์ดไม่มีเส้นขอบ ใช้เงาจาง ๆ ให้ดูลอยขึ้นมา ช่องกรอกเป็นพื้นเทาอ่อนเส้นจาง หัวข้อบางลงหนึ่งขั้น และหัวการ์ดมีคำทักตามเวลา</p>
+    <p class="story"><b>เทียบมุม 3 ระดับ:</b> ทั้ง 3 จอข้างล่างเหมือนกันทุกอย่าง ต่างกันแค่มุมโค้ง ลองดูว่าระดับไหนพอดี ถ้าเลือกระดับ 2 หรือ 3 ต้องตัดสินใจด้วยว่าจะใช้มุมนั้นทั้งแอป หรือแค่หน้าเข้าระบบกับหน้าลูกค้า</p>
+    <div class="row phones">
+      <div>
+        <div class="cmp-label">ระดับ 1 · มุมเท่าเดิม <span>การ์ด 6 · ช่อง 4</span></div>
+        <div class="scr phone a soft">
+          <div class="band"><div class="brand"><span class="sun"></span>ระบบหลังร้าน</div><div class="greet">อรุณสวัสดิ์ · พฤหัส 26 พ.ย.</div>
+            <svg viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26 C150 6 300 6 450 22 S750 44 900 26 S1100 8 1200 18 V46 H0Z" fill="#1a55aa"/><path d="M0 34 C200 18 350 20 520 32 S850 46 1000 32 S1150 24 1200 28 V46 H0Z" fill="#f5f5f5"/></svg>
+          </div>
+          <div class="stage">
+            <div class="card">
+              <h3>ยินดีต้อนรับกลับ</h3>
+              <div class="who"><span class="av">นก</span><span class="nm">พี่นก<span>nok.front</span></span><span class="sw">ไม่ใช่ฉัน</span></div>
+              <label class="fld">รหัสผ่าน<div class="in focus"><span class="dots">••••••••</span><span class="eye">แสดง</span></div></label>
+              <div class="btn">เข้าสู่ระบบ</div>
+            </div>
+            <div class="foot"><span class="lnk">เข้าไม่ได้? ลืมรหัส / เปลี่ยนมือถือ</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="cmp-label">ระดับ 2 · โค้งขึ้นนิด <span>การ์ด 10 · ช่อง 6</span></div>
+        <div class="scr phone a soft r2">
+          <div class="band"><div class="brand"><span class="sun"></span>ระบบหลังร้าน</div><div class="greet">อรุณสวัสดิ์ · พฤหัส 26 พ.ย.</div>
+            <svg viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26 C150 6 300 6 450 22 S750 44 900 26 S1100 8 1200 18 V46 H0Z" fill="#1a55aa"/><path d="M0 34 C200 18 350 20 520 32 S850 46 1000 32 S1150 24 1200 28 V46 H0Z" fill="#f5f5f5"/></svg>
+          </div>
+          <div class="stage">
+            <div class="card">
+              <h3>ยินดีต้อนรับกลับ</h3>
+              <div class="who"><span class="av">นก</span><span class="nm">พี่นก<span>nok.front</span></span><span class="sw">ไม่ใช่ฉัน</span></div>
+              <label class="fld">รหัสผ่าน<div class="in focus"><span class="dots">••••••••</span><span class="eye">แสดง</span></div></label>
+              <div class="btn">เข้าสู่ระบบ</div>
+            </div>
+            <div class="foot"><span class="lnk">เข้าไม่ได้? ลืมรหัส / เปลี่ยนมือถือ</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="cmp-label">ระดับ 3 · โค้งชัด <span>การ์ด 14 · ช่อง 8</span></div>
+        <div class="scr phone a soft r3">
+          <div class="band"><div class="brand"><span class="sun"></span>ระบบหลังร้าน</div><div class="greet">อรุณสวัสดิ์ · พฤหัส 26 พ.ย.</div>
+            <svg viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26 C150 6 300 6 450 22 S750 44 900 26 S1100 8 1200 18 V46 H0Z" fill="#1a55aa"/><path d="M0 34 C200 18 350 20 520 32 S850 46 1000 32 S1150 24 1200 28 V46 H0Z" fill="#f5f5f5"/></svg>
+          </div>
+          <div class="stage">
+            <div class="card">
+              <h3>ยินดีต้อนรับกลับ</h3>
+              <div class="who"><span class="av">นก</span><span class="nm">พี่นก<span>nok.front</span></span><span class="sw">ไม่ใช่ฉัน</span></div>
+              <label class="fld">รหัสผ่าน<div class="in focus"><span class="dots">••••••••</span><span class="eye">แสดง</span></div></label>
+              <div class="btn">เข้าสู่ระบบ</div>
+            </div>
+            <div class="foot"><span class="lnk">เข้าไม่ได้? ลืมรหัส / เปลี่ยนมือถือ</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="cmp-label">จอคอม · ระดับ 2 <span>ครั้งแรกบนเครื่องนี้ · พิมพ์รหัสผิด</span></div>
+      <div class="scr desk a soft r2">
+        <div class="band"><div class="brand"><span class="sun"></span>ระบบหลังร้าน</div><div class="greet">อรุณสวัสดิ์ · พฤหัส 26 พ.ย.</div>
+          <svg viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26 C150 6 300 6 450 22 S750 44 900 26 S1100 8 1200 18 V46 H0Z" fill="#1a55aa"/><path d="M0 34 C200 18 350 20 520 32 S850 46 1000 32 S1150 24 1200 28 V46 H0Z" fill="#f5f5f5"/></svg>
+        </div>
+        <div class="stage">
+          <div class="card">
+            <h3>เข้าสู่ระบบ</h3>
+            <div class="inline-alert"><span><b>ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</b><br>ลองพิมพ์อีกครั้ง ถ้าจำไม่ได้กด “เข้าไม่ได้?” ด้านล่าง</span></div>
+            <label class="fld">ชื่อผู้ใช้ หรือ เบอร์โทร<div class="in">nok.front</div></label>
+            <label class="fld">รหัสผ่าน<div class="in bad focus"><span class="ph">พิมพ์รหัสผ่านใหม่</span><span class="eye">แสดง</span></div></label>
+            <div class="opts"><span class="chk"><i>✓</i>จำชื่อผู้ใช้ในเครื่องนี้</span><span class="lnk">ตั้งชื่อเครื่อง</span></div>
+            <div class="btn">เข้าสู่ระบบ</div>
+          </div>
+          <div class="foot"><span>เข้าไม่ได้? <span class="lnk">ลืมรหัส / เปลี่ยนมือถือ</span></span><span>ยังไม่มีร้าน? <span class="lnk">สมัครร้านใหม่</span></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ver">
+    <div class="ver-head"><h2>รอบแรก · แบบ A · แถบกรมท่า + การ์ดกลางจอ</h2><span class="tag">เจ้าของบอกว่าแข็งไป</span></div>
+    <p class="story"><b>เรื่องเล่า:</b> พี่นกมาเปิดร้านตอนเช้าแล้วหยิบ iPad หน้าร้าน ระบบจำชื่อของพี่นกไว้จากเมื่อวาน หน้าจอจึงขึ้นชื่อกับรูปย่อมาให้แล้ว พี่นกพิมพ์แค่รหัสผ่านช่องเดียวแล้วกดเข้า ถ้าวันนั้นน้องเบียร์ใช้เครื่องต่อ ให้กด “ไม่ใช่ฉัน” ระบบจะกลับไปขึ้นช่องชื่อผู้ใช้ว่างให้ ถ้าพิมพ์รหัสผิด ข้อความจะขึ้นในการ์ดตรงเหนือช่องที่ผิด และช่องนั้นขึ้นกรอบแดง เคอร์เซอร์รออยู่ในช่องรหัส แก้แล้วกดใหม่ได้เลย</p>
+    <div class="row">
+      <div>
+        <div class="scr desk a">
+          <div class="band"><div class="brand"><span class="sun"></span>ระบบหลังร้าน</div><div class="sub">ร้านเช่ารถและอุปกรณ์ · ข้อมูลชุดเดียวทุกเครื่อง</div></div>
+          <div class="stage">
+            <div class="card">
+              <h3>เข้าสู่ระบบ</h3>
+              <p class="lead">ใช้ชื่อผู้ใช้หรือเบอร์โทรที่ร้านลงทะเบียนให้</p>
+              <div class="inline-alert"><span><b>ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</b><br>ลองพิมพ์อีกครั้ง ถ้าจำไม่ได้กด “เข้าไม่ได้?” ด้านล่าง</span></div>
+              <label class="fld">ชื่อผู้ใช้ หรือ เบอร์โทร<div class="in">nok.front</div></label>
+              <label class="fld">รหัสผ่าน<div class="in bad focus"><span class="ph">พิมพ์รหัสผ่านใหม่</span><span class="eye">แสดง</span></div></label>
+              <div class="opts"><span class="chk"><i>✓</i>จำชื่อผู้ใช้ในเครื่องนี้</span><span class="lnk">ตั้งชื่อเครื่อง</span></div>
+              <div class="btn">เข้าสู่ระบบ</div>
+            </div>
+            <div class="foot"><span>เข้าไม่ได้? <span class="lnk">ลืมรหัส / เปลี่ยนมือถือ</span></span><span>ยังไม่มีร้าน? <span class="lnk">สมัครร้านใหม่</span></span></div>
+            <div class="trust"><span>เข้าได้เฉพาะเครื่องที่เจ้าของอนุมัติ</span><span>ทุกการกระทำมีชื่อกำกับ</span><span>ไม่ได้แตะนานจะล็อกเอง</span></div>
+          </div>
+        </div>
+        <p class="cap">จอคอม · พิมพ์รหัสผิด: ข้อความขึ้นในการ์ด ช่องรหัสว่างให้พิมพ์ใหม่ ขึ้นกรอบแดง และเคอร์เซอร์รออยู่ในช่อง</p>
+      </div>
+      <div>
+        <div class="scr phone a">
+          <div class="band"><div class="brand"><span class="sun"></span>ระบบหลังร้าน</div></div>
+          <div class="stage">
+            <div class="card">
+              <h3>ยินดีต้อนรับกลับ</h3>
+              <div class="who"><span class="av">นก</span><span class="nm">พี่นก<span>nok.front</span></span><span class="sw">ไม่ใช่ฉัน</span></div>
+              <label class="fld">รหัสผ่าน<div class="in focus"><span class="dots">••••••••</span><span class="eye">แสดง</span></div></label>
+              <div class="btn">เข้าสู่ระบบ</div>
+            </div>
+            <div class="foot"><span class="lnk">เข้าไม่ได้? ลืมรหัส / เปลี่ยนมือถือ</span></div>
+            <div class="trust"><span>เข้าได้เฉพาะเครื่องที่เจ้าของอนุมัติ</span></div>
+          </div>
+        </div>
+        <p class="cap">มือถือ · เครื่องที่จำชื่อไว้: เหลือช่องรหัสผ่านช่องเดียว</p>
+      </div>
+    </div>
+
+    <div class="row phones">
+      <div>
+        <div class="scr phone a">
+          <div class="band"><div class="brand"><span class="sun"></span>ระบบหลังร้าน</div></div>
+          <div class="stage">
+            <div class="card">
+              <h3>เข้าสู่ระบบ</h3>
+              <p class="lead">ใช้ชื่อผู้ใช้หรือเบอร์โทรที่ร้านลงทะเบียนให้</p>
+              <label class="fld">ชื่อผู้ใช้ หรือ เบอร์โทร<div class="in bad focus"><span class="ph">เช่น nok.front หรือ 081…</span></div><span class="err">กรอกช่องนี้ก่อน</span></label>
+              <label class="fld">รหัสผ่าน<div class="in bad"><span class="eye">แสดง</span></div><span class="err">กรอกช่องนี้ก่อน</span></label>
+              <div class="opts"><span class="chk"><i>✓</i>จำชื่อผู้ใช้</span><span class="lnk">ตั้งชื่อเครื่อง</span></div>
+              <div class="btn">เข้าสู่ระบบ</div>
+            </div>
+            <div class="foot"><span class="lnk">เข้าไม่ได้? ลืมรหัส / เปลี่ยนมือถือ</span><span>ยังไม่มีร้าน? <span class="lnk">สมัครร้านใหม่</span></span></div>
+          </div>
+        </div>
+        <p class="cap">ครั้งแรกบนเครื่องนี้ กดเข้าโดยยังไม่กรอก: ข้อความไทยขึ้นใต้ช่อง (แก้ไปแล้วเมื่อกี้)</p>
+      </div>
+      <div>
+        <div class="scr phone a">
+          <div class="band"><div class="brand"><span class="sun"></span>ระบบหลังร้าน</div></div>
+          <div class="stage">
+            <div class="card">
+              <h3>ยืนยันว่าเป็นคุณ</h3>
+              <p class="lead">เจ้าของร้านเข้าจากเครื่องใหม่ · trial.boss</p>
+              <label class="fld">รหัส 6 หลักจากแอปยืนยันตัวตน
+                <div class="otp"><div>4</div><div>8</div><div>1</div><div class="on"></div><div></div><div></div></div>
+              </label>
+              <div class="btn">ยืนยัน</div>
+              <div class="btn link">มือถือไม่อยู่? ใช้รหัสสำรองแทน</div>
+              <div class="note">ยืนยันครั้งเดียว เครื่องนี้จะถูกจำไว้ ครั้งหน้าไม่ต้องใส่อีก</div>
+            </div>
+            <div class="foot"><span class="lnk">← กลับไปหน้าเข้าระบบ</span></div>
+          </div>
+        </div>
+        <p class="cap">รหัส 6 หลัก: แบ่งเป็น 6 ช่อง ใส่เสร็จแล้วระบบส่งให้เอง · ข้อความเรื่องพิมพ์ผิด 5 ครั้งจะขึ้นเมื่อพิมพ์ผิดแล้วเท่านั้น</p>
+      </div>
+      <div>
+        <div class="scr phone a">
+          <div class="band"><div class="brand"><span class="sun"></span>ระบบหลังร้าน</div></div>
+          <div class="stage">
+            <div class="card">
+              <h3>รอเจ้าของร้านอนุมัติเครื่องนี้</h3>
+              <p class="lead">รหัสผ่านถูกต้อง · เครื่องนี้ยังไม่เคยใช้กับร้าน</p>
+              <div class="code">482 913</div>
+              <ol class="steps"><li>บอกรหัสนี้กับเจ้าของร้าน</li><li>เจ้าของเปิดหน้า “พนักงานและเครื่อง” แล้วพิมพ์รหัส</li><li>หน้านี้จะเข้าระบบให้เอง ไม่ต้องกดอะไร</li></ol>
+              <div class="wait">กำลังรอ · หมดอายุใน <b>9:42</b></div>
+              <div class="btn ghost">ยกเลิก</div>
+            </div>
+          </div>
+        </div>
+        <p class="cap">เครื่องใหม่ของพนักงาน: ขั้นตอนเป็นข้อ 1-2-3 เพราะต้องทำตามลำดับ · รหัสตัวใหญ่ อ่านให้เจ้าของฟังได้</p>
+      </div>
+    </div>
+    <ul class="changes">
+      <li>ฟอร์มอยู่กลางจอทั้งบนคอมและมือถือ ไม่มีแผงสีครึ่งจอแล้ว</li>
+      <li>ข้อความผิดอยู่ในการ์ด ไม่แยกเป็นกล่องลอยนอกฟอร์ม · ช่องที่ผิดขึ้นกรอบแดง</li>
+      <li>เครื่องที่จำชื่อไว้: ขึ้นชื่อกับรูปย่อ พิมพ์แค่รหัสผ่าน · ปุ่ม “ไม่ใช่ฉัน” ไว้เปลี่ยนคน (ไม่มีรายชื่อพนักงานให้เลือก เหมือนเดิม)</li>
+      <li>“ตั้งชื่อเครื่อง” ย่อเป็นลิงก์เล็กข้างช่องจำชื่อ · ลิงก์ “เข้าไม่ได้?” ยังอยู่ทุกขั้นเหมือนเดิม</li>
+      <li>กติกาความปลอดภัยไม่เปลี่ยน: รหัส 6 หลักของเจ้าของ · การอนุมัติเครื่อง · จำแค่ชื่อ ไม่จำรหัสผ่าน</li>
+    </ul>
+  </section>
+
+  <section class="ver">
+    <div class="ver-head"><h2>แบบ B · เรียบ ไม่มีแถบสี</h2><span class="tag">ทางเลือก</span></div>
+    <p class="story"><b>เรื่องเล่า:</b> ใช้เนื้อหาเดียวกับแบบ A ทุกขั้น ต่างกันแค่หน้าตา พื้นเป็นสีเทาอ่อนทั้งจอ ชื่อระบบอยู่เหนือการ์ด และมีเส้นกรมท่าบาง ๆ ที่หัวการ์ด ดูเงียบกว่าแบบ A แต่ตอนเปิดเข้ามาจะดูไม่ค่อยเหมือนแอปเดียวกับหน้าข้างใน</p>
+    <div class="row">
+      <div>
+        <div class="scr desk b">
+          <div class="col">
+            <div class="brand"><span class="sun"></span>ระบบหลังร้าน</div>
+            <div class="card">
+              <h3>เข้าสู่ระบบ</h3>
+              <p class="lead">ใช้ชื่อผู้ใช้หรือเบอร์โทรที่ร้านลงทะเบียนให้</p>
+              <label class="fld">ชื่อผู้ใช้ หรือ เบอร์โทร<div class="in focus"><span class="ph">เช่น nok.front หรือ 081…</span></div></label>
+              <label class="fld">รหัสผ่าน<div class="in"><span class="eye">แสดง</span></div></label>
+              <div class="opts"><span class="chk"><i>✓</i>จำชื่อผู้ใช้ในเครื่องนี้</span><span class="lnk">ตั้งชื่อเครื่อง</span></div>
+              <div class="btn">เข้าสู่ระบบ</div>
+            </div>
+            <div class="foot"><span class="lnk">เข้าไม่ได้? ลืมรหัส / เปลี่ยนมือถือ</span><span>ยังไม่มีร้าน? <span class="lnk">สมัครร้านใหม่</span></span></div>
+          </div>
+        </div>
+        <p class="cap">จอคอม · ครั้งแรกบนเครื่องนี้</p>
+      </div>
+      <div>
+        <div class="scr phone b">
+          <div class="col">
+            <div class="brand"><span class="sun"></span>ระบบหลังร้าน</div>
+            <div class="card">
+              <h3>ยินดีต้อนรับกลับ</h3>
+              <div class="who"><span class="av">นก</span><span class="nm">พี่นก<span>nok.front</span></span><span class="sw">ไม่ใช่ฉัน</span></div>
+              <label class="fld">รหัสผ่าน<div class="in focus"><span class="dots">••••••••</span><span class="eye">แสดง</span></div></label>
+              <div class="btn">เข้าสู่ระบบ</div>
+            </div>
+            <div class="foot"><span class="lnk">เข้าไม่ได้? ลืมรหัส / เปลี่ยนมือถือ</span></div>
+          </div>
+        </div>
+        <p class="cap">มือถือ · เครื่องที่จำชื่อไว้</p>
+      </div>
+    </div>
+  </section>
+</div>
