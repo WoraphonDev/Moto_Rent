@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motocycle Ops · หน้าตาใหม่ทั้งหมด (mock)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+/* ============ ชุดสี/ฟอนต์ 3 แบบ (สลับได้ที่แถบบนสุด) ============ */
+:root,[data-theme="teal"]{
+  --font:'IBM Plex Sans Thai',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --bg:#F5F7FA; --surface:#FFFFFF; --sunk:#EEF2F6; --hover:#F1F5F9;
+  --ink:#0F172A; --ink-2:#334155; --muted:#5B6472; --line:#E2E8F0; --line-2:#CBD5E1;
+  --side:#0B1220; --side-2:#131C2E; --side-ink:#E2E8F0; --side-muted:#94A3B8; --side-active:#0F766E;
+  --accent:#0F766E; --accent-hover:#0B5F59; --accent-ink:#FFFFFF; --accent-soft:#E0F2EF; --accent-text:#0B5F59;
+  --ok:#15803D; --ok-soft:#DCFCE7; --ok-text:#14532D;
+  --warn:#B45309; --warn-soft:#FEF3C7; --warn-text:#78350F;
+  --bad:#B91C1C; --bad-soft:#FEE2E2; --bad-text:#7F1D1D;
+  --info-soft:#E0EAFF; --info-text:#1E3A8A;
+  --r-card:10px; --r-ctl:8px; --r-pill:999px;
+  --shadow:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.05);
+  --shadow-pop:0 20px 48px rgba(15,23,42,.22);
+}
+[data-theme="indigo"]{
+  --font:'Noto Sans Thai',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  --bg:#F6F6FB; --surface:#FFFFFF; --sunk:#EEEEF7; --hover:#F1F1FA;
+  --ink:#16133A; --ink-2:#3B3766; --muted:#5D5A7D; --line:#E4E3F0; --line-2:#CFCDE3;
+  --side:#1A1745; --side-2:#24205A; --side-ink:#ECEBFF; --side-muted:#A5A2D6; --side-active:#4F46E5;
+  --accent:#4F46E5; --accent-hover:#4338CA; --accent-ink:#FFFFFF; --accent-soft:#EAE8FF; --accent-text:#3730A3;
+  --r-card:14px; --r-ctl:10px;
+  --shadow:0 1px 2px rgba(22,19,58,.06),0 2px 6px rgba(22,19,58,.05);
+}
+[data-theme="amber"]{
+  --font:'Anuphan',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --bg:#FAF9F7; --surface:#FFFFFF; --sunk:#F2F0EC; --hover:#F5F3EF;
+  --ink:#1C1917; --ink-2:#44403C; --muted:#5F5A55; --line:#E7E5E4; --line-2:#D6D3D1;
+  --side:#1C1917; --side-2:#292524; --side-ink:#F5F5F4; --side-muted:#A8A29E; --side-active:#F59E0B;
+  --accent:#F59E0B; --accent-hover:#D97706; --accent-ink:#1C1917; --accent-soft:#FEF3C7; --accent-text:#92400E;
+  --r-card:6px; --r-ctl:6px;
+  --shadow:0 1px 2px rgba(28,25,23,.07);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#E9EDF2;font-family:var(--font);color:var(--ink);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,h4,p{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* ============ แถบควบคุม mock (ไม่ใช่ส่วนของแอป) ============ */
+.ctl{position:sticky;top:0;z-index:50;background:#0B1220;color:#E2E8F0;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 18px;font-family:'IBM Plex Sans Thai',system-ui,sans-serif;font-size:13px}
+.ctl b{font-size:14px}
+.ctl .grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ctl .lbl{color:#94A3B8}
+.ctl button{border:1px solid #334155;background:#131C2E;color:#E2E8F0;border-radius:6px;padding:5px 10px;font-size:13px}
+.ctl button[aria-pressed="true"]{background:#E2E8F0;color:#0B1220;border-color:#E2E8F0;font-weight:600}
+.ctl select{background:#131C2E;border:1px solid #334155;border-radius:6px;padding:5px 8px;color:#E2E8F0;max-width:240px}
+.ctl .note{color:#94A3B8;margin-left:auto}
+.stage{display:flex;justify-content:center;padding:22px 16px 60px}
+.device{background:var(--bg);box-shadow:0 10px 40px rgba(15,23,42,.18);border-radius:12px;overflow:hidden;position:relative;width:1440px;max-width:100%;height:900px;transform-origin:top center}
+.device.phone{width:390px;height:844px;border-radius:28px;border:8px solid #0B1220}
+.guide{max-width:1100px;margin:0 auto 28px;padding:0 16px;font-family:'IBM Plex Sans Thai',system-ui,sans-serif;color:#334155}
+.guide h1{font-size:22px;margin:22px 0 6px}
+.guide p{margin:4px 0}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.tcard{background:#fff;border:2px solid #E2E8F0;border-radius:10px;padding:12px;cursor:pointer;text-align:left}
+.tcard[aria-pressed="true"]{border-color:#0F172A}
+.tcard .sw{display:flex;gap:4px;margin:8px 0}
+.tcard .sw i{width:28px;height:28px;border-radius:6px;display:block}
+.tcard small{color:#5B6472}
+@media (max-width:800px){.themes{grid-template-columns:1fr}}
+
+/* ============ เปลือกแอป ops ============ */
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);height:100%;background:var(--bg);font-family:var(--font);color:var(--ink)}
+.side{background:var(--side);color:var(--side-ink);display:flex;flex-direction:column;min-height:0}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 18px 14px}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font-weight:700;font-size:15px;flex:none}
+.brand b{font-size:15px;display:block;line-height:1.2}
+.brand small{color:var(--side-muted);font-size:12px}
+.side nav{flex:1;overflow:auto;padding:6px 10px 12px;display:flex;flex-direction:column;gap:2px}
+.side .gh{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--side-muted);padding:14px 10px 6px}
+.side a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-ctl);color:var(--side-ink);font-size:14px;position:relative}
+.side a svg{width:18px;height:18px;flex:none;opacity:.85}
+.side a:hover{background:var(--side-2)}
+.side a[aria-current="page"]{background:var(--side-2);font-weight:600}
+.side a[aria-current="page"]::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--side-active)}
+.side .cnt{margin-left:auto;font-size:11.5px;font-weight:600;background:var(--side-active);color:var(--accent-ink);border-radius:var(--r-pill);padding:0 7px;line-height:19px}
+[data-theme="teal"] .side .cnt,[data-theme="indigo"] .side .cnt{color:#fff}
+.me{border-top:1px solid var(--side-2);padding:12px 14px;display:flex;align-items:center;gap:10px}
+.av{width:32px;height:32px;border-radius:50%;background:var(--side-2);display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
+.me div{min-width:0;flex:1}
+.me b{display:block;font-size:13.5px}
+.me small{color:var(--side-muted);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me button{background:none;border:1px solid var(--side-2);color:var(--side-ink);border-radius:var(--r-ctl);padding:5px 9px;font-size:12.5px}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.top{height:60px;flex:none;display:flex;align-items:center;gap:14px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.search{flex:1;max-width:520px;display:flex;align-items:center;gap:8px;background:var(--sunk);border:1px solid transparent;border-radius:var(--r-ctl);padding:0 12px;height:38px;color:var(--muted)}
+.search input{border:0;background:none;outline:0;flex:1;min-width:0;color:var(--ink)}
+.kbd{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line-2);border-radius:4px;padding:0 5px;color:var(--muted);background:var(--surface)}
+.session{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ok-text);background:var(--ok-soft);border-radius:var(--r-pill);padding:4px 10px;font-weight:600;white-space:nowrap}
+.session i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:block}
+.iconbtn{width:38px;height:38px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;position:relative;color:var(--ink-2)}
+.iconbtn svg{width:18px;height:18px}
+.iconbtn .dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--bad);border:2px solid var(--surface)}
+.content{flex:1;overflow:auto;padding:24px 28px 40px}
+.menuBtn{display:none}
+
+/* ============ ส่วนประกอบ ============ */
+.ph{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.ph .t{flex:1;min-width:240px}
+.crumb{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-bottom:4px}
+.crumb a{color:var(--accent-text);font-weight:500}
+.ph h1{font-size:24px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.ph p{color:var(--muted);margin-top:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 14px;border-radius:var(--r-ctl);border:1px solid var(--line-2);background:var(--surface);font-weight:600;font-size:13.5px;color:var(--ink);white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn svg{width:16px;height:16px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover{background:var(--accent-hover)}
+.btn.danger{color:var(--bad);border-color:#F5B4B4}
+.btn.sm{height:32px;padding:0 10px;font-size:13px}
+.btn.ghost{border-color:transparent;background:none}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow)}
+.card-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.card-h h2{font-size:15px;font-weight:600;flex:1}
+.card-h .sub{color:var(--muted);font-size:12.5px}
+.card-b{padding:16px 18px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.g12{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.kpi{padding:16px 18px;display:flex;flex-direction:column;gap:6px;position:relative}
+.kpi .l{font-size:12.5px;color:var(--muted);font-weight:500;display:flex;align-items:center;gap:6px}
+.kpi .v{font-size:28px;font-weight:700;line-height:1.1;letter-spacing:-.02em}
+.kpi .s{font-size:12.5px;color:var(--muted)}
+.kpi.hot{border-color:#F5C26B;background:linear-gradient(0deg,var(--surface),var(--surface)),var(--surface)}
+.kpi .flag{position:absolute;top:14px;right:14px}
+.bar{height:6px;border-radius:99px;background:var(--sunk);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;border-radius:var(--r-pill);padding:2px 9px;line-height:18px;white-space:nowrap;background:var(--sunk);color:var(--ink-2)}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
+.badge.nodot::before{display:none}
+.b-ok{background:var(--ok-soft);color:var(--ok-text)}
+.b-warn{background:var(--warn-soft);color:var(--warn-text)}
+.b-bad{background:var(--bad-soft);color:var(--bad-text)}
+.b-info{background:var(--info-soft);color:var(--info-text)}
+.b-acc{background:var(--accent-soft);color:var(--accent-text)}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line)}
+.field{display:flex;align-items:center;gap:8px;height:36px;border:1px solid var(--line-2);border-radius:var(--r-ctl);padding:0 10px;background:var(--surface);min-width:220px;color:var(--muted)}
+.field input{border:0;outline:0;background:none;flex:1;min-width:0;color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:32px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--line-2);background:var(--surface);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;color:var(--ink-2)}
+.chip b{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip[aria-pressed="true"] b{color:#CBD5E1}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surface);position:sticky;top:0}
+.tbl td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr{cursor:pointer}
+.tbl tbody tr:hover td{background:var(--hover)}
+.tbl .r{text-align:right}
+.tbl .sub{display:block;font-size:12px;color:var(--muted)}
+.tbl tr.off td{background:var(--sunk)}
+.tbl tr.off td b{color:var(--ink-2)}
+.tbl .chev{color:var(--line-2);width:24px}
+.pager{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.empty{padding:44px 20px;text-align:center;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:8px}
+.empty .ic{width:44px;height:44px;border-radius:12px;background:var(--sunk);display:grid;place-items:center;color:var(--ink-2)}
+.empty b{color:var(--ink);font-size:15px}
+.list{display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.li:last-child{border-bottom:0}
+.li .grow{flex:1;min-width:0}
+.li .grow b{display:block;font-weight:600}
+.li .grow small{color:var(--muted);font-size:12.5px}
+.dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:9px 14px;font-size:13.5px}
+.dl dt{color:var(--muted)}
+.dl dd{margin:0;font-weight:500}
+.steps{display:flex;gap:6px}
+.steps i{flex:1;height:6px;border-radius:99px;background:var(--sunk)}
+.steps i.on{background:var(--ok)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 18px}
+.tabs button{border:0;background:none;padding:12px 10px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-size:13.5px}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.note{font-size:12.5px;color:var(--muted)}
+.alert{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--r-ctl);font-size:13.5px}
+.alert svg{width:18px;height:18px;flex:none;margin-top:1px}
+.a-warn{background:var(--warn-soft);color:var(--warn-text)}
+.a-info{background:var(--info-soft);color:var(--info-text)}
+.a-bad{background:var(--bad-soft);color:var(--bad-text)}
+.a-ok{background:var(--ok-soft);color:var(--ok-text)}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.lbl .hint{font-weight:400;color:var(--muted);font-size:12.5px}
+.inp{height:40px;border:1px solid var(--line-2);border-radius:var(--r-ctl);padding:0 12px;background:var(--surface);width:100%;font-weight:400}
+textarea.inp{height:auto;min-height:92px;padding:10px 12px;resize:vertical}
+.check{display:flex;gap:8px;align-items:center;font-weight:500}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.timeline{display:flex;flex-direction:column;gap:0;padding:6px 18px 14px}
+.tl{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;padding:10px 0;position:relative}
+.tl::before{content:"";position:absolute;left:8px;top:28px;bottom:-6px;width:2px;background:var(--line)}
+.tl:last-child::before{display:none}
+.tl i{width:18px;height:18px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);margin-top:2px}
+.tl i.g{border-color:var(--line-2)}
+.tl b{font-weight:600}
+.tl small{color:var(--muted);display:block;font-size:12.5px}
+.bubble{background:var(--sunk);border-radius:12px;padding:10px 12px;max-width:80%}
+.bubble.me{background:var(--accent-soft);margin-left:auto}
+.bubble small{display:block;color:var(--muted);font-size:11.5px;margin-top:4px}
+.spark{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:8px}
+.spark i{flex:1;background:var(--accent);opacity:.85;border-radius:4px 4px 0 0;min-height:4px}
+.spark i.dim{opacity:.25}
+.axis{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:6px}
+
+/* popup (กดดูรายละเอียด = popup · ตามที่เจ้าของสั่ง) */
+.ov{position:absolute;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;padding:24px;z-index:20}
+.ov.open{display:flex}
+.dlg{background:var(--surface);border-radius:calc(var(--r-card) + 4px);box-shadow:var(--shadow-pop);width:min(620px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.dlg.wide{width:min(860px,100%)}
+.dlg-h{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dlg-h h3{font-size:17px;font-weight:700;flex:1}
+.dlg-b{padding:18px 20px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.dlg-f{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line);background:var(--surface)}
+.x{width:34px;height:34px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surface);font-size:18px;line-height:1}
+
+/* หน้าเข้าระบบ */
+.auth{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--bg)}
+.auth .art{background:var(--side);color:var(--side-ink);padding:48px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.auth .art::after{content:"";position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;border-radius:50%;background:var(--accent);opacity:.16}
+.auth .art h2{font-size:30px;line-height:1.25;max-width:14ch}
+.auth .art p{color:var(--side-muted);max-width:36ch;margin-top:10px}
+.auth .art ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;color:var(--side-ink);font-size:14px}
+.auth .art li{display:flex;gap:10px;align-items:center}
+.auth .art li i{width:22px;height:22px;border-radius:6px;background:var(--side-active);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;color:var(--accent-ink)}
+.auth .form{display:flex;align-items:center;justify-content:center;padding:40px}
+.auth .box{width:min(400px,100%);display:flex;flex-direction:column;gap:16px}
+.auth .box h1{font-size:24px}
+.otp{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.otp span{height:52px;border:1px solid var(--line-2);border-radius:var(--r-ctl);display:grid;place-items:center;font-family:var(--mono);font-size:22px;font-weight:600;background:var(--surface)}
+.otp span.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.stepper{display:flex;gap:8px;font-size:12.5px;color:var(--muted)}
+.stepper span{display:flex;align-items:center;gap:6px}
+.stepper b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--sunk);color:var(--ink-2);font-size:12px}
+.stepper .on b{background:var(--accent);color:var(--accent-ink)}
+.stepper .done b{background:var(--ok);color:#fff}
+.qr{width:168px;height:168px;border-radius:10px;border:1px solid var(--line);background:
+ repeating-conic-gradient(var(--ink) 0 25%,#fff 0 50%) 0 0/16px 16px;margin:0 auto;position:relative}
+.qr::after{content:"";position:absolute;inset:60px;background:#fff;border-radius:6px}
+
+/* ============ มือถือ ============ */
+.phone .app{grid-template-columns:minmax(0,1fr)}
+.phone .side{display:none}
+.phone .side.drawer{display:flex;position:absolute;inset:0 auto 0 0;width:84%;z-index:30;box-shadow:var(--shadow-pop)}
+.phone .top{padding:0 12px;gap:8px;height:56px}
+.phone .menuBtn{display:grid}
+.phone .search .kbd,.phone .session .t{display:none}
+.phone .content{padding:16px 14px 28px}
+.phone .ph h1{font-size:21px}
+.phone .g4,.phone .g3,.phone .g2,.phone .g21,.phone .g12{grid-template-columns:minmax(0,1fr)}
+.phone .g4.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.phone .kpi .v{font-size:22px}
+.phone .tbl .hide-m{display:none}
+.phone .tbl thead{display:none}
+.phone .tbl tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.phone .tbl tbody tr:last-child{border-bottom:0}
+.phone .tbl td{padding:0;border:0;background:none!important}
+.phone .tbl td:first-child{flex:1 1 100%}
+.phone .tbl td.r{text-align:left}
+.phone .tbl .chev{display:none}
+.phone .tbl td[data-l]::before{content:attr(data-l) ' ';font-family:var(--font);color:var(--muted);font-size:12px}
+.phone .pager{flex-direction:column;align-items:flex-start;gap:4px}
+.phone .field{min-width:0;flex:1}
+.phone .dl{grid-template-columns:120px minmax(0,1fr)}
+.phone .ov{align-items:flex-end;padding:0}
+.phone .dlg{width:100%;border-radius:18px 18px 0 0;max-height:88%}
+.phone .auth{grid-template-columns:minmax(0,1fr)}
+.phone .auth .art{display:none}
+.phone .auth .form{padding:24px 18px;align-items:flex-start}
+</style>
+</head>
+<body>
+<div class="ctl" role="region" aria-label="แถบควบคุม mock">
+  <b>Mock · หลังบ้าน OPS ใหม่ทั้งหมด</b>
+  <span class="grp"><span class="lbl">ชุดสี/ฟอนต์</span>
+    <button data-th="teal" aria-pressed="true">A · Teal</button><button data-th="indigo" aria-pressed="false">B · Indigo</button><button data-th="amber" aria-pressed="false">C · Amber</button></span>
+  <span class="grp"><span class="lbl">จอ</span><button data-dev="desk" aria-pressed="true">คอม 1440</button><button data-dev="phone" aria-pressed="false">มือถือ 390</button></span>
+  <span class="grp"><span class="lbl">บทบาท</span>
+    <select id="role"><option value="admin">ผู้ดูแลแพลตฟอร์ม (เห็นทุกอย่าง)</option><option value="support">ซัพพอร์ต</option><option value="billing">ออกบิล</option><option value="payments">ตรวจรับชำระ</option></select></span>
+  <span class="grp"><span class="lbl">หน้า</span><select id="jump"></select></span>
+  <span class="note">ข้อมูลทั้งหมดเป็นตัวอย่าง · กดได้ทุกปุ่ม</span>
+</div>
+<div class="guide">
+  <h1>หลังบ้าน OPS · ออกแบบใหม่ทั้งหมด 15 หน้า + popup ทุกจุด</h1>
+  <p>เลือกชุดสีและฟอนต์ 1 แบบ (กดการ์ดด้านล่าง หรือปุ่มบนแถบ) · สลับจอคอม/มือถือ · เปลี่ยนบทบาทเพื่อดูว่าแต่ละบทบาทเห็นเมนูและปุ่มอะไร · ทุกชื่อเมนู ปุ่ม และข้อความ ตรงกับระบบจริง</p>
+  <div class="themes">
+    <button class="tcard" data-th="teal" aria-pressed="true"><b>A · Teal เข้ม (แนะนำ)</b><div class="sw"><i style="background:#0B1220"></i><i style="background:#0F766E"></i><i style="background:#F5F7FA;border:1px solid #CBD5E1"></i><i style="background:#B45309"></i></div><small>ฟอนต์ IBM Plex Sans Thai + ตัวเลข IBM Plex Mono · ดูเป็นงานการเงิน น่าเชื่อถือ อ่านตัวเลขเยอะได้สบายตา</small></button>
+    <button class="tcard" data-th="indigo" aria-pressed="false"><b>B · Indigo</b><div class="sw"><i style="background:#1A1745"></i><i style="background:#4F46E5"></i><i style="background:#F6F6FB;border:1px solid #CFCDE3"></i><i style="background:#B45309"></i></div><small>ฟอนต์ Noto Sans Thai + JetBrains Mono · ทันสมัยแบบ SaaS มุมโค้งกว่า</small></button>
+    <button class="tcard" data-th="amber" aria-pressed="false"><b>C · Graphite + Amber</b><div class="sw"><i style="background:#1C1917"></i><i style="background:#F59E0B"></i><i style="background:#FAF9F7;border:1px solid #D6D3D1"></i><i style="background:#15803D"></i></div><small>ฟอนต์ Anuphan + IBM Plex Mono · โทนอุ่น ปุ่มเหลืองตัวดำ มุมเหลี่ยม เด่นชัด</small></button>
+  </div>
+  <p><b>เปลี่ยนจากเดิม:</b> เมนูย้ายจากแถบบนเป็นแถบซ้ายแบ่ง 5 กลุ่ม (มีตัวเลขงานค้าง) · ช่องค้นร้านอยู่บนสุดทุกหน้า · ตารางมีแถบกรอง ชิปสถานะ และสถานะว่างทุกตาราง · กดแถวเพื่อดูรายละเอียดใน popup · ปุ่มทำรายการเสี่ยงอยู่ใน popup ที่บอกผลกระทบก่อนกด · มือถือใช้ได้ทุกหน้า (เมนูเลื่อนออกจากซ้าย · popup ขึ้นจากล่าง)</p>
+</div>
+<div class="stage"><div class="device" id="dev" data-theme="teal"><div id="root" style="height:100%"></div></div></div>
+<script>
+/* ===== ไอคอน ===== */
+const I={
+ home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+ store:'<path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6"/>',
+ bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
+ check:'<path d="M4 12l5 5L20 6"/>',
+ coin:'<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/>',
+ life:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M6 6l3.5 3.5M18 6l-3.5 3.5M6 18l3.5-3.5M18 18l-3.5-3.5"/>',
+ bell:'<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/>',
+ log:'<path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M9 7h3"/>',
+ search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>',
+ shield:'<path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+ menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ down:'<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
+ chev:'<path d="M9 6l6 6-6 6"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+ warn:'<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
+ refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+ lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'
+};
+const ic=(n,s='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${s}>${I[n]}</svg>`;
+const B=(t,tone='',dot=true)=>`<span class="badge ${tone?'b-'+tone:''} ${dot?'':'nodot'}">${t}</span>`;
+const baht=n=>n.toLocaleString('th-TH',{maximumFractionDigits:2});
+
+/* ===== ข้อมูลตัวอย่าง (ไม่ใช่ข้อมูลจริง) ===== */
+const SHOPS=[
+ {id:'s1',name:'เกาะเต่า ไบค์ รีนทัล',slug:'kohtao-bike',status:'active',ready:[5,5],miss:[],owner:'ton.kohtao',totp:true,rel:184,last:'12 นาทีก่อน',reg:'3 ก.ย. 2569'},
+ {id:'s2',name:'Sairee Scooter',slug:'sairee-scooter',status:'active',ready:[5,5],miss:[],owner:'nok.sairee',totp:true,rel:121,last:'1 ชม.ก่อน',reg:'18 ก.ย. 2569'},
+ {id:'s3',name:'Mae Haad Moto',slug:'maehaad-moto',status:'active',ready:[3,5],miss:['totp','staff'],owner:'mai.mh',totp:false,rel:0,last:'เมื่อวาน',reg:'20 พ.ย. 2569'},
+ {id:'s4',name:'Chalok Rider',slug:'chalok-rider',status:'active',ready:[4,5],miss:['fleet'],owner:'chalok.owner',totp:true,rel:0,last:'3 วันก่อน',reg:'22 พ.ย. 2569'},
+ {id:'s5',name:'Tanote ATV & Bike',slug:'tanote-atv',status:'active',ready:[5,5],miss:[],owner:'tanote',totp:true,rel:67,last:'2 ชม.ก่อน',reg:'1 ต.ค. 2569'},
+ {id:'s6',name:'Pier Bikes',slug:'pier-bikes',status:'suspended',ready:[5,5],miss:[],owner:'pier.adm',totp:false,rel:12,last:'14 วันก่อน',reg:'5 ส.ค. 2569'},
+ {id:'s7',name:'Freedom Beach Rent',slug:'freedom-rent',status:'closed',ready:[2,5],miss:['types','fleet','totp'],owner:'fb.rent',totp:false,rel:0,last:'2 เดือนก่อน',reg:'2 ก.ค. 2569'}
+];
+const READY_LABEL={types:'ประเภท+ราคา',fleet:'รถ',totp:'2 ชั้นเจ้าของ',staff:'พนักงาน'};
+const SHOP_ST={active:['ใช้งาน','ok'],suspended:['ระงับ','warn'],closed:['ปิด','']};
+const ROLE_LABEL={admin:'ผู้ดูแลแพลตฟอร์ม',support:'ซัพพอร์ต',billing:'ออกบิล',payments:'ตรวจรับชำระ'};
+const INV=[
+ {id:'i1',no:'INV-2569-10-0001',shop:'เกาะเต่า ไบค์ รีนทัล',total:1104,rem:1104,due:'15 พ.ย. 2569',late:12,state:'reported',rep:{amt:1104,at:'25 พ.ย. 14:22',ref:'KB2511-8821',slip:true}},
+ {id:'i2',no:'INV-2569-10-0002',shop:'Sairee Scooter',total:726,rem:326,due:'15 พ.ย. 2569',late:12,state:'partial'},
+ {id:'i3',no:'INV-2569-10-0005',shop:'Tanote ATV & Bike',total:402,rem:402,due:'15 พ.ย. 2569',late:12,state:'issued'},
+ {id:'i4',no:'INV-2569-10-0006',shop:'Pier Bikes',total:72,rem:72,due:'15 พ.ย. 2569',late:12,state:'reported',rep:{amt:70,at:'26 พ.ย. 09:05',ref:'SCB-55102',slip:false}},
+ {id:'i5',no:'INV-2569-11-0001',shop:'Mae Haad Moto',total:0,rem:0,due:'–',late:0,state:'zero'}
+];
+const CASES=[
+ {no:'SR-0018',topic:'โต้แย้งยอดบิล',amt:72,shop:'Pier Bikes',by:'pier.adm',st:['เรื่องใหม่','warn'],mine:'ยังไม่มีคนรับ',last:'27 พ.ย. 10:41',shopLast:true},
+ {no:'SR-0017',topic:'การใช้งานระบบ',shop:'Mae Haad Moto',by:'mai.mh',st:['กำลังดู','info'],mine:'ของฉัน',last:'27 พ.ย. 09:12',shopLast:true},
+ {no:'SR-0016',topic:'บัญชี / เข้าระบบ',shop:'Chalok Rider',by:'chalok.owner',st:['รอร้านตอบ','warn'],mine:'ของฉัน',last:'26 พ.ย. 17:30'},
+ {no:'SR-0015',topic:'ค่าบริการระบบ',shop:'Sairee Scooter',by:'nok.sairee',st:['ตอบแล้ว','ok'],mine:'วิว (ซัพพอร์ต)',last:'25 พ.ย. 13:02'}
+];
+const NOTI=[
+ {t:'27 พ.ย. 11:02',shop:'เกาะเต่า ไบค์ รีนทัล',topic:'ยอดเงินไม่ตรง',to:'ton.kohtao (เจ้าของ)',n:1,st:['ส่งแล้ว','ok'],err:'–'},
+ {t:'27 พ.ย. 09:15',shop:'Sairee Scooter',topic:'ยังไม่นับรถเช้า',to:'nok.sairee (เจ้าของ)',n:3,st:['กำลังลองใหม่','warn'],err:'503 จากผู้ให้บริการแจ้งเตือน'},
+ {t:'26 พ.ย. 18:40',shop:'Pier Bikes',topic:'บิลค่าบริการ',to:'pier.adm (เจ้าของ)',n:6,st:['ล้มเหลวถาวร','bad'],err:'410 ผู้รับปิดแจ้งเตือนแล้ว'},
+ {t:'26 พ.ย. 16:20',shop:'Tanote ATV & Bike',topic:'ยกเลิกหลังปล่อย',to:'kai (ผจก.)',n:1,st:['ส่งแล้ว','ok'],err:'–'}
+];
+const TEAM=[
+ {name:'พี่ต้น (ผู้ดูแล)',u:'op.admin',roles:['admin'],totp:true,last:'27 พ.ย. 08:02',me:true},
+ {name:'มิว ซัพพอร์ต',u:'op.mew',roles:['support'],totp:true,last:'27 พ.ย. 09:10'},
+ {name:'ปาล์ม บัญชี',u:'op.palm',roles:['billing'],totp:true,last:'26 พ.ย. 16:44'},
+ {name:'ฝน การเงิน',u:'op.fon',roles:['payments'],totp:false,last:'–'},
+ {name:'บอย (เดิม)',u:'op.boy',roles:['support'],totp:true,last:'',off:true}
+];
+const AUD=[
+ ['27 พ.ย. 11:20','พี่ต้น (ผู้ดูแล)','Pier Bikes','เปิดดูรายละเอียดร้าน','–'],
+ ['27 พ.ย. 10:58','ฝน การเงิน','เกาะเต่า ไบค์ รีนทัล','เปิดดูสลิป','–'],
+ ['27 พ.ย. 10:31','ปาล์ม บัญชี','Sairee Scooter','ปรับยอดบิล','ลดยอด 40 บาท · SR-0015'],
+ ['27 พ.ย. 09:02','มิว ซัพพอร์ต','–','เข้าระบบไม่สำเร็จ','รหัส 6 หลักผิด'],
+ ['27 พ.ย. 08:02','พี่ต้น (ผู้ดูแล)','–','เข้าระบบ','–'],
+ ['26 พ.ย. 17:44','พี่ต้น (ผู้ดูแล)','–','แก้บทบาท','ซัพพอร์ต → ซัพพอร์ต, ตรวจรับชำระ'],
+ ['26 พ.ย. 15:10','พี่ต้น (ผู้ดูแล)','–','เปิดดูรายชื่อร้าน','ค้น "sairee"']
+];
+
+/* ===== สถานะ mock ===== */
+let S={theme:'teal',dev:'desk',role:'admin',page:'overview',login:1,drawer:false,supTab:'open',shopTab:'ov',notiF:'',shopF:'all'};
+const can=(...r)=>r.includes(S.role)||S.role==='admin'&&r.includes('admin');
+const has=(...r)=>r.includes(S.role);
+</script>
+<script>
+const NAV=[
+ {g:null,items:[{p:'overview',l:'ภาพรวม',i:'home'}]},
+ {g:'ร้าน',items:[{p:'shops',l:'ร้าน',i:'store'}]},
+ {g:'เงิน',items:[{p:'billing',l:'บิลค่าระบบ',i:'bill',r:['admin','billing','payments']},{p:'payments',l:'ตรวจรับชำระ',i:'check',r:['admin','billing','payments'],c:2},{p:'receivables',l:'ยอดค้าง',i:'coin',c:4}]},
+ {g:'ช่วยเหลือ',items:[{p:'support',l:'เรื่องช่วยเหลือ',i:'life',c:2},{p:'notifications',l:'แจ้งเตือน',i:'bell',c:1}]},
+ {g:'ระบบ',items:[{p:'team',l:'ทีมงาน',i:'users',r:['admin']},{p:'audit',l:'ประวัติการกระทำ',i:'log'}]}
+];
+const PARENT={shop:'shops',invoice:'billing',case:'support'};
+function shell(inner){
+ const cur=PARENT[S.page]||S.page;
+ const nav=NAV.map(g=>{const its=g.items.filter(x=>!x.r||x.r.includes(S.role));if(!its.length)return'';
+  return (g.g?`<div class="gh">${g.g}</div>`:'')+its.map(x=>`<a href="#" data-go="${x.p}" ${cur===x.p?'aria-current="page"':''}>${ic(x.i)}${x.l}${x.c?`<span class="cnt">${x.c}</span>`:''}</a>`).join('')}).join('');
+ return `<div class="app">
+ <aside class="side ${S.drawer?'drawer':''}" aria-label="เมนูทีมแพลตฟอร์ม">
+  <div class="brand"><span class="logo">M</span><span><b>Motocycle</b><small>ทีมแพลตฟอร์ม</small></span></div>
+  <nav>${nav}</nav>
+  <div class="me"><span class="av">ต</span><div><b>พี่ต้น</b><small>${ROLE_LABEL[S.role]}</small></div><button data-go="login" title="ออกจากระบบ">ออก</button></div>
+ </aside>
+ <div class="main">
+  <header class="top">
+   <button class="iconbtn menuBtn" data-act="drawer" aria-label="เมนู">${ic('menu')}</button>
+   <label class="search">${ic('search','width="17" height="17"')}<input placeholder="ค้นชื่อร้าน · ชื่อย่อ · ชื่อผู้ใช้เจ้าของ · เบอร์"><span class="kbd">/</span></label>
+   <span class="session" title="ยืนยัน 2 ชั้นแล้ว"><i></i><span class="t">2 ชั้น · </span>หมด 16:02</span>
+  </header>
+  <div class="content">${inner}</div>
+ </div>
+ <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
+</div>`;
+}
+function ph(title,sub,acts='',crumb=''){return `<div class="ph"><div class="t">${crumb?`<div class="crumb">${crumb}</div>`:''}<h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="acts">${acts}</div></div>`}
+function empty(t,s,icon='info'){return `<div class="empty"><span class="ic">${ic(icon,'width="22" height="22"')}</span><b>${t}</b>${s?`<span>${s}</span>`:''}</div>`}
+function guard(msg){return ph('ไม่มีสิทธิ์เข้าหน้านี้','')+`<div class="card">${empty(msg,'บทบาทของคุณ: '+ROLE_LABEL[S.role],'lock')}</div>`}
+
+/* ===== popup ===== */
+function pop(title,body,foot='',opt={}){
+ const d=document.getElementById('dlg'),o=document.getElementById('ov');
+ d.className='dlg'+(opt.wide?' wide':'');
+ d.innerHTML=`<div class="dlg-h"><h3>${title}</h3>${opt.badge||''}<button class="x" data-act="close" aria-label="ปิด">×</button></div><div class="dlg-b">${body}</div>${foot!==null?`<div class="dlg-f">${foot||'<button class="btn" data-act="close">ปิด</button>'}</div>`:''}`;
+ o.classList.add('open');
+}
+function toast(t,tone='ok'){const c=document.querySelector('.content');if(!c)return;const n=document.createElement('div');n.className='alert a-'+tone;n.style.cssText='position:sticky;top:0;z-index:5;margin-bottom:12px;box-shadow:var(--shadow)';n.innerHTML=ic(tone==='ok'?'check':'warn')+`<span style="flex:1">${t}</span><button class="btn sm ghost" onclick="this.parentNode.remove()">ปิด</button>`;c.prepend(n);document.getElementById('ov').classList.remove('open')}
+
+/* ===== หน้าเข้าระบบ ===== */
+function login(){
+ const st=S.login;
+ const step=(n,l)=>`<span class="${st===n?'on':st>n?'done':''}"><b>${st>n?'✓':n}</b>${l}</span>`;
+ let form='';
+ if(st===1)form=`<div><h1>เข้าระบบทีมแพลตฟอร์ม</h1><p class="note" style="margin-top:4px">ไม่ใช่หน้าเข้าระบบของร้าน</p></div>
+  <label class="lbl">ชื่อผู้ใช้ทีมงาน<input class="inp" value="op.admin"></label>
+  <label class="lbl">รหัสผ่าน<input class="inp" type="password" value="••••••••••"></label>
+  <button class="btn pri" style="height:44px" data-act="login2">ต่อไป</button>
+  <div class="alert a-bad" style="display:none">${ic('warn')}ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง · ผิด 5 ครั้งล็อก 15 นาที</div>`;
+ if(st===2)form=`<div><h1>ยืนยันตัวตน 2 ชั้น</h1><p class="note" style="margin-top:4px">ใส่รหัส 6 หลักจากแอปยืนยันตัวตน · ทีมงานต้องใส่ทุกครั้งที่เข้าระบบ</p></div>
+  <label class="lbl">รหัส 6 หลัก<div class="otp"><span class="on">4</span><span class="on">8</span><span class="on">2</span><span>1</span><span>&nbsp;</span><span>&nbsp;</span></div></label>
+  <button class="btn pri" style="height:44px" data-go="overview">เข้าระบบ</button>
+  <p class="note">เข้าแล้วใช้ได้ 8 ชม. · ไม่ได้ใช้งาน 30 นาทีต้องเข้าใหม่</p>
+  <button class="btn ghost" data-act="login3" style="align-self:flex-start">ดูขั้นตั้ง 2 ชั้นครั้งแรก (ตัวอย่าง) ›</button>`;
+ if(st===3)form=`<div><h1>ตั้งยืนยันตัวตน 2 ชั้น</h1></div>
+  <div class="alert a-warn">${ic('shield')}<span><b>ต้องตั้งยืนยันตัวตน 2 ชั้นก่อนใช้งาน</b><br>บัญชีทีมงานทุกบัญชีใช้งานไม่ได้จนกว่าจะตั้ง</span></div>
+  <p class="note">สแกนด้วยแอปยืนยันตัวตน แล้วใส่รหัส 6 หลัก</p><div class="qr" role="img" aria-label="QR ตัวอย่าง"></div>
+  <button class="btn ghost sm" data-act="secret" style="align-self:center">สแกนไม่ได้? พิมพ์รหัสนี้ในแอป</button>
+  <label class="lbl">รหัส 6 หลัก<input class="inp mono" inputmode="numeric" placeholder="000000"></label>
+  <button class="btn pri" style="height:44px" data-go="overview">เปิดใช้</button>`;
+ return `<div class="auth"><div class="art"><div class="brand" style="padding:0"><span class="logo">M</span><span><b>Motocycle</b><small style="color:var(--side-muted)">ทีมแพลตฟอร์ม</small></span></div>
+ <div><h2>หลังบ้านสำหรับทีมแพลตฟอร์มเท่านั้น</h2><p>ดูแลร้าน ออกบิลค่าระบบ ตรวจรับเงิน และตอบเรื่องช่วยเหลือ</p></div>
+ <ul><li><i>✓</i>เห็นเฉพาะข้อมูลระดับร้าน ไม่เห็นลูกค้า สัญญา หรือพาสปอร์ต</li><li><i>✓</i>ใส่รหัส 6 หลักทุกครั้งที่เข้า</li><li><i>✓</i>ทุกการเปิดดูถูกบันทึกในประวัติการกระทำ</li></ul></div>
+ <div class="form"><div class="box"><div class="stepper">${step(1,'รหัสผ่าน')}${step(2,'รหัส 6 หลัก')}${st===3?step(3,'ตั้ง 2 ชั้น'):''}</div>${form}</div></div></div>`;
+}
+function invite(){
+ return `<div class="auth"><div class="art"><div class="brand" style="padding:0"><span class="logo">M</span><span><b>Motocycle</b><small style="color:var(--side-muted)">ทีมแพลตฟอร์ม</small></span></div><div><h2>คุณได้รับเชิญเข้าทีม</h2><p>ตั้งรหัสผ่าน แล้วตั้งยืนยันตัวตน 2 ชั้นตอนเข้าครั้งแรก</p></div><ul><li><i>1</i>ตั้งรหัสผ่าน</li><li><i>2</i>เข้าระบบ</li><li><i>3</i>ตั้ง 2 ชั้นด้วยแอปยืนยันตัวตน</li></ul></div>
+ <div class="form"><div class="box"><h1>ตั้งรหัสผ่านทีมงาน</h1>
+ <div class="card card-b" style="display:flex;gap:12px;align-items:center"><span class="av" style="background:var(--accent-soft);color:var(--accent-text)">ฝ</span><div style="flex:1"><b>ฝน การเงิน</b> <span class="mono note">op.fon</span><div class="note">บทบาท: ตรวจรับชำระ · ลิงก์หมดอายุ 30 พ.ย. 15:40</div></div></div>
+ <label class="lbl">รหัสผ่าน (อย่างน้อย 8 ตัว)<input class="inp" type="password" value="••••••••••"></label>
+ <label class="lbl">รหัสผ่านอีกครั้ง<input class="inp" type="password" value="••••••••••"></label>
+ <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;font-size:13px"><li style="color:var(--ok-text)">✔ อย่างน้อย 8 ตัว</li><li style="color:var(--ok-text)">✔ ไม่มีชื่อผู้ใช้หรือชื่อที่แสดงอยู่ในรหัส</li><li style="color:var(--muted)">○ ใส่ 2 ช่องตรงกัน</li></ul>
+ <button class="btn pri" style="height:44px" data-act="inviteDone">ตั้งรหัสผ่าน</button></div></div></div>`;
+}
+</script>
+<script>
+/* ===== ภาพรวม ===== */
+function overview(){
+ const k=(l,v,s,def,go,tone='')=>`<a class="card kpi" href="#" data-go="${go}" style="${tone==='hot'?'border-color:var(--warn);':''}"><span class="l">${l}${tone==='hot'?B('ต้องดู','warn'):''}</span><span class="v num">${v}</span><span class="s">${s}</span><span class="note" style="border-top:1px dashed var(--line);padding-top:8px;margin-top:4px">${def}</span></a>`;
+ return ph('ภาพรวมแพลตฟอร์ม','ศุกร์ 27 พ.ย. 2569 · อัปเดต 11:24',`<button class="btn" data-act="refresh">${ic('refresh')}รีเฟรช</button>`)+
+ `<div class="grid g3 kpis" style="margin-bottom:16px">
+ ${k('ร้านใช้งานอยู่','5','ระงับ 1 · ปิด 1','นิยาม: นับร้านตามสถานะ','shops')}
+ ${k('ยังไม่พร้อมปล่อยรถ','2','Mae Haad Moto · 3/5 · Chalok Rider · 4/5','นิยาม: ร้านที่ใช้งานอยู่ ยังไม่เคยปล่อยรถ และขั้นเตรียมร้านไม่ครบ','shops','hot')}
+ ${k('ปล่อยรถที่นับ เดือนนี้','384 คัน','พ.ย. 2569 · 2,304 บาท','นิยาม: ปล่อยรถ − ยกเลิกภายใน 15 นาที ทุกร้าน ตามเขตเวลาของแต่ละร้าน','shops')}
+ ${k('บิลรอตรวจเงิน','2','มีการแจ้งโอน รอจับคู่กับ statement','นิยาม: บิลที่มีการแจ้งโอนแต่ยังไม่ยืนยันกับบัญชีธนาคาร','payments','hot')}
+ ${k('บิลเลยกำหนด','4','รวมคงเหลือ 1,904 บาท','นิยาม: บิลรอชำระที่เลย 15 วันหลังออกบิล (Q7)','receivables')}
+ ${k('เรื่องช่วยเหลือที่ยังไม่ปิด','3','เรื่องใหม่ 1 · รอร้านตอบ 1','นิยาม: เรื่องจากร้าน (รวมโต้แย้งยอดบิล) ที่ยังไม่ปิด','support')}
+ </div>
+ <div class="grid g21">
+  <div class="card"><div class="card-h"><h2>ปล่อยรถที่นับ รายวัน · พ.ย. 2569</h2><span class="sub">ทุกร้าน</span></div><div class="card-b">
+  <div class="spark">${[8,11,9,14,12,16,13,9,10,15,18,17,12,11,14,19,16,13,12,15,17,20,18,14,13,16,9].map((v,i)=>`<i style="height:${v*5}px" ${i>25?'class="dim"':''}></i>`).join('')}</div>
+  <div class="axis"><span>1 พ.ย.</span><span>15</span><span>27 (วันนี้)</span></div></div></div>
+  <div class="card"><div class="card-h"><h2>ต้องทำวันนี้</h2></div><div class="list">
+   <a class="li" href="#" data-go="payments"><span class="badge b-warn nodot">2</span><span class="grow"><b>ตรวจการแจ้งโอน</b><small>จับคู่กับ statement ธนาคาร</small></span>${ic('chev','width="16" style="color:var(--line-2)"')}</a>
+   <a class="li" href="#" data-go="support"><span class="badge b-warn nodot">1</span><span class="grow"><b>เรื่องใหม่ที่ยังไม่มีคนรับ</b><small>SR-0018 · โต้แย้งยอดบิล</small></span>${ic('chev','width="16" style="color:var(--line-2)"')}</a>
+   <a class="li" href="#" data-go="notifications"><span class="badge b-bad nodot">1</span><span class="grow"><b>แจ้งเตือนล้มเหลวถาวร</b><small>Pier Bikes · 410</small></span>${ic('chev','width="16" style="color:var(--line-2)"')}</a>
+   <a class="li" href="#" data-go="shops"><span class="badge b-info nodot">2</span><span class="grow"><b>ร้านยังไม่พร้อมปล่อยรถ</b><small>ช่วยแนะนำขั้นที่ขาด</small></span>${ic('chev','width="16" style="color:var(--line-2)"')}</a>
+  </div></div>
+ </div>
+ <p class="note" style="margin-top:16px;display:flex;gap:6px;align-items:center">${ic('shield','width="15"')}ทีมงานเห็นเฉพาะข้อมูลระดับร้าน ไม่เห็นลูกค้า สัญญา บิลค่าเช่า หรือพาสปอร์ต · ทุกการเปิดดูถูกบันทึกในประวัติการกระทำ</p>`;
+}
+
+/* ===== ร้าน ===== */
+function shops(){
+ const own=has('admin','support');
+ const list=SHOPS.filter(s=>S.shopF==='all'||(S.shopF==='nr'?s.ready[0]<5&&s.status==='active':s.status===S.shopF));
+ const cnt=f=>SHOPS.filter(s=>f==='all'||(f==='nr'?s.ready[0]<5&&s.status==='active':s.status===f)).length;
+ const chip=(f,l)=>`<button class="chip" data-shopf="${f}" aria-pressed="${S.shopF===f}">${l} <b>${cnt(f)}</b></button>`;
+ const rows=list.map(s=>`<tr data-shop="${s.id}"><td><b>${s.name}</b><span class="sub mono">${s.slug}</span></td><td>${B(...SHOP_ST[s.status])}</td>
+  <td><div style="display:flex;align-items:center;gap:8px;min-width:120px"><div class="bar" style="flex:1"><i style="width:${s.ready[0]/s.ready[1]*100}%;${s.ready[0]<5?'background:var(--warn)':''}"></i></div><span class="num">${s.ready[0]}/${s.ready[1]}</span></div>${s.miss.length?`<span class="sub">ยังขาด: ${s.miss.map(m=>READY_LABEL[m]).join(', ')}</span>`:''}</td>
+  ${own?`<td class="hide-m"><span class="mono">${s.owner}</span> ${s.totp?B('2 ชั้น','ok'):B('ยังไม่เปิด 2 ชั้น','warn')}</td>`:''}
+  <td class="r num" data-l="ปล่อยรถ พ.ย.">${s.rel}</td><td class="hide-m">${s.last}</td><td class="hide-m">${s.reg}</td><td class="chev">${ic('chev','width="16"')}</td></tr>`).join('');
+ return ph('ร้าน','ร้านสมัครเองที่หน้าสมัคร · ทีมงานไม่สร้างร้านแทน')+
+ `<div class="card"><div class="toolbar"><label class="field">${ic('search','width="16"')}<input placeholder="ค้นชื่อร้าน · ชื่อย่อ · ชื่อผู้ใช้เจ้าของ · เบอร์"></label>
+ <div class="chips">${chip('all','ทุกสถานะ')}${chip('active','ใช้งาน')}${chip('nr','ยังไม่พร้อม')}${chip('suspended','ระงับ')}${chip('closed','ปิด')}</div></div>
+ ${list.length?`<div style="overflow:auto"><table class="tbl"><thead><tr><th>ร้าน</th><th>สถานะ</th><th>ความพร้อม</th>${own?'<th class="hide-m">เจ้าของ</th>':''}<th class="r">ปล่อยรถ พ.ย.</th><th class="hide-m">ใช้งานล่าสุด</th><th class="hide-m">สมัคร</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="pager"><span>${list.length} ร้าน</span><span>คอลัมน์ทั้งหมดเป็นข้อมูลระดับร้าน · ไม่มีชื่อลูกค้า สัญญา หรือยอดค่าเช่าของร้าน</span></div>`
+ :empty('ไม่พบร้านที่ตรงกับตัวกรอง','ลองค้นด้วยชื่อย่อร้าน (อยู่ในลิงก์ของร้าน) หรือเบอร์เจ้าของ','search')}</div>
+ ${own?'':`<p class="note" style="margin-top:10px">${ic('lock','width="14" style="vertical-align:-2px"')} บทบาท${ROLE_LABEL[S.role]}ไม่เห็นข้อมูลเจ้าของร้าน</p>`}`;
+}
+function shopPopup(id){
+ const s=SHOPS.find(x=>x.id===id);
+ const items=[['ข้อมูลร้าน','เขตเวลา Asia/Bangkok',true],['ประเภท+ราคา',s.miss.includes('types')?'ยังไม่ตั้ง':'3 ประเภท',!s.miss.includes('types')],['รถ',s.miss.includes('fleet')?'0 คัน':'16 คัน',!s.miss.includes('fleet')],['2 ชั้นเจ้าของ',s.totp?'เปิดแล้ว':'ยังไม่เปิด',s.totp],['พนักงาน',s.miss.includes('staff')?'0 คน':'3 คน · 4 เครื่องอนุมัติ',!s.miss.includes('staff')]];
+ pop(s.name,`<div class="note mono">${s.slug} · สมัคร ${s.reg}</div>
+ <div class="grid g2"><div class="card card-b"><div class="note">ปล่อยรถเดือนนี้</div><div class="num" style="font-size:22px;font-weight:700">${s.rel} คัน</div></div><div class="card card-b"><div class="note">ใช้งานล่าสุด</div><div style="font-size:18px;font-weight:700">${s.last}</div></div></div>
+ <div><b>ความพร้อม ${s.ready[0]}/${s.ready[1]}</b><div class="list" style="margin-top:6px">${items.map(([a,b,ok])=>`<div class="li" style="padding:9px 0"><span style="color:${ok?'var(--ok)':'var(--warn)'};font-weight:700">${ok?'✔':'○'}</span><span class="grow"><b>${a}</b></span><span class="note">${b}</span></div>`).join('')}</div></div>
+ <p class="note">${ic('shield','width="14" style="vertical-align:-2px"')} ไม่มีปุ่มเข้าระบบแทนเจ้าของ · ไม่มีปุ่มระงับร้าน · การเปิดดูนี้ถูกบันทึก</p>`,
+ `<button class="btn" data-act="close">ปิด</button><button class="btn pri" data-go="shop">เปิดหน้าร้าน (โน้ต · ประวัติ · การใช้งาน)</button>`,{badge:B(...SHOP_ST[s.status])});
+}
+function shop(){
+ const tabs=[['ov','ภาพรวม',null],['owner','เจ้าของและการติดต่อ',['admin','support']],['usage','การใช้งาน',['admin','support','billing']],['notes','โน้ตภายใน',['admin','support']],['hist','ประวัติทีมงาน',['admin','support']]].filter(t=>!t[2]||t[2].includes(S.role));
+ if(!tabs.find(t=>t[0]===S.shopTab))S.shopTab='ov';
+ let body='';
+ if(S.shopTab==='ov')body=`<div class="grid g2"><div class="card"><div class="card-h"><h2>ความพร้อม 3/5</h2>${B('ยังไม่พร้อม','warn')}</div><div class="list">
+  ${[['ข้อมูลร้าน','เขตเวลา Asia/Bangkok',1],['ประเภท+ราคา','2 ประเภท',1],['รถ','6 คัน',1],['2 ชั้นเจ้าของ','ยังไม่เปิด',0],['พนักงาน','0 คน · 0 เครื่องอนุมัติ',0]].map(([a,b,ok])=>`<div class="li"><span style="color:${ok?'var(--ok)':'var(--warn)'};font-weight:700;width:16px">${ok?'✔':'○'}</span><span class="grow"><b>${a}</b></span><span class="note">${b}</span></div>`).join('')}</div></div>
+  <div class="card"><div class="card-h"><h2>การใช้งาน</h2></div><div class="card-b"><dl class="dl"><dt>ใช้งานล่าสุด</dt><dd>26 พ.ย. 2569 18:20 (เมื่อวาน)</dd><dt>ปล่อยรถแรก</dt><dd>–</dd><dt>ปล่อยรถเดือนนี้</dt><dd>0 คัน</dd><dt>สมาชิก</dt><dd>1 คน</dd></dl></div></div></div>`;
+ if(S.shopTab==='owner')body=`<div class="card"><div class="card-b"><dl class="dl"><dt>ชื่อที่แสดง</dt><dd>คุณไหม</dd><dt>ชื่อผู้ใช้</dt><dd class="mono">mai.mh</dd><dt>เบอร์เจ้าของ</dt><dd>•••• ••• 4821 <span class="note">(ข้อมูลที่ร้านกรอก · แสดงแค่ 4 ตัวท้าย)</span></dd><dt>อีเมล</dt><dd>ไม่ได้กรอก</dd><dt>ยืนยัน 2 ชั้น</dt><dd>${B('ยังไม่เปิด','warn')}</dd></dl>
+  <div class="alert a-info" style="margin-top:14px">${ic('lock')}ไม่มี: รหัสผ่าน · รหัสสำรอง · ปุ่มเข้าระบบแทนเจ้าของ</div></div></div>`;
+ if(S.shopTab==='usage')body=`<div class="card"><table class="tbl"><thead><tr><th>เดือน</th><th class="r">ปล่อยรถ</th><th class="r">ยกเลิกฟรี</th><th class="r">ต่อเวลา</th><th class="r">ยอด (บาท)</th></tr></thead><tbody>
+  <tr><td>พ.ย. 2569 ${B('กำลังนับ','info')}</td><td class="r num">0</td><td class="r num">0</td><td class="r num">0</td><td class="r num">0</td></tr></tbody></table>
+  <div class="pager"><span>ต่อเวลาไม่คิดค่าบริการ · ไม่แสดงลูกค้า ราคาเช่า หรือรายได้ของร้าน</span></div></div>`;
+ if(S.shopTab==='notes')body=`<div class="grid g12"><div class="card card-b" style="display:flex;flex-direction:column;gap:10px"><label class="lbl">โน้ตภายใน<span class="hint">ร้านไม่เห็น · แก้/ลบไม่ได้หลังบันทึก</span><textarea class="inp" placeholder="เช่น โทรคุยแล้ว จะเปิด 2 ชั้นภายในสัปดาห์นี้"></textarea></label><button class="btn pri" data-act="toast" data-msg="บันทึกโน้ตแล้ว">บันทึกโน้ต</button></div>
+  <div class="card"><div class="card-h"><h2>โน้ต 2 รายการ</h2></div><div class="timeline"><div class="tl"><i></i><div><b>มิว ซัพพอร์ต</b><small>26 พ.ย. 2569 15:02</small><p style="margin-top:4px">เจ้าของถามวิธีเพิ่มพนักงาน ส่งลิงก์คู่มือแล้ว</p></div></div><div class="tl"><i class="g"></i><div><b>พี่ต้น (ผู้ดูแล)</b><small>21 พ.ย. 2569 10:15</small><p style="margin-top:4px">ร้านใหม่ ยังไม่ปล่อยรถ ติดตามอีกครั้งสิ้นเดือน</p></div></div></div></div></div>`;
+ if(S.shopTab==='hist')body=`<div class="card"><table class="tbl"><thead><tr><th>เวลา</th><th>ทีมงาน</th><th>การกระทำ</th></tr></thead><tbody>
+  <tr><td>27 พ.ย. 11:20</td><td>พี่ต้น (ผู้ดูแล)</td><td>เปิดดูรายละเอียดร้าน</td></tr><tr><td>26 พ.ย. 15:02</td><td>มิว ซัพพอร์ต</td><td>บันทึกโน้ตภายใน</td></tr><tr><td>26 พ.ย. 15:00</td><td>มิว ซัพพอร์ต</td><td>เปิดดูโน้ตภายใน</td></tr></tbody></table><div class="pager"><span>แก้หรือลบไม่ได้ · การเปิดดูหน้าร้านก็ถูกบันทึก</span></div></div>`;
+ return ph('Mae Haad Moto '+B('ใช้งาน','ok'),'<span class="mono">maehaad-moto</span> · สมัคร 20 พ.ย. 2569','',`<a href="#" data-go="shops">‹ ร้านทั้งหมด</a>`)+
+ `<div class="card" style="margin-bottom:16px"><div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" data-shoptab="${t[0]}" aria-selected="${S.shopTab===t[0]}">${t[1]}</button>`).join('')}</div></div>${body}`;
+}
+</script>
+<script>
+/* ===== บิลค่าระบบ ===== */
+function billing(){
+ if(!has('admin','billing','payments'))return guard('หน้านี้สำหรับผู้ดูแล/ออกบิล/ตรวจรับชำระ');
+ const issue=has('admin','billing');
+ const rows=[['เกาะเต่า ไบค์ รีนทัล','Asia/Bangkok',186,2,'0 · 0',1104,B('รอออกบิล','warn')],['Sairee Scooter','Asia/Bangkok',121,0,'1 · 0',726,B('รอออกบิล','warn')],['Tanote ATV & Bike','Asia/Bangkok',67,0,'0 · 0',402,B('รอออกบิล','warn')],['Pier Bikes','Asia/Bangkok',12,0,'0 · 0',72,B('รอออกบิล','warn')],['Mae Haad Moto','Asia/Bangkok',0,0,'0 · 0',0,'<span class="note">ไม่มีการเช่า · ไม่ออกบิล</span>'],['Chalok Rider','Asia/Bangkok',0,0,'0 · 0',0,'<span class="note">ไม่มีการเช่า · ไม่ออกบิล</span>']];
+ return ph('บิลค่าระบบ','คันละ 6 บาท · ออกได้หลังสิ้นเดือน 48 ชม. · ยอดคิดในเขตเวลาของแต่ละร้าน',
+ `<select class="inp" style="width:auto;height:38px"><option>ต.ค. 2569 · ยังไม่ออก</option><option>พ.ย. 2569 · กำลังนับ</option><option>ก.ย. 2569 · ออกแล้ว 3 บิล</option></select>
+ ${issue?`<button class="btn pri" data-act="issue">${ic('bill')}ออกบิล ต.ค. 2569 (4 ใบ)</button>`:''}`)+
+ `<div class="grid g4 kpis" style="margin-bottom:16px">
+  <div class="card kpi"><span class="l">รอออก</span><span class="v num">4 บิล</span><span class="s">2,304 บาท</span></div>
+  <div class="card kpi"><span class="l">ออกแล้ว</span><span class="v num">0</span><span class="s">รอบ ต.ค. 2569</span></div>
+  <div class="card kpi"><span class="l">0 บาท</span><span class="v num">0</span><span class="s">บันทึกไว้ ไม่ต้องจ่าย</span></div>
+  <div class="card kpi"><span class="l">ไม่มีการเช่า</span><span class="v num">2 ร้าน</span><span class="s">ไม่ออกบิล</span></div></div>
+ <div class="card"><div class="card-h"><h2>ตรวจก่อนออกบิล · ต.ค. 2569</h2><button class="btn sm" data-act="toast" data-msg="ตรวจใหม่แล้ว · ยอดไม่เปลี่ยน">${ic('refresh')}ตรวจใหม่</button></div>
+ <div style="overflow:auto"><table class="tbl"><thead><tr><th>ร้าน</th><th class="hide-m">เขตเวลา</th><th class="r">ปล่อยรถ</th><th class="r hide-m">ยกเลิกใน 15 นาที</th><th class="r hide-m">ย้อนหลัง/ปรับยอด</th><th class="r">บาท</th><th>บิล</th></tr></thead><tbody>
+ ${rows.map(r=>`<tr><td><b>${r[0]}</b></td><td class="hide-m">${r[1]}</td><td class="r num">${r[2]}</td><td class="r num hide-m">${r[3]}</td><td class="r num hide-m">${r[4]}</td><td class="r num"><b>${baht(r[5])}</b></td><td>${r[6]}</td></tr>`).join('')}
+ </tbody></table></div><div class="pager"><span>รอออก 4 บิล · 2,304 บาท · ออกแล้ว 0</span><span>ออกแล้วแก้บิลไม่ได้ · ปรับยอดเป็นบรรทัดแยกที่หน้าบิล</span></div></div>
+ <div class="card" style="margin-top:16px"><div class="card-h"><h2>รอบ ก.ย. 2569 · ออกแล้ว 3 บิล</h2></div><table class="tbl"><tbody>
+ <tr data-go="invoice"><td><b class="mono">INV-2569-09-0001</b><span class="sub">เกาะเต่า ไบค์ รีนทัล</span></td><td class="r num">936 บาท</td><td>${B('ชำระแล้ว','ok')}</td><td class="chev">${ic('chev','width="16"')}</td></tr>
+ <tr data-go="invoice"><td><b class="mono">INV-2569-09-0002</b><span class="sub">Sairee Scooter</span></td><td class="r num">540 บาท</td><td>${B('ชำระแล้ว','ok')}</td><td class="chev">${ic('chev','width="16"')}</td></tr>
+ <tr data-go="invoice"><td><b class="mono">INV-2569-09-0003</b><span class="sub">Pier Bikes</span></td><td class="r num">0 บาท</td><td>${B('0 บาท')}</td><td class="chev">${ic('chev','width="16"')}</td></tr></tbody></table></div>`;
+}
+function issuePop(){
+ pop('ออกบิลรอบ ต.ค. 2569',`<div class="alert a-warn">${ic('warn')}<span>สร้างบิล <b>4 ใบ</b> รวม <b>2,304 บาท</b> · ยอดถูกตรึงจากรายการที่ตรวจไว้ · ออกแล้วแก้บิลไม่ได้ ปรับได้เป็นบรรทัดแยกเท่านั้น</span></div>
+ <label class="lbl">พิมพ์ "ต.ค. 2569" เพื่อยืนยัน<input class="inp" placeholder="ต.ค. 2569"></label><p class="note">กดซ้ำหรือสองคนกดพร้อมกันได้บิลชุดเดียว</p>`,
+ `<button class="btn" data-act="close">ยกเลิก</button><button class="btn pri" data-act="toast" data-msg="ออกบิล ต.ค. 2569 แล้ว 4 ใบ · ร้านเห็นบิลทันที">ออกบิล</button>`);
+}
+/* ===== บิล ===== */
+function invoice(){
+ const adj=has('admin','billing'),rev=has('admin','payments');
+ return ph('INV-2569-10-0002 · 726 บาท '+B('รอชำระ','warn'),'Sairee Scooter · ต.ค. 2569 · ออก 31 ต.ค. 2569 · ครบกำหนด 15 พ.ย. 2569',adj?`<button class="btn" data-act="adjust">ปรับยอด</button>`:'',`<a href="#" data-go="billing">‹ รอบบิล ต.ค. 2569</a>`)+
+ `<div class="grid g21"><div style="display:flex;flex-direction:column;gap:16px">
+ <div class="card"><div class="card-h"><h2>บรรทัดในบิล (ตรึงแล้ว)</h2></div><table class="tbl"><tbody>
+ <tr><td>ปล่อยรถ 121 คัน × 6 บาท</td><td class="r num">726</td></tr>
+ <tr><td>ปรับยอด<span class="sub">SR-0015 · คิดซ้ำ 2 คันวันที่ 12 ต.ค.</span></td><td class="r num" style="color:var(--ok-text)">−40</td></tr>
+ <tr><td><b>รวม</b></td><td class="r num"><b>686</b></td></tr></tbody></table></div>
+ <div class="card"><div class="card-h"><h2>รายการ usage ที่รวมในบิล</h2><span class="sub">121 รายการ · ไม่มีชื่อลูกค้า</span></div><div style="overflow:auto"><table class="tbl"><thead><tr><th>เวลา (Asia/Bangkok)</th><th>ชนิด</th><th>รถ</th><th class="r">สตางค์</th><th class="hide-m">event</th></tr></thead><tbody>
+ ${[['31 ต.ค. 18:02','ปล่อย','C07',600],['31 ต.ค. 16:40','ปล่อย','B02',600],['31 ต.ค. 10:12','คืน (ยกเลิกใน 15 นาที)','C03',-600],['30 ต.ค. 19:55','ปล่อย','C03',600]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="mono">${r[2]}</td><td class="r num">${r[3]}</td><td class="mono hide-m note">9f2c1a…e4</td></tr>`).join('')}
+ </tbody></table></div><div class="pager"><span>แสดง 4 จาก 121</span><button class="btn sm">แสดงทั้งหมด 121 รายการ</button></div></div></div>
+ <div style="display:flex;flex-direction:column;gap:16px">
+ <div class="card kpi"><span class="l">คงเหลือ</span><span class="v num">326 บาท</span><div class="bar"><i style="width:52%"></i></div><span class="s">รับแล้ว 360 จาก 686 บาท</span></div>
+ <div class="card"><div class="card-h"><h2>การยืนยันเงินเข้า</h2></div><div class="list"><div class="li"><span class="grow"><b class="num">360 บาท</b><small>เงินเข้า 20 พ.ย. 10:05 · ref KTB-77812 · ยืนยันโดย ฝน การเงิน</small></span>${rev?`<button class="btn sm danger" data-act="reverse">ยกเลิกการยืนยัน</button>`:''}</div></div></div>
+ <div class="card"><div class="card-h"><h2>ประวัติสถานะ</h2></div><div class="timeline">
+ <div class="tl"><i></i><div><b>ปรับยอดบิล</b><small>21 พ.ย. 14:30 · ปาล์ม บัญชี</small></div></div>
+ <div class="tl"><i></i><div><b>ยืนยันเงินเข้า</b><small>20 พ.ย. 10:05 · ฝน การเงิน</small></div></div>
+ <div class="tl"><i class="g"></i><div><b>ออกบิล</b><small>31 ต.ค. 23:10 · ปาล์ม บัญชี</small></div></div></div></div></div></div>`;
+}
+function adjustPop(){
+ pop('ปรับยอด · INV-2569-10-0002',`<div class="chips"><button class="chip" aria-pressed="true">ลดยอด (เครดิต)</button><button class="chip" aria-pressed="false">เพิ่มยอด</button></div>
+ <div class="grid g2"><label class="lbl">จำนวน (บาท)<input class="inp num" value="40"></label><label class="lbl">อ้างอิงเรื่อง (ไม่บังคับ)<input class="inp" placeholder="เช่น SR-0015" value="SR-0015"></label></div>
+ <label class="lbl">เหตุผล (บังคับ)<textarea class="inp">คิดซ้ำ 2 คันวันที่ 12 ต.ค.</textarea></label>
+ <div class="alert a-info">${ic('info')}<span><b>ผลกระทบ:</b> ลงเป็นบรรทัดแยกในบิลนี้ · ยอดบิลเป็น 686 บาท · บันทึกในประวัติทีมงาน</span></div>
+ <p class="note">${ic('shield','width="14" style="vertical-align:-2px"')} คนปรับยอดกับคนยืนยันเงินของบิลเดียวกันต้องเป็นคนละคน</p>`,
+ `<button class="btn" data-act="close">ยกเลิก</button><button class="btn pri" data-act="toast" data-msg="บันทึกการปรับยอดแล้ว · 40 บาท ในบิลนี้">บันทึกการปรับยอด</button>`);
+}
+function reversePop(){
+ pop('ยกเลิกการยืนยันเงินเข้า',`<div class="alert a-warn">${ic('warn')}บิลกลับเป็นรอชำระ · การแจ้งโอนที่จับคู่ไว้กลับเป็นรอตรวจ · ประวัติเดิมยังอยู่</div><label class="lbl">เหตุผล<textarea class="inp" placeholder="เช่น ยอดใน statement เป็นของร้านอื่น"></textarea></label>`,
+ `<button class="btn" data-act="close">ยกเลิก</button><button class="btn pri" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="toast" data-msg="ยกเลิกการยืนยันแล้ว · บิลกลับเป็นรอชำระ · ประวัติเดิมยังอยู่">ยกเลิกการยืนยัน</button>`);
+}
+/* ===== ตรวจรับชำระ ===== */
+function payments(){
+ if(!has('admin','billing','payments'))return guard('หน้านี้สำหรับผู้ดูแล/ออกบิล/ตรวจรับชำระ');
+ const act=has('admin','payments');
+ const rep=INV.filter(i=>i.state==='reported');
+ return ph('ตรวจรับชำระ','จับคู่การแจ้งโอนกับรายการเงินเข้าจาก statement ธนาคาร')+
+ `<div class="alert a-info" style="margin-bottom:16px">${ic('info')}<span><b>สลิปหรือการแจ้งโอนไม่ทำให้บิลเป็น "ชำระแล้ว"</b> · บิลเปลี่ยนสถานะเมื่อจับคู่กับรายการเงินเข้าที่ทีมงานกรอกจาก statement ธนาคารเท่านั้น</span></div>
+ ${act?'':`<div class="alert a-warn" style="margin-bottom:16px">${ic('lock')}บทบาทออกบิลดูได้อย่างเดียว · การจับคู่และปฏิเสธทำโดยผู้ดูแลหรือตรวจรับชำระ</div>`}
+ <div class="card" style="margin-bottom:16px"><div class="card-h"><h2>รอตรวจ</h2>${B(String(rep.length),'warn',false)}</div>
+ <div class="list">${rep.map(i=>`<div class="li" style="flex-wrap:wrap"><span class="grow" style="min-width:220px"><b>${i.shop}</b><small><a href="#" data-go="invoice" class="mono" style="color:var(--accent-text)">${i.no}</a> · คงเหลือ <span class="num">${baht(i.rem)}</span> บาท</small></span>
+ <span style="min-width:200px"><small class="note">ร้านแจ้ง</small><br><b class="num">${baht(i.rep.amt)} บาท</b> <span class="note">· ${i.rep.at} · ref ${i.rep.ref}</span>${i.rep.amt!==i.rem?'<br>'+B('น้อยกว่าคงเหลือ','warn'):''}</span>
+ <span class="note" style="min-width:90px">${i.rep.slip?(act?'<a href="#" style="color:var(--accent-text);font-weight:600">ดู (ประกอบ)</a>':'สลิป: มี'):'สลิป: ไม่มี'}</span>
+ ${act?`<span class="acts"><button class="btn sm" data-act="reject">ไม่พบเงินเข้า</button><button class="btn sm pri" data-act="match" data-inv="${i.id}">จับคู่เงินเข้า</button></span>`:''}</div>`).join('')}</div></div>
+ <div class="card"><div class="card-h"><h2>ยังไม่มีการแจ้ง</h2>${B('2','',false)}</div><div class="list">
+ ${INV.filter(i=>i.state==='issued'||i.state==='partial').map(i=>`<div class="li"><span class="grow"><b>${i.shop}</b><small><span class="mono">${i.no}</span> · <span class="num">${baht(i.rem)}</span> บาท · ครบกำหนด ${i.due}</small></span>${act?`<button class="btn sm" data-act="match" data-inv="${i.id}">บันทึกเงินเข้าที่ไม่มีการแจ้ง</button>`:''}</div>`).join('')}</div></div>`;
+}
+function matchPop(id){
+ const i=INV.find(x=>x.id===id)||INV[0];
+ pop(`จับคู่เงินเข้า · ${i.no}`,`<div class="grid g2"><div class="card card-b"><div class="note">คงเหลือของบิล</div><div class="num" style="font-size:22px;font-weight:700">${baht(i.rem)} บาท</div></div>
+ <div class="card card-b"><div class="note">ร้านแจ้ง</div><div class="num" style="font-size:22px;font-weight:700">${i.rep?baht(i.rep.amt)+' บาท':'–'}</div>${i.rep?`<div class="note">${i.rep.at} · <a href="#" style="color:var(--accent-text)">สลิป (ภาพประกอบ ไม่ใช่หลักฐาน)</a></div>`:''}</div></div>
+ <b>รายการเงินเข้าจาก statement ธนาคาร (กรอกเอง)</b>
+ <div class="grid g2"><label class="lbl">วันที่<input class="inp" value="25/11/2569"></label><label class="lbl">เวลา<input class="inp" value="14:22"></label><label class="lbl">บัญชีที่รับ<input class="inp" value="PromptPay"></label><label class="lbl">จำนวน (บาท)<input class="inp num" value="${i.rep?i.rep.amt:i.rem}"></label></div>
+ <label class="lbl">เลขอ้างอิงธนาคาร<input class="inp mono" value="${i.rep?i.rep.ref:''}"></label>
+ <div class="alert a-ok">${ic('check')}ยอดตรงกับคงเหลือของบิล</div>
+ <p class="note">ผู้ปรับยอดบิลนี้ยืนยันเงินไม่ได้ · รายการธนาคารหนึ่งรายการจับคู่ได้ครั้งเดียว</p>`,
+ `<button class="btn" data-act="close">ยกเลิก</button><button class="btn pri" data-act="toast" data-msg="ยืนยันแล้ว · ${i.no} ชำระครบ · ร้านเห็น &quot;ชำระแล้ว&quot; และใบรับเงินทันที">ยืนยันเงินเข้า</button>`,{wide:true});
+}
+function rejectPop(){
+ pop('ไม่พบเงินเข้า · INV-2569-10-0006',`<label class="lbl">เหตุผลที่ร้านจะเห็น<textarea class="inp" placeholder="เช่น ไม่พบยอด 70 บาท วันที่ 26 พ.ย. ใน statement · ตรวจเลขบัญชีปลายทางอีกครั้ง"></textarea></label><p class="note">ร้านเห็นเหตุผลและแจ้งใหม่ได้</p>`,
+ `<button class="btn" data-act="close">ยกเลิก</button><button class="btn pri" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="toast" data-msg="ปฏิเสธการแจ้งโอน INV-2569-10-0006 แล้ว · ร้านเห็นเหตุผลและแจ้งใหม่ได้">ปฏิเสธการแจ้งโอน</button>`);
+}
+/* ===== ยอดค้าง ===== */
+function receivables(){
+ const st={reported:B('แจ้งโอนแล้ว · รอตรวจ','info'),partial:B('ชำระบางส่วน','warn'),issued:B('รอชำระ')};
+ const rows=INV.filter(i=>i.rem>0);
+ return ph('ยอดค้าง','ครบกำหนด 15 วันหลังออกบิล · ยอดค้างไม่มีผลต่อการใช้งานร้าน · หน้านี้ไม่มีปุ่มล็อกหรือระงับร้าน')+
+ `<div class="grid g4 kpis" style="margin-bottom:16px">
+ <div class="card kpi"><span class="l">ยังไม่ถึงกำหนด</span><span class="v num">0</span><span class="s">–</span></div>
+ <div class="card kpi" style="border-color:var(--warn)"><span class="l">เลย 1–15 วัน</span><span class="v num">4</span><span class="s">1,904 บาท</span></div>
+ <div class="card kpi"><span class="l">เลย 16–30 วัน</span><span class="v num">0</span><span class="s">–</span></div>
+ <div class="card kpi"><span class="l">เลย 30 วัน</span><span class="v num">0</span><span class="s">–</span></div></div>
+ <div class="card"><div class="card-h"><h2>บิลที่ยังไม่ชำระครบ</h2><span class="sub">กดแถวเพื่อดูบิล</span></div>
+ <div style="overflow:auto"><table class="tbl"><thead><tr><th>ร้าน</th><th class="hide-m">บิล</th><th class="r">คงเหลือ</th><th>ครบกำหนด</th><th>สถานะ</th><th></th></tr></thead><tbody>
+ ${rows.map(i=>`<tr data-recv="${i.id}"><td><b>${i.shop}</b></td><td class="mono hide-m">${i.no}</td><td class="r num"><b>${baht(i.rem)}</b> บาท</td><td>${i.due}<span class="sub" style="color:var(--warn-text)">เลย ${i.late} วัน</span></td><td>${st[i.state]}</td><td class="chev">${ic('chev','width="16"')}</td></tr>`).join('')}
+ </tbody></table></div><div class="pager"><span>ระบบเตือนเองวันครบกำหนดและเลยกำหนด 7 วัน</span><span>ข้อโต้แย้งยอดมาพร้อมเรื่องช่วยเหลือ</span></div></div>`;
+}
+function recvPop(id){
+ const i=INV.find(x=>x.id===id);
+ pop(i.no,`<dl class="dl"><dt>ร้าน</dt><dd>${i.shop}</dd><dt>ยอดบิล</dt><dd class="num">${baht(i.total)} บาท</dd><dt>คงเหลือ</dt><dd class="num">${baht(i.rem)} บาท</dd><dt>ครบกำหนด</dt><dd>${i.due} · เลย ${i.late} วัน</dd></dl>
+ ${i.state==='reported'?`<div class="alert a-info">${ic('info')}ร้านแจ้งโอนแล้ว · ไปตรวจที่หน้าตรวจรับชำระ</div>`:`<div class="alert a-warn">${ic('bell')}ส่งเตือนถึงเจ้าของร้าน (กล่องแจ้งเตือนในแอป + บนเครื่อง) · ส่งซ้ำได้อีกครั้งหลัง 24 ชม.</div>`}`,
+ `<button class="btn" data-go="invoice">เปิดบิล</button>${i.state==='reported'?`<button class="btn pri" data-go="payments">ไปตรวจรับชำระ</button>`:`<button class="btn pri" data-act="toast" data-msg="ส่งเตือนถึงเจ้าของร้าน${i.shop}แล้ว (กล่องแจ้งเตือนในแอป + บนเครื่อง) · ส่งซ้ำได้อีกครั้งหลัง 24 ชม.">ส่งเตือนการชำระ</button>`}`,{badge:i.state==='partial'?B('ชำระบางส่วน','warn'):''});
+}
+</script>
+<script>
+/* ===== เรื่องช่วยเหลือ ===== */
+function support(){
+ const tabs=[['open','ยังไม่ปิด',3],['new','เรื่องใหม่',1],['waiting_shop','รอร้านตอบ',1],['answered','ตอบแล้ว',1],['closed','ปิดแล้ว',12]];
+ const list=S.supTab==='open'?CASES.slice(0,3):S.supTab==='new'?[CASES[0]]:S.supTab==='waiting_shop'?[CASES[2]]:S.supTab==='answered'?[CASES[3]]:[];
+ return ph('เรื่องช่วยเหลือ','เรื่องที่ร้านส่งจากหน้า "ขอความช่วยเหลือ" และการโต้แย้งยอดบิล · ไม่มีเรื่องกู้บัญชี (ร้านกู้เองทางอีเมล)')+
+ `<div class="card"><div class="toolbar"><div class="chips">${tabs.map(t=>`<button class="chip" data-suptab="${t[0]}" aria-pressed="${S.supTab===t[0]}">${t[1]} <b>${t[2]}</b></button>`).join('')}</div></div>
+ ${list.length?`<div class="list">${list.map(c=>`<a class="li" href="#" data-go="case"><span class="av" style="background:var(--sunk);color:var(--ink-2)">${c.shop[0]}</span><span class="grow"><b><span class="mono">${c.no}</span> · ${c.topic}${c.amt?` · <span class="num">${c.amt}</span> บาท`:''}</b><small>${c.shop} · เปิดโดย ${c.by}</small></span>
+ <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${B(c.st[0],c.st[1])}<small class="note">${c.mine}</small></span>
+ <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:120px" class="hide-m"><small class="note">${c.last}</small>${c.shopLast?B('ร้านตอบล่าสุด','warn'):''}</span>${ic('chev','width="16" style="color:var(--line-2)"')}</a>`).join('')}</div>`
+ :empty('ไม่มีเรื่องในสถานะนี้','','life')}</div>`;
+}
+function supCase(){
+ const decide=has('admin','billing');
+ return ph('<span class="mono">SR-0018</span> · โต้แย้งยอดบิล '+B('เรื่องใหม่','warn'),'','<button class="btn pri" data-act="toast" data-msg="รับเรื่อง SR-0018 แล้ว">รับเรื่องนี้</button>',`<a href="#" data-go="support">‹ เรื่องช่วยเหลือ</a>`)+
+ `<div class="grid g21"><div class="card" style="display:flex;flex-direction:column">
+ <div class="card-h"><h2>ข้อความ</h2><span class="sub">ร้านเห็นทุกข้อความที่ตอบ</span></div>
+ <div class="card-b" style="display:flex;flex-direction:column;gap:12px;flex:1">
+  <div class="bubble"><b>pier.adm</b><p>บิล ต.ค. คิด 12 คัน แต่วันที่ 30 ต.ค. เรายกเลิกไป 2 คันภายใน 10 นาที ไม่ควรถูกคิดครับ</p><small>27 พ.ย. 10:41</small></div>
+ </div>
+ <div class="card-b" style="border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px">
+  <label class="lbl">ตอบร้าน (ร้านเห็นข้อความนี้)<textarea class="inp" placeholder="พิมพ์คำตอบ หรือเหตุผลของการตัดสิน"></textarea></label>
+  <div class="grid g2"><label class="lbl">เปลี่ยนสถานะ<select class="inp"><option>ไม่เปลี่ยน</option><option>รอร้านตอบ</option><option>ตอบแล้ว</option><option>ปิดเรื่อง</option></select></label>
+  ${decide?`<label class="lbl">ตัดสินข้อโต้แย้ง<select class="inp"><option>ยังไม่ตัดสิน</option><option>ยอมรับ (แล้วไปปรับยอดที่หน้าบิล เป็นบรรทัดแยก)</option><option>ไม่ยอมรับ</option></select><span class="hint">ต้องใส่เหตุผลในช่องตอบร้าน · การตัดสินไม่แก้ยอดบิลเอง</span></label>`:''}</div>
+  <div style="display:flex;justify-content:flex-end"><button class="btn pri" data-act="toast" data-msg="บันทึกแล้ว · ร้านเห็นข้อความทันที">บันทึก</button></div></div></div>
+ <div class="card"><div class="card-h"><h2>รายละเอียดเรื่อง</h2></div><div class="card-b"><dl class="dl" style="grid-template-columns:110px minmax(0,1fr)">
+ <dt>ร้าน</dt><dd><a href="#" data-go="shop" style="color:var(--accent-text)">Pier Bikes</a></dd><dt>เรื่อง</dt><dd>โต้แย้งยอดบิล</dd><dt>เปิดโดย</dt><dd>pier.adm (เจ้าของ) · 27 พ.ย. 10:41</dd><dt>ผู้รับเรื่อง</dt><dd>ยังไม่มี</dd>
+ <dt>ยอดที่โต้แย้ง</dt><dd class="num">72 บาท · <a href="#" data-go="invoice" style="color:var(--accent-text)">เปิดบิล</a></dd><dt>ผล</dt><dd>ยังไม่ตัดสิน · บิลนี้ไม่นับว่าเลยกำหนด</dd></dl></div></div></div>`;
+}
+/* ===== แจ้งเตือน ===== */
+function notifications(){
+ const retry=has('admin','support');
+ const f=S.notiF,list=NOTI.filter(n=>!f||n.st[1]===f);
+ const chip=(v,l)=>`<button class="chip" data-notif="${v}" aria-pressed="${f===v}">${l}</button>`;
+ return ph('สถานะการส่งแจ้งเตือน','ไม่แสดงเนื้อความแจ้งเตือน · ทีมงานแก้ผู้รับหรือช่องทางแทนร้านไม่ได้')+
+ `<div class="grid g4 kpis" style="margin-bottom:16px">
+ <div class="card kpi"><span class="l">ส่งแล้ว 24 ชม.</span><span class="v num">148</span></div>
+ <div class="card kpi"><span class="l">กำลังลองใหม่</span><span class="v num">1</span><span class="s">ถอยเวลา 1 → 5 → 30 นาที</span></div>
+ <div class="card kpi" style="border-color:var(--bad)"><span class="l">ล้มเหลวถาวร (30 วัน)</span><span class="v num" style="color:var(--bad)">1</span><span class="s">หยุดลองแล้ว</span></div>
+ <div class="card kpi"><span class="l">รอส่ง (outbox)</span><span class="v num">0</span><span class="s">ตัวส่งทำงานล่าสุด เมื่อสักครู่</span></div></div>
+ <div class="card"><div class="toolbar"><div class="chips">${chip('','ทุกสถานะ')}${chip('bad','ล้มเหลว')}${chip('warn','กำลังลองใหม่')}${chip('ok','ส่งแล้ว')}</div></div>
+ ${list.length?`<div style="overflow:auto"><table class="tbl"><thead><tr><th>เวลา</th><th>ร้าน</th><th>เรื่อง</th><th class="hide-m">ผู้รับ</th><th class="r hide-m">ครั้งที่ลอง</th><th>สถานะ</th><th></th></tr></thead><tbody>
+ ${list.map((n,k)=>`<tr data-noti="${NOTI.indexOf(n)}"><td>${n.t}</td><td><b>${n.shop}</b></td><td>${n.topic}</td><td class="hide-m">${n.to} · บนเครื่อง</td><td class="r num hide-m">${n.n}</td><td>${B(...n.st)}</td><td class="chev">${ic('chev','width="16"')}</td></tr>`).join('')}</tbody></table></div>`:empty('ไม่มีรายการ','','bell')}
+ <div class="pager"><span>ข้อความไม่มีข้อมูลพาสปอร์ตหรือ token</span><span>ผู้รับปิดแจ้งเตือน (410) ส่งต่อไม่ได้จนกว่าผู้รับจะเปิดเอง</span></div></div>`;
+}
+function notiPop(k){
+ const n=NOTI[k],retry=has('admin','support')&&n.st[1]==='bad';
+ pop(n.topic,`<dl class="dl"><dt>เวลา</dt><dd>${n.t}</dd><dt>ร้าน</dt><dd>${n.shop}</dd><dt>ผู้รับ</dt><dd>${n.to} · บนเครื่อง</dd><dt>ครั้งที่ลอง</dt><dd class="num">${n.n}</dd><dt>ข้อผิดพลาดล่าสุด</dt><dd>${n.err}</dd></dl>
+ ${n.st[1]==='bad'?`<div class="alert a-bad">${ic('warn')}หยุดลองแล้ว · กล่องแจ้งเตือนในแอปของร้านได้รับครบอยู่แล้ว</div>`:''}`,
+ `<button class="btn" data-act="close">ปิด</button>${retry?`<button class="btn pri" data-act="toast" data-msg="สั่งลองส่งใหม่แล้ว · ส่งรายการเดิม ไม่เกิดซ้ำ">ลองส่งใหม่</button>`:''}`,{badge:B(...n.st)});
+}
+/* ===== ทีมงาน ===== */
+function team(){
+ if(!has('admin'))return ph('ทีมงาน','')+`<div class="card">${empty('หน้านี้สำหรับผู้ดูแลแพลตฟอร์ม','บัญชีของคุณ (พี่ต้น · '+ROLE_LABEL[S.role]+') ดูได้เฉพาะประวัติการกระทำของตัวเอง','lock')}<div style="display:flex;justify-content:center;padding-bottom:24px"><button class="btn" data-go="audit">ดูประวัติของฉัน</button></div></div>`;
+ return ph('ทีมงาน','4 คนใช้งานอยู่ · ทุกบัญชีต้องเปิด 2 ชั้นก่อนใช้งาน',`<button class="btn pri" data-act="invite">${ic('plus')}เชิญทีมงาน</button>`)+
+ `<div class="grid g21"><div style="display:flex;flex-direction:column;gap:16px"><div class="card"><div style="overflow:auto"><table class="tbl"><thead><tr><th>ชื่อ</th><th>บทบาท</th><th>2 ชั้น</th><th class="hide-m">เข้าล่าสุด</th><th class="r">จัดการ</th></tr></thead><tbody>
+ ${TEAM.map((m,k)=>`<tr class="${m.off?'off':''}"><td><b>${m.name}</b><span class="sub mono">${m.u}</span></td><td>${m.roles.map(r=>B(ROLE_LABEL[r],'acc',false)).join(' ')}</td><td>${m.totp?B('เปิด','ok'):B('ยังไม่ตั้ง','warn')}</td><td class="hide-m">${m.off?B('ปิดบัญชีแล้ว'):m.last}</td>
+ <td class="r">${m.off?'–':m.me?'<span class="note">บัญชีของคุณ</span>':`<span class="acts" style="justify-content:flex-end"><button class="btn sm" data-act="roles" data-k="${k}">แก้บทบาท</button><button class="btn sm danger" data-act="disable" data-k="${k}">ปิดบัญชี</button></span>`}</td></tr>`).join('')}</tbody></table></div></div>
+ <div class="card"><div class="card-h"><h2>ลิงก์เชิญที่ยังไม่ถูกใช้</h2></div><div class="list"><div class="li"><span class="grow"><b>ฝ้าย ซัพพอร์ต <span class="mono note">op.fai</span></b><small>ซัพพอร์ต · หมด 30 พ.ย. 15:40</small></span><button class="btn sm" data-act="revoke">ยกเลิกลิงก์</button></div></div></div></div>
+ <div class="card"><div class="card-h"><h2>${ic('shield','width="18" style="vertical-align:-3px"')} กฎแยกอำนาจ</h2></div><div class="list">
+ ${['ปรับยอดกับยืนยันเงินของบิลเดียวกัน ต้องคนละคน','ทุกบัญชีต้องเปิด 2 ชั้นก่อนใช้งาน · ใส่รหัส 6 หลักทุกครั้งที่เข้า','ไม่มีบทบาทใดเห็นลูกค้า สัญญา บิลค่าเช่า หรือพาสปอร์ตของร้าน','ไม่มีปุ่มเข้าระบบแทนผู้ใช้ร้าน และไม่มีปุ่มระงับร้าน','เจ้าของร้านกู้บัญชีเองทางอีเมล · ทีมงานไม่อนุมัติหรือออกลิงก์กู้แทน'].map(t=>`<div class="li"><span style="color:var(--accent-text);font-weight:700">✓</span><span class="grow">${t}</span></div>`).join('')}</div></div></div>`;
+}
+function rolesBox(sel){return `<div class="grid g2">${Object.entries(ROLE_LABEL).map(([k,l])=>`<label class="check card card-b" style="padding:10px 12px"><input type="checkbox" ${sel.includes(k)?'checked':''}>${l}</label>`).join('')}</div>`}
+function invitePop(){pop('เชิญทีมงาน',`<div class="grid g2"><label class="lbl">ชื่อผู้ใช้ทีมงาน<input class="inp mono" placeholder="op.name"></label><label class="lbl">ชื่อที่แสดง<input class="inp"></label></div><b>บทบาท (เลือกได้หลายอย่าง)</b>${rolesBox(['support'])}<p class="note">ได้ลิงก์ใช้ครั้งเดียว หมดอายุ 72 ชม. · ผู้ถูกเชิญตั้งรหัสเอง แล้วต้องตั้ง 2 ชั้นตอนเข้าครั้งแรก</p>`,`<button class="btn" data-act="close">ยกเลิก</button><button class="btn pri" data-act="link">สร้างลิงก์เชิญ</button>`)}
+function linkPop(){pop('ลิงก์เชิญ',`<div class="alert a-warn">${ic('lock')}ส่งลิงก์นี้ให้ op.name ทางช่องทางที่ปลอดภัย · แสดงครั้งเดียว ปิดหน้าต่างนี้แล้วดูอีกไม่ได้</div><div class="mono card card-b" style="word-break:break-all;background:var(--sunk)">https://rent.example/ops/invite/7Hq2…(ตัวอย่าง)</div>`,`<button class="btn" data-act="close">ปิด</button><button class="btn pri" data-act="toast" data-msg="คัดลอกแล้ว">คัดลอกลิงก์</button>`)}
+function rolesPop(k){const m=TEAM[k];pop('แก้บทบาท · '+m.name,rolesBox(m.roles)+`<p class="note">มีผลทันทีกับคำขอถัดไปของคนนั้น · บันทึกในประวัติการกระทำ</p>`,`<button class="btn" data-act="close">ยกเลิก</button><button class="btn pri" data-act="toast" data-msg="บันทึกบทบาทแล้ว">บันทึกบทบาท</button>`)}
+function disablePop(k){const m=TEAM[k];pop('ปิดบัญชี · '+m.name,`<div class="alert a-bad">${ic('warn')}${m.name} จะหลุดจากระบบทุกเครื่องทันที และเข้าไม่ได้อีก · ประวัติการกระทำเดิมยังอยู่</div><label class="lbl">เหตุผล<textarea class="inp"></textarea></label>`,`<button class="btn" data-act="close">ยกเลิก</button><button class="btn pri" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="toast" data-msg="ปิดบัญชีแล้ว">ปิดบัญชี</button>`)}
+function revokePop(){pop('ยกเลิกลิงก์เชิญ · ฝ้าย ซัพพอร์ต',`<p>ลิงก์เดิมจะใช้ไม่ได้ทันที · ถ้ายังต้องการเชิญ ต้องสร้างลิงก์ใหม่</p>`,`<button class="btn" data-act="close">ไม่ยกเลิก</button><button class="btn pri" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="toast" data-msg="ยกเลิกลิงก์เชิญแล้ว">ยกเลิกลิงก์</button>`)}
+/* ===== ประวัติการกระทำ ===== */
+function audit(){
+ const mine=!has('admin');
+ const rows=mine?AUD.filter(a=>a[1]==='พี่ต้น (ผู้ดูแล)'):AUD;
+ return ph('ประวัติการกระทำ',mine?'บทบาทของคุณเห็นเฉพาะประวัติของตัวเอง':'ทุกการเปิดดูและทุกการทำรายการของทีมงาน · แก้หรือลบไม่ได้',`<button class="btn" data-act="toast" data-msg="กำลังดาวน์โหลด CSV (สูงสุด 5,000 รายการ)">${ic('down')}CSV</button>`)+
+ `<div class="card"><div class="toolbar"><div class="chips"><button class="chip" aria-pressed="true">ทุกประเภท</button><button class="chip">เข้า/ออกระบบ</button><button class="chip">ร้าน (รวมการเปิดดู)</button><button class="chip">ทีมงาน</button><button class="chip">ประวัติ</button></div></div>
+ <div style="overflow:auto"><table class="tbl"><thead><tr><th>เวลา</th><th>ทีมงาน</th><th class="hide-m">ร้าน</th><th>การกระทำ</th><th class="hide-m">รายละเอียด</th></tr></thead><tbody>
+ ${rows.map((a,k)=>`<tr data-aud="${AUD.indexOf(a)}"><td style="white-space:nowrap">${a[0]}</td><td>${a[1]}</td><td class="hide-m">${a[2]}</td><td>${a[3]==='เข้าระบบไม่สำเร็จ'?B(a[3],'bad'):a[3]}</td><td class="note hide-m">${a[4]}</td></tr>`).join('')}</tbody></table></div>
+ <div class="pager"><span>แก้หรือลบไม่ได้</span><span>แสดง 200 รายการล่าสุด (CSV สูงสุด 5,000)</span></div></div>`;
+}
+function audPop(k){const a=AUD[k];pop(a[3],`<dl class="dl"><dt>เวลา</dt><dd>${a[0]}</dd><dt>ทีมงาน</dt><dd>${a[1]}</dd><dt>ร้าน</dt><dd>${a[2]}</dd><dt>รายละเอียด</dt><dd>${a[4]}</dd></dl><p class="note">${ic('lock','width="14" style="vertical-align:-2px"')} รายการนี้แก้หรือลบไม่ได้</p>`)}
+
+/* ===== ตัวสลับหน้า ===== */
+const PAGES={login:['เข้าระบบ (3 ขั้น)',login,1],invite:['รับคำเชิญ · ตั้งรหัสผ่าน',invite,1],overview:['ภาพรวม',overview],shops:['ร้าน',shops],shop:['รายละเอียดร้าน (5 แท็บ)',shop],billing:['บิลค่าระบบ',billing],invoice:['บิล 1 ใบ',invoice],payments:['ตรวจรับชำระ',payments],receivables:['ยอดค้าง',receivables],support:['เรื่องช่วยเหลือ',support],case:['เรื่องช่วยเหลือ 1 เรื่อง',supCase],notifications:['แจ้งเตือน',notifications],team:['ทีมงาน',team],audit:['ประวัติการกระทำ',audit]};
+function render(){
+ const p=PAGES[S.page];const html=p[2]?p[1]():shell(p[1]());
+ document.getElementById('root').innerHTML=p[2]?html+'<div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>':html;
+ document.getElementById('jump').value=S.page;
+}
+document.getElementById('jump').innerHTML=Object.entries(PAGES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+document.getElementById('jump').onchange=e=>{S.page=e.target.value;S.drawer=false;render()};
+document.getElementById('role').onchange=e=>{S.role=e.target.value;render()};
+document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{S.theme=b.dataset.th;document.getElementById('dev').dataset.theme=S.theme;document.querySelectorAll('[data-th]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.th===S.theme))});
+document.querySelectorAll('[data-dev]').forEach(b=>b.onclick=()=>{S.dev=b.dataset.dev;document.getElementById('dev').classList.toggle('phone',S.dev==='phone');document.querySelectorAll('[data-dev]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.dev===S.dev));S.drawer=false;render()});
+document.getElementById('root').addEventListener('click',e=>{
+ const t=e.target.closest('[data-go],[data-act],[data-shop],[data-shopf],[data-shoptab],[data-suptab],[data-notif],[data-noti],[data-recv],[data-aud]');
+ if(!t)return;e.preventDefault();const d=t.dataset;
+ if(d.go){S.page=d.go;S.drawer=false;if(d.go==='login')S.login=1;render();return}
+ if(d.shop)return shopPopup(d.shop);
+ if(d.shopf!==undefined){S.shopF=d.shopf;return render()}
+ if(d.shoptab){S.shopTab=d.shoptab;return render()}
+ if(d.suptab){S.supTab=d.suptab;return render()}
+ if(d.notif!==undefined){S.notiF=d.notif;return render()}
+ if(d.noti!==undefined)return notiPop(+d.noti);
+ if(d.recv)return recvPop(d.recv);
+ if(d.aud!==undefined)return audPop(+d.aud);
+ const a=d.act;
+ if(a==='close')return document.getElementById('ov').classList.remove('open');
+ if(a==='drawer'){S.drawer=!S.drawer;return render()}
+ if(a==='login2'){S.login=2;return render()}
+ if(a==='login3'){S.login=3;return render()}
+ if(a==='secret')return pop('รหัสสำหรับพิมพ์ในแอป',`<div class="mono card card-b" style="font-size:18px;letter-spacing:.1em;text-align:center;background:var(--sunk)">JBSW Y3DP EHPK 3PXP (ตัวอย่าง)</div><p class="note">อย่าส่งรหัสนี้ให้ใคร · ใช้ตั้งครั้งเดียว</p>`);
+ if(a==='inviteDone')return pop('ตั้งรหัสผ่านแล้ว',`<div class="alert a-ok">${ic('check')}ตั้งรหัสผ่านแล้ว · เข้าระบบครั้งแรกต้องตั้งยืนยันตัวตน 2 ชั้นก่อนใช้งาน</div>`,`<button class="btn pri" data-go="login">ไปหน้าเข้าระบบทีมแพลตฟอร์ม</button>`);
+ if(a==='toast')return toast(d.msg);
+ if(a==='refresh')return toast('อัปเดตแล้ว');
+ if(a==='issue')return issuePop();
+ if(a==='adjust')return adjustPop();
+ if(a==='reverse')return reversePop();
+ if(a==='match')return matchPop(d.inv);
+ if(a==='reject')return rejectPop();
+ if(a==='invite')return invitePop();
+ if(a==='link')return linkPop();
+ if(a==='roles')return rolesPop(+d.k);
+ if(a==='disable')return disablePop(+d.k);
+ if(a==='revoke')return revokePop();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('ov')?.classList.remove('open')});
+const q=new URLSearchParams(location.search);if(q.get('page'))S.page=q.get('page');if(q.get('role'))S.role=q.get('role');if(q.get('theme')){document.querySelector(`.ctl [data-th="${q.get('theme')}"]`).click()}if(q.get('dev')==='phone'){document.querySelector('[data-dev="phone"]').click()}
+render();
+</script>
+</body></html>
