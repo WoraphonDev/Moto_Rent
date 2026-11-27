@@ -32,6 +32,7 @@ export default function BookingCalendarPage() {
   const [from, setFrom] = useState<string | null>(null);
   const cal = useLoad(() => api.get<BookingCalendar>(`/v1/bookings/calendar?days=14${from ? `&from=${from}` : ''}`).then((r) => r.data), [from]);
   const c = cal.data;
+  const noRequests = !!c && c.requests.length === 0;
 
   const days = useMemo(() => {
     if (!c) return [];
@@ -65,15 +66,16 @@ export default function BookingCalendarPage() {
         }
       />
       {cal.error && <Notice notice={{ kind: 'danger', text: cal.error }} />}
+      {/* คำอธิบายสีเฉพาะแบบที่มีในช่วงนี้ (ร้านที่ไม่เปิดจอง ไม่ต้องเห็น "จองแล้ว") */}
       <div className={styles.legend}>
-        {Object.entries(KIND).map(([k, v]) => (
+        {Object.entries(KIND).filter(([k]) => !c || c.assets.some((a) => a.segments.some((g) => g.kind === k))).map(([k, v]) => (
           <span key={k}>
             <span className={`${styles.swatch} ${v.cls}`} /> {v.label}
           </span>
         ))}
       </div>
 
-      <div className={styles.cols}>
+      <div className={styles.cols} style={noRequests ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
         <section className="card" style={{ minWidth: 0 }}>
           {!c && !cal.error && (
             <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -129,6 +131,8 @@ export default function BookingCalendarPage() {
           )}
         </section>
 
+        {/* ไม่มีคำขอจองรอยืนยัน = ไม่ต้องมีการ์ดว่างด้านข้าง · ตารางใช้เต็มความกว้าง */}
+        {!noRequests && (
         <aside className={`card ${styles.side}`} aria-label="คำขอรอยืนยัน">
           <div className="card-head">
             <h2>รอยืนยัน</h2>
@@ -148,6 +152,7 @@ export default function BookingCalendarPage() {
             ))}
           </div>
         </aside>
+        )}
       </div>
     </div>
   );

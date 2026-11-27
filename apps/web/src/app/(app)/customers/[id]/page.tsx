@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { useMe } from '@/components/shell';
 import { PageSkeleton, Skeleton, useShowMore } from '@/components/motion';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
@@ -65,6 +65,7 @@ export default function CustomerDetailPage() {
   const wa = (x.phone ?? '').replace(/\D/g, '');
   const active = x.rentals.filter((r) => r.status === 'active');
   const byId = new Map(x.rentals.map((r) => [r.id, r]));
+  const fresh = (x.trips ?? []).length === 0 && x.rentals.length === 0;
   const stats = x.stats ?? { trips: 0, rentals: x.rentals.filter((r) => r.status !== 'cancelled').length, days: 0, spent: 0 };
 
   return (
@@ -146,6 +147,8 @@ export default function CustomerDetailPage() {
         )}
       </section>
 
+      {/* ลูกค้าใหม่ที่ยังไม่เคยเช่า: ไม่ต้องมีสถิติ 0 ทั้งแถว และการ์ดประวัติว่าง */}
+      {!fresh && (
       <div className={styles.stats}>
         <div>
           <span>มา</span>
@@ -164,6 +167,7 @@ export default function CustomerDetailPage() {
           <b>{baht(stats.spent)}</b>
         </div>
       </div>
+      )}
 
       <section className="card">
         <div className="card-head">
@@ -175,27 +179,33 @@ export default function CustomerDetailPage() {
             <dd>{x.docNoMasked ?? '—'}</dd>
             <dt>{thai ? 'เบอร์โทร' : 'WhatsApp'}</dt>
             <dd>{x.phone ?? '—'}</dd>
-            {thai ? (
-              <>
-                <dt>LINE</dt>
-                <dd>{x.lineId ?? '—'}</dd>
-                <dt>จังหวัด</dt>
-                <dd>{x.province ?? '—'}</dd>
-              </>
-            ) : (
-              <>
-                <dt>สัญชาติ</dt>
-                <dd>{x.nationality ?? '—'}</dd>
-                <dt>อีเมล</dt>
-                <dd>{x.email ?? '—'}</dd>
-              </>
-            )}
-            <dt>หมายเหตุ</dt>
-            <dd>{x.notes ?? '—'}</dd>
+            {/* ช่องไม่บังคับที่ยังว่าง ไม่ต้องขึ้นแถว "—" · แก้/เติมได้ที่ "จัดการลูกค้า" ด้านล่าง */}
+            {(
+              [
+                ...(thai
+                  ? [
+                      ['LINE', x.lineId],
+                      ['จังหวัด', x.province],
+                    ]
+                  : [
+                      ['สัญชาติ', x.nationality],
+                      ['อีเมล', x.email],
+                    ]),
+                ['หมายเหตุ', x.notes],
+              ] as Array<[string, string | null | undefined]>
+            )
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <Fragment key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </Fragment>
+              ))}
           </dl>
         </div>
       </section>
 
+      {!fresh && (
       <section className="card" aria-labelledby="trips-h">
         <div className="card-head">
           <h2 id="trips-h">ประวัติตามทริป</h2>
@@ -245,6 +255,7 @@ export default function CustomerDetailPage() {
           </p>
         )}
       </section>
+      )}
 
       <DocumentsCard customerId={x.id} onError={(text) => setNotice({ kind: 'danger', text })} />
 

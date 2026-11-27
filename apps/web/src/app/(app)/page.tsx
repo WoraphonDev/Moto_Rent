@@ -47,6 +47,8 @@ const TAB: Record<Focus, { label: string; empty: string }> = {
 export default function HomePage() {
   const { me } = useMe();
   const [focus, setFocus] = useState<Focus>('overdue');
+  // ผู้ใช้กดเลือกแท็บเองแล้ว = ไม่สลับแท็บให้อัตโนมัติอีก
+  const [picked, setPicked] = useState(false);
   const today = useLoad(() => api.get<Today>('/v1/today').then((r) => r.data), [], 'today');
   const fleet = useLoad(() => api.get<Asset[]>('/v1/assets').then((r) => r.data), [], 'assets');
   const active = useLoad(() => api.get<RentalSummary[]>('/v1/rentals?status=active').then((r) => r.data), [], 'rentals:active');
@@ -69,12 +71,23 @@ export default function HomePage() {
   const dateLabel = new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   const available = assets.filter((a) => a.state === 'available').length;
+  // เจ้าของ 27 พ.ย.: แท็บคิวงานที่ไม่มีงาน (0) ไม่ต้องแสดง · ยกเว้นแท็บที่เปิดอยู่
+  const tabHas = (k: Focus) => (t ? (k === 'overdue' ? t.overdue.length : k === 'unpaid' ? t.unpaidCheckouts.length : k === 'due' ? t.dueToday.length : t.activeCount) > 0 : true);
+  const allKeys = Object.keys(TAB) as Focus[];
+  const shownTabs = allKeys.filter((k) => tabHas(k) || k === focus);
+  const noWork = !!t && !allKeys.some(tabHas);
   const counts: Record<Focus, string | null> = {
     overdue: t ? String(t.overdue.length) : null,
     unpaid: t ? baht(t.unpaidCheckouts.reduce((s, u) => s + u.balance, 0)) : null,
     due: t ? String(t.dueToday.length) : null,
     active: t ? String(t.activeCount) : null,
   };
+
+  const firstWithWork = allKeys.find(tabHas);
+  useEffect(() => {
+    if (t && !picked && !tabHas(focus) && firstWithWork && firstWithWork !== focus) setFocus(firstWithWork);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, picked, firstWithWork]);
 
   return (
     <div className={styles.page}>
@@ -146,7 +159,9 @@ export default function HomePage() {
                 aria-controls="queue-panel"
                 onClick={() => {
                   setFocus(k);
-                  document.getElementById(`queue-tab-${k}`)?.focus();
+                  setPicked(true);
+                  // แท็บที่เพิ่งโผล่ (เคยซ่อนเพราะเป็น 0) ต้องรอวาดก่อนค่อยย้ายโฟกัส
+                  requestAnimationFrame(() => document.getElementById(`queue-tab-${k}`)?.focus());
                 }}
               >
                 {body}
@@ -183,6 +198,12 @@ export default function HomePage() {
             <div className={styles.queueHead}>
               <h2>คิวงาน</h2>
             </div>
+            {noWork ? (
+              <p className="muted" style={{ margin: 0, padding: '4px 16px 16px' }}>
+                ยังไม่มีงานค้าง · ไม่มีรถเลยกำหนด บิลค้างจ่าย หรือรถครบคืนวันนี้
+              </p>
+            ) : (
+            <>
             <div
               className={styles.tabs}
               role="tablist"
@@ -190,15 +211,16 @@ export default function HomePage() {
               onKeyDown={(e) => {
                 if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
                 e.preventDefault();
-                const keys = Object.keys(TAB) as Focus[];
+                const keys = shownTabs;
                 const i = keys.indexOf(focus);
                 const nextKey =
                   e.key === 'Home' ? keys[0]! : e.key === 'End' ? keys[keys.length - 1]! : keys[(i + (e.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length]!;
                 setFocus(nextKey);
+                setPicked(true);
                 (e.currentTarget.querySelector(`#queue-tab-${nextKey}`) as HTMLElement | null)?.focus();
               }}
             >
-              {(Object.keys(TAB) as Focus[]).map((k) => (
+              {shownTabs.map((k) => (
                 <button
                   key={k}
                   id={`queue-tab-${k}`}
@@ -208,7 +230,10 @@ export default function HomePage() {
                   aria-controls="queue-panel"
                   tabIndex={focus === k ? 0 : -1}
                   className={styles.tab}
-                  onClick={() => setFocus(k)}
+                  onClick={() => {
+                    setFocus(k);
+                    setPicked(true);
+                  }}
                 >
                   {TAB[k].label}
                   <span className={styles.count} data-tone={k}>
@@ -220,6 +245,8 @@ export default function HomePage() {
             <div id="queue-panel" role="tabpanel" aria-labelledby={`queue-tab-${focus}`} aria-live="polite">
               <QueueList focus={focus} today={t} active={active.data} now={now} byCode={byCode} onOpen={setOpenAsset} />
             </div>
+            </>
+            )}
           </section>
           <MoneyCard today={t} />
         </div>

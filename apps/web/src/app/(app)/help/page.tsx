@@ -57,11 +57,17 @@ export default function HelpPage() {
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {contact.data ? (
             <>
+              {/* ยังไม่ได้ตั้ง LINE ทีมงาน = ไม่ต้องโชว์ "ยังไม่ได้ตั้ง" (เหมือนหน้า landing) */}
               <span>
-                LINE: <b>{contact.data.line ?? 'ยังไม่ได้ตั้ง'}</b> · เวลาทำการ {contact.data.hours} น.
+                {contact.data.line ? (
+                  <>
+                    LINE: <b>{contact.data.line}</b> ·{' '}
+                  </>
+                ) : null}
+                เวลาทำการ {contact.data.hours} น.
               </span>
               <span className="muted" style={{ fontSize: 13 }}>
-                เรื่องด่วนทักทาง LINE · ส่งเรื่องจากหน้านี้จะมีประวัติให้ทั้งร้านเห็น
+                {contact.data.line ? 'เรื่องด่วนทักทาง LINE · ' : ''}ส่งเรื่องจากหน้านี้จะมีประวัติให้ทั้งร้านเห็น
               </span>
             </>
           ) : (
@@ -109,6 +115,8 @@ export default function HelpPage() {
         </form>
       </section>
 
+      {/* ยังไม่เคยส่งเรื่อง = ไม่ต้องมีการ์ดว่าง */}
+      {!(cases.data && cases.data.length === 0) && (
       <section className="card">
         <div className="card-head">
           <h2>เรื่องที่ส่งแล้ว</h2>
@@ -139,6 +147,7 @@ export default function HelpPage() {
           </table>
         )}
       </section>
+      )}
     </div>
   );
 }

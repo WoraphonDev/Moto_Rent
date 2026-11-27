@@ -15,6 +15,7 @@ import { PayCard } from './pay-card';
 import { RefundCard } from './refund-card';
 import { ReleaseBanner } from './release-banner';
 import { Busy } from '@/components/busy';
+import { Fold } from '@/components/fold';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 type AddKind = 'discount' | 'fuel' | 'damage' | 'gear' | 'other';
@@ -300,11 +301,10 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
   }
 
   return (
-    <form className="card" onSubmit={submit} aria-labelledby="add-title">
-      <div className="card-head">
-        <h2 id="add-title">เพิ่มรายการ</h2>
-      </div>
-      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    // เจ้าของ 27 พ.ย.: ของที่นาน ๆ ใช้ทีหุบไว้ · บิลส่วนใหญ่ไม่มีส่วนลด/ค่าน้ำมัน/ค่าเสียหาย
+    <Fold title="+ เพิ่มรายการ" summary="ส่วนลด · ค่าน้ำมัน · ค่าเสียหาย · อุปกรณ์ · อื่นๆ">
+    <form onSubmit={submit} aria-label="เพิ่มรายการ">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className={styles.kinds} role="radiogroup" aria-label="ประเภทรายการ">
           {ADD_KINDS.map(([k, label]) => (
             <label key={k} className={styles.kind} data-on={kind === k}>
@@ -343,18 +343,15 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
         </button>
       </div>
     </form>
+    </Fold>
   );
 }
 
 function VoidCard({ billId, onDone, onError }: { billId: string; onDone: (b: Bill) => void; onError: (t: string) => void }) {
   const [reason, setReason] = useState('');
   return (
-    <section className="card">
-      <div className="card-head">
-        <h2>ยกเลิกบิล</h2>
-        <span className="badge badge-owner">เจ้าของเท่านั้น</span>
-      </div>
-      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <Fold title="ยกเลิกบิล" summary="ใช้เมื่อเปิดบิลผิด · ต้องใส่เหตุผล" status={<span className="badge badge-owner">เจ้าของเท่านั้น</span>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label className="field">
           เหตุผล
           <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
@@ -374,6 +371,6 @@ function VoidCard({ billId, onDone, onError }: { billId: string; onDone: (b: Bil
           }}
         />
       </div>
-    </section>
+    </Fold>
   );
 }

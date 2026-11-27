@@ -139,7 +139,8 @@ function FleetPage() {
       <Notice notice={notice ?? (assets.error ? { kind: 'danger', text: assets.error } : null)} />
 
       <div className={styles.tools}>
-        <Segmented label="กรองตามสถานะ" value={filter} onChange={setFilter} options={FILTERS.map(([value, label]) => ({ value, label, count: counts[value] }))} />
+        {/* สถานะที่ไม่มีรถเลย (เช่น เลยกำหนด 0 · ซ่อม 0) ไม่ต้องมีแท็บ */}
+        <Segmented label="กรองตามสถานะ" value={filter} onChange={setFilter} options={FILTERS.filter(([value]) => value === 'all' || value === filter || counts[value] > 0).map(([value, label]) => ({ value, label, count: counts[value] }))} />
         <input className={`input ${styles.search}`} type="search" aria-label="ค้นรหัส ทะเบียน หรือสี" placeholder="ค้นรหัส ทะเบียน สี" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
