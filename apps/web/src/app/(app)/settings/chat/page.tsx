@@ -55,30 +55,50 @@ export default function ChatSettingsPage() {
   const st = useLoad(() => chatApi.settings(), []);
   const { guard, dialog } = useTotpPrompt();
   const [notice, setNotice] = useState<Note>(null);
+  // ช่องทางที่เจ้าของกด "+ เพิ่ม" ในรอบนี้ (ยังไม่ได้เชื่อม)
+  const [adding, setAdding] = useState<ChatProvider[]>([]);
 
   if (me.role !== 'owner') return <Notice notice={{ kind: 'danger', text: 'หน้านี้สำหรับเจ้าของร้าน' }} />;
   if (conns.error && !conns.data) return <LoadFailed what="ช่องทางแชต" error={conns.error} onRetry={() => void conns.reload()} />;
   if (!conns.data || !st.data) return <PageSkeleton />;
   const by = (p: ChatProvider) => conns.data!.find((c) => c.provider === p) ?? null;
+  const ALL = ['line', 'messenger'] as const;
+  // เจ้าของ 27 พ.ย.: ร้านเลือกใช้แค่ LINE ก็เห็นแค่ LINE · ช่องทางที่ยังไม่ใช้เหลือแค่ปุ่ม "+ เพิ่ม" เล็ก ๆ
+  // ยังไม่เชื่อมเลยสักช่องทาง = แสดงทุกช่องทางเป็นแถวหุบให้เลือก
+  const used = ALL.filter((p) => by(p));
+  const shown = used.length ? ALL.filter((p) => by(p) || adding.includes(p)) : [...ALL];
+  const more = ALL.filter((p) => !shown.includes(p));
+  const names = (used.length ? used : ALL).map((p) => CHANNEL_NAME[p]).join(' และ ');
 
   return (
     <>
       <PageHeader kicker="ตั้งค่า" title="ช่องทางแชต" />
       <p className="muted" style={{ margin: 0 }}>
-        เชื่อม LINE OA และ Facebook Messenger ของร้านเข้ากล่องแชตรวม · ร้านเชื่อมบัญชีของตัวเอง ไม่มีค่าใช้จ่ายช่วงแรก · เก็บข้อความ 3 เดือน
+        {used.length ? `แชตจาก ${names} ของร้านเข้ากล่องแชตรวม` : 'เชื่อม LINE OA หรือ Facebook Messenger ของร้านเข้ากล่องแชตรวม · เลือกเฉพาะช่องทางที่ร้านใช้'} · ร้านเชื่อมบัญชีของตัวเอง ไม่มีค่าใช้จ่ายช่วงแรก · เก็บข้อความ 3 เดือน
       </p>
       <Notice notice={notice} />
-      {/* เจ้าของ 27 พ.ย.: ร้านใช้แค่บางช่องทาง → ช่องทางที่ยังไม่เชื่อมหุบเหลือแถวเดียว · ที่เชื่อมแล้วแสดงเต็มไว้บนสุด */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {(['line', 'messenger'] as const)
+        {shown
           .slice()
           .sort((a, b) => Number(by(b)?.status === 'active') - Number(by(a)?.status === 'active'))
           .map((p) => (
-            <ChannelCard key={p} provider={p} conn={by(p)} guard={guard} onDone={(n) => { setNotice(n); void conns.reload(); }} />
+            <ChannelCard key={p} provider={p} conn={by(p)} open={adding.includes(p)} guard={guard} onDone={(n) => { setNotice(n); setAdding([]); void conns.reload(); }} />
           ))}
-        <p className="muted" style={{ margin: '2px 2px 4px', fontSize: 13 }}>
-          WhatsApp ยังไม่เปิดในกล่องแชต · ปุ่ม “ทัก” WhatsApp ยังเปิดแอปบนเครื่องพนักงานเหมือนเดิม
-        </p>
+        {more.length > 0 && (
+          <div className="muted" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 13 }}>
+            ใช้ช่องทางอื่นด้วย:
+            {more.map((p) => (
+              <button key={p} type="button" className="btn btn-sm" onClick={() => setAdding((a) => [...a, p])}>
+                + {CHANNEL_NAME[p]}
+              </button>
+            ))}
+          </div>
+        )}
+        {used.length === 0 && (
+          <p className="muted" style={{ margin: '2px 2px 4px', fontSize: 13 }}>
+            WhatsApp ยังไม่เปิดในกล่องแชต · ปุ่ม “ทัก” WhatsApp ยังเปิดแอปบนเครื่องพนักงานเหมือนเดิม
+          </p>
+        )}
         <ChatPrefs initial={st.data} lineOn={by('line')?.status === 'active'} anyOn={conns.data.some((c) => c.status === 'active')} onSaved={(n) => { setNotice(n); void st.reload(); }} />
       </div>
       {dialog}
@@ -86,7 +106,7 @@ export default function ChatSettingsPage() {
   );
 }
 
-function ChannelCard({ provider, conn, guard, onDone }: { provider: ChatProvider; conn: ChatConnection | null; guard: <T>(fn: () => Promise<T>) => Promise<T>; onDone: (n: Note) => void }) {
+function ChannelCard({ provider, conn, open = false, guard, onDone }: { provider: ChatProvider; conn: ChatConnection | null; open?: boolean; guard: <T>(fn: () => Promise<T>) => Promise<T>; onDone: (n: Note) => void }) {
   const info = STEPS[provider];
   const active = conn?.status === 'active';
   const [editing, setEditing] = useState(!active);
@@ -241,7 +261,7 @@ function ChannelCard({ provider, conn, guard, onDone }: { provider: ChatProvider
   // ยังไม่เชื่อม = แถวเดียว กดแล้วค่อยเห็นช่องวางรหัสและขั้นตอน
   if (!active)
     return (
-      <Fold title={title} summary={conn ? 'เชื่อมไม่สำเร็จ · กดเพื่อตรวจและวางรหัสใหม่' : 'ยังไม่ได้ใช้ · กดเพื่อเชื่อมบัญชีของร้าน'} status={<span className="badge badge-neutral">ยังไม่เชื่อม</span>} defaultOpen={!!conn}>
+      <Fold title={title} summary={conn ? 'เชื่อมไม่สำเร็จ · กดเพื่อตรวจและวางรหัสใหม่' : 'ยังไม่ได้ใช้ · กดเพื่อเชื่อมบัญชีของร้าน'} status={<span className="badge badge-neutral">ยังไม่เชื่อม</span>} defaultOpen={!!conn || open}>
         {body}
       </Fold>
     );
