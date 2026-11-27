@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Fold } from '@/components/fold';
 import { initials, useMe } from '@/components/shell';
 import { TwoFactorCard, useTotpPrompt, type TwoFactorStatus } from '@/components/totp';
 import { getCached, PageHeader, pageCacheOwner, putCached, useReady } from '@/components/ui';
@@ -308,13 +309,16 @@ function StaffAdmin() {
 
         <aside className="split-side">
           {link && <LinkCard link={link} onClose={() => setLink(null)} />}
+          {/* ฟอร์มเชิญหุบไว้เป็นปุ่มเดียว กดแล้วค่อยกรอก (เดิมกางค้างตลอด) */}
           {isOwner && (
-            <InviteForm guard={guard}
-              onCreated={(l) => {
-                setLink(l);
-                void load();
-              }}
-            />
+            <Fold title="+ เพิ่มพนักงาน" summary="สร้างลิงก์เชิญ · พนักงานตั้งรหัสผ่านเอง">
+              <InviteForm guard={guard}
+                onCreated={(l) => {
+                  setLink(l);
+                  void load();
+                }}
+              />
+            </Fold>
           )}
         </aside>
       </div>
@@ -429,8 +433,7 @@ function InviteForm({ onCreated, guard }: { onCreated: (l: InviteLink) => void; 
   }
 
   return (
-    <form className={`card ${styles.invite}`} onSubmit={submit}>
-      <h2>+ เพิ่มพนักงาน</h2>
+    <form className={styles.invite} onSubmit={submit}>
       <div className={styles.twoCol}>
         <label className="field">
           ชื่อเล่น

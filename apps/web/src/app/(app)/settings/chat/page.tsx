@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Fold } from '@/components/fold';
 import { PageSkeleton } from '@/components/motion';
 import { useMe } from '@/components/shell';
 import { useTotpPrompt } from '@/components/totp';
@@ -67,21 +68,19 @@ export default function ChatSettingsPage() {
         เชื่อม LINE OA และ Facebook Messenger ของร้านเข้ากล่องแชตรวม · ร้านเชื่อมบัญชีของตัวเอง ไม่มีค่าใช้จ่ายช่วงแรก · เก็บข้อความ 3 เดือน
       </p>
       <Notice notice={notice} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {(['line', 'messenger'] as const).map((p) => (
-        <ChannelCard key={p} provider={p} conn={by(p)} guard={guard} onDone={(n) => { setNotice(n); void conns.reload(); }} />
-      ))}
-      <section className="card" aria-labelledby="wa-h">
-        <div className="card-head">
-          <h2 id="wa-h">WhatsApp</h2>
-          <span className="badge badge-neutral">ยังไม่เปิด</span>
-        </div>
-        <div className="card-body muted" style={{ fontSize: 13.5 }}>
-          เจ้าของเลือกยังไม่เปิดช่วงแรก · ปุ่ม “ทัก” WhatsApp ยังเปิดแอปบนเครื่องพนักงานเหมือนเดิม · ตอนเปิดภายหลัง: ฟรี 1,000 ข้อความ/เดือน ข้อความสำเร็จรูปเสียเงิน
-        </div>
-      </section>
+      {/* เจ้าของ 27 พ.ย.: ร้านใช้แค่บางช่องทาง → ช่องทางที่ยังไม่เชื่อมหุบเหลือแถวเดียว · ที่เชื่อมแล้วแสดงเต็มไว้บนสุด */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {(['line', 'messenger'] as const)
+          .slice()
+          .sort((a, b) => Number(by(b)?.status === 'active') - Number(by(a)?.status === 'active'))
+          .map((p) => (
+            <ChannelCard key={p} provider={p} conn={by(p)} guard={guard} onDone={(n) => { setNotice(n); void conns.reload(); }} />
+          ))}
+        <p className="muted" style={{ margin: '2px 2px 4px', fontSize: 13 }}>
+          WhatsApp ยังไม่เปิดในกล่องแชต · ปุ่ม “ทัก” WhatsApp ยังเปิดแอปบนเครื่องพนักงานเหมือนเดิม
+        </p>
+        <ChatPrefs initial={st.data} lineOn={by('line')?.status === 'active'} anyOn={conns.data.some((c) => c.status === 'active')} onSaved={(n) => { setNotice(n); void st.reload(); }} />
       </div>
-      <ChatPrefs initial={st.data} onSaved={(n) => { setNotice(n); void st.reload(); }} />
       {dialog}
     </>
   );
@@ -95,7 +94,7 @@ function ChannelCard({ provider, conn, guard, onDone }: { provider: ChatProvider
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [local, setLocal] = useState<Note>(null);
-  const [showSteps, setShowSteps] = useState(!active);
+  const [showSteps, setShowSteps] = useState(false);
   useEffect(() => setEditing(!active), [active]);
 
   async function connect() {
@@ -139,13 +138,9 @@ function ChannelCard({ provider, conn, guard, onDone }: { provider: ChatProvider
     }
   }
 
-  return (
-    <section className="card" aria-labelledby={`${provider}-h`}>
-      <div className="card-head">
-        <h2 id={`${provider}-h`}>{provider === 'line' ? 'LINE OA' : 'Facebook Messenger'}</h2>
-        {active ? <span className="badge badge-ok">เชื่อมแล้ว</span> : <span className="badge badge-neutral">ยังไม่เชื่อม</span>}
-      </div>
-      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+  const title = provider === 'line' ? 'LINE OA' : 'Facebook Messenger';
+  const body = (
+      <div className={active ? 'card-body' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span className="muted" style={{ fontSize: 13.5 }}>
           {provider === 'line'
             ? 'ฟรี: ตอบทันทีที่ลูกค้าทัก (ภายในไม่ถึง 1 นาที) และตอบรับอัตโนมัติ ไม่นับโควตา · ตอบภายหลังจากกล่องแชตนับโควตา 300 ข้อความ/เดือน (แพ็กเกจฟรี) · ตอบในแอป LINE OA ไม่นับ'
@@ -242,11 +237,26 @@ function ChannelCard({ provider, conn, guard, onDone }: { provider: ChatProvider
           </ol>
         )}
       </div>
+  );
+  // ยังไม่เชื่อม = แถวเดียว กดแล้วค่อยเห็นช่องวางรหัสและขั้นตอน
+  if (!active)
+    return (
+      <Fold title={title} summary={conn ? 'เชื่อมไม่สำเร็จ · กดเพื่อตรวจและวางรหัสใหม่' : 'ยังไม่ได้ใช้ · กดเพื่อเชื่อมบัญชีของร้าน'} status={<span className="badge badge-neutral">ยังไม่เชื่อม</span>} defaultOpen={!!conn}>
+        {body}
+      </Fold>
+    );
+  return (
+    <section className="card" aria-labelledby={`${provider}-h`}>
+      <div className="card-head">
+        <h2 id={`${provider}-h`}>{title}</h2>
+        <span className="badge badge-ok">เชื่อมแล้ว</span>
+      </div>
+      {body}
     </section>
   );
 }
 
-function ChatPrefs({ initial, onSaved }: { initial: ChatSettings; onSaved: (n: Note) => void }) {
+function ChatPrefs({ initial, lineOn, anyOn, onSaved }: { initial: ChatSettings; lineOn: boolean; anyOn: boolean; onSaved: (n: Note) => void }) {
   const [v, setV] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -268,12 +278,11 @@ function ChatPrefs({ initial, onSaved }: { initial: ChatSettings; onSaved: (n: N
     }
   }
 
-  return (
-    <section className="card" aria-labelledby="prefs-h">
-      <div className="card-head">
-        <h2 id="prefs-h">ตอบรับ · โควตา · แปลภาษา</h2>
-      </div>
-      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+  const body = (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* ตั้งค่าของ LINE แสดงเฉพาะเมื่อเชื่อม LINE แล้ว */}
+        {lineOn && (
+        <>
         <Row title="ตอบรับอัตโนมัติทาง LINE" hint="ฟรี ไม่นับโควตา · ส่งเมื่อลูกค้าทักครั้งแรก หรือเงียบไปเกิน 12 ชม.">
           <label className="check">
             <input type="checkbox" checked={v.autoReplyEnabled} onChange={(e) => set('autoReplyEnabled', e.target.checked)} />
@@ -291,6 +300,14 @@ function ChatPrefs({ initial, onSaved }: { initial: ChatSettings; onSaved: (n: N
             เตือนเมื่อใช้ถึง 80%
           </label>
         </Row>
+        </>
+        )}
+        {/* บริการแปลยังไม่ถูกตั้งที่ระบบ = ตั้งอะไรไม่มีผล · เหลือบรรทัดเดียว */}
+        {!v.translatorConfigured ? (
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            แปลภาษา: ยังไม่เปิดใช้ (ทีมระบบต้องตั้งบริการแปลก่อน) · ส่งข้อความภาษาไทยได้ตามปกติ
+          </p>
+        ) : (
         <Row title="แปลภาษา" hint={v.translatorConfigured ? 'Azure Translator แพ็กเกจฟรี · ส่งไปแปลแค่ตัวข้อความ ไม่ส่งชื่อ/เบอร์/รูป' : 'ระบบยังไม่ได้ตั้งบริการแปล (ทีมระบบต้องใส่กุญแจก่อน)'}>
           <label className="check">
             <input type="checkbox" checked={v.translateEnabled} onChange={(e) => set('translateEnabled', e.target.checked)} />
@@ -308,6 +325,7 @@ function ChatPrefs({ initial, onSaved }: { initial: ChatSettings; onSaved: (n: N
             100,000 ตัวอักษร ≈ 1,600 ข้อความ · เตือนที่ 80% · เต็มแล้วหยุดแปล แต่ส่งไทยได้เสมอ
           </span>
         </Row>
+        )}
         {err && (
           <div className="alert alert-danger" role="alert">
             {err}
@@ -319,6 +337,27 @@ function ChatPrefs({ initial, onSaved }: { initial: ChatSettings; onSaved: (n: N
           </button>
         </div>
       </div>
+  );
+  // เชื่อมแค่ Messenger และยังไม่มีบริการแปล = ไม่มีอะไรให้ตั้ง · เหลือบรรทัดเดียว ไม่ต้องมีการ์ด
+  if (anyOn && !lineOn && !v.translatorConfigured)
+    return (
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        แปลภาษา: ยังไม่เปิดใช้ (ทีมระบบต้องตั้งบริการแปลก่อน) · ส่งข้อความภาษาไทยได้ตามปกติ
+      </p>
+    );
+  // ยังไม่เชื่อมช่องทางไหนเลย = ตั้งค่าแชตยังไม่มีผล · หุบไว้
+  if (!anyOn)
+    return (
+      <Fold title="ตั้งค่าแชต" summary="ใช้หลังเชื่อมช่องทางแล้ว · ข้อความตอบรับ โควตา แปลภาษา">
+        {body}
+      </Fold>
+    );
+  return (
+    <section className="card" aria-labelledby="prefs-h">
+      <div className="card-head">
+        <h2 id="prefs-h">{lineOn ? 'ตอบรับ · โควตา · แปลภาษา' : 'แปลภาษา'}</h2>
+      </div>
+      <div className="card-body">{body}</div>
     </section>
   );
 }

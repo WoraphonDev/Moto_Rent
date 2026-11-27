@@ -5,6 +5,7 @@ import { useMe } from '@/components/shell';
 import { Skeleton, Tabs } from '@/components/motion';
 import { Notice, PageHeader, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
+import type { SettingsResponse } from '@/lib/api-p2';
 import type { MessageTemplate, TemplateKey } from '@/lib/api-p3';
 import { messageFor } from '@/lib/messages';
 import styles from './messages.module.css';
@@ -29,25 +30,29 @@ export default function MessagesSettingsPage() {
   const list = useLoad(() => api.get<MessageTemplate[]>('/v1/message-templates').then((r) => r.data));
   const [notice, setNotice] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
   // แก้ทีละข้อความ (เดิมเรียง 5 การ์ดต่อกันยาว) · แท็บเลือกข้อความ
-  const [selected, setSelected] = useState<TemplateKey>('booking_confirmed');
-  const current = list.data?.find((t) => t.key === selected) ?? list.data?.[0];
+  const shop = useLoad(() => api.get<SettingsResponse>('/v1/settings').then((r) => r.data));
+  // หน้าจองออนไลน์ยังไม่เปิด (ADR 0002) = ข้อความยืนยัน/ปฏิเสธการจองไม่ได้ใช้ · ซ่อนไว้ (เจ้าของ 27 พ.ย.)
+  const bookingOn = shop.data?.settings.publicBookingEnabled ?? false;
+  const shown = list.data?.filter((t) => bookingOn || !t.key.startsWith('booking_'));
+  const [selected, setSelected] = useState<TemplateKey | null>(null);
+  const current = shown?.find((t) => t.key === selected) ?? shown?.[0];
 
   return (
     <div className={styles.page}>
       <PageHeader kicker="ตั้งค่า · ภาษาอังกฤษสำหรับลูกค้าต่างชาติ" title="ข้อความ WhatsApp" />
-      <div className="alert alert-warn">
-        ตอนนี้ส่งแบบ “กดส่งเอง”: ระบบเติมข้อความให้แล้วเปิด WhatsApp บนเครื่อง · ฟรี · ถ้าต้องการให้ระบบส่งอัตโนมัติ ต้องใช้ WhatsApp Business API ซึ่งมีค่าใช้จ่ายต่อข้อความ (ทำภายหลังได้)
-      </div>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        กด “ทัก” แล้วระบบเติมข้อความให้ และเปิด WhatsApp บนเครื่อง · ฟรี
+      </p>
       <Notice notice={notice} />
       {list.error && <Notice notice={{ kind: 'danger', text: list.error }} />}
-      {!list.data && !list.error && <Skeleton h={360} />}
-      {list.data && list.data.length > 0 && (
+      {(!list.data || !(shop.data || shop.error)) && !list.error && <Skeleton h={360} />}
+      {(shop.data || shop.error) && shown && shown.length > 0 && (
         <div className={styles.list}>
           <Tabs<TemplateKey>
             label="เลือกข้อความ"
-            value={current?.key ?? selected}
+            value={current?.key ?? 'return_reminder'}
             onChange={setSelected}
-            tabs={list.data.map((t) => ({ value: t.key, label: LABEL[t.key].title }))}
+            tabs={shown.map((t) => ({ value: t.key, label: LABEL[t.key].title }))}
           />
           {current && (
             <div className="motion-swap" key={current.key}>

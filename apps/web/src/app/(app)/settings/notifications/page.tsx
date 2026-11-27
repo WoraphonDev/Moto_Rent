@@ -152,20 +152,24 @@ export default function NotificationSettingsPage() {
               กระดิ่งด้านบน · ไม่ต้องตั้งค่า · มีทุกรายการเสมอแม้ส่งบนเครื่องไม่สำเร็จ
             </span>
           </div>
+          {/* ระบบยังไม่เปิดการแจ้งเตือนบนเครื่อง = ไม่มีอะไรให้กด · เหลือบรรทัดเดียว (เดิมมีปุ่ม "ส่งทดสอบ" ที่ใช้ไม่ได้) */}
+          {!s.push.enabled ? (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              แจ้งเตือนบนเครื่อง (มือถือ/คอม): ยังไม่เปิดใช้ในระบบ · เปิดเมื่อไหร่จะกดเปิดได้ที่นี่
+            </p>
+          ) : (
           <div>
             <b>แจ้งเตือนบนเครื่องนี้</b>{' '}
             <span className={`badge ${device === 'on' ? 'badge-ok' : 'badge-neutral'}`}>{device === 'on' ? 'เปิดอยู่' : 'ปิดอยู่'}</span>
             <span className="muted" style={{ display: 'block', fontSize: 13 }}>
-              {!s.push.enabled
-                ? 'ระบบยังไม่ได้เปิดการแจ้งเตือนบนเครื่อง (ทีมผู้ให้บริการยังไม่ได้ตั้งค่า)'
-                : device === 'unsupported'
+              {device === 'unsupported'
                   ? 'เบราว์เซอร์นี้ไม่รองรับ · iPhone ต้อง "เพิ่มไปหน้าจอโฮม" ก่อน (iOS 16.4 ขึ้นไป) แล้วเปิดจากไอคอน'
                   : device === 'denied'
                     ? 'เครื่องนี้ปิดการแจ้งเตือนของเว็บนี้ไว้ · เปิดได้ที่การตั้งค่าเบราว์เซอร์'
                     : 'ไม่รับประกันการส่งถึง 100% · ทุกรายการยังอยู่ในกล่องแจ้งเตือน'}
             </span>
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-              {s.push.enabled && device === 'off' && (
+              {device === 'off' && (
                 <button className="btn btn-primary" disabled={busy} onClick={() => void enableDevice()}>
                   เปิดแจ้งเตือนบนเครื่องนี้
                 </button>
@@ -175,9 +179,12 @@ export default function NotificationSettingsPage() {
                   ปิดแจ้งเตือนบนเครื่องนี้
                 </button>
               )}
-              <button className="btn" disabled={busy} onClick={() => void sendTest()}>
-                ส่งทดสอบ
-              </button>
+              {/* ส่งทดสอบได้เฉพาะเครื่องที่เปิดรับแล้ว */}
+              {device === 'on' && (
+                <button className="btn" disabled={busy} onClick={() => void sendTest()}>
+                  ส่งทดสอบ
+                </button>
+              )}
             </div>
             {s.myDevices.some((d) => d.disabled) && (
               <span className="field-error" style={{ display: 'block', marginTop: 6 }}>
@@ -185,6 +192,7 @@ export default function NotificationSettingsPage() {
               </span>
             )}
           </div>
+          )}
         </div>
       </section>
 
@@ -235,6 +243,8 @@ export default function NotificationSettingsPage() {
         </div>
       </section>
 
+      {/* ยังไม่เคยส่งบนเครื่อง = ไม่ต้องมีตารางว่าง */}
+      {!!hist.data?.length && (
       <section className="card">
         <div className="card-head">
           <h2>ประวัติการส่ง 30 วัน</h2>
@@ -254,13 +264,6 @@ export default function NotificationSettingsPage() {
               </tr>
             </thead>
             <tbody>
-              {hist.data?.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="muted">
-                    ยังไม่มีการส่งบนเครื่อง
-                  </td>
-                </tr>
-              )}
               {hist.data?.map((d) => (
                 <tr key={d.id}>
                   <td data-label="เวลา">{dateTimeText(d.at)}</td>
@@ -281,6 +284,7 @@ export default function NotificationSettingsPage() {
           </table>
         </div>
       </section>
+      )}
     </div>
   );
 }

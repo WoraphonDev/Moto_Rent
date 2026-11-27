@@ -71,7 +71,8 @@
   text-transform: uppercase;
 }
 .invite {
-  padding: 16px;
+  /* อยู่ในการ์ดพับได้ (Fold) แล้ว · ไม่ต้องมี padding ของตัวเอง */
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;

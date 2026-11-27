@@ -103,3 +103,51 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* เกณฑ์ความเสี่ยง: แถวกะทัดรัด (ตัวเลขซ่อนจนกด "ปรับเกณฑ์") */
+.riskRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-subtle);
+}
+.riskRow:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.riskHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.riskHead .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+.riskHead :global(.muted) {
+  font-size: 12.5px;
+}
+/* ช่องทางติดต่อ: เฉพาะที่ใช้ + ปุ่มเพิ่ม */
+.contactGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.contactGrid:empty {
+  display: none;
+}
+.addChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding-top: 4px;
+}
+@media (max-width: 640px) {
+  .contactGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

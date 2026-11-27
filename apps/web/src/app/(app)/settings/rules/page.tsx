@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Fold } from '@/components/fold';
 import { Skeleton } from '@/components/motion';
 import { countDirty, SaveBar } from '@/components/save-bar';
 import { Notice, PageHeader, useLoad } from '@/components/ui';
@@ -232,14 +233,16 @@ function RulesForm({ s, run }: { s: OrgSettings; run: Run }) {
 }
 
 function StaffLimits({ staff, cap, run }: { staff: SettingsResponse['staff']; cap: number; run: Run }) {
+  // ยังไม่มีพนักงาน (มีแต่เจ้าของซึ่งไม่มีเพดาน) = ไม่มีอะไรให้ตั้ง · ไม่แสดงตาราง (เจ้าของ 27 พ.ย.)
+  const others = staff.filter((m) => m.role !== 'owner');
+  if (others.length === 0) return null;
+  const custom = others.filter((m) => m.discountLimit !== null).length;
   return (
-    <section className="card">
-      <div className="card-head">
-        <h2>เพดานส่วนลดรายคน</h2>
-        <span className="muted" style={{ fontSize: 13 }}>
-          ว่าง = ใช้ค่าของร้าน ({baht(cap)}) · เจ้าของไม่มีเพดาน
-        </span>
-      </div>
+    <Fold
+      title="เพดานส่วนลดรายคน"
+      summary={custom ? `ตั้งเฉพาะ ${custom} คน · ที่เหลือใช้ค่าของร้าน ${baht(cap)}` : `ทุกคนใช้ค่าของร้าน ${baht(cap)} · กดเพื่อตั้งรายคน`}
+      defaultOpen={custom > 0}
+    >
       <div className="scroll-x">
         <table className="table table-stack">
           <thead>
@@ -250,21 +253,26 @@ function StaffLimits({ staff, cap, run }: { staff: SettingsResponse['staff']; ca
             </tr>
           </thead>
           <tbody>
-            {staff.map((m) => (
+            {others.map((m) => (
               <tr key={m.userId}>
                 <td>
                   <b>{m.displayName}</b> <span className="muted">{m.username}</span>
                 </td>
                 <td data-label="สิทธิ์">
-                  <span className={m.role === 'owner' ? 'badge badge-owner' : 'badge badge-neutral'}>{ROLE_LABEL[m.role]}</span>
+                  <span className="badge badge-neutral">{ROLE_LABEL[m.role]}</span>
                 </td>
-                <td data-label="เพดานส่วนลด">{m.role === 'owner' ? <span className="muted">ไม่มีเพดาน</span> : <LimitEditor m={m} cap={cap} run={run} />}</td>
+                <td data-label="เพดานส่วนลด">
+                  <LimitEditor m={m} cap={cap} run={run} />
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </section>
+      <span className="muted" style={{ fontSize: 12.5 }}>
+        ว่าง = ใช้ค่าของร้าน ({baht(cap)}) · เจ้าของไม่มีเพดาน
+      </span>
+    </Fold>
   );
 }
 

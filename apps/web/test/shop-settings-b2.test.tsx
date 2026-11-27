@@ -46,6 +46,7 @@ describe('SET-02', () => {
 
   it('02b ข้อมูลร้าน: ชื่อบันทึกแล้วแต่เบอร์ล้ม → บอกว่าบันทึกได้บางส่วน', async () => {
     render(<ShopSettingsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: '+ WhatsApp ร้าน' }));
     const wa = (await screen.findByLabelText('WhatsApp ร้าน')) as HTMLInputElement;
     // ช่วง 5: บันทึกเฉพาะส่วนที่แก้ · แก้ทั้งชื่อร้านและเบอร์ = สองคำสั่ง
     fireEvent.change(screen.getByLabelText('ชื่อร้าน'), { target: { value: 'ร้านตัวอย่างใหม่' } });

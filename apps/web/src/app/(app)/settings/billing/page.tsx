@@ -49,6 +49,9 @@ export default function BillingPage() {
   // FIX-BIL-01c: CSV จากระบบ ครบทุกรายการของเดือน (เดิมได้แค่รายการที่โหลดมาในหน้า)
   const csvHref = `/api/v1/owner/usage.csv?month=${u.month}`;
   const latest = invoices.data?.[0] ?? null;
+  // เดือนที่ยังไม่มีการปล่อยรถ = ไม่ต้องกางการ์ดว่าง 3 ใบและตัวเลข 0 สามช่อง (เจ้าของ 27 พ.ย.)
+  const idle = u.billableReleases === 0 && u.events.length === 0 && u.extensions === 0;
+  const noInvoices = invoices.data?.length === 0;
 
   return (
     <div className={styles.page}>
@@ -91,6 +94,8 @@ export default function BillingPage() {
           <b>{baht(u.amount)}</b>
           <span>{month === 'this' ? 'กำลังนับ · ยังไม่ใช่บิล · ออกบิลวันที่ 3 ของเดือนถัดไป' : 'ดูบิลจริงในรายการบิลที่ออกแล้ว'}</span>
         </div>
+        {!idle && (
+        <>
         <div className={styles.kpi}>
           <span>ปล่อยรถที่นับ</span>
           <b>{u.billableReleases} คัน</b>
@@ -106,8 +111,18 @@ export default function BillingPage() {
           <b>{u.freeCancellations} ครั้ง</b>
           <span>ดูรายการได้ด้านล่าง</span>
         </div>
+        </>
+        )}
       </div>
 
+      {idle && (
+        <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
+          ยังไม่มีการปล่อยรถ{month === 'this' ? 'เดือนนี้' : 'เดือนก่อน'} · ปล่อยรถคันแรกแล้ว รายการและกราฟรายวันจะขึ้นที่นี่
+          {noInvoices && ' · ยังไม่มีบิล บิลแรกออกหลังสิ้นเดือนที่มีการปล่อยรถ'}
+        </p>
+      )}
+
+      {!idle && (
       <section className="card">
         <div className="card-head">
           <h2>ปล่อยรถรายวัน</h2>
@@ -125,8 +140,10 @@ export default function BillingPage() {
           )}
         </div>
       </section>
+      )}
 
       <div className={styles.cols}>
+        {!idle && (
         <section className="card">
           <div className="card-head">
             <h2>รายการที่ถูกนับ</h2>
@@ -172,7 +189,10 @@ export default function BillingPage() {
           )}
           {u.events.length > 50 && <p className="muted" style={{ fontSize: 12, padding: '8px 16px' }}>แสดง 50 จาก {u.events.length} รายการ · ดูทั้งหมดใน CSV</p>}
         </section>
+        )}
 
+        {/* ยังไม่มีบิลและเดือนนี้ว่าง = บอกไว้ในบรรทัดเดียวด้านบนแล้ว */}
+        {!(idle && noInvoices) && (
         <section className="card">
           <div className="card-head">
             <h2>บิลที่ออกแล้ว</h2>
@@ -215,6 +235,7 @@ export default function BillingPage() {
             </ul>
           )}
         </section>
+        )}
       </div>
     </div>
   );

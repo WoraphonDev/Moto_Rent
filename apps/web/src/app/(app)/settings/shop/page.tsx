@@ -12,6 +12,15 @@ import f from '../settings-form.module.css';
 import { useShopSettings, type Run } from '../use-settings';
 import styles from './shop.module.css';
 
+/** ช่องทางติดต่อที่ลูกค้าเห็นบนหน้า QR ติดรถ */
+const CONTACTS = [
+  { key: 'line', label: 'LINE ID', ph: '@kohtaorent', tel: false },
+  { key: 'wa', label: 'WhatsApp ร้าน', ph: '+66812345678', tel: true },
+  { key: 'tel', label: 'เบอร์โทรร้าน', ph: '+66812345678', tel: true },
+  { key: 'messenger', label: 'Messenger', ph: 'kohtaorent', tel: false },
+  { key: 'instagram', label: 'Instagram', ph: 'kohtaorent', tel: false },
+] as const;
+
 const TIMEZONES = ['Asia/Bangkok', 'Asia/Ho_Chi_Minh', 'Asia/Jakarta', 'Asia/Makassar', 'Asia/Kuala_Lumpur', 'Asia/Singapore', 'Asia/Manila', 'Asia/Yangon', 'Asia/Phnom_Penh', 'Asia/Tokyo', 'Europe/London', 'UTC'];
 
 
@@ -63,6 +72,8 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
     instagram: settings.contactInstagram ?? '',
   };
   const [v, setV] = useState(init);
+  // ช่องทางที่กด "+ เพิ่ม" ในรอบนี้ (ยังไม่มีค่า) · ช่องที่มีค่าแสดงเองอยู่แล้ว
+  const [added, setAdded] = useState<Array<(typeof CONTACTS)[number]['key']>>([]);
   const set = (k: keyof typeof init) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
   const [err, setErr] = useState<string | null>(null);
   // บันทึกสองส่วน (ข้อมูลร้าน + ค่าร้าน) · ส่วนที่สองล้ม = บอกว่าอะไรบันทึกแล้ว (FIX-SET-02b)
@@ -205,34 +216,25 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
         <p className="muted" style={{ fontSize: 12.5 }}>
           แสดงบนหน้าที่ลูกค้าหรือคนเจอรถสแกน QR ติดรถ · ไม่ใส่ = ไม่แสดง
         </p>
-        <Row title="โทรและ WhatsApp">
-          <div className={f.twoCol}>
-            <label className="field">
-              WhatsApp ร้าน
-              <input className="input" inputMode="tel" placeholder="+66812345678" value={v.wa} onChange={set('wa')} />
+        {/* เจ้าของ 27 พ.ย.: แสดงเฉพาะช่องทางที่ร้านใช้ · ที่เหลือเป็นปุ่ม "+ ช่องทาง" (เดิมกางช่องว่าง 5 ช่อง) */}
+        <div className={f.contactGrid}>
+          {CONTACTS.filter((c) => init[c.key] || v[c.key] || added.includes(c.key)).map((c) => (
+            <label key={c.key} className="field">
+              {c.label}
+              <input className="input" inputMode={c.tel ? 'tel' : undefined} placeholder={c.ph} value={v[c.key]} onChange={set(c.key)} autoFocus={added.at(-1) === c.key} />
             </label>
-            <label className="field">
-              เบอร์โทรร้าน
-              <input className="input" inputMode="tel" placeholder="+66812345678" value={v.tel} onChange={set('tel')} />
-            </label>
+          ))}
+        </div>
+        {CONTACTS.some((c) => !(init[c.key] || v[c.key] || added.includes(c.key))) && (
+          <div className={f.addChips}>
+            <span className="muted">เพิ่มช่องทาง:</span>
+            {CONTACTS.filter((c) => !(init[c.key] || v[c.key] || added.includes(c.key))).map((c) => (
+              <button key={c.key} type="button" className="btn btn-sm" onClick={() => setAdded((x) => [...x, c.key])}>
+                + {c.label}
+              </button>
+            ))}
           </div>
-        </Row>
-        <Row title="LINE · Messenger · Instagram">
-          <div className={f.threeCol}>
-            <label className="field">
-              LINE ID
-              <input className="input" placeholder="@kohtaorent" value={v.line} onChange={set('line')} />
-            </label>
-            <label className="field">
-              Messenger
-              <input className="input" placeholder="kohtaorent" value={v.messenger} onChange={set('messenger')} />
-            </label>
-            <label className="field">
-              Instagram
-              <input className="input" placeholder="kohtaorent" value={v.instagram} onChange={set('instagram')} />
-            </label>
-          </div>
-        </Row>
+        )}
         {partial && (
           <div className="alert alert-warn" role="alert" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
             <b>บันทึกได้บางส่วน</b>
@@ -251,6 +253,7 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
         formId="shop-form"
         onReset={() => {
           setV(init);
+          setAdded([]);
           setErr(null);
           setConfirmTz(false);
         }}

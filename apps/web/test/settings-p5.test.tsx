@@ -86,6 +86,8 @@ describe('ข้อมูลร้าน', () => {
     expect(await screen.findByText(/ใส่เวลาเปิดและเวลาปิดให้ครบทั้งคู่/)).toBeTruthy();
     expect(patch).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('ปิด'), { target: { value: '20:00' } });
+    // ช่องทางที่ยังไม่ใช้หุบเป็นปุ่ม "+ ช่องทาง" · กดก่อนจึงมีช่องกรอก
+    fireEvent.click(screen.getByRole('button', { name: '+ LINE ID' }));
     fireEvent.change(screen.getByLabelText('LINE ID'), { target: { value: '@kohtao' } });
     fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/v1/settings', { openTime: '08:00', closeTime: '20:00', contactLine: '@kohtao' }));
@@ -116,6 +118,8 @@ describe('หน้าใหม่ (เจ้าของเท่านั้�
 
   it('เกณฑ์ความเสี่ยง: ใส่เป็นบาท ส่งเป็นสตางค์ · ปิดเรื่อง', async () => {
     render(<RiskPage />);
+    // ตัวเลขซ่อนจนกด "ปรับเกณฑ์" ของเรื่องนั้น
+    fireEvent.click(await screen.findByRole('button', { name: 'ปรับเกณฑ์ ปิดกะยอดไม่ตรง' }));
     fireEvent.change(await screen.findByLabelText('ขาดเกิน (สูง) (บาท)'), { target: { value: '300' } });
     fireEvent.click(screen.getByRole('switch', { name: 'เปิดเรื่อง ปิดกะยอดไม่ตรง' }));
     fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));
@@ -124,6 +128,7 @@ describe('หน้าใหม่ (เจ้าของเท่านั้�
 
   it('เกณฑ์: ลบตัวเลขจนว่าง = ไม่บันทึก (ไม่กลายเป็น 0) · บอกชื่อเรื่อง', async () => {
     render(<RiskPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'ปรับเกณฑ์ ปิดกะยอดไม่ตรง' }));
     fireEvent.change(await screen.findByLabelText('ขาดเกิน (กลาง) (บาท)'), { target: { value: '' } });
     fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));
     expect(await screen.findByText(/ปิดกะยอดไม่ตรง: ขาดเกิน \(กลาง\) ไม่ถูกต้อง/)).toBeTruthy();
@@ -139,6 +144,7 @@ describe('หน้าใหม่ (เจ้าของเท่านั้�
 
   it('ข้อมูลร้าน: Messenger มีช่องว่าง = แจ้งก่อนส่ง', async () => {
     render(<ShopPage />);
+    fireEvent.click(await screen.findByRole('button', { name: '+ Messenger' }));
     fireEvent.change(await screen.findByLabelText('Messenger'), { target: { value: 'Koh Tao Rent' } });
     fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));
     expect(await screen.findByText(/Messenger ใส่ชื่อผู้ใช้ของเพจ/)).toBeTruthy();

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { Fold } from '@/components/fold';
 import { Skeleton } from '@/components/motion';
 import { SaveBar } from '@/components/save-bar';
 import { useMe } from '@/components/shell';
@@ -143,65 +144,81 @@ export default function RiskSettingsPage() {
       {data && (
         <form
           id="risk-form"
-          className={`card ${f.form}`}
+          className={f.page}
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
         >
-          <p className="muted" style={{ fontSize: 12.5 }}>
-            ทุกเรื่องมีค่าตั้งต้นให้แล้ว ไม่ต้องตั้งก็ใช้ได้ · แก้ตัวเลขเพื่อเปลี่ยนว่าเมื่อไรขึ้น “กลาง” หรือ “สูง” · ปิดเรื่องที่ไม่สนใจได้ (ปิดแล้วเข้าประวัติว่าเสี่ยง)
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+            ทุกเรื่องมีค่าตั้งต้นให้แล้ว ไม่ต้องตั้งก็ใช้ได้ · กดหมวดเพื่อดู · กด “ปรับเกณฑ์” เฉพาะเรื่องที่อยากเปลี่ยน
           </p>
-          {data.groups.map((g) => (
-            <div key={g.id}>
-              <h2 className={f.h2}>{g.title}</h2>
-              {data.rules
-                .filter((r) => r.group === g.id)
-                .map((r) => {
-                  const d = value(r);
-                  return (
-                    <div key={r.id} className={f.row} style={{ opacity: d.enabled ? 1 : 0.6 }}>
-                      <div className={f.rowHead}>
-                        <b>{r.title}</b>
-                        <span className="muted">
-                          กลาง = {r.mediumText} · สูง = {r.highText}
-                        </span>
-                        {r.needs && <span className="muted">ต้องตั้ง{r.needs === 'openHours' ? 'เวลาเปิดร้าน' : 'เพดานเงินสดในลิ้นชัก'}ก่อน</span>}
-                      </div>
-                      <div className={f.rowBody}>
-                        <label className={f.check}>
-                          <input type="checkbox" role="switch" aria-label={`เปิดเรื่อง ${r.title}`} checked={d.enabled} onChange={(e) => edit(r, { enabled: e.target.checked })} />
-                          {d.enabled ? 'เปิดอยู่' : 'ปิด'}
-                        </label>
-                        {r.fixedHigh && r.paramDefs.length === 0 ? (
-                          <span className="badge badge-danger" style={{ alignSelf: 'flex-start' }}>
-                            สูงเสมอ · ปรับไม่ได้
-                          </span>
-                        ) : (
-                          <div className={f.twoCol}>
-                            {r.paramDefs.map((p) => (
-                              <label key={p.key} className="field">
-                                {p.label} ({UNIT[p.unit]})
-                                <input
-                                  className="input"
-                                  inputMode="decimal"
-                                  disabled={!d.enabled}
-                                  value={d.params[p.key] ?? ''}
-                                  onChange={(e) => edit(r, { params: { ...d.params, [p.key]: e.target.value } })}
-                                />
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          ))}
+          {data.groups.map((g) => {
+            const list = data.rules.filter((r) => r.group === g.id);
+            const on = list.filter((r) => value(r).enabled).length;
+            const edited = list.some((r) => drafts[r.id]);
+            return (
+              // หมวดพับไว้ทั้งหมด (19 เรื่องกางพร้อมช่องตัวเลขทุกช่อง ยาวเกินจำเป็น) · หมวดที่กำลังแก้ค้างอยู่กางเอง
+              <Fold
+                key={g.id}
+                title={g.title}
+                summary={`${list.length} เรื่อง · เปิดอยู่ ${on}${on < list.length ? ` · ปิด ${list.length - on}` : ''}`}
+                status={edited ? <span className="badge badge-warn">ยังไม่บันทึก</span> : undefined}
+                defaultOpen={edited}
+              >
+                {list.map((r) => (
+                  <RiskRow key={r.id} r={r} d={value(r)} onEdit={(patch) => edit(r, patch)} />
+                ))}
+              </Fold>
+            );
+          })}
         </form>
       )}
       <SaveBar dirty={changed.length} busy={busy} formId="risk-form" onReset={() => setDrafts({})} />
+    </div>
+  );
+}
+
+/** หนึ่งเรื่อง: ชื่อ + เกณฑ์ตอนนี้ + สวิตช์ · ช่องตัวเลขซ่อนจนกด “ปรับเกณฑ์” */
+function RiskRow({ r, d, onEdit }: { r: Rule; d: Draft; onEdit: (patch: Partial<Draft>) => void }) {
+  const [tuning, setTuning] = useState(false);
+  const canTune = !(r.fixedHigh && r.paramDefs.length === 0);
+  return (
+    <div className={f.riskRow} style={{ opacity: d.enabled ? 1 : 0.7 }}>
+      <div className={f.riskHead}>
+        <div className={f.grow}>
+          <b>{r.title}</b>
+          <span className="muted">
+            กลาง = {r.mediumText} · สูง = {r.highText}
+          </span>
+          {r.needs && <span className="muted">ต้องตั้ง{r.needs === 'openHours' ? 'เวลาเปิดร้าน' : 'เพดานเงินสดในลิ้นชัก'}ก่อน</span>}
+        </div>
+        <label className={f.check}>
+          <input type="checkbox" role="switch" aria-label={`เปิดเรื่อง ${r.title}`} checked={d.enabled} onChange={(e) => onEdit({ enabled: e.target.checked })} />
+          {d.enabled ? 'เปิดอยู่' : 'ปิด'}
+        </label>
+      </div>
+      {canTune ? (
+        <>
+          <button type="button" className="btn btn-sm btn-ghost" style={{ alignSelf: 'flex-start' }} aria-expanded={tuning} aria-label={`${tuning ? 'ซ่อนตัวเลข' : 'ปรับเกณฑ์'} ${r.title}`} disabled={!d.enabled} onClick={() => setTuning((v) => !v)}>
+            {tuning ? 'ซ่อนตัวเลข' : 'ปรับเกณฑ์'}
+          </button>
+          {tuning && (
+            <div className={`${f.twoCol} motion-swap`}>
+              {r.paramDefs.map((p) => (
+                <label key={p.key} className="field">
+                  {p.label} ({UNIT[p.unit]})
+                  <input className="input" inputMode="decimal" disabled={!d.enabled} value={d.params[p.key] ?? ''} onChange={(e) => onEdit({ params: { ...d.params, [p.key]: e.target.value } })} />
+                </label>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <span className="badge badge-danger" style={{ alignSelf: 'flex-start' }}>
+          สูงเสมอ · ปรับไม่ได้
+        </span>
+      )}
     </div>
   );
 }

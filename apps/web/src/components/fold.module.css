@@ -1,0 +1,79 @@
+/* การ์ดพับได้ (หน้าตั้งค่า · เจ้าของ 27 พ.ย. 2569: "อะไรที่ยังไม่ได้ใช้ หุบไว้ก่อน")
+   หัว = ชื่อ + สรุปค่าตอนนี้ 1 บรรทัด + สถานะ · กดแล้วกางเนื้อหา · ส่วนที่ใช้อยู่ตั้งให้กางเองได้ */
+.fold.fold {
+  padding: 0;
+  overflow: hidden;
+}
+.head {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  min-height: 56px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--m-dur-s) ease;
+}
+.head::-webkit-details-marker {
+  display: none;
+}
+.head:hover {
+  background: var(--hover);
+}
+.t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.t b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.t span {
+  font-size: 13px;
+}
+.chev {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--m-dur) var(--m-ease);
+}
+.fold[open] > .head .chev {
+  transform: rotate(180deg);
+}
+.fold[open] > .head {
+  border-bottom: 1px solid var(--line-subtle);
+}
+.body {
+  padding: 14px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: m-fade var(--m-dur-swap) var(--m-ease);
+}
+/* แบบแถวในการ์ด (ไม่มีกรอบของตัวเอง) */
+.plain {
+  border-top: 1px solid var(--line-subtle);
+}
+.plain .head {
+  padding: 12px 0;
+  min-height: 48px;
+}
+.plain .head:hover {
+  background: transparent;
+}
+.plain[open] > .head {
+  border-bottom: 0;
+}
+.plain .body {
+  padding: 0 0 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .body {
+    animation: none;
+  }
+}

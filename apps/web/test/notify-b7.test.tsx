@@ -53,7 +53,9 @@ describe('NTF-01 ตั้งค่า', () => {
     get.mockImplementation(async (url: string) => (url === '/v1/notifications/settings' ? { data: settings } : { data: { rows: [] } }));
     put.mockResolvedValue({ data: settings });
     render(<SettingsPage />);
-    expect(await screen.findByText(/ระบบยังไม่ได้เปิดการแจ้งเตือนบนเครื่อง/)).toBeTruthy();
+    expect(await screen.findByText(/แจ้งเตือนบนเครื่อง \(มือถือ\/คอม\): ยังไม่เปิดใช้ในระบบ/)).toBeTruthy();
+    // ยังไม่เปิดใช้ = ไม่มีปุ่มส่งทดสอบที่กดไม่ได้ผล
+    expect(screen.queryByRole('button', { name: 'ส่งทดสอบ' })).toBeNull();
     expect(screen.getByText(/เจ้าของ \(รับเสมอ\) · 2 เครื่อง/)).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: /มิ้นท์/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'เลย 9:00 ยังไม่นับรถเช้า' }));

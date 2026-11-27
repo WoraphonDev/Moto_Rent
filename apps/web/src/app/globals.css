@@ -365,6 +365,13 @@ input[type='radio'] {
   border-color: var(--warn-line);
   color: var(--warn-text);
 }
+/* ลิงก์สีน้ำเงินบนพื้นเหลือง = 4.0:1 · ใช้สีตัวอักษรของแถบเตือน + ขีดเส้นใต้แทน */
+.alert-warn a:not(.btn) {
+  color: var(--warn-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .alert-ok {
   background: var(--ok-soft);
   border-color: var(--ok-line);
@@ -694,7 +701,8 @@ input[type='radio'] {
   transition: color var(--m-dur-s);
 }
 .tabbar > button[aria-selected='true'] {
-  color: var(--primary);
+  /* แถบแท็บวางบนพื้นเทา (--bg) · --primary บนพื้นเทา = 4.35:1 ไม่ถึง 4.5 → ใช้น้ำเงินเข้มขึ้นหนึ่งระดับ */
+  color: var(--primary-hover);
 }
 .tabbar::after {
   top: auto;
