@@ -88,7 +88,7 @@ describe('เงื่อนไขเช่าและรายการเส�
     const r = await rent({ paymentMode: 'at_checkout', depositMethod: 'none' }, c);
     expect(await riskyIds()).not.toContain(r.body.id);
     const d = (await staff.get(`/v1/rentals/${r.body.id}`)).body;
-    expect(d).toMatchObject({ stayName: 'โรงแรมคู่ค้า (ย้ายจากข้อมูลเดิม)', stayRoom: '305', stayPayLater: true, stayNoDeposit: true });
+    expect(d).toMatchObject({ stayName: 'ที่พักคู่ค้า', stayRoom: '305', stayPayLater: true, stayNoDeposit: true });
   });
 
   it('ที่พักที่ปิดแล้ว / ของร้านอื่น เลือกไม่ได้', async () => {
@@ -158,7 +158,7 @@ describe('Codex 2a/2b รอบ 2', () => {
     expect((await staff.post('/v1/customers').set(json).send({ fullName: 'Y', docNo: 'AB-12/34' })).body.docNoMasked).toBe('••••1234');
   });
 
-  it('เครื่องรุ่นเก่า: เจ้าของปิดที่พัก "ย้ายจากข้อมูลเดิม" จากรายการเลือก → ยังไม่เสี่ยงเหมือนเดิม', async () => {
+  it('เครื่องรุ่นเก่า: เจ้าของปิดที่พักคู่ค้าของระบบจากรายการเลือก → ยังไม่เสี่ยงเหมือนเดิม', async () => {
     const c = await newCustomer({ hotelRoom: '410' });
     const first = await rent({ paymentMode: 'at_checkout', depositMethod: 'none' }, c);
     const legacyId = (await staff.get(`/v1/rentals/${first.body.id}`)).body.stayAccommodationId as string;

@@ -17,7 +17,9 @@ import {
   type ConversationDetail,
   type ConversationRow,
   type DraftResult,
+  type QuickReply,
 } from '@/lib/api-chat';
+import { resizeImage } from '@/lib/api-p1';
 import { dateTimeText, newId, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './inbox.module.css';
@@ -380,7 +382,7 @@ function Message({ m, foreign, showTr, canTranslate, onTranslate }: { m: ChatMes
       m.body
     ) : m.kind === 'image' && m.hasContent ? (
       // eslint-disable-next-line @next/next/no-img-element
-      <img className={styles.img} src={`/api/v1/chat/messages/${m.id}/content`} alt="รูปจากลูกค้า" loading="lazy" />
+      <img className={styles.img} src={`/api/v1/chat/messages/${m.id}/content`} alt={m.direction === 'in' ? 'รูปจากลูกค้า' : 'รูปที่ร้านส่ง'} loading="lazy" />
     ) : m.kind === 'sticker' ? (
       '[สติกเกอร์]'
     ) : m.kind === 'image' ? (
@@ -434,6 +436,41 @@ function Composer({ detail, summary, onSent }: { detail: ConversationDetail; sum
   const clientId = useRef(newId());
   const seq = useRef(0);
   const ta = useRef<HTMLTextAreaElement>(null);
+  // ปุ่มด่วน (ยอดบิล · เวลาคืน · ตำแหน่งร้าน · รถว่าง + ราคา) · ระบบเติมข้อความให้ พนักงานแก้แล้วกดส่งเอง
+  const [quick, setQuick] = useState<{ lang: 'th' | 'en'; items: QuickReply[] } | null>(null);
+  // ข้อความจากปุ่มด่วนเป็นภาษาของลูกค้าอยู่แล้ว = ส่งตามนั้น ไม่ร่างคำแปลซ้ำ (ชื่อร้าน/ที่อยู่ภาษาไทยปนได้)
+  const [quickLang, setQuickLang] = useState<'th' | 'en' | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // ส่งรูป: ย่อที่เครื่องก่อน (LINE รับรูปตัวอย่างไม่เกิน 1 MB) · ย่อแล้วยังใหญ่ = ลดอีกขั้น
+  async function sendPhoto(file: File) {
+    setBusy(true);
+    setError(null);
+    const id = newId();
+    try {
+      let blob = await resizeImage(file, 1600, 0.8);
+      if (blob.size > 1_000_000) blob = await resizeImage(file, 1200, 0.7);
+      if (blob.size > 1_000_000) throw new ApiError(413, 'image_too_large');
+      const r = await chatApi.sendImage(c.id, blob, id);
+      if (r.status === 'failed') setError(SEND_ERROR[r.errorCode ?? ''] ?? 'ส่งรูปไม่ได้ ลองใหม่');
+      onSent();
+    } catch (e) {
+      setError(e instanceof ApiError && e.code === 'image_unreadable' ? 'เปิดรูปนี้ไม่ได้ · ลองถ่ายใหม่หรือเลือกรูป JPG/PNG' : e instanceof ApiError && e.code === 'image_too_large' ? 'รูปใหญ่เกินไป · ลองรูปอื่น' : messageFor(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    let alive = true;
+    setQuick(null);
+    chatApi
+      .quick(c.id)
+      .then((r) => alive && setQuick(r))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [c.id, c.rental?.id, c.customer?.id, c.foreign]);
   // ช่องพิมพ์ขยายตามข้อความ (สูงสุดประมาณ 6 บรรทัด)
   useEffect(() => {
     const el = ta.current;
@@ -445,8 +482,8 @@ function Composer({ detail, summary, onSent }: { detail: ConversationDetail; sum
   // พนักงานสลับไทย/ต่างชาติ = เปลี่ยนภาษาตั้งต้นของปุ่มส่งตาม
   useEffect(() => setLang(c.foreign ? 'en' : 'th'), [c.foreign]);
 
-  const typedThai = THAI.test(text);
-  const wantsDraft = c.foreign && detail.translate.available && typedThai;
+  const typedThai = quickLang ? quickLang === 'th' : THAI.test(text);
+  const wantsDraft = c.foreign && detail.translate.available && typedThai && !quickLang;
 
   useEffect(() => {
     setEditEn(null);
@@ -487,6 +524,7 @@ function Composer({ detail, summary, onSent }: { detail: ConversationDetail; sum
         clientId.current = newId();
       } else {
         setText('');
+        setQuickLang(null);
         setDraft(null);
         setEditEn(null);
         clientId.current = newId();
@@ -536,6 +574,26 @@ function Composer({ detail, summary, onSent }: { detail: ConversationDetail; sum
             void submit();
           }}
         >
+          {quick && quick.items.length > 0 && (
+            <div className={styles.quick} role="group" aria-label="ปุ่มด่วน">
+              {quick.items.map((q) => (
+                <button
+                  key={q.key}
+                  type="button"
+                  className={styles.qbtn}
+                  onClick={() => {
+                    // ช่องว่าง = ใส่แทน · มีข้อความอยู่แล้ว = ต่อท้ายบรรทัดใหม่
+                    setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${q.text}` : q.text).slice(0, 2000));
+                    setQuickLang((cur) => (text.trim() && !cur ? null : quick.lang));
+                    clientId.current = newId();
+                    ta.current?.focus();
+                  }}
+                >
+                  {q.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className={styles.box}>
             <textarea
               ref={ta}
@@ -547,6 +605,7 @@ function Composer({ detail, summary, onSent }: { detail: ConversationDetail; sum
               maxLength={2000}
               onChange={(e) => {
                 setText(e.target.value);
+                if (!e.target.value.trim()) setQuickLang(null);
                 clientId.current = newId();
               }}
               onKeyDown={(e) => {
@@ -556,6 +615,25 @@ function Composer({ detail, summary, onSent }: { detail: ConversationDetail; sum
                 }
               }}
             />
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/heic,image/webp"
+              hidden
+              aria-label="เลือกรูปที่จะส่ง"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) void sendPhoto(f);
+              }}
+            />
+            <button type="button" className={`btn ${styles.attach}`} disabled={busy} onClick={() => fileRef.current?.click()} aria-label="ส่งรูป" title="ส่งรูป">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <circle cx="9" cy="10" r="1.6" />
+                <path d="m21 16-5-5-8 8" />
+              </svg>
+            </button>
             <button type="submit" className="btn btn-primary" disabled={!canSendNow} aria-busy={busy || undefined}>
               {busy ? 'กำลังส่ง…' : foreignMode && typedThai ? (lang === 'en' ? 'ส่งอังกฤษ' : 'ส่งไทย') : 'ส่ง'}
             </button>

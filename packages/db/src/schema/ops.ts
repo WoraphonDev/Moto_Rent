@@ -49,7 +49,7 @@ export const media = pgTable(
     index('media_customer_idx').on(t.customerId),
     index('media_purge_idx').on(t.deleteAfter).where(sql`${t.deletedAt} is null and ${t.deleteAfter} is not null`),
     uniqueIndex('media_storage_key').on(t.storageKey),
-    check('media_kind_check', sql`${t.kind} in ('vehicle_photo', 'document', 'signature', 'maintenance_receipt', 'cover')`),
+    check('media_kind_check', sql`${t.kind} in ('vehicle_photo', 'document', 'signature', 'maintenance_receipt', 'cover', 'chat_image')`),
     check('media_stage_check', sql`${t.stage} is null or ${t.stage} in ('checkout', 'return')`),
     check('media_size_check', sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 15728640`),
   ],

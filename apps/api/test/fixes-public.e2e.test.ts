@@ -178,6 +178,19 @@ describe('ข้อมูลคำขอจอง', () => {
     expect(statuses.slice(0, 4).every((x) => x === 201)).toBe(true);
     expect(statuses[4]).toBe(429);
   });
+
+  it('QA S2: คำขอที่จองไม่สำเร็จไม่กินเพดานต่อร้าน/ต่อเบอร์ (กลั่นแกล้งปิดหน้าจองร้านไม่ได้)', async () => {
+    await valkey.del(...((await valkey.keys('rl:pub-book-*')) as string[]).concat('rl:none'));
+    // 6 คำขอที่จองไม่ได้ (วันรับรถผ่านไปแล้ว) ด้วยเบอร์เดียวกัน · เกินทั้งเพดานร้าน (4) และเพดานเบอร์ (5) ถ้านับทุกคำขอ
+    for (let i = 0; i < 6; i++) {
+      await valkey.del(...((await valkey.keys('rl:pub-book-ip:*')) as string[]).concat('rl:none'));
+      const bad = await pub().post(`/v1/public/shops/${slug}/bookings`).set(json).send(payload({ whatsapp: '+49 151 0000 0099', pickupAt: hours(-48) }));
+      expect(bad.status).toBe(400);
+    }
+    const ok = await pub().post(`/v1/public/shops/${slug}/bookings`).set(json).send(payload({ whatsapp: '+49 151 0000 0099', pickupAt: hours(950) }));
+    expect(ok.status).toBe(201);
+    expect(Number(await valkey.get('rl:pub-book-shop:' + slug))).toBe(1);
+  });
 });
 
 describe('clientKey', () => {

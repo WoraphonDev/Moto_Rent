@@ -95,6 +95,20 @@ describe('ข้อมูลร้าน', () => {
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/v1/settings', { openTime: '08:00', closeTime: '20:00', contactLine: '@kohtao' }));
     expect(patch).not.toHaveBeenCalledWith('/v1/orgs/current', expect.anything());
   });
+
+  it('ตำแหน่งร้าน (ปุ่มในแชต): หุบไว้จนกด · ลิงก์ที่ไม่ใช่ Google/Apple Maps = แจ้ง ไม่ส่ง', async () => {
+    render(<ShopPage />);
+    expect(screen.queryByLabelText('ลิงก์แผนที่')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: '+ ที่อยู่และลิงก์แผนที่' }));
+    fireEvent.change(screen.getByLabelText('ลิงก์แผนที่'), { target: { value: 'https://evil.example/x' } });
+    fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));
+    expect(await screen.findByText(/Google Maps หรือ Apple Maps/)).toBeTruthy();
+    expect(patch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('ที่อยู่ร้าน'), { target: { value: '12 Sairee Beach' } });
+    fireEvent.change(screen.getByLabelText('ลิงก์แผนที่'), { target: { value: 'https://maps.app.goo.gl/AbC' } });
+    fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/v1/settings', { shopAddress: '12 Sairee Beach', mapUrl: 'https://maps.app.goo.gl/AbC' }));
+  });
 });
 
 describe('หน้าใหม่ (เจ้าของเท่านั้น)', () => {

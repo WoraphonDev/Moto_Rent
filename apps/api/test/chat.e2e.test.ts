@@ -520,6 +520,81 @@ describe('Messenger', () => {
   });
 });
 
+describe('ร้านส่งรูปถึงลูกค้า', () => {
+  // JPEG เล็ก ๆ ที่ผ่านการตรวจหัวไฟล์ (FF D8 FF)
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7), Buffer.from([0xff, 0xd9])]);
+  const upload = (agent: Agent, convId: string, file: Buffer, clientId = randomUUID(), name = 'a.jpg') =>
+    agent.post(`/v1/chat/conversations/${convId}/images`).set(nobody).field('clientId', clientId).attach('file', file, { filename: name, contentType: 'image/jpeg' });
+  const tokenOf = (url: string) => url.split('/chat-media/')[1]!;
+
+  it('LINE: ส่งรูป = ข้อความรูปพร้อมลิงก์ https สาธารณะ · LINE ดึงรูปได้ · token ผิด = 404 · ส่งซ้ำ clientId เดิมไม่ส่งซ้ำ', async () => {
+    const c = await conversationOf(staff, 'Emma Larsen');
+    const before = hits.filter((h) => h.path === '/line/v2/bot/message/push' || h.path === '/line/v2/bot/message/reply').length;
+    const clientId = randomUUID();
+    const r = await upload(staff, c!.id, jpeg, clientId);
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ kind: 'image', direction: 'out', status: 'sent', hasContent: true, body: '' });
+    const sent = hits.filter((h) => h.path === '/line/v2/bot/message/push' || h.path === '/line/v2/bot/message/reply');
+    expect(sent.length).toBe(before + 1);
+    const msg = (JSON.parse(sent.at(-1)!.body) as { messages: Array<{ type: string; originalContentUrl: string; previewImageUrl: string }> }).messages[0]!;
+    expect(msg.type).toBe('image');
+    expect(msg.originalContentUrl).toMatch(/\/api\/v1\/public\/chat-media\/[A-Za-z0-9_-]{43}$/);
+    expect(msg.previewImageUrl).toBe(msg.originalContentUrl);
+    const pub = await request(app.getHttpServer()).get(`/v1/public/chat-media/${tokenOf(msg.originalContentUrl)}`).buffer(true);
+    expect(pub.status).toBe(200);
+    expect(pub.headers['content-type']).toBe('image/jpeg');
+    expect(pub.headers['x-content-type-options']).toBe('nosniff');
+    expect(Buffer.from(pub.body as Buffer).equals(jpeg)).toBe(true);
+    expect((await request(app.getHttpServer()).get(`/v1/public/chat-media/${'A'.repeat(43)}`)).status).toBe(404);
+    expect((await request(app.getHttpServer()).get('/v1/public/chat-media/short')).status).toBe(404);
+    // ส่งซ้ำ (เน็ตหลุด) = ผลเดิม ไม่ยิงไป LINE อีก ไม่เก็บไฟล์ใหม่
+    const again = await upload(staff, c!.id, jpeg, clientId);
+    expect(again.body.id).toBe(r.body.id);
+    expect(hits.filter((h) => h.path === '/line/v2/bot/message/push' || h.path === '/line/v2/bot/message/reply').length).toBe(before + 1);
+    const files = await ownerDb.execute<{ n: number }>(sql`select count(*)::int as n from media where kind = 'chat_image' and org_id = (select org_id from chat_conversations where id = ${c!.id})`);
+    expect(files.rows[0]!.n).toBe(1);
+    // พนักงานร้านเห็นรูปที่ส่งในแชต · ร้านอื่นไม่เห็น
+    const mine = await staff.get(`/v1/chat/messages/${r.body.id}/content`).buffer(true);
+    expect(mine.status).toBe(200);
+    expect((await other.get(`/v1/chat/messages/${r.body.id}/content`)).status).toBe(404);
+    // ในรายการแชตขึ้น "📷 รูปภาพ"
+    expect((await staff.get('/v1/chat/conversations')).body.rows.find((x: { id: string }) => x.id === c!.id).preview).toBe('📷 รูปภาพ');
+  });
+
+  it('ไม่ใช่รูป JPEG/PNG = 415 · ใหญ่เกิน 1 MB = ปัด · ร้านอื่น = 404', async () => {
+    const c = await conversationOf(staff, 'Emma Larsen');
+    expect((await upload(staff, c!.id, Buffer.from('<svg onload=alert(1)>'), randomUUID(), 'x.jpg')).status).toBe(415);
+    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(20)]);
+    expect((await upload(staff, c!.id, webp)).status).toBe(415);
+    const big = await upload(staff, c!.id, Buffer.concat([jpeg, Buffer.alloc(1024 * 1024)]));
+    expect(big.status).toBeGreaterThanOrEqual(400);
+    expect(big.status).toBeLessThan(500);
+    expect((await upload(other, c!.id, jpeg)).status).toBe(404);
+  });
+
+  it('Messenger: ส่งรูปเป็น attachment ลิงก์ของเรา', async () => {
+    const c = await conversationOf(staff, 'Lukas Becker');
+    const r = await upload(staff, c!.id, jpeg);
+    expect(r.body).toMatchObject({ kind: 'image', status: 'sent', via: 'send' });
+    const out = JSON.parse(hits.filter((h) => h.path === '/meta/me/messages').at(-1)!.body) as { message: { attachment: { type: string; payload: { url: string } } } };
+    expect(out.message.attachment.type).toBe('image');
+    expect(out.message.attachment.payload.url).toMatch(/\/api\/v1\/public\/chat-media\//);
+  });
+
+  it('ฐานข้อมูลกันผูกไฟล์อื่น (เอกสาร/พาสปอร์ต) เป็นรูปแชตที่ออกลิงก์สาธารณะ', async () => {
+    const r = await ownerDb.execute<{ id: string; org_id: string; conversation_id: string }>(sql`select m.id, m.org_id, m.conversation_id from chat_messages m where m.media_id is not null limit 1`);
+    const m = r.rows[0]!;
+    const doc = await ownerDb.execute<{ id: string }>(
+      sql`insert into media (org_id, kind, storage_key, content_type, size_bytes, created_by) select ${m.org_id}, 'document', ${`x/${randomUUID()}`}, 'image/jpeg', 10, created_by from media where kind = 'chat_image' and org_id = ${m.org_id} limit 1 returning id`,
+    );
+    const why = (p: Promise<unknown>) => p.then(() => 'ok', (e: { cause?: { message?: string } }) => e.cause?.message ?? String(e));
+    expect(
+      await why(ownerDb.execute(sql`insert into chat_messages (org_id, conversation_id, direction, kind, body, status, media_id, media_token_hash) values (${m.org_id}, ${m.conversation_id}, 'out', 'image', '', 'sent', ${doc.rows[0]!.id}, ${'a'.repeat(64)})`)),
+    ).toMatch(/chat_media_invalid/);
+    expect(await why(ownerDb.execute(sql`update chat_messages set media_token_hash = ${'b'.repeat(64)} where id = ${m.id}`))).toMatch(/chat_media_frozen/);
+  });
+});
+
 describe('เลิกเชื่อม', () => {
   it('เลิกเชื่อม LINE: webhook = 404 · ส่งไม่ได้ · แชตเดิมยังอยู่ · มีประวัติ', async () => {
     const del = await owner.delete('/v1/chat/connections/line').set(nobody);
@@ -556,5 +631,52 @@ describe('รายการแชต: ยังไม่ตอบ + ตัว�
     const r = await send(staff, c!.id, { text: 'Yes, we are here.', lang: 'en' });
     expect(r.body.status).toBe('sent');
     expect((await waiting()).some((x) => x.id === c!.id)).toBe(false);
+  });
+});
+
+describe('ปุ่มด่วนในช่องพิมพ์', () => {
+  it('ตั้งตำแหน่งร้านได้เฉพาะลิงก์ Google/Apple Maps แบบ https', async () => {
+    expect((await owner.patch('/v1/settings').set(json).send({ mapUrl: 'https://evil.example/maps' })).status).toBe(400);
+    expect((await owner.patch('/v1/settings').set(json).send({ mapUrl: 'http://maps.app.goo.gl/x' })).status).toBe(400);
+    expect((await staff.patch('/v1/settings').set(json).send({ mapUrl: 'https://maps.app.goo.gl/x' })).status).toBe(403);
+    const ok = await owner.patch('/v1/settings').set(json).send({ shopAddress: '12 Sairee Beach, Koh Tao', mapUrl: 'https://maps.app.goo.gl/AbC123' });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ shopAddress: '12 Sairee Beach, Koh Tao', mapUrl: 'https://maps.app.goo.gl/AbC123' });
+  });
+
+  it('ลูกค้าต่างชาติไม่ผูกสัญญา: ตำแหน่งร้าน + รถว่างพร้อมราคา เป็นภาษาอังกฤษ', async () => {
+    const t = await owner.post('/v1/asset-types').set(json).send({ name: 'ATV', tracking: 'unit', codePrefix: 'A-', pricePerDay: 120_000 });
+    await owner.post('/v1/assets').set(json).send({ assetTypeId: t.body.id });
+    const c = await conversationOf(staff, 'Emma Larsen');
+    const q = (await staff.get(`/v1/chat/conversations/${c!.id}/quick`)).body as { lang: string; items: Array<{ key: string; text: string }> };
+    expect(q.lang).toBe('en');
+    expect(q.items.map((i) => i.key)).toEqual(['location', 'prices']);
+    expect(q.items[0]!.text).toContain('https://maps.app.goo.gl/AbC123');
+    expect(q.items[1]!.text).toContain('• ATV  THB 1,200/day');
+  });
+
+  it('ผูกสัญญาแล้ว: ยอดบิล + แจ้งเวลาคืน (ไม่มีรถว่าง+ราคา)', async () => {
+    const c = await conversationOf(staff, 'Emma Larsen');
+    const t = await owner.post('/v1/asset-types').set(json).send({ name: 'Scoopy', tracking: 'unit', codePrefix: 'S-', pricePerDay: 30_000 });
+    const asset = await owner.post('/v1/assets').set(json).send({ assetTypeId: t.body.id });
+    const cust = await owner.post('/v1/customers').set(json).send({ fullName: 'Quick Renter' });
+    const rentalId = randomUUID();
+    expect((await owner.post('/v1/rentals').set(json).send({ id: rentalId, customerId: cust.body.id, days: 2, items: [{ assetId: asset.body.id }] })).status).toBe(201);
+    await staff.patch(`/v1/chat/conversations/${c!.id}`).set(json).send({ rentalId });
+    const q = (await staff.get(`/v1/chat/conversations/${c!.id}/quick`)).body as { items: Array<{ key: string; text: string }> };
+    expect(q.items.map((i) => i.key)).toEqual(['bill', 'return', 'location']);
+    expect(q.items[0]!.text).toMatch(/Total THB 600[\s\S]*Balance due THB 600/);
+    expect(q.items[1]!.text).toMatch(/please return Scoopy S-\d+ by/);
+    await staff.patch(`/v1/chat/conversations/${c!.id}`).set(json).send({ rentalId: null });
+  });
+
+  it('ลูกค้าไทย = ข้อความไทย · ร้านอื่นเรียกแชตนี้ไม่ได้', async () => {
+    await postLine([lineEvent('Uthai-quick', 'tq-1', 'สวัสดีครับ มีรถว่างไหมครับ')]);
+    const rows = (await staff.get('/v1/chat/conversations')).body.rows as Array<{ id: string; preview: string }>;
+    const c = rows.find((r) => r.preview === 'สวัสดีครับ มีรถว่างไหมครับ')!;
+    const q = (await staff.get(`/v1/chat/conversations/${c.id}/quick`)).body as { lang: string; items: Array<{ key: string; text: string }> };
+    expect(q.lang).toBe('th');
+    expect(q.items.find((i) => i.key === 'location')!.text.startsWith('ที่ตั้งร้าน')).toBe(true);
+    expect((await other.get(`/v1/chat/conversations/${c.id}/quick`)).status).toBe(404);
   });
 });

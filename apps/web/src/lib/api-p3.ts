@@ -89,6 +89,8 @@ export interface PublicShop {
   timezone: string;
   currency: string;
   maxRentalDays: number | null;
+  /** กันบอท (Cloudflare Turnstile) · null = ระบบยังไม่เปิด */
+  turnstileSiteKey?: string | null;
   types: Array<{ id: string; name: string; tracking: 'unit' | 'quantity'; pricePerDay: number; deposit: number | null; variants: Array<{ id: string; label: string }>; hasCover?: boolean; coverUrl?: string | null }>;
 }
 

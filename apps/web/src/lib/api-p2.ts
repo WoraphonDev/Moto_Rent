@@ -70,6 +70,9 @@ export interface OrgSettings {
   contactLine?: string | null;
   contactMessenger?: string | null;
   contactInstagram?: string | null;
+  /** ปุ่มด่วน "ตำแหน่งร้าน" ในแชต */
+  shopAddress?: string | null;
+  mapUrl?: string | null;
 }
 
 export interface SettingsResponse {

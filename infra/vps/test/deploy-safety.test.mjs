@@ -15,6 +15,7 @@ const VPS = dirname(dirname(fileURLToPath(import.meta.url)));
 const REPO = dirname(dirname(VPS));
 const DEPLOY = readFileSync(join(VPS, 'deploy.sh'), 'utf8');
 const REAL_SED = execFileSync('/bin/sh', ['-c', 'command -v sed']).toString().trim();
+const REAL_OPENSSL = execFileSync('/bin/sh', ['-c', 'command -v openssl']).toString().trim();
 
 const OLD_SITE = 'old.example.invalid {\n  reverse_proxy moto-web:3000\n}\n';
 const NEW_SITE = 'rent.example.invalid {\n  reverse_proxy moto-web:3000\n}\n';
@@ -116,6 +117,8 @@ const SHIM_OPENSSL = `#!/usr/bin/env bash
 case "$*" in
   "rand -hex 24") echo 000000000000000000000000000000000000000000000000 ;;
   "rand -base64 32") echo AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= ;;
+  # กุญแจแจ้งเตือน (VAPID) · คำนวณในเครื่องอย่างเดียว ไม่มีเครือข่าย → ใช้ openssl จริง
+  "ecparam -name prime256v1 -genkey -noout -out "*|"ec -in "*|"base64 -A") exec "$REAL_OPENSSL" "$@" ;;
   *) echo "mock openssl: unexpected $*" >&2; exit 97 ;;
 esac
 `;
@@ -144,7 +147,7 @@ exit 99
  * รันสคริปต์ฝั่งเครื่องตัวจริงใน scratch
  * @param {{ prior?: string|null, candidate?: string, env?: Record<string,string>, breakRestore?: boolean }} o
  */
-function runRemote(t, { prior = OLD_SITE, candidate = NEW_SITE, env = {}, breakRestore = false } = {}) {
+function runRemote(t, { prior = OLD_SITE, candidate = NEW_SITE, env = {}, breakRestore = false, priorEnv = null } = {}) {
   const root = guarded(mkdtempSync(join(scratchRoot(), 'deploy-safety-')));
   t.after(() => rmSync(guarded(root), { recursive: true, force: true }));
   const appDir = join(root, 'host-moto');
@@ -154,8 +157,9 @@ function runRemote(t, { prior = OLD_SITE, candidate = NEW_SITE, env = {}, breakR
   const home = join(root, 'home');
   for (const d of [appDir, join(appDir, '.deploy'), fridayDir, mock, bin, home]) mkdirSync(d, { recursive: true });
 
-  for (const f of ['backup.sh', 'set-r2.sh', 'postgres-init.sh']) writeFileSync(join(appDir, f), '#!/bin/sh\n');
+  for (const f of ['backup.sh', 'set-r2.sh', 'set-turnstile.sh', 'postgres-init.sh']) writeFileSync(join(appDir, f), '#!/bin/sh\n');
   writeFileSync(join(appDir, 'moto.caddy.new'), candidate);
+  if (priorEnv !== null) writeFileSync(join(appDir, '.env'), priorEnv);
   const frozenJson = '{"name":"moto","services":{}}\n';
   const frozen = join(appDir, '.deploy', 'compose.abc.test.json');
   writeFileSync(frozen, frozenJson);
@@ -181,6 +185,7 @@ function runRemote(t, { prior = OLD_SITE, candidate = NEW_SITE, env = {}, breakR
       PATH: `${bin}:${process.env.PATH}`,
       HOME: home,
       REAL_SED,
+      REAL_OPENSSL,
       MOCK_DIR: mock,
       MOCK_ROOT: root,
       APP_DIR: appDir,
@@ -204,6 +209,7 @@ function runRemote(t, { prior = OLD_SITE, candidate = NEW_SITE, env = {}, breakR
     dockerLog: read(join(mock, 'docker.log')) ?? '',
     tripwire: read(join(mock, 'tripwire.log')),
     crontab: read(join(mock, 'crontab')),
+    envFile: read(join(appDir, '.env')) ?? '',
   };
 }
 
@@ -322,4 +328,23 @@ test('reload ไม่ผ่าน และคืนไฟล์เดิมไ
   assertSafe(r);
   assert.notEqual(r.status, 0, why(r));
   assert.match(r.stderr, /คืนไฟล์ site เดิมไม่สำเร็จ/, why(r));
+});
+
+// ---------- แจ้งเตือนบนมือถือ: สร้างกุญแจ VAPID ครั้งแรกเท่านั้น ----------
+const envVal = (r, k) => (r.envFile.match(new RegExp(`^${k}=(.*)$`, 'm')) ?? [])[1];
+test('ครั้งแรก → สร้างกุญแจ VAPID คู่ใหม่ + subject เป็นที่อยู่เว็บ · ครั้งต่อไปใช้คู่เดิม', (t) => {
+  const r = runRemote(t, { prior: NEW_SITE, candidate: NEW_SITE });
+  assertSafe(r);
+  assert.equal(r.status, 0, why(r));
+  const pub = envVal(r, 'WEB_PUSH_PUBLIC_KEY');
+  const priv = envVal(r, 'WEB_PUSH_PRIVATE_KEY');
+  assert.match(pub ?? '', /^[A-Za-z0-9_-]{87}$/);
+  assert.match(priv ?? '', /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(envVal(r, 'WEB_PUSH_SUBJECT'), 'https://rent.example.invalid');
+  assert.doesNotMatch(r.stdout + r.stderr, new RegExp(priv), 'ห้ามแสดงกุญแจลับบนจอ');
+  const again = runRemote(t, { prior: NEW_SITE, candidate: NEW_SITE, priorEnv: r.envFile });
+  assert.equal(again.status, 0, why(again));
+  assert.equal(envVal(again, 'WEB_PUSH_PUBLIC_KEY'), pub);
+  assert.equal(envVal(again, 'WEB_PUSH_PRIVATE_KEY'), priv);
+  assert.equal(again.envFile.match(/^WEB_PUSH_PUBLIC_KEY=/gm)?.length, 1);
 });

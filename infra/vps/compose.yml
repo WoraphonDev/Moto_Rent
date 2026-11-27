@@ -59,6 +59,9 @@ services:
       # ADR 0003 · บริการแปล Azure AI Translator (แพ็กเกจฟรี F0) · ไม่ตั้ง = ปุ่มแปลซ่อน แชตทำงานปกติ
       TRANSLATOR_KEY: ${TRANSLATOR_KEY:-}
       TRANSLATOR_REGION: ${TRANSLATOR_REGION:-}
+      # กันบอทหน้าจองออนไลน์ · Cloudflare Turnstile (ฟรี) · ตั้งครบทั้งคู่ = เปิด · ไม่ตั้ง = ปิด (API ไม่ยอมเริ่มถ้าตั้งแค่ตัวเดียว)
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       # โดเมนสาธารณะที่ LINE/Meta ส่ง webhook มา (ไม่ตั้ง = WEB_ORIGIN)
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
       # ไม่ตั้ง = แจ้งเตือน/เตือนบิล/กู้บัญชีครบเวลา ไม่ทำงาน
@@ -68,6 +71,8 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
       WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}
       WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
+      # ต้องมีครบ 3 ค่า แจ้งเตือนบนมือถือถึงทำงาน (mailto: หรือ https://)
+      WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-}
       PLATFORM_PROVIDER_NAME: ${PLATFORM_PROVIDER_NAME:-}
       PLATFORM_PROMPTPAY_ID: ${PLATFORM_PROMPTPAY_ID:-}
     depends_on:

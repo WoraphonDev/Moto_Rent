@@ -1,6 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { CHAT_PROVIDERS, chatConnections, chatConversations, chatMessages, chatSettings, withTenant, type ChatProvider, type Db } from '@rental/db';
-import { isForeignConversation, MESSENGER_WINDOW_HOURS, type LangOverride } from '@rental/core';
+import { chatQuickReplies, isForeignConversation, MESSENGER_WINDOW_HOURS, type LangOverride } from '@rental/core';
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 import { Readable } from 'node:stream';
@@ -11,7 +13,10 @@ import { TotpService } from '../auth/totp.service.js';
 import { audit } from '../common/audit.js';
 import { AppError, parse, pgError } from '../common/http.js';
 import { RateLimiter } from '../common/rate-limit.js';
+import { STORAGE, type Storage } from '../common/storage.js';
+import { sniffImage, type UploadedFileLike } from '../p1/files.js';
 import { DB } from '../infra.js';
+import { billTotals } from '../rental/billing.js';
 import { ChatService, messageView } from './chat.service.js';
 import { OUT_TEXT_MAX, ProviderError, allowedMetaImageUrl } from './providers.js';
 
@@ -64,6 +69,9 @@ const KIND_PREVIEW: Record<string, string> = { image: '📷 รูปภาพ',
 
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+/** รูปที่ร้านส่งออก: LINE ใช้ไฟล์เดียวเป็นรูปตัวอย่างด้วย (≤ 1 MB) · หน้าเว็บย่อให้ก่อนอัปโหลด */
+export const OUT_IMAGE_MAX_BYTES = 1024 * 1024;
+const imageBody = z.object({ clientId: z.string().uuid() }).strict();
 
 /** ADR 0003 · กล่องแชตรวม · ทุกคนในร้านเห็น/ตอบได้ · เชื่อมช่องทาง/ตั้งค่า = เจ้าของ */
 @Controller('v1/chat')
@@ -74,6 +82,7 @@ export class ChatController {
     private readonly chat: ChatService,
     private readonly limiter: RateLimiter,
     private readonly totp: TotpService,
+    @Inject(STORAGE) private readonly storage: Storage,
   ) {}
 
   @Get('summary')
@@ -186,6 +195,76 @@ export class ChatController {
     });
   }
 
+  /**
+   * ปุ่มด่วนในช่องพิมพ์ (ยอดบิล · เวลาคืนรถ · ตำแหน่งร้าน · รถว่าง + ราคา)
+   * คืนข้อความที่เติมไว้ให้ พนักงานแก้/กดส่งเอง · ภาษาตามลูกค้า (ต่างชาติ = อังกฤษ ไม่เสียโควตาแปล) · ไม่มีข้อมูล = ไม่มีปุ่มนั้น
+   */
+  @Get('conversations/:id/quick')
+  async quick(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string) {
+    return withTenant(this.db, a, async (tx) => {
+      const c = await this.chat.loadConversation(tx, id);
+      const recent = await tx
+        .select({ body: chatMessages.body })
+        .from(chatMessages)
+        .where(and(eq(chatMessages.conversationId, id), eq(chatMessages.direction, 'in'), eq(chatMessages.kind, 'text')))
+        .orderBy(desc(chatMessages.createdAt))
+        .limit(5);
+      const foreign = isForeignConversation({ override: c.langOverride as LangOverride, recentIncoming: recent.map((r) => r.body ?? '').reverse() });
+      const [shop] = (
+        await tx.execute<{ name: string; tz: string; shop_address: string | null; map_url: string | null }>(
+          sql`select o.name, o.timezone as tz, s.shop_address, s.map_url from orgs o left join org_settings s on s.org_id = o.id where o.id = ${a.orgId}`,
+        )
+      ).rows;
+      const rental = c.rentalId
+        ? ((await tx.execute<{ id: string; status: string; due_at: Date; returned_at: Date | null; customer_id: string }>(sql`select id, status, due_at, returned_at, customer_id from rentals where id = ${c.rentalId} and status <> 'cancelled'`)).rows[0] ?? null)
+        : null;
+      const vehicles = rental
+        ? (
+            await tx.execute<{ v: string }>(sql`
+              select concat_ws(' ', coalesce(t.public_name, t.name), a.code) as v
+                from rental_items ri join asset_types t on t.id = ri.asset_type_id left join assets a on a.id = ri.asset_id
+               where ri.rental_id = ${rental.id} order by ri.created_at`)
+          ).rows.map((r) => r.v)
+        : [];
+      // บิล: ของสัญญาที่ผูก (ล่าสุดที่ไม่ยกเลิก) · ไม่ผูกสัญญาแต่ผูกลูกค้า = บิลที่ยังเปิดของลูกค้า
+      const billId = rental
+        ? (await tx.execute<{ id: string }>(sql`select b.id from bills b where b.status <> 'void' and exists (select 1 from bill_lines bl where bl.bill_id = b.id and bl.rental_id = ${rental.id}) order by b.created_at desc limit 1`)).rows[0]?.id
+        : c.customerId
+          ? (await tx.execute<{ id: string }>(sql`select id from bills where customer_id = ${c.customerId} and status = 'open' limit 1`)).rows[0]?.id
+          : undefined;
+      const bill = billId
+        ? await (async () => {
+            const t = await billTotals(tx, billId);
+            const lines = (await tx.execute<{ label: string; amount: string; kind: string }>(sql`select description as label, amount, kind from bill_lines where bill_id = ${billId} order by created_at, id`)).rows;
+            return { total: t.total, paid: t.paid, refunded: t.refunded, lines: lines.map((l) => ({ label: l.label, amount: Number(l.amount), kind: l.kind })) };
+          })()
+        : null;
+      const prices = rental
+        ? []
+        : (
+            await tx.execute<{ name: string; price: string; available: string }>(sql`
+              select coalesce(t.public_name, t.name) as name, t.price_per_day as price,
+                     (select count(*) from assets a where a.asset_type_id = t.id and a.status = 'available'
+                         and not exists (select 1 from rental_items ri where ri.asset_id = a.id and ri.released_at is null)) as available
+                from asset_types t where t.archived_at is null and t.tracking = 'unit' order by t.sort_order, t.name`)
+          ).rows.map((r) => ({ name: r.name, pricePerDay: Number(r.price), available: Number(r.available) }));
+      const lang = foreign ? 'en' : 'th';
+      return {
+        lang,
+        items: chatQuickReplies({
+          lang,
+          shopName: shop?.name ?? '',
+          timezone: shop?.tz ?? 'Asia/Bangkok',
+          shopAddress: shop?.shop_address ?? null,
+          mapUrl: shop?.map_url ?? null,
+          rental: rental ? { status: rental.status, vehicles, dueAt: new Date(rental.due_at), returnedAt: rental.returned_at ? new Date(rental.returned_at) : null } : null,
+          bill,
+          prices,
+        }),
+      };
+    });
+  }
+
   @Post('conversations/:id/read')
   @HttpCode(204)
   async read(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string) {
@@ -242,6 +321,19 @@ export class ChatController {
     return this.chat.send(a, id, input);
   }
 
+  /** ร้านส่งรูปถึงลูกค้า (multipart: file + clientId) · JPEG/PNG ≤ 1 MB ตรวจจากเนื้อไฟล์ */
+  @Post('conversations/:id/images')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: OUT_IMAGE_MAX_BYTES, files: 1, fields: 2, parts: 3 } }))
+  async sendImage(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @UploadedFile() file: UploadedFileLike | undefined, @Body() body: unknown) {
+    const input = parse(imageBody, body);
+    await this.limiter.hit('chat-send', a.userId, 60, 60);
+    if (!file || !file.size) throw new AppError(HttpStatus.BAD_REQUEST, 'file_required');
+    const type = sniffImage(file.buffer);
+    // LINE รับเฉพาะ JPEG/PNG (WebP ไม่ได้)
+    if (!type || type.contentType === 'image/webp') throw new AppError(HttpStatus.UNSUPPORTED_MEDIA_TYPE, 'image_only');
+    return this.chat.sendImage(a, id, { clientId: input.clientId, buffer: file.buffer, contentType: type.contentType });
+  }
+
   /** ร่างอังกฤษจากที่พนักงานพิมพ์ไทย (ลูกค้าต่างชาติ) */
   @Post('translate/draft')
   @HttpCode(200)
@@ -264,12 +356,23 @@ export class ChatController {
   async content(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
     await this.limiter.hit('chat-content', a.userId, 120, 60);
     const row = await withTenant(this.db, a, async (tx) => {
-      const r = await tx.execute<{ kind: string; body: string; external_id: string | null; provider: string; token_enc: string; status: string }>(sql`
-        select m.kind, m.body, m.external_id, c.provider, k.token_enc, k.status
+      const r = await tx.execute<{ kind: string; body: string; external_id: string | null; provider: string; token_enc: string; status: string; storage_key: string | null; content_type: string | null; deleted: boolean | null }>(sql`
+        select m.kind, m.body, m.external_id, c.provider, k.token_enc, k.status, md.storage_key, md.content_type, md.deleted_at is not null as deleted
           from chat_messages m join chat_conversations c on c.id = m.conversation_id join chat_connections k on k.id = c.connection_id
-         where m.id = ${id} and m.direction = 'in'`);
+          left join media md on md.id = m.media_id and m.direction = 'out'
+         where m.id = ${id} and (m.direction = 'in' or m.media_id is not null)`);
       return r.rows[0];
     });
+    // รูปที่ร้านส่ง: อ่านจากที่เก็บไฟล์ของเรา (ดูได้แม้เลิกเชื่อมช่องทางแล้ว)
+    if (row?.storage_key) {
+      if (row.deleted || !row.content_type) throw new AppError(HttpStatus.NOT_FOUND, 'content_unavailable');
+      const f = await this.storage.get(row.storage_key).catch(() => null);
+      if (!f) throw new AppError(HttpStatus.NOT_FOUND, 'content_unavailable');
+      res.status(200).set({ 'content-type': row.content_type, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+      f.body.on('error', () => res.destroy());
+      f.body.pipe(res);
+      return;
+    }
     if (!row || row.kind !== 'image' || row.status !== 'active') throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
     let upstream: globalThis.Response;
     try {

@@ -153,6 +153,9 @@ export const chatMessages = pgTable(
     via: text(),
     status: text().notNull().default('received'),
     errorCode: text(),
+    /** out รูป: ไฟล์ใน media (kind chat_image) + hash ของ token ลิงก์สาธารณะที่ LINE/Meta ดึงรูป (migration 0081) */
+    mediaId: uuid(),
+    mediaTokenHash: text(),
     createdAt: createdAt(),
   },
   (t) => [

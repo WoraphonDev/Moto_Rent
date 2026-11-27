@@ -3,6 +3,7 @@
 import { AssetImage, visualKind } from '@/components/asset-visual';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Turnstile, type TurnstileHandle } from '@/components/turnstile';
 import { api } from '@/lib/api';
 import { thb, type PublicShop } from '@/lib/api-p3';
 import { publicMessage } from '@/lib/messages-p3';
@@ -43,6 +44,10 @@ export default function BookPage() {
   const [busy, setBusy] = useState(false);
   // ช่องที่ลูกค้าแตะแล้ว (blur) · ไม่ฟ้อง error ช่องที่ยังไม่ได้แตะ
   const [touched, setTouched] = useState<Partial<Record<DetailField, boolean>>>({});
+  // กันบอท (Cloudflare Turnstile) · ร้านที่ระบบเปิดไว้ต้องได้ token ก่อนส่ง · token ใช้ได้ครั้งเดียว
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaDown, setCaptchaDown] = useState(false);
+  const captchaRef = useRef<TurnstileHandle>(null);
 
   useEffect(() => {
     api
@@ -113,7 +118,8 @@ export default function BookPage() {
     const i = issueOf(k);
     return i ? <small id={`err-${k}`} className={styles.fieldError}>⚠ {i.message}</small> : null;
   };
-  const ready = !!shop && lines.length > 0 && !!pickedDay && detailsOk && !busy;
+  const needsCaptcha = !!shop?.turnstileSiteKey;
+  const ready = !!shop && lines.length > 0 && !!pickedDay && detailsOk && !busy && (!needsCaptcha || !!captcha);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -136,11 +142,14 @@ export default function BookPage() {
         items: lines.map((l) => ({ typeId: l.typeId, ...(l.variantId ? { variantId: l.variantId } : {}), quantity: l.n })),
         website: form.website,
         startedAt: startedAt.current,
+        ...(needsCaptcha && captcha ? { turnstileToken: captcha } : {}),
       });
       router.push(`/book/${encodeURIComponent(slug)}/done?code=${encodeURIComponent(data.code)}&t=${encodeURIComponent(data.manageToken)}`);
     } catch (err) {
       setError(publicMessage(err));
       setBusy(false);
+      // token ถูกใช้ไปแล้ว (ผ่านหรือไม่ก็ตาม) → ขอใหม่ก่อนส่งอีกครั้ง
+      if (needsCaptcha) captchaRef.current?.reset();
     }
   }
 
@@ -330,10 +339,18 @@ export default function BookPage() {
             </div>
             <div className={`${styles.note} ${styles.noteGreen}`}>No online payment. Pay at the shop.</div>
             {error && <div className={`${styles.note} ${styles.noteRed}`} role="alert">{error}</div>}
+            {shop.turnstileSiteKey && (
+              <Turnstile ref={captchaRef} siteKey={shop.turnstileSiteKey} action="booking" onToken={setCaptcha} onError={() => setCaptchaDown(true)} />
+            )}
+            {captchaDown && !captcha && (
+              <div className={`${styles.note} ${styles.noteRed}`} role="alert">
+                The robot check could not load. Please turn off content blockers or try another browser, or message the shop on WhatsApp.
+              </div>
+            )}
             <button className={styles.primary} disabled={!ready} aria-describedby={!ready && !busy ? 'send-why' : undefined}>{busy ? 'Sending…' : 'Send booking request'}</button>
             {!ready && !busy && (
               <span id="send-why" className="muted" style={{ fontSize: 13 }} role="status" aria-live="polite">
-                {lines.length === 0 ? 'Choose what you want to rent.' : !pickedDay ? 'Choose a pickup date.' : `Still needed: ${issues.map((i) => i.short).join(', ')}.`}
+                {lines.length === 0 ? 'Choose what you want to rent.' : !pickedDay ? 'Choose a pickup date.' : !detailsOk ? `Still needed: ${issues.map((i) => i.short).join(', ')}.` : 'Checking you are not a robot…'}
               </span>
             )}
           </section>

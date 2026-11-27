@@ -554,6 +554,27 @@
       "when": 1795725242917,
       "tag": "0078_purge_worker_role",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1795725842917,
+      "tag": "0079_legacy_stay_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1795726442917,
+      "tag": "0080_shop_location",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1795727042917,
+      "tag": "0081_chat_outbound_image",
+      "breakpoints": true
     }
   ]
 }

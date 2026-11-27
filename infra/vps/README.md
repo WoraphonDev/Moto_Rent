@@ -28,6 +28,16 @@
 3. `ssh -t -i ~/.ssh/friday_vps root@45.141.26.85 /opt/moto/set-r2.sh` (ใส่ค่า R2 บนเครื่อง ไม่ผ่านแชต) · ย้ายไฟล์เดิมขึ้น bucket
 4. `infra/vps/deploy.sh` อีกครั้ง
 
+## แจ้งเตือนบนมือถือ (Web Push · ฟรี ไม่ต้องมีบัญชี)
+`deploy.sh` สร้างคู่กุญแจ VAPID ใน `.env` ให้เองครั้งแรก (`WEB_PUSH_PUBLIC_KEY` / `WEB_PUSH_PRIVATE_KEY`) และตั้ง `WEB_PUSH_SUBJECT=https://<APP_HOST>`
+ห้ามลบหรือเปลี่ยนกุญแจคู่นี้ ไม่งั้นทุกเครื่องที่เปิดแจ้งเตือนไว้ต้องเปิดใหม่ (กุญแจอยู่ใน `/opt/moto/.env` ที่เดียว · `backup.sh` ไม่ได้สำรอง `.env`)
+
+## กันบอทหน้าจอง (Cloudflare Turnstile · ฟรี)
+1. dash.cloudflare.com › Turnstile › Add widget · Hostname = โดเมนเว็บ (ตอนนี้ `rent.45-141-26-85.sslip.io`) · Widget mode = Managed
+2. `ssh -t -i ~/.ssh/friday_vps root@45.141.26.85 /opt/moto/set-turnstile.sh` (พิมพ์ site key + secret key บนเครื่อง ไม่ผ่านแชต · ตรวจรูปแบบก่อนบันทึก)
+3. `infra/vps/deploy.sh` อีกครั้ง · ปิดด้วย `set-turnstile.sh --off` แล้ว deploy
+4. เปลี่ยนโดเมนเมื่อไหร่ ต้องเพิ่ม hostname ใหม่ใน widget ก่อน ไม่งั้นลูกค้าจองไม่ได้
+
 ## ทุกครั้งที่อัปเดต
 commit แล้ว `infra/vps/deploy.sh` (ตรวจ config บนเครื่อง → build linux/amd64 บน Mac → `docker save | ssh docker load` → migrate → up → ตรวจ network → Caddy)
 ใส่ `FRIDAY_URL=https://<friday>/login` เพื่อให้ตรวจหน้า Friday จากภายนอกด้วย

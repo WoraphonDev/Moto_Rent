@@ -531,3 +531,50 @@
 .setup p {
   margin: 0;
 }
+
+/* ---------- ปุ่มด่วนเหนือช่องพิมพ์ (mock inbox .quick/.qbtn) · มือถือเลื่อนข้าง ---------- */
+.quick {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.qbtn {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--m-dur-s) ease, border-color var(--m-dur-s) ease;
+}
+.qbtn:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+.qbtn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .quick {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .qbtn {
+    min-height: 44px;
+  }
+}
+/* ปุ่มส่งรูป (ข้างปุ่มส่ง) · กดง่ายบนมือถือ */
+.attach {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

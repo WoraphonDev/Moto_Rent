@@ -28,6 +28,9 @@ export const PUBLIC_MESSAGES: Record<string, string> = {
   booking_not_found: 'This booking link is not valid.',
   booking_not_cancellable: 'This booking can no longer be cancelled online. Please message the shop.',
   network_error: 'No connection. Please check your internet and try again.',
+  captcha_required: 'Please wait a moment while we check you are not a robot, then send again.',
+  captcha_failed: 'The robot check expired or failed. Please try again.',
+  captcha_unavailable: "We can't take online bookings right now. Please message the shop on WhatsApp.",
 };
 
 export function publicMessage(e: unknown): string {

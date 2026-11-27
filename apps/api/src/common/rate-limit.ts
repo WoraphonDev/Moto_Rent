@@ -17,6 +17,22 @@ export class RateLimiter {
     return Number((await this.valkey.get(`rl:${bucket}:${key}`)) ?? 0) >= limit;
   }
 
+  /** เกินเพดานแล้วตอบ 429 (ไม่นับเพิ่ม) · ใช้คู่กับ add() ที่นับเฉพาะคำขอที่สำเร็จ */
+  async check(bucket: string, key: string, limit: number): Promise<void> {
+    const k = `rl:${bucket}:${key}`;
+    if (Number((await this.valkey.get(k)) ?? 0) >= limit) {
+      const ttl = await this.valkey.ttl(k);
+      throw new AppError(HttpStatus.TOO_MANY_REQUESTS, 'rate_limited', { retryAfterSeconds: Math.max(ttl, 1) });
+    }
+  }
+
+  /** นับเพิ่มโดยไม่ปัดคำขอ (คำขอนี้สำเร็จไปแล้ว) · คืนยอดหลังนับ */
+  async add(bucket: string, key: string, windowSeconds: number): Promise<number> {
+    const k = `rl:${bucket}:${key}`;
+    const [, incr] = (await this.valkey.multi().set(k, 0, 'EX', windowSeconds, 'NX').incr(k).exec()) ?? [];
+    return Number(incr?.[1] ?? 0);
+  }
+
   /** cost = จำนวนครั้งที่คำขอนี้กินโควตา (คำขอที่หนักกว่า เช่น ปฏิทิน 28 วัน คิดตามจำนวนวัน) */
   async hit(bucket: string, key: string, limit: number, windowSeconds: number, cost = 1): Promise<void> {
     const k = `rl:${bucket}:${key}`;

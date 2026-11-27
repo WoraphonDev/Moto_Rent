@@ -58,12 +58,16 @@ export const orgSettings = pgTable(
     contactLine: text(),
     contactMessenger: text(),
     contactInstagram: text(),
+    /** ปุ่มด่วนในแชต "ตำแหน่งร้าน" · ที่อยู่ + ลิงก์แผนที่ (Google/Apple Maps https) · ว่าง = ไม่มีปุ่ม */
+    shopAddress: text(),
+    mapUrl: text(),
     updatedAt: createdAt(),
   },
   (t) => [
     check('org_settings_hours_check', sql`(${t.openTime} is null) = (${t.closeTime} is null) and (${t.openTime} is null or (${t.openTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' and ${t.closeTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'))`),
     check('org_settings_cash_cap_check', sql`${t.cashDrawerCap} is null or ${t.cashDrawerCap} > 0`),
     check('org_settings_expiry_warn_check', sql`${t.expiryWarnDays} between 0 and 365`),
+    check('org_settings_location_check', sql`(${t.shopAddress} is null or char_length(${t.shopAddress}) between 3 and 200) and (${t.mapUrl} is null or (char_length(${t.mapUrl}) <= 300 and ${t.mapUrl} ~ '^https://(maps\\.app\\.goo\\.gl/|goo\\.gl/maps/|(www\\.)?google\\.[a-z.]{2,6}/maps|maps\\.google\\.[a-z.]{2,6}/|maps\\.apple\\.com/)[^\\s<>"]*$'))`),
     check('org_settings_social_check', sql`(${t.contactLine} is null or ${t.contactLine} ~ '^@?[A-Za-z0-9._-]{2,40}$') and (${t.contactMessenger} is null or ${t.contactMessenger} ~ '^[A-Za-z0-9.]{3,60}$') and (${t.contactInstagram} is null or ${t.contactInstagram} ~ '^[A-Za-z0-9._]{1,30}$')`),
     check('org_settings_contact_check', sql`(${t.contactWhatsapp} is null or ${t.contactWhatsapp} ~ '^[+]?[0-9]{8,15}$') and (${t.contactPhone} is null or ${t.contactPhone} ~ '^[+]?[0-9]{8,15}$')`),
     check('org_settings_late_check', sql`${t.lateGraceMinutes} >= 0 and ${t.lateHalfDayUntilMinutes} >= ${t.lateGraceMinutes}`),

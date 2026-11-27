@@ -93,6 +93,14 @@ const schema = z.object({
   TRANSLATE_PLATFORM_MONTHLY_CHARS: z.coerce.number().int().min(0).max(1_000_000_000).default(1_900_000),
   /** เพดานสูงสุดที่เจ้าของร้านตั้งได้ต่อเดือน (ร้านเดียวต้องใช้โควตาฟรีของทุกร้านหมดไม่ได้) */
   TRANSLATE_SHOP_MAX_CHARS: z.coerce.number().int().min(0).max(100_000_000).default(200_000),
+  /**
+   * กันบอทหน้าจองออนไลน์ด้วย Cloudflare Turnstile (ฟรี) · ตั้งครบทั้ง 2 ค่า = เปิด · ไม่ตั้ง = ปิด (ยังมีกับดัก/เพดานเดิม)
+   * site key เป็นค่าสาธารณะ (หน้าจองดึงจาก API ไม่ต้อง build เว็บใหม่) · secret key ห้ามออกนอก API
+   */
+  TURNSTILE_SITE_KEY: z.string().trim().regex(/^[0-9A-Za-z_-]{10,100}$/).optional(),
+  TURNSTILE_SECRET_KEY: z.string().trim().regex(/^[0-9A-Za-z_-]{10,200}$/).optional(),
+  /** ที่ตรวจ token · เปลี่ยนได้เพื่อเทสต์เท่านั้น (production ต้องเป็น https) */
+  TURNSTILE_VERIFY_URL: z.string().url().default('https://challenges.cloudflare.com/turnstile/v0/siteverify'),
   /** เจ้าของร้านต้องเปิดยืนยันตัวตน 2 ชั้นก่อนเข้าจากเครื่องใหม่ */
   OWNER_TOTP_REQUIRED: z
     .enum(['true', 'false'])
@@ -115,7 +123,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const ck = parsed.data.CHANNEL_ENC_KEY ? Buffer.from(parsed.data.CHANNEL_ENC_KEY, 'base64') : null;
     if (!ck || ck.length !== 32) throw new Error('invalid environment: CHANNEL_ENC_KEY (base64, 32 bytes) is required in production');
     if (ck.equals(key)) throw new Error('invalid environment: CHANNEL_ENC_KEY must differ from TOTP_ENC_KEY');
-    for (const k of ['LINE_API_BASE', 'LINE_DATA_BASE', 'META_GRAPH_BASE', 'TRANSLATOR_ENDPOINT'] as const) {
+    if (!!parsed.data.TURNSTILE_SITE_KEY !== !!parsed.data.TURNSTILE_SECRET_KEY) {
+      throw new Error('invalid environment: TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together');
+    }
+    for (const k of ['LINE_API_BASE', 'LINE_DATA_BASE', 'META_GRAPH_BASE', 'TRANSLATOR_ENDPOINT', 'TURNSTILE_VERIFY_URL'] as const) {
       if (!parsed.data[k].startsWith('https://')) throw new Error(`invalid environment: ${k} must be https in production`);
     }
   }

@@ -9,6 +9,8 @@ let search = 'c=c1';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(search), usePathname: () => '/inbox' }));
 vi.mock('@/components/shell', () => ({ useMe: () => ({ me: { role: 'staff', user: { id: 'u1', displayName: 'เจ' } } }) }));
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), put: vi.fn(), patch: (...a: unknown[]) => patch(...a), delete: vi.fn() } }));
+const uploadForm = vi.fn();
+vi.mock('@/lib/api-p1', async (orig) => ({ ...(await orig<object>()), resizeImage: async (f: File) => new Blob([f.name], { type: 'image/jpeg' }), uploadForm: (...a: unknown[]) => uploadForm(...a) }));
 const { default: InboxPage } = await import('../src/app/(app)/inbox/page');
 
 const summary = { unread: 1, waiting: 1, channels: { line: 'active' }, line: { used: 10, quota: 300, level: 'ok', month: '2026-11' }, translate: { available: true, configured: true, used: 0, cap: 100000, level: 'ok' } };
@@ -26,6 +28,12 @@ function mockApi(foreign: boolean, autoIncoming = false) {
     if (url.startsWith('/v1/chat/summary')) return { data: summary };
     if (url.startsWith('/v1/chat/conversations?')) return { data: { rows: [row], nextBefore: null } };
     if (url === '/v1/chat/conversations/c1') return { data: detail(foreign, autoIncoming) };
+    if (url === '/v1/chat/conversations/c1/quick')
+      return {
+        data: foreign
+          ? { lang: 'en', items: [{ key: 'location', label: 'ตำแหน่งร้าน', text: 'ร้านเกาะเต่า location\nhttps://maps.app.goo.gl/x' }] }
+          : { lang: 'th', items: [{ key: 'prices', label: 'รถว่าง + ราคา', text: 'รถที่ว่างตอนนี้\n• Click ฿250/วัน' }] },
+      };
     throw new Error(`unexpected ${url}`);
   });
   post.mockImplementation(async (url: string, body: { text?: string }) => {
@@ -180,5 +188,52 @@ describe('กล่องแชต · แสดงเฉพาะช่องท
     expect(await screen.findByText(/ยังไม่ได้เชื่อมช่องทาง/)).toBeTruthy();
     expect(screen.queryByRole('searchbox', { name: 'ค้นชื่อลูกค้า' })).toBeNull();
     expect(screen.getByText(/ให้เจ้าของร้านเชื่อมที่/)).toBeTruthy();
+  });
+});
+
+describe('กล่องแชต · ปุ่มด่วน', () => {
+  it('ลูกค้าต่างชาติ: กด "ตำแหน่งร้าน" = เติมข้อความอังกฤษ ส่งตามนั้น ไม่ร่างแปลซ้ำ (ชื่อร้านไทยปนได้)', async () => {
+    mockApi(true);
+    render(<InboxPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'ตำแหน่งร้าน' }));
+    expect((box() as HTMLTextAreaElement).value).toBe('ร้านเกาะเต่า location\nhttps://maps.app.goo.gl/x');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+    expect(post.mock.calls.some(([u]) => u === '/v1/chat/translate/draft')).toBe(false);
+    expect(screen.queryByRole('group', { name: 'ภาษาที่จะส่ง' })).toBeNull();
+    fireEvent.submit(box().closest('form')!);
+    await waitFor(() => expect(sendCalls()).toHaveLength(1));
+    expect(sendCalls()[0]![1]).toMatchObject({ text: 'ร้านเกาะเต่า location\nhttps://maps.app.goo.gl/x', lang: 'en' });
+  });
+
+  it('ลูกค้าไทย: เติมต่อท้ายข้อความที่พิมพ์ไว้ · ส่งไทย', async () => {
+    mockApi(false);
+    render(<InboxPage />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'พิมพ์ข้อความตอบลูกค้า' }), { target: { value: 'สวัสดีครับ' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'รถว่าง + ราคา' }));
+    expect((box() as HTMLTextAreaElement).value).toBe('สวัสดีครับ\n\nรถที่ว่างตอนนี้\n• Click ฿250/วัน');
+    fireEvent.submit(box().closest('form')!);
+    await waitFor(() => expect(sendCalls()).toHaveLength(1));
+    expect(sendCalls()[0]![1]).toMatchObject({ lang: 'th' });
+  });
+});
+
+describe('กล่องแชต · ส่งรูป', () => {
+  it('เลือกรูป = ย่อแล้วส่งไปที่ /images พร้อม clientId · ส่งไม่สำเร็จ = แจ้ง', async () => {
+    mockApi(true);
+    uploadForm.mockReset();
+    uploadForm.mockResolvedValueOnce({ id: 'img1', status: 'sent', direction: 'out', kind: 'image' });
+    render(<InboxPage />);
+    const input = (await screen.findByLabelText('เลือกรูปที่จะส่ง')) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['x'], 'bike.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(uploadForm).toHaveBeenCalledTimes(1));
+    const [path, form] = uploadForm.mock.calls[0]! as [string, FormData];
+    expect(path).toBe('/v1/chat/conversations/c1/images');
+    expect(form.get('clientId')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(form.get('file')).toBeInstanceOf(Blob);
+    uploadForm.mockResolvedValueOnce({ id: 'img2', status: 'failed', errorCode: 'line_quota_full', direction: 'out', kind: 'image' });
+    fireEvent.change(input, { target: { files: [new File(['y'], 'b2.jpg', { type: 'image/jpeg' })] } });
+    expect(await screen.findByRole('alert')).toBeTruthy();
   });
 });

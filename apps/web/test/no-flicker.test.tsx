@@ -121,4 +121,9 @@ describe('แถบบัญชีเจ้าของมากับ me', () =
     render(<AccountBanners initial={{ emailVerified: true, recoveryPending: null }} />);
     expect(screen.queryByText('ยังไม่ได้ยืนยันอีเมล')).toBeNull();
   });
+  it('เซิร์ฟเวอร์ยังไม่มีบัญชีส่งอีเมล → ไม่ชวนยืนยันอีเมล (กดแล้วจะส่งไม่สำเร็จ)', () => {
+    get.mockImplementation(() => new Promise(() => {}));
+    render(<AccountBanners initial={{ emailVerified: false, mailEnabled: false, recoveryPending: null }} />);
+    expect(screen.queryByText('ยังไม่ได้ยืนยันอีเมล')).toBeNull();
+  });
 });

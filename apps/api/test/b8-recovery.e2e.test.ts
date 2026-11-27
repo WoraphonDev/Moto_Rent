@@ -69,7 +69,7 @@ describe('AUTH-08 อีเมลตอนสมัคร + ยืนยัน',
   it('สมัครแล้วได้ลิงก์ยืนยัน · ยังไม่ยืนยัน = ขอกู้ไม่ได้ (ตอบเหมือนกัน ไม่ส่งอีเมล) · ยืนยันแล้วลิงก์ใช้ซ้ำไม่ได้', async () => {
     expect((await owner.get('/v1/auth/email')).body).toMatchObject({ verified: false, masked: 'o••@example.test' });
     // แถบบัญชีมากับ me (แสดงพร้อมหน้าแรก): เจ้าของเห็นสถานะ · พนักงานไม่มีช่องนี้
-    expect((await owner.get('/v1/auth/me')).body.account).toEqual({ emailVerified: false, recoveryPending: null });
+    expect((await owner.get('/v1/auth/me')).body.account).toEqual({ emailVerified: false, mailEnabled: true, recoveryPending: null });
     expect((await staff.get('/v1/auth/me')).body.account).toBeUndefined();
     const before = await valkey.llen(DEV_MAIL_KEY);
     const req0 = await request(app.getHttpServer()).post('/v1/auth/recovery').set(json).send({ identifier: user });

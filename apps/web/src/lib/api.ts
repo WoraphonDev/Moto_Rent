@@ -418,7 +418,7 @@ export interface Me {
   /** อยู่ในโหมดลูกค้า (ยื่นเครื่องให้เซ็นสัญญานี้) */
   customerModeRentalId?: string | null;
   /** เฉพาะเจ้าของ: สถานะแถบบัญชี (ยืนยันอีเมล · คำขอกู้บัญชี) มากับ me เพื่อแสดงพร้อมหน้าแรก */
-  account?: { emailVerified: boolean; recoveryPending: { requestedAt: string; waitUntil: string | null } | null };
+  account?: { emailVerified: boolean; mailEnabled?: boolean; recoveryPending: { requestedAt: string; waitUntil: string | null } | null };
   settings: {
     idleLockMinutes: number;
     staffDiscountCap: number;

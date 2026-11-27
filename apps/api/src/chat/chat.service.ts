@@ -1,7 +1,8 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CHAT_AUTO_REPLY_DEFAULT,
+  CHAT_RETENTION_DAYS,
   MESSENGER_WINDOW_HOURS,
   TRANSLATE_MAX_CHARS,
   chargeableChars,
@@ -13,7 +14,7 @@ import {
   translationBudget,
   type LangOverride,
 } from '@rental/core';
-import { chatConnections, chatConversations, chatMessages, chatSettings, chatUsage, withTenant, type ChatProvider, type Db, type Tx } from '@rental/db';
+import { chatConnections, chatConversations, chatMessages, chatSettings, chatUsage, media, withTenant, type ChatProvider, type Db, type Tx } from '@rental/db';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import type { AuthCtx } from '../auth/context.js';
@@ -21,6 +22,7 @@ import { openSecret, sealSecret } from '../auth/totp.js';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
 import { AppError } from '../common/http.js';
+import { STORAGE, type Storage } from '../common/storage.js';
 import { CONFIG, channelKey, type Config } from '../config.js';
 import { DB, VALKEY } from '../infra.js';
 import {
@@ -35,6 +37,7 @@ import {
   verifyLineSignature,
   verifyMetaSignature,
   type InboundMessage,
+  type OutMessage,
 } from './providers.js';
 
 type Tenant = Pick<AuthCtx, 'userId' | 'orgId' | 'deviceId' | 'ip' | 'role'>;
@@ -85,6 +88,7 @@ export class ChatService {
     @Inject(DB) private readonly db: Db,
     @Inject(VALKEY) private readonly valkey: Redis,
     @Inject(CONFIG) private readonly config: Config,
+    @Inject(STORAGE) private readonly storage: Storage,
   ) {
     this.key = channelKey(config);
     this.line = new LineClient(config.LINE_API_BASE, config.LINE_DATA_BASE);
@@ -191,7 +195,7 @@ export class ChatService {
     if (!sealed) return;
     const text = (s?.body?.trim() || CHAT_AUTO_REPLY_DEFAULT).slice(0, OUT_TEXT_MAX);
     try {
-      await this.line.reply(token, this.open(sealed), text);
+      await this.line.reply(token, this.open(sealed), { kind: 'text', text });
       await this.db.execute(sql`select auth.chat_log_auto(${connectionId}, ${conversationId}, ${text})`);
     } catch (e) {
       if (e instanceof ProviderError && e.code === 'channel_token_invalid') await this.db.execute(sql`select auth.chat_connection_error(${connectionId}, 'channel_token_invalid')`);
@@ -367,10 +371,54 @@ export class ChatService {
   async send(a: Tenant, conversationId: string, input: { clientId: string; text: string; lang: 'th' | 'en'; originalText?: string | undefined }) {
     const text = input.text.trim();
     if (!text || text.length > OUT_TEXT_MAX) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
+    return this.deliver(a, conversationId, input.clientId, { kind: 'text', text, lang: input.lang, originalText: input.originalText });
+  }
+
+  /**
+   * ร้านส่งรูปถึงลูกค้า · รูป JPEG/PNG ≤ 1 MB (หน้าเว็บย่อรูปให้ก่อน) · LINE/Meta ดึงจากลิงก์สาธารณะที่มี token สุ่ม
+   * เก็บไฟล์ใน media (ลบอัตโนมัติ 90 วัน) · ทำซ้ำด้วย clientId เดิม = คืนผลเดิม ไม่ส่งซ้ำ ไม่เก็บไฟล์ซ้ำ
+   */
+  async sendImage(a: Tenant, conversationId: string, input: { clientId: string; buffer: Buffer; contentType: 'image/jpeg' | 'image/png' }) {
+    const ext = input.contentType === 'image/png' ? 'png' : 'jpg';
+    let stored: string | null = null;
+    const prepared = async (tx: Tx) => {
+      const key = `${a.orgId}/chat/${randomUUID()}.${ext}`;
+      await this.storage.put(key, input.buffer, input.contentType);
+      stored = key;
+      const [m] = await tx
+        .insert(media)
+        .values({ orgId: a.orgId, kind: 'chat_image', storageKey: key, contentType: input.contentType, sizeBytes: input.buffer.length, createdBy: a.userId, deleteAfter: new Date(Date.now() + CHAT_RETENTION_DAYS * 86_400_000) })
+        .returning({ id: media.id });
+      const token = randomBytes(32).toString('base64url');
+      return { mediaId: m!.id, tokenHash: createHash('sha256').update(token).digest('hex'), url: this.chatMediaUrl(token) };
+    };
+    try {
+      return await this.deliver(a, conversationId, input.clientId, { kind: 'image', prepare: prepared });
+    } catch (e) {
+      // บันทึกข้อความไม่สำเร็จ (ธุรกรรมย้อน) = ลบไฟล์ที่เพิ่งเก็บ ไม่ทิ้งไฟล์กำพร้า
+      if (stored) await this.storage.remove(stored).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  /** ลิงก์สาธารณะของรูปที่ร้านส่ง (LINE/Meta ต้องเป็น https) */
+  chatMediaUrl(token: string): string {
+    const origin = (this.config.PUBLIC_ORIGIN ?? this.config.WEB_ORIGIN).replace(/\/+$/, '');
+    return `${origin}/api/v1/public/chat-media/${token}`;
+  }
+
+  private async deliver(
+    a: Tenant,
+    conversationId: string,
+    clientId: string,
+    payload:
+      | { kind: 'text'; text: string; lang: 'th' | 'en'; originalText?: string | undefined }
+      | { kind: 'image'; prepare: (tx: Tx) => Promise<{ mediaId: string; tokenHash: string; url: string }> },
+  ) {
     const prep = await withTenant(this.db, a, async (tx) => {
       const conv = await this.loadConversation(tx, conversationId);
       const [conn] = await tx.select().from(chatConnections).where(eq(chatConnections.id, conv.connectionId));
-      const [existing] = await tx.select().from(chatMessages).where(and(eq(chatMessages.conversationId, conv.id), eq(chatMessages.clientId, input.clientId)));
+      const [existing] = await tx.select().from(chatMessages).where(and(eq(chatMessages.conversationId, conv.id), eq(chatMessages.clientId, clientId)));
       if (existing) return { existing } as const;
       if (!conn || conn.status !== 'active') throw new AppError(HttpStatus.CONFLICT, 'chat_channel_disconnected');
       if (conv.provider === 'messenger') {
@@ -378,27 +426,33 @@ export class ChatService {
         if (!open) throw new AppError(HttpStatus.CONFLICT, 'messenger_window_closed');
       }
       const settings = await this.settingsIn(tx, a.orgId);
+      const img = payload.kind === 'image' ? await payload.prepare(tx) : null;
       const [row] = await dbCall(() =>
         tx
           .insert(chatMessages)
-          .values({
-            orgId: a.orgId,
-            conversationId: conv.id,
-            direction: 'out',
-            kind: 'text',
-            body: text,
-            lang: input.lang,
-            originalText: input.lang === 'en' && input.originalText ? input.originalText.trim().slice(0, OUT_TEXT_MAX) || null : null,
-            clientId: input.clientId,
-            sentBy: a.userId,
-            status: 'sending',
-          })
+          .values(
+            payload.kind === 'text'
+              ? {
+                  orgId: a.orgId,
+                  conversationId: conv.id,
+                  direction: 'out',
+                  kind: 'text',
+                  body: payload.text,
+                  lang: payload.lang,
+                  originalText: payload.lang === 'en' && payload.originalText ? payload.originalText.trim().slice(0, OUT_TEXT_MAX) || null : null,
+                  clientId,
+                  sentBy: a.userId,
+                  status: 'sending',
+                }
+              : { orgId: a.orgId, conversationId: conv.id, direction: 'out', kind: 'image', body: '', clientId, sentBy: a.userId, status: 'sending', mediaId: img!.mediaId, mediaTokenHash: img!.tokenHash },
+          )
           .returning(),
       );
-      return { conv, conn, row: row!, settings } as const;
+      return { conv, conn, row: row!, settings, url: img?.url ?? null } as const;
     });
     if ('existing' in prep) return messageView(prep.existing!, null);
     const { conv, conn, row, settings } = prep;
+    const out: OutMessage = payload.kind === 'text' ? { kind: 'text', text: payload.text } : { kind: 'image', url: prep.url! };
     const token = this.open(conn.tokenEnc);
 
     let via: 'reply' | 'push' | 'send' = 'send';
@@ -411,7 +465,7 @@ export class ChatService {
         let replied = false;
         if (sealed) {
           try {
-            await this.line.reply(token, this.open(sealed), text);
+            await this.line.reply(token, this.open(sealed), out);
             via = 'reply';
             replied = true;
           } catch (e) {
@@ -423,10 +477,10 @@ export class ChatService {
           if (!t.ok) throw new ProviderError('line_quota_full', 429);
           taken = t;
           via = 'push';
-          await this.line.push(token, conv.externalUserId, text, row.id);
+          await this.line.push(token, conv.externalUserId, out, row.id);
         }
       } else {
-        externalId = await this.messenger.send(token, conv.externalUserId, text);
+        externalId = await this.messenger.send(token, conv.externalUserId, out);
       }
     } catch (e) {
       errorCode = e instanceof ProviderError ? e.code : 'provider_error';
@@ -444,7 +498,7 @@ export class ChatService {
       if (!errorCode) {
         await tx
           .update(chatConversations)
-          .set({ lastMessageAt: new Date(), lastPreview: text.slice(0, 140), unreadCount: 0 })
+          .set({ lastMessageAt: new Date(), lastPreview: payload.kind === 'text' ? payload.text.slice(0, 140) : '📷 รูปภาพ', unreadCount: 0 })
           .where(eq(chatConversations.id, conv.id));
       }
       return m!;
@@ -590,7 +644,8 @@ export function messageView(m: typeof chatMessages.$inferSelect, provider: strin
     kind: m.kind,
     // รูปของ Messenger เก็บ URL ไว้ใน body · ไม่ส่ง URL ออกไป (ดูผ่าน /content)
     body: m.kind === 'text' ? m.body : '',
-    hasContent: m.kind === 'image' && (provider === 'messenger' ? !!allowedMetaImageUrl(m.body) : m.body === '' && !!m.externalId),
+    // รูปที่ร้านส่ง: ไฟล์อยู่ที่เรา (media_id) · รูปจากลูกค้า: LINE ดึงด้วย id ข้อความ · Messenger ใช้ URL ของ Meta
+    hasContent: m.kind === 'image' && (m.mediaId ? true : provider === 'messenger' ? !!allowedMetaImageUrl(m.body) : m.body === '' && !!m.externalId),
     lang: m.lang,
     originalText: m.originalText,
     translatedText: m.translatedText,

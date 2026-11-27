@@ -30,6 +30,8 @@ const contactPhone = z
     }
     return n.phone;
   });
+/** ลิงก์แผนที่ที่ส่งให้ลูกค้าได้: Google Maps / Apple Maps แบบ https เท่านั้น (กันลิงก์แปลกปลอมในข้อความถึงลูกค้า) · ตรงกับ check ในฐานข้อมูล */
+export const MAP_URL_RE = /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.[a-z.]{2,6}\/maps|maps\.google\.[a-z.]{2,6}\/|maps\.apple\.com\/)[^\s<>"]*$/;
 /** เวลา 'HH:MM' · ว่าง = ไม่ใช้ */
 const hhmm = z.preprocess((v) => (v === '' ? null : v), z.string().trim().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'time_format').nullable());
 /** ชื่อบัญชี/ID ช่องทางติดต่อ · ว่าง = ไม่แสดง */
@@ -56,6 +58,9 @@ const settingsBody = z
     contactLine: handle(/^@?[A-Za-z0-9._-]{2,40}$/),
     contactMessenger: handle(/^[A-Za-z0-9.]{3,60}$/),
     contactInstagram: z.preprocess((v) => (typeof v === 'string' ? v.trim().replace(/^@/, '') : v), handle(/^[A-Za-z0-9._]{1,30}$/)),
+    /** ปุ่มด่วนในแชต "ตำแหน่งร้าน" · ว่าง = ไม่มีปุ่ม */
+    shopAddress: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), z.string().trim().min(3).max(200).nullable()),
+    mapUrl: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), z.string().trim().max(300).regex(MAP_URL_RE, 'map_url_format').nullable()),
   })
   .partial();
 const orgBody = z.object({

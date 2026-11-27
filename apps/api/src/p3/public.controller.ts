@@ -8,6 +8,7 @@ import { CONFIG, type Config } from '../config.js';
 import { AppError, parse, pgError } from '../common/http.js';
 import { clientKey, RateLimiter } from '../common/rate-limit.js';
 import { STORAGE, type Storage } from '../common/storage.js';
+import { turnstileEnabled, verifyTurnstile } from '../common/turnstile.js';
 import { DB, VALKEY } from '../infra.js';
 import { newToken, tokenHash } from '../auth/crypto.js';
 
@@ -60,6 +61,8 @@ const bookingBody = z.object({
   website: z.string().max(200).optional(),
   /** เวลาเปิดฟอร์ม (ms) · ใช้กันการส่งเร็วเกินคน */
   startedAt: z.number().int(),
+  /** Cloudflare Turnstile · บังคับเมื่อระบบเปิดใช้ (ตั้ง TURNSTILE_* แล้ว) */
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 /**
@@ -86,6 +89,8 @@ export class PublicBookingController {
     const { orgId: _hidden, types, ...rest } = shop as { orgId?: string; types?: Array<{ id: string; coverMediaId?: string | null } & Record<string, unknown>> };
     return {
       ...rest,
+      // กันบอท: หน้าจองแสดงช่องยืนยันเมื่อมีค่า (null = ระบบยังไม่เปิด Turnstile)
+      turnstileSiteKey: turnstileEnabled(this.config) ? this.config.TURNSTILE_SITE_KEY! : null,
       // ไม่ส่ง id ของไฟล์ · ส่ง URL ของรูปแทน (ใส่ ?v= ให้รูปใหม่ไม่ติดแคชของรูปเดิม)
       types: (types ?? []).map(({ coverMediaId, ...t }) => ({ ...t, coverUrl: coverMediaId ? `/v1/public/shops/${slug}/types/${t.id}/cover?v=${coverMediaId.slice(-12)}` : null })),
     };
@@ -217,11 +222,21 @@ export class PublicBookingController {
     if (LINK_RE.test(input.fullName)) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_name');
     const phone = normalizePhone(input.whatsapp);
     if (!phone) throw new AppError(HttpStatus.BAD_REQUEST, 'phone_format');
+    // กันบอท (Cloudflare Turnstile) · ตรวจก่อนนับเพดานต่อเบอร์/ต่อร้าน และก่อนแตะฐานข้อมูล
+    if (turnstileEnabled(this.config)) {
+      if (!input.turnstileToken) throw new AppError(HttpStatus.BAD_REQUEST, 'captcha_required');
+      const v = await verifyTurnstile(this.config, input.turnstileToken, req.ip);
+      if (v === 'failed') throw new AppError(HttpStatus.BAD_REQUEST, 'captcha_failed');
+      if (v === 'unavailable') throw new AppError(HttpStatus.SERVICE_UNAVAILABLE, 'captcha_unavailable');
+    }
     // 9 หลักท้าย: +66 81 234 5678 กับ 081 234 5678 นับเป็นเบอร์เดียวกัน
-    await this.limiter.hit('pub-book-phone', phone.digits.slice(-9), 5, 86_400);
-    await this.limiter.hit('pub-book-shop', slug, SHOP_DAILY_CAP, 86_400);
+    // QA S2 · เพดานต่อเบอร์/ต่อร้าน นับเฉพาะการจองที่สำเร็จ (เดิมนับทุกคำขอ → ส่งคำขอที่จองไม่ได้ 50 ครั้งก็ปิดหน้าจองร้านได้ทั้งวัน
+    // และใส่เบอร์คนอื่น 5 ครั้งก็กันเจ้าของเบอร์จองไม่ได้) · คำขอที่ล้มเหลวยังโดนเพดานต่อ IP ด้านบน
+    const phoneKey = phone.digits.slice(-9);
+    await this.limiter.check('pub-book-phone', phoneKey, 5);
+    await this.limiter.check('pub-book-shop', slug, SHOP_DAILY_CAP);
     const token = newToken();
-    const { website: _w, startedAt: _s, ...rest } = input;
+    const { website: _w, startedAt: _s, turnstileToken: _t, ...rest } = input;
     const notes = rest.notes ? rest.notes.replace(LINK_RE_GLOBAL, '').replace(/\s{2,}/g, ' ').trim() : rest.notes;
     const payload = { ...rest, whatsapp: phone.phone, notes: notes || undefined };
     try {
@@ -229,6 +244,8 @@ export class PublicBookingController {
         sql`select * from pub.create_booking(${slug}, ${JSON.stringify(payload)}::jsonb, ${tokenHash(token)}, ${ip})`,
       );
       const row = r.rows[0]!;
+      // นับหลังจองสำเร็จ · Valkey ล่มตอนนี้ไม่ทำให้การจองที่บันทึกแล้วตอบว่าล้มเหลว
+      await Promise.all([this.limiter.add('pub-book-phone', phoneKey, 86_400), this.limiter.add('pub-book-shop', slug, 86_400)]).catch(() => undefined);
       return { code: row.booking_code, manageUrl: `${this.origin()}/b/${token}`, manageToken: token };
     } catch (e) {
       const m = pgError(e).message ?? '';

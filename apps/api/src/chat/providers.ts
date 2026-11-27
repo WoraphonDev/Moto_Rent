@@ -142,6 +142,13 @@ async function jsonOf(res: Response): Promise<Record<string, unknown>> {
 /** ข้อความตัวอักษรที่ส่งออกได้ (LINE ≤ 5000 · Messenger ≤ 2000) */
 export const OUT_TEXT_MAX = 2000;
 
+/** ข้อความที่ร้านส่งออก · รูป = ลิงก์ https สาธารณะของเรา (LINE: JPEG/PNG ≤ 1 MB ใช้เป็นรูปตัวอย่างได้ด้วย) */
+export type OutMessage = { kind: 'text'; text: string } | { kind: 'image'; url: string };
+
+function lineMessage(out: OutMessage) {
+  return out.kind === 'image' ? { type: 'image', originalContentUrl: out.url, previewImageUrl: out.url } : { type: 'text', text: out.text };
+}
+
 export class LineClient {
   constructor(
     private readonly apiBase: string,
@@ -169,19 +176,19 @@ export class LineClient {
     if (!res.ok) throw new ProviderError('webhook_set_failed', res.status);
   }
 
-  async reply(token: string, replyToken: string, text: string): Promise<void> {
-    const res = await call(`${this.apiBase}/v2/bot/message/reply`, { method: 'POST', headers: this.headers(token), body: JSON.stringify({ replyToken, messages: [{ type: 'text', text }] }) });
+  async reply(token: string, replyToken: string, out: OutMessage): Promise<void> {
+    const res = await call(`${this.apiBase}/v2/bot/message/reply`, { method: 'POST', headers: this.headers(token), body: JSON.stringify({ replyToken, messages: [lineMessage(out)] }) });
     if (res.status === 400) throw new ProviderError('reply_token_invalid', 400);
     if (res.status === 401 || res.status === 403) throw new ProviderError('channel_token_invalid', res.status);
     if (!res.ok) throw new ProviderError('provider_error', res.status);
   }
 
   /** push = นับโควตาของ LINE · 429 = โควตาเดือนนี้ของ LINE หมด */
-  async push(token: string, to: string, text: string, retryKey: string): Promise<void> {
+  async push(token: string, to: string, out: OutMessage, retryKey: string): Promise<void> {
     const res = await call(`${this.apiBase}/v2/bot/message/push`, {
       method: 'POST',
       headers: { ...this.headers(token), 'x-line-retry-key': retryKey },
-      body: JSON.stringify({ to, messages: [{ type: 'text', text }] }),
+      body: JSON.stringify({ to, messages: [lineMessage(out)] }),
     });
     // ส่งซ้ำด้วย retry key เดิม = LINE ส่งไปแล้ว (409) ถือว่าสำเร็จ
     if (res.status === 409) return;
@@ -238,11 +245,13 @@ export class MessengerClient {
   }
 
   /** ตอบภายใน 24 ชม. หลังลูกค้าทักล่าสุด (RESPONSE · ไม่ใช้ message tag) */
-  async send(token: string, psid: string, text: string): Promise<string | null> {
+  async send(token: string, psid: string, out: OutMessage): Promise<string | null> {
+    // รูป: Meta ดึงจากลิงก์ https ของเรา (ไม่ใช้ซ้ำ)
+    const message = out.kind === 'image' ? { attachment: { type: 'image', payload: { url: out.url, is_reusable: false } } } : { text: out.text };
     const res = await call(`${this.graphBase}/me/messages`, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ recipient: { id: psid }, messaging_type: 'RESPONSE', message: { text } }),
+      body: JSON.stringify({ recipient: { id: psid }, messaging_type: 'RESPONSE', message }),
     });
     const j = await jsonOf(res);
     if (!res.ok) {

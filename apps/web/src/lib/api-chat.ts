@@ -1,4 +1,5 @@
 import { api } from './api';
+import { uploadForm } from './api-p1';
 
 /** ADR 0003 · กล่องแชตรวม (LINE OA + Messenger) + แปลภาษา */
 export type ChatProvider = 'line' | 'messenger';
@@ -105,6 +106,12 @@ export interface ChatConnection {
 
 export const CHANNEL_NAME: Record<ChatProvider, string> = { line: 'LINE', messenger: 'Messenger' };
 
+export interface QuickReply {
+  key: 'bill' | 'return' | 'location' | 'prices';
+  label: string;
+  text: string;
+}
+
 export const chatApi = {
   summary: () => api.get<ChatSummary>('/v1/chat/summary').then((r) => r.data),
   list: (filter: string, q: string) => api.get<{ rows: ConversationRow[]; nextBefore: string | null }>(`/v1/chat/conversations?filter=${encodeURIComponent(filter)}${q ? `&q=${encodeURIComponent(q)}` : ''}`).then((r) => r.data),
@@ -112,6 +119,15 @@ export const chatApi = {
   read: (id: string) => api.post(`/v1/chat/conversations/${id}/read`),
   update: (id: string, patch: Record<string, unknown>) => api.patch(`/v1/chat/conversations/${id}`, patch),
   send: (id: string, body: { clientId: string; text: string; lang: 'th' | 'en'; originalText?: string }) => api.post<ChatMessage>(`/v1/chat/conversations/${id}/messages`, body).then((r) => r.data),
+  /** ร้านส่งรูป (ย่อแล้ว JPEG ≤ 1 MB) · clientId เดิม = ไม่ส่งซ้ำ */
+  sendImage: (id: string, file: Blob, clientId: string) => {
+    const form = new FormData();
+    form.append('clientId', clientId);
+    form.append('file', file, 'photo.jpg');
+    return uploadForm<ChatMessage>(`/v1/chat/conversations/${id}/images`, form);
+  },
+  /** ปุ่มด่วนในช่องพิมพ์ · ข้อความที่ระบบเติมไว้ให้ (ภาษาตามลูกค้า) */
+  quick: (id: string) => api.get<{ lang: 'th' | 'en'; items: QuickReply[] }>(`/v1/chat/conversations/${id}/quick`).then((r) => r.data),
   draft: (conversationId: string, text: string) => api.post<DraftResult>('/v1/chat/translate/draft', { conversationId, text }).then((r) => r.data),
   translateMessage: (id: string) => api.post<{ id: string; translatedText: string }>(`/v1/chat/messages/${id}/translate`).then((r) => r.data),
   settings: () => api.get<ChatSettings>('/v1/chat/settings').then((r) => r.data),

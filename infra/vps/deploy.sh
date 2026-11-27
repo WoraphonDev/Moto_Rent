@@ -59,7 +59,7 @@ fi
 
 echo "== 3. ส่งไฟล์ตั้งค่า (ของ Moto เท่านั้น)"
 "${SSH[@]}" "mkdir -p $APP_DIR/backups && chmod 700 $APP_DIR $APP_DIR/backups"
-scp -i "$VPS_KEY" -o IdentitiesOnly=yes -q infra/vps/compose.yml infra/prod/postgres-init.sh infra/vps/backup.sh infra/vps/set-r2.sh "$VPS_HOST:$APP_DIR/"
+scp -i "$VPS_KEY" -o IdentitiesOnly=yes -q infra/vps/compose.yml infra/prod/postgres-init.sh infra/vps/backup.sh infra/vps/set-r2.sh infra/vps/set-turnstile.sh "$VPS_HOST:$APP_DIR/"
 # site ของเราส่งไปพักไว้ที่ /opt/moto ก่อน · ค่อยวางให้ Caddy ของ Friday ในขั้น 4 (เฉพาะเมื่อเปลี่ยน + ผ่าน validate)
 sed "s/__APP_HOST__/$APP_HOST/" infra/vps/moto.caddy | "${SSH[@]}" "cat > $APP_DIR/moto.caddy.new"
 # config ที่ตรวจผ่านในขั้น 2 (ไบต์เดิม · ไม่แทนค่า env · ไม่มี secret) = config ที่จะใช้จริง
@@ -84,7 +84,7 @@ CADDY_NETS="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{
 tr ' ' '\n' <<<"$CADDY_NETS" | grep -x moto_edge >/dev/null \
   || { echo "friday-caddy-1 ยังไม่ได้ต่อ moto_edge · ตรวจ $FRIDAY_DIR/compose.override.yml · หยุด" >&2; exit 1; }
 
-chmod 700 backup.sh set-r2.sh
+chmod 700 backup.sh set-r2.sh set-turnstile.sh
 # postgres (ใน container ไม่ใช่ root) ต้องอ่านได้ตอนสร้างฐานข้อมูลครั้งแรก · ไฟล์นี้ไม่มีรหัส (รหัสมาจาก env)
 chmod 644 postgres-init.sh
 touch .env && chmod 600 .env
@@ -98,6 +98,21 @@ put VALKEY_PASSWORD "$(rnd)"
 put TOTP_ENC_KEY "$(openssl rand -base64 32)"
 put CHANNEL_ENC_KEY "$(openssl rand -base64 32)"
 put RENTAL_WORKER_DB_PASSWORD "$(rnd)"
+# แจ้งเตือนบนมือถือ (Web Push · VAPID) · สร้างคู่กุญแจครั้งแรกเท่านั้น (เปลี่ยนทีหลัง = เครื่องที่เปิดแจ้งเตือนไว้ต้องเปิดใหม่)
+# subject ใช้ที่อยู่เว็บ ไม่ใส่อีเมลส่วนตัว
+if ! grep -q '^WEB_PUSH_PUBLIC_KEY=.' .env || ! grep -q '^WEB_PUSH_PRIVATE_KEY=.' .env; then
+  b64u() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+  VAPID_PEM="$(mktemp)"
+  openssl ecparam -name prime256v1 -genkey -noout -out "$VAPID_PEM" 2>/dev/null
+  VAPID_PUB="$(openssl ec -in "$VAPID_PEM" -pubout -outform DER 2>/dev/null | tail -c 65 | b64u)"
+  VAPID_PRIV="$(openssl ec -in "$VAPID_PEM" -outform DER 2>/dev/null | head -c 39 | tail -c 32 | b64u)"
+  rm -f "$VAPID_PEM"
+  [ "${#VAPID_PUB}" = 87 ] && [ "${#VAPID_PRIV}" = 43 ] || { echo "สร้างกุญแจแจ้งเตือนไม่สำเร็จ · หยุด" >&2; exit 1; }
+  sed -i '/^WEB_PUSH_PUBLIC_KEY=/d;/^WEB_PUSH_PRIVATE_KEY=/d' .env
+  { echo "WEB_PUSH_PUBLIC_KEY=$VAPID_PUB"; echo "WEB_PUSH_PRIVATE_KEY=$VAPID_PRIV"; } >> .env
+  unset VAPID_PUB VAPID_PRIV
+fi
+put WEB_PUSH_SUBJECT "https://$APP_HOST"
 sed -i "s/^TAG=.*//" .env && echo "TAG=$TAG" >> .env && sed -i '/^$/d' .env
 sed -i '/^ALLOW_LOCAL_STORAGE=/d' .env
 if grep -q '^S3_BUCKET=.' .env; then

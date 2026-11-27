@@ -12,18 +12,19 @@ import { messageFor } from '@/lib/messages';
 export function AccountBanners({ initial }: { initial?: Me['account'] }) {
   // เริ่มจากค่าที่มากับ me (แสดงพร้อมหน้า ไม่โผล่ทีหลังดันเนื้อหาลง) แล้วค่อยตรวจซ้ำ
   const [pending, setPending] = useState<{ requestedAt: string; waitUntil: string | null } | null>(initial?.recoveryPending ?? null);
-  const [unverified, setUnverified] = useState(initial ? !initial.emailVerified : false);
+  // เซิร์ฟเวอร์ยังส่งอีเมลไม่ได้ = ไม่แสดงแถบ (กด "ยืนยันอีเมล" แล้วจะเจอ "ส่งไม่สำเร็จ") · หน้าบัญชีของฉันยังบอกสถานะไว้
+  const [unverified, setUnverified] = useState(initial ? !initial.emailVerified && initial.mailEnabled !== false : false);
   const [mine, setMine] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   // me โหลดใหม่ทุกครั้งที่เปลี่ยนหน้า → ใช้ค่าจาก me (ไม่ยิงซ้ำ) · ไม่มี initial (เผื่อเรียกที่อื่น) ค่อยถามเอง
   useEffect(() => {
     if (initial) {
       setPending(initial.recoveryPending);
-      setUnverified(!initial.emailVerified);
+      setUnverified(!initial.emailVerified && initial.mailEnabled !== false);
       return;
     }
     api.get<{ pending: { requestedAt: string; waitUntil: string | null } | null }>('/v1/auth/recovery-pending').then((r) => setPending(r.data.pending)).catch(() => undefined);
-    api.get<{ verified: boolean; email: string | null }>('/v1/auth/email').then((r) => setUnverified(!r.data.verified)).catch(() => undefined);
+    api.get<{ verified: boolean; email: string | null; mailEnabled?: boolean }>('/v1/auth/email').then((r) => setUnverified(!r.data.verified && r.data.mailEnabled !== false)).catch(() => undefined);
   }, [initial]);
 
   async function cancel() {

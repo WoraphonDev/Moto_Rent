@@ -58,6 +58,8 @@ export default function ShopSettingsPage() {
   );
 }
 
+/** ตรงกับ API (MAP_URL_RE) และ check ในฐานข้อมูล · Google Maps / Apple Maps แบบ https เท่านั้น */
+const MAP_URL_RE = /^https:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(www\.)?google\.[a-z.]{2,6}\/maps|maps\.google\.[a-z.]{2,6}\/|maps\.apple\.com\/)[^\s<>"]*$/;
 const phoneOk = (v: string) => v.trim() === '' || /^\+?[0-9]{8,15}$/.test(v.replace(/[\s-]/g, ''));
 const cleanPhone = (v: string) => (v.trim() ? v.replace(/[\s-]/g, '') : null);
 const clean = (v: string) => (v.trim() ? v.trim() : null);
@@ -73,10 +75,14 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
     line: settings.contactLine ?? '',
     messenger: settings.contactMessenger ?? '',
     instagram: settings.contactInstagram ?? '',
+    address: settings.shopAddress ?? '',
+    mapUrl: settings.mapUrl ?? '',
   };
   const [v, setV] = useState(init);
   // ช่องทางที่กด "+ เพิ่ม" ในรอบนี้ (ยังไม่มีค่า) · ช่องที่มีค่าแสดงเองอยู่แล้ว
   const [added, setAdded] = useState<Array<(typeof CONTACTS)[number]['key']>>([]);
+  const [locOpen, setLocOpen] = useState(false);
+  const showLoc = locOpen || !!(init.address || init.mapUrl || v.address || v.mapUrl);
   const set = (k: keyof typeof init) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
   const [err, setErr] = useState<string | null>(null);
   // บันทึกสองส่วน (ข้อมูลร้าน + ค่าร้าน) · ส่วนที่สองล้ม = บอกว่าอะไรบันทึกแล้ว (FIX-SET-02b)
@@ -94,6 +100,8 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
     contactLine: clean(v.line),
     contactMessenger: clean(v.messenger),
     contactInstagram: clean(v.instagram),
+    shopAddress: clean(v.address),
+    mapUrl: clean(v.mapUrl),
   };
   const before = {
     contactWhatsapp: settings.contactWhatsapp ?? null,
@@ -103,6 +111,8 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
     contactLine: settings.contactLine ?? null,
     contactMessenger: settings.contactMessenger ?? null,
     contactInstagram: settings.contactInstagram ?? null,
+    shopAddress: settings.shopAddress ?? null,
+    mapUrl: settings.mapUrl ?? null,
   };
   const changedSettings = Object.fromEntries(Object.entries(settingsPatch).filter(([k, x]) => x !== before[k as keyof typeof before]));
 
@@ -155,6 +165,8 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
           if (v.line.trim() && !/^@?[A-Za-z0-9._-]{2,40}$/.test(v.line.trim())) return setErr('LINE ID ใช้ตัวอักษรอังกฤษ ตัวเลข . _ - (ขึ้นต้นด้วย @ ได้)');
           if (v.messenger.trim() && !/^[A-Za-z0-9.]{3,60}$/.test(v.messenger.trim())) return setErr('Messenger ใส่ชื่อผู้ใช้ของเพจ (ตัวอักษรอังกฤษ ตัวเลข .) ไม่ใส่ช่องว่าง');
           if (v.instagram.trim() && !/^@?[A-Za-z0-9._]{1,30}$/.test(v.instagram.trim())) return setErr('Instagram ใส่ชื่อบัญชี (ตัวอักษรอังกฤษ ตัวเลข . _)');
+          if (v.address.trim() && v.address.trim().length < 3) return setErr('ที่อยู่ร้านใส่อย่างน้อย 3 ตัวอักษร');
+          if (v.mapUrl.trim() && !MAP_URL_RE.test(v.mapUrl.trim())) return setErr('ลิงก์แผนที่ใช้ลิงก์ “แชร์” จาก Google Maps หรือ Apple Maps (ขึ้นต้นด้วย https://)');
           setErr(null);
           if (v.tz !== org.timezone) return setConfirmTz(true);
           void save();
@@ -215,6 +227,35 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
           </div>
         </Row>
 
+        {/* ปุ่มด่วน "ตำแหน่งร้าน" ในแชต · ยังไม่ใช้ = ปุ่มเดียว (เจ้าของ 27 พ.ย. ส่วนที่ยังไม่ใช้ให้หุบ) */}
+        {showLoc ? (
+          <>
+            <h2 className={f.h2}>ตำแหน่งร้าน</h2>
+            <p className="muted" style={{ fontSize: 12.5 }}>
+              ใช้กับปุ่ม “ตำแหน่งร้าน” ในแชตลูกค้า · ไม่ใส่ = ไม่มีปุ่มนี้
+            </p>
+            <Row title="ที่อยู่ร้าน" hint="สั้น ๆ ให้ลูกค้าหาเจอ เช่น 12 หาดทรายรี ใกล้ 7-Eleven">
+              <label className="field">
+                <span className="sr-only">ที่อยู่ร้าน</span>
+                <input className="input" aria-label="ที่อยู่ร้าน" maxLength={200} placeholder="12 Sairee Beach, Koh Tao" value={v.address} onChange={set('address')} />
+              </label>
+            </Row>
+            <Row title="ลิงก์แผนที่" hint="เปิด Google Maps › ร้านของคุณ › แชร์ › คัดลอกลิงก์">
+              <label className="field">
+                <span className="sr-only">ลิงก์แผนที่</span>
+                <input className="input" aria-label="ลิงก์แผนที่" inputMode="url" maxLength={300} placeholder="https://maps.app.goo.gl/…" value={v.mapUrl} onChange={set('mapUrl')} />
+              </label>
+            </Row>
+          </>
+        ) : (
+          <div className={f.addChips}>
+            <span className="muted">ตำแหน่งร้าน (ปุ่มในแชตลูกค้า):</span>
+            <button type="button" className="btn btn-sm" onClick={() => setLocOpen(true)}>
+              + ที่อยู่และลิงก์แผนที่
+            </button>
+          </div>
+        )}
+
         <h2 className={f.h2}>ช่องทางติดต่อ</h2>
         <p className="muted" style={{ fontSize: 12.5 }}>
           แสดงบนหน้าที่ลูกค้าหรือคนเจอรถสแกน QR ติดรถ · ไม่ใส่ = ไม่แสดง
@@ -257,6 +298,7 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
         onReset={() => {
           setV(init);
           setAdded([]);
+          setLocOpen(false);
           setErr(null);
           setConfirmTz(false);
         }}

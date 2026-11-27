@@ -7,6 +7,7 @@ import { CONFIG, type Config } from '../config.js';
 import { AppError, parse } from '../common/http.js';
 import { clientKey, RateLimiter } from '../common/rate-limit.js';
 import { DB } from '../infra.js';
+import { Mailer } from '../mail/mailer.js';
 import { AuthService, SIGNUP_ATTEMPT_RE, type LoginResult } from './auth.service.js';
 import { Auth, DEVICE_COOKIE, SESSION_COOKIE, type AuthCtx } from './context.js';
 import { newToken, tokenHash } from './crypto.js';
@@ -71,6 +72,7 @@ export class AuthController {
     private readonly limiter: RateLimiter,
     @Inject(CONFIG) private readonly config: Config,
     @Inject(DB) private readonly db: Db,
+    private readonly mailer: Mailer,
   ) {}
 
   @Post('login')
@@ -172,7 +174,7 @@ export class AuthController {
   async me(@Auth() a: AuthCtx) {
     // แถบบัญชีของเจ้าของ (ยังไม่ยืนยันอีเมล · มีคำขอกู้บัญชี) มากับ me เลย = แสดงพร้อมหน้าแรก ไม่โผล่ทีหลังดันหน้าลง
     // ใช้ฟังก์ชัน auth.* ตัวเดียวกับ GET /v1/auth/email และ /recovery-pending · เฉพาะเจ้าของ ไม่ใช่โหมดลูกค้า
-    let account: { emailVerified: boolean; recoveryPending: { requestedAt: Date; waitUntil: Date | null } | null } | undefined;
+    let account: { emailVerified: boolean; mailEnabled: boolean; recoveryPending: { requestedAt: Date; waitUntil: Date | null } | null } | undefined;
     if (a.role === 'owner' && !a.customerModeRentalId) {
       const [es, rs] = await Promise.all([
         this.db.execute<{ verified: boolean }>(sql`select verified from auth.email_state(${a.userId})`),
@@ -180,7 +182,8 @@ export class AuthController {
       ]);
       const [e] = es.rows;
       const [r] = rs.rows;
-      account = { emailVerified: !!e?.verified, recoveryPending: r ? { requestedAt: r.created_at, waitUntil: r.wait_until } : null };
+      // mailEnabled: เซิร์ฟเวอร์ยังไม่มีบัญชีส่งอีเมล = ไม่ชวนยืนยันอีเมลทุกหน้า (กดแล้วส่งไม่ได้)
+      account = { emailVerified: !!e?.verified, mailEnabled: this.mailer.enabled, recoveryPending: r ? { requestedAt: r.created_at, waitUntil: r.wait_until } : null };
     }
     return withTenant(this.db, a, async (tx) => {
       const [user] = await tx
