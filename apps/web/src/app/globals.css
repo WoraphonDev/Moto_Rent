@@ -745,11 +745,13 @@ body[data-nav-leaving='detail'] .motion-swap {
   transition-delay: 120ms;
 }
 /* ข้อมูลโหลดเสร็จ: ส่วนที่เพิ่งใส่เข้ามาในหน้า (แทนโครงหน้า) จางเข้าเบา ๆ · โครงหน้าเองจางเข้าด้วย ไม่โผล่ฉับ */
-.page-frame:not(.page-frame-static) > * {
+/* :where = น้ำหนัก 0 · ของที่มีท่าของตัวเองชนะเสมอ (โครงหน้ากะพริบ วงหมุน ป้ายเตือน)
+   เดิมกฎนี้ทับท่ากะพริบของโครงหน้าตอนโหลดทั้งหน้า จนโครงหน้านิ่งเป็นกล่องเทา (เจ้าของ: "animation loading หายไปไหน") */
+:where(.page-frame:not(.page-frame-static)) > * {
   animation: m-load-in var(--m-dur-load) var(--m-ease) backwards;
 }
 /* รายการไล่เข้าเบา ๆ ทีละแถว เฉพาะ 6 แถวแรก (รวมไม่เกิน 0.2 วินาที) · แถวที่เหลือเข้าพร้อมแถวที่ 6 */
-.motion-list > * {
+:where(.motion-list) > * {
   animation: m-row-in var(--m-dur-load) var(--m-ease) backwards;
 }
 .motion-list > :nth-child(2) { animation-delay: calc(var(--m-stagger) * 1); }
