@@ -45,12 +45,27 @@ describe('PUB-01 landing', () => {
 
   it('ราคาอยู่ที่ landing · ลิงก์สมัคร/เข้าระบบ/ข้อกำหนด · ช่องทาง LINE', async () => {
     render(<Welcome />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/รู้ทุกคัน ทุกบาท ทุกพาสปอร์ต/);
-    expect(screen.getByText('6 บาท')).toBeTruthy();
-    expect(screen.getAllByRole('link', { name: 'สมัครร้านใหม่' })[0]!.getAttribute('href')).toBe('/signup');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/ทุกคัน ทุกบาท/);
+    expect(screen.getByLabelText('6 บาท')).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /^เริ่มใช้งาน/ })[0]!.getAttribute('href')).toBe('/signup');
     expect(screen.getAllByRole('link', { name: 'เข้าสู่ระบบ' })[0]!.getAttribute('href')).toBe('/login');
     expect(screen.getByRole('link', { name: 'ข้อกำหนดการใช้งาน' }).getAttribute('href')).toBe('/terms');
+    expect(screen.getByRole('link', { name: 'ความเป็นส่วนตัว' }).getAttribute('href')).toBe('/privacy');
     await screen.findByText(/@rentalhelp/);
+  });
+
+  it('ยังไม่ได้ตั้งช่องทางติดต่อ = ไม่แสดงเลย (ไม่ขึ้น "ยังไม่ได้ตั้ง")', async () => {
+    get.mockResolvedValue({ data: { line: null, hours: '08:30–20:00' } });
+    render(<Welcome />);
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/v1/support/contact'));
+    expect(screen.queryByText(/ยังไม่ได้ตั้ง/)).toBeNull();
+    expect(screen.queryByText(/ติดต่อ LINE/)).toBeNull();
+  });
+
+  it('ตัวคำนวณราคา: 6 บาท × จำนวนครั้งที่ปล่อยรถ', () => {
+    render(<Welcome />);
+    fireEvent.change(screen.getByLabelText(/ปล่อยรถต่อเดือน/), { target: { value: '300' } });
+    expect(screen.getByText('฿1,800')).toBeTruthy();
   });
 });
 

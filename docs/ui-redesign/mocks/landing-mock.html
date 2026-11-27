@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motocycle · ระบบหลังร้านสำหรับร้านเช่ารถ (mock หน้าแรก)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap">
+<style>
+/* mock หน้าแรก (landing) รอบ 2 · ธีม Booking สีเรียบ ไม่ไล่เฉด · ฟอนต์ Prompt · มุมนุ่ม
+   ตัวเลขในภาพหน้าจอทั้งหมดเป็นข้อมูลตัวอย่าง · ไม่มีรีวิว/ยอดผู้ใช้ที่แต่งขึ้น */
+:root{
+  --navy:#003b95; --navy-2:#00296b; --primary:#006ce4; --primary-hover:#0057b8; --primary-soft:#ebf3ff;
+  --accent:#ffb700; --accent-soft:#fff8e1; --accent-text:#7a5200;
+  --ink:#1a1a1a; --ink-soft:#333; --muted:#595959; --line:#e2e6ee; --line-subtle:#edf0f5;
+  --bg:#f5f7fb; --card:#fff; --sunk:#e8ecf3;
+  --ok:#007a33; --ok-soft:#e5f5ea; --danger:#b83a26; --danger-soft:#fde4df; --info:#0057b8;
+  --r-card:20px; --r-inner:14px; --r-ctl:12px; --r-badge:8px;
+  --shadow:0 1px 2px rgb(16 40 90 / .06),0 18px 40px -24px rgb(16 40 90 / .35);
+  --max:1180px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:'Prompt',system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+h1,h2,h3{margin:0;line-height:1.25}
+p{margin:0}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 24px;border-radius:var(--r-ctl);font-weight:600;font-size:16px;border:1.5px solid transparent;cursor:pointer;white-space:nowrap;transition:background-color .16s,transform .08s}
+.btn:active{transform:scale(.98)}
+.btn-accent{background:var(--accent);color:var(--ink)}
+.btn-accent:hover{background:#ffc533}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-hover)}
+.btn-ghost-w{border-color:rgb(255 255 255 / .55);color:#fff}
+.btn-ghost-w:hover{background:rgb(255 255 255 / .08)}
+.btn-sm{height:40px;padding:0 16px;font-size:14.5px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;padding:6px 12px;border-radius:999px}
+.sec{padding:96px 0}
+.sec-head{max-width:720px;margin-bottom:48px}
+.sec-head.center{margin-left:auto;margin-right:auto;text-align:center}
+.sec-head h2{font-size:38px;font-weight:700;letter-spacing:-.2px}
+.sec-head p{margin-top:14px;font-size:18px;color:var(--muted)}
+.kicker{font-size:14px;font-weight:600;color:var(--primary);letter-spacing:.3px;margin-bottom:10px;display:block}
+.ic{width:22px;height:22px;flex:none}
+
+/* ---------- แถบบน ---------- */
+.nav{position:sticky;top:0;z-index:30;background:rgb(255 255 255 / .94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:72px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:36px;height:36px}
+.brand b{font-size:20px;font-weight:700;letter-spacing:-.2px}
+.brand small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:-4px}
+.nav-links{display:flex;gap:26px;font-size:15px;color:var(--ink-soft);margin-left:16px}
+.nav-links a:hover{color:var(--primary)}
+.nav .sp{flex:1}
+.nav .login{font-weight:500;font-size:15px}
+
+/* ---------- hero ---------- */
+.hero{background:var(--navy);color:#fff;overflow:hidden;position:relative}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:56px;align-items:center;padding-top:80px;padding-bottom:96px}
+.hero .eyebrow{background:rgb(255 255 255 / .1);color:#fff}
+.hero .eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.hero h1{font-size:54px;font-weight:700;margin-top:22px;letter-spacing:-.5px}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.nw{white-space:nowrap}
+.hero .lead{font-size:19px;color:rgb(255 255 255 / .88);margin-top:20px;max-width:560px}
+.hero .ctas{display:flex;gap:12px;margin-top:32px;flex-wrap:wrap}
+.hero .ticks{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:28px;font-size:15px;color:rgb(255 255 255 / .9)}
+.hero .ticks span{display:flex;align-items:center;gap:8px}
+.hero .ticks svg{color:var(--accent)}
+.hero .origin{margin-top:30px;font-size:14px;color:rgb(255 255 255 / .75);display:flex;align-items:center;gap:8px}
+
+/* ภาพหน้าจอใน hero: จอคอม + มือถือซ้อน */
+.shots{position:relative;height:520px}
+.screen{position:absolute;left:0;top:36px;width:480px;background:var(--card);color:var(--ink);border-radius:18px;box-shadow:0 30px 60px -30px rgb(0 0 0 / .55);overflow:hidden}
+.screen .bar{height:34px;background:var(--sunk);display:flex;align-items:center;gap:6px;padding:0 14px}
+.screen .bar i{width:10px;height:10px;border-radius:50%;background:#c9d0dc}
+.screen .body{padding:18px}
+.screen .hello{background:var(--navy);color:#fff;border-radius:14px;padding:16px 18px}
+.screen .hello b{font-size:17px;font-weight:600;display:block}
+.screen .hello small{font-size:12.5px;color:rgb(255 255 255 / .8)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.stat{background:rgb(255 255 255 / .1);border-radius:10px;padding:8px 10px}
+.stat b{font-size:20px;display:block;line-height:1.2}
+.stat span{font-size:11.5px;color:rgb(255 255 255 / .85)}
+.stat.hot b{color:var(--accent)}
+.board{margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.board .tile:nth-child(n+9){display:none}
+.tile span{white-space:nowrap}
+.tile{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}
+.tile b{font-size:13px;display:block}
+.tile i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}
+.t-free i{background:#1f9d55} .t-free span{color:var(--ok)}
+.t-busy i{background:var(--primary)} .t-busy span{color:var(--info)}
+.t-late i{background:var(--danger)} .t-late span{color:var(--danger)}
+.phone{position:absolute;right:0;bottom:0;width:230px;height:460px;background:#0d1b33;border-radius:36px;padding:10px;box-shadow:0 30px 60px -20px rgb(0 0 0 / .6)}
+.phone .in{background:var(--bg);color:var(--ink);border-radius:28px;height:100%;overflow:hidden;display:flex;flex-direction:column}
+.phone .ph{padding:16px 14px 10px;background:#fff;border-bottom:1px solid var(--line)}
+.phone .ph small{font-size:11px;color:var(--muted);display:block}
+.phone .ph b{font-size:15px;font-weight:600}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+.slot{aspect-ratio:4/3;border-radius:10px;background:#dfe5ee;display:grid;place-items:center;font-size:11px;color:var(--muted);position:relative;overflow:hidden}
+.slot.ok{background:#cfe0f5}
+.slot.ok::after{content:'✓';position:absolute;right:6px;top:4px;width:18px;height:18px;border-radius:50%;background:var(--ok);color:#fff;font-size:11px;display:grid;place-items:center}
+.slot.next{background:#fff;border:2px dashed var(--primary);color:var(--primary);font-weight:600}
+.phone .cta{margin:auto 12px 14px;height:44px;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;font-size:14px;display:grid;place-items:center}
+.float{position:absolute;background:#fff;color:var(--ink);border-radius:14px;padding:10px 14px;box-shadow:0 18px 40px -18px rgb(0 0 0 / .5);font-size:13.5px;display:flex;align-items:center;gap:10px}
+.float b{display:block;font-size:15px}
+.float .dot{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.f1{right:200px;top:0}
+.f1 .dot{background:var(--ok-soft);color:var(--ok)}
+.f2{left:-12px;bottom:28px}
+.f2 .dot{background:var(--accent-soft);color:var(--accent-text)}
+
+/* ---------- แถบความเชื่อมั่น ---------- */
+.trust{background:#fff;border-bottom:1px solid var(--line)}
+.trust .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;padding-top:28px;padding-bottom:28px}
+.trust div{display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--ink-soft)}
+.trust b{display:block;color:var(--ink);font-weight:600}
+.trust svg{color:var(--primary);margin-top:2px}
+
+/* ---------- ปัญหา → ผล ---------- */
+.pains{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.pain{background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.pain .before{padding:24px 24px 18px;border-bottom:1px dashed var(--line)}
+.pain .before small,.pain .after small{font-size:13px;font-weight:600;letter-spacing:.2px}
+.pain .before small{color:var(--danger)}
+.pain .before p{margin-top:8px;font-size:17px;color:var(--ink-soft)}
+.pain .after{padding:18px 24px 24px;background:var(--primary-soft);flex:1}
+.pain .after small{color:var(--info)}
+.pain .after p{margin-top:8px;font-size:17px;font-weight:600;color:var(--ink)}
+
+/* ---------- ฟีเจอร์ (สลับซ้ายขวา) ---------- */
+.feat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center}
+.feat + .feat{margin-top:96px}
+.feat.rev .copy{order:2}
+.feat .copy h3{font-size:32px;font-weight:700;letter-spacing:-.2px}
+.feat .copy > p{font-size:18px;color:var(--muted);margin-top:14px}
+.feat ul{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-direction:column;gap:12px}
+.feat li{display:flex;gap:12px;font-size:16.5px;color:var(--ink-soft)}
+.feat li svg{color:var(--ok);margin-top:3px}
+.art{background:var(--primary-soft);border-radius:28px;padding:36px;min-height:380px;display:grid;place-items:center}
+.art.y{background:var(--accent-soft)}
+.mini{background:#fff;border-radius:18px;box-shadow:var(--shadow);width:100%;max-width:440px;overflow:hidden}
+.mini .mh{padding:16px 18px;border-bottom:1px solid var(--line-subtle);display:flex;align-items:center;gap:10px}
+.mini .mh b{font-weight:600}
+.mini .mh .badge{margin-left:auto}
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:var(--r-badge);font-size:12.5px;font-weight:500;white-space:nowrap}
+.b-ok{background:var(--ok-soft);color:var(--ok)} .b-warn{background:var(--accent-soft);color:var(--accent-text)} .b-info{background:var(--primary-soft);color:var(--info)} .b-danger{background:var(--danger-soft);color:var(--danger)}
+.row{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--line-subtle);font-size:14.5px}
+.row:first-of-type{border-top:0}
+.row .sp{flex:1}
+.row small{display:block;color:var(--muted);font-size:12.5px}
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+.slotbox{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:16px 18px}
+.slotbox .slot{aspect-ratio:1}
+.drawer{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:16px 18px}
+.dr{border-radius:10px;border:1px solid var(--line);padding:8px;font-size:12px;text-align:center}
+.dr b{display:block;font-size:15px}
+.dr.full{background:var(--accent-soft);border-color:#e6cf8e}
+.chat{padding:14px 18px;display:flex;flex-direction:column;gap:10px;background:#f6f7fa}
+.bub{max-width:82%;padding:9px 12px;border-radius:14px;font-size:14px;background:#fff;box-shadow:0 0 0 1px var(--line)}
+.bub small{display:block;color:var(--muted);font-size:12px;margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
+.bub.out{align-self:flex-end;background:var(--primary-soft);box-shadow:none}
+.ch{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;color:#fff;font-size:10px;font-weight:600}
+.ch-l{background:#047a3a} .ch-m{background:#0057d9}
+.cashbig{padding:18px;text-align:center}
+.cashbig small{color:var(--muted);font-size:13px}
+.cashbig b{display:block;font-size:40px;line-height:1.2}
+
+/* ---------- ราคา ---------- */
+.price{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0;background:#fff;border-radius:28px;box-shadow:var(--shadow);overflow:hidden}
+.price .l{background:var(--navy);color:#fff;padding:48px}
+.price .l small{font-size:15px;color:rgb(255 255 255 / .8)}
+.price .big{font-size:84px;font-weight:700;line-height:1;margin-top:10px}
+.price .big span{font-size:24px;font-weight:500;margin-left:6px}
+.price .l p{margin-top:12px;font-size:17px;color:rgb(255 255 255 / .9)}
+.price .l ul{list-style:none;padding:0;margin:28px 0 0;display:flex;flex-direction:column;gap:12px}
+.price .l li{display:flex;gap:10px;font-size:16px}
+.price .l li svg{color:var(--accent);margin-top:3px}
+.price .r{padding:48px}
+.price .r h3{font-size:22px;font-weight:600}
+.price .r > p{color:var(--muted);margin-top:6px}
+.calc{margin-top:28px}
+.calc label{display:flex;justify-content:space-between;font-size:15px;color:var(--ink-soft)}
+.calc label b{font-size:18px;color:var(--ink)}
+.calc input[type=range]{width:100%;margin:14px 0 6px;accent-color:var(--primary);height:28px}
+.calc .scale{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.total{margin-top:26px;background:var(--bg);border-radius:var(--r-inner);padding:20px 22px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.total b{font-size:40px;font-weight:700}
+.total span{color:var(--muted)}
+.total .per{flex-basis:100%;font-size:14px}
+.price .r .btn{margin-top:26px;width:100%}
+
+/* ---------- ความปลอดภัย ---------- */
+.safe{background:#fff}
+.safe-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.safe-card{border:1px solid var(--line);border-radius:var(--r-card);padding:24px}
+.safe-card .ic-wrap{width:48px;height:48px;border-radius:14px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center}
+.safe-card h3{font-size:18px;font-weight:600;margin-top:16px}
+.safe-card p{font-size:15px;color:var(--muted);margin-top:8px}
+
+/* ---------- ขั้นตอน ---------- */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;counter-reset:s}
+.step{background:#fff;border-radius:var(--r-card);box-shadow:var(--shadow);padding:28px;position:relative}
+.step .n{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--ink);font-weight:700;font-size:18px;display:grid;place-items:center}
+.step h3{font-size:20px;font-weight:600;margin-top:18px}
+.step p{color:var(--muted);margin-top:8px}
+.step .time{display:inline-block;margin-top:14px;font-size:13px;font-weight:500;color:var(--info);background:var(--primary-soft);padding:3px 10px;border-radius:999px}
+
+/* ---------- คำถาม ---------- */
+.faq{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.faq details{background:#fff;border-radius:var(--r-inner);box-shadow:0 0 0 1px var(--line);padding:0 22px}
+.faq summary{list-style:none;cursor:pointer;padding:20px 0;font-size:17px;font-weight:600;display:flex;align-items:center;gap:12px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:'+';margin-left:auto;font-size:24px;font-weight:400;color:var(--primary);transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{padding:0 0 20px;color:var(--ink-soft);font-size:16px}
+
+/* ---------- ปิดท้าย ---------- */
+.final{background:var(--navy);color:#fff;text-align:center}
+.final h2{font-size:42px;font-weight:700}
+.final p{font-size:19px;color:rgb(255 255 255 / .85);margin-top:14px}
+.final .ctas{display:flex;gap:12px;justify-content:center;margin-top:32px;flex-wrap:wrap}
+.foot{background:var(--navy-2);color:rgb(255 255 255 / .78);font-size:14.5px}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;padding-top:28px;padding-bottom:28px}
+.foot .brand b{color:#fff;font-size:17px}
+.foot a:hover{color:#fff}
+.foot .sp{flex:1}
+
+/* ---------- จอเล็ก ---------- */
+@media (max-width:1060px){
+  .hero .wrap{grid-template-columns:1fr;gap:48px}
+  .shots{height:500px;max-width:600px;width:100%;margin:0 auto}
+  .trust .wrap,.safe-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:860px){
+  .nav-links{display:none}
+  .pains,.steps{grid-template-columns:1fr}
+  .feat{grid-template-columns:1fr;gap:28px}
+  .feat.rev .copy{order:0}
+  .price{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .wrap{padding:0 18px}
+  .nav .wrap{height:64px;gap:12px}
+  .brand small{display:none}
+  .nav .login{font-size:14px;padding:12px 4px}
+  .foot a{padding:12px 0}
+  .nav .btn-sm{padding:0 12px}
+  .sec{padding:64px 0}
+  .sec-head{margin-bottom:32px}
+  .sec-head h2{font-size:28px}
+  .sec-head p{font-size:16.5px}
+  .hero .wrap{padding-top:44px;padding-bottom:56px}
+  .hero h1{font-size:34px}
+  .hero .lead{font-size:17px}
+  .hero .ctas .btn{width:100%}
+  /* มือถือ: เหลือแค่ภาพมือถือ + การ์ดลอย 1 ใบ ไม่ซ้อนจอคอม (รก) */
+  .shots{height:440px;display:flex;justify-content:center}
+  .screen,.f2{display:none}
+  .phone{position:relative;right:auto;width:220px;height:430px;border-radius:32px}
+  .phone .in{border-radius:24px}
+  .f1{right:auto;left:0;top:70px;bottom:auto}
+  .trust .wrap,.safe-grid{grid-template-columns:1fr;gap:16px}
+  .feat .copy h3{font-size:25px}
+  .art{padding:18px;min-height:0;border-radius:22px}
+  .slotbox{grid-template-columns:repeat(3,1fr)}
+  .price .l,.price .r{padding:28px 22px}
+  .price .big{font-size:64px}
+  .final h2{font-size:30px}
+  .final .ctas .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!--ICONS-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12h2M3 9h18"/></g></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></g></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></g></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></g></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></g></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.2-7-12a7 7 0 0114 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></g></symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Motocycle หน้าแรก"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3C18.2 3 8 13.2 8 26.4c0 12.6 13 25.6 22.6 34.4a2 2 0 0 0 2.8 0C43 52 56 39 56 26.4 56 13.2 45.8 3 32 3z" fill="#003b95"/><g transform="translate(32 27) scale(1.32) translate(-32 -27)"><path d="M23.4 17.6l3 3M40.6 17.6l-3 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="21.6" cy="15.6" r="3" fill="#fff"/><circle cx="42.4" cy="15.6" r="3" fill="#fff"/><rect x="18.5" y="20" width="27" height="3" rx="1.5" fill="#fff"/><circle cx="32" cy="21.8" r="4.6" fill="#fff"/><circle cx="32" cy="21.8" r="2.4" fill="none" stroke="#003b95" stroke-width="1.3"/><path d="M25.5 27c0-1.6 2.6-2.6 6.5-2.6s6.5 1 6.5 2.6l1.4 10.2c.3 2.2-1.2 3.8-3.4 3.8h-9c-2.2 0-3.7-1.6-3.4-3.8z" fill="#fff"/><path d="M27.6 38.6c0-3.6 2-6 4.4-6s4.4 2.4 4.4 6" fill="none" stroke="#003b95" stroke-width="1.5"/><rect x="29.6" y="35.5" width="4.8" height="10.5" rx="2.4" fill="#fff" stroke="#003b95" stroke-width="1.1"/></g><path d="M32 50c-6 .8-7.5 2.6-3 4.2s4.4 3.2 1 4.8" fill="none" stroke="#ffb700" stroke-width="3.4" stroke-linecap="round"/></svg><span><b>Motocycle</b><small>ระบบหลังร้านสำหรับร้านเช่ารถ</small></span></a>
+    <nav class="nav-links" aria-label="เมนู"><a href="#features">ฟีเจอร์</a><a href="#price">ราคา</a><a href="#safe">ความปลอดภัย</a><a href="#faq">คำถาม</a></nav>
+    <span class="sp"></span>
+    <a class="login" href="/login">เข้าสู่ระบบ</a>
+    <a class="btn btn-primary btn-sm" href="/signup">เริ่มใช้งาน</a>
+  </div>
+</header>
+
+<main id="top">
+  <!-- 1 · hero -->
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow"><i></i>สำหรับร้านเช่ามอเตอร์ไซค์ ATV และอุปกรณ์ ที่มีพนักงาน</span>
+        <h1><span class="nw">คุมร้านเช่าได้</span> <em class="nw">ทุกคัน ทุกบาท</em><br><span class="nw">แม้คุณไม่อยู่ร้าน</span></h1>
+        <p class="lead">พนักงานปล่อยรถด้วยมือถือ พร้อมรูปสภาพรถครบทุกมุมและมัดจำ ส่วนคุณเห็นรถที่ออก เงินสดที่ควรมี และพาสปอร์ตในลิ้นชัก ได้ทันทีจากที่ไหนก็ได้</p>
+        <div class="ctas">
+          <a class="btn btn-accent" href="/signup">เริ่มใช้งาน · ไม่มีค่ารายเดือน</a>
+          <a class="btn btn-ghost-w" href="#features">ดูว่าระบบทำอะไรได้</a>
+        </div>
+        <div class="ticks">
+          <span><svg class="ic"><use href="#i-check"/></svg>สมัครเองใน 2 นาที</span>
+          <span><svg class="ic"><use href="#i-check"/></svg>ไม่ต้องติดตั้งแอป</span>
+          <span><svg class="ic"><use href="#i-check"/></svg>จ่ายเฉพาะคันที่ปล่อยจริง</span>
+        </div>
+        <p class="origin"><svg class="ic"><use href="#i-pin"/></svg>ออกแบบและทดสอบร่วมกับร้านเช่ารถจริงบนเกาะเต่า</p>
+      </div>
+      <div class="shots" aria-label="ตัวอย่างหน้าจอ (ข้อมูลตัวอย่าง)">
+        <div class="screen">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="body">
+            <div class="hello"><small>วันศุกร์ที่ 27 พฤศจิกายน 2569</small><b>สวัสดีตอนเย็น เจ้าของ</b>
+              <div class="stats"><div class="stat hot"><b>2</b><span>เลยกำหนด</span></div><div class="stat"><b>5</b><span>คืนวันนี้</span></div><div class="stat"><b>9</b><span>สัญญาเช่าอยู่</span></div><div class="stat"><b>6</b><span>คันว่าง</span></div></div></div>
+            <div class="board">
+              <div class="tile t-busy"><b>C-01</b><span><i></i>คืน 18:00</span></div><div class="tile t-free"><b>C-02</b><span><i></i>ว่าง</span></div><div class="tile t-late"><b>C-03</b><span><i></i>เลยกำหนด</span></div><div class="tile t-busy"><b>C-04</b><span><i></i>คืน ส. 28</span></div><div class="tile t-free"><b>C-05</b><span><i></i>ว่าง</span></div><div class="tile t-busy"><b>C-06</b><span><i></i>คืน 19:30</span></div>
+              <div class="tile t-free"><b>C-07</b><span><i></i>ว่าง</span></div><div class="tile t-busy"><b>C-08</b><span><i></i>คืน อา. 29</span></div><div class="tile t-free"><b>A-01</b><span><i></i>ว่าง</span></div><div class="tile t-late"><b>A-02</b><span><i></i>เลยกำหนด</span></div><div class="tile t-free"><b>A-03</b><span><i></i>ว่าง</span></div><div class="tile t-busy"><b>A-04</b><span><i></i>คืน 17:00</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="phone"><div class="in">
+          <div class="ph"><small>ปล่อยรถ C-02 · Click 125</small><b>ถ่ายรูปรอบคัน 4/5</b></div>
+          <div class="slots"><div class="slot ok">หน้า</div><div class="slot ok">ขวา</div><div class="slot ok">ซ้าย</div><div class="slot ok">หลัง</div><div class="slot next">ไมล์ ●</div></div>
+          <div class="cta">ถ่ายมุมต่อไป</div>
+        </div></div>
+        <div class="float f2"><span class="dot"><svg class="ic"><use href="#i-wallet"/></svg></span><span>เงินสดที่ควรมี · กะเย็น<b class="num">฿4,750</b></span></div>
+        <div class="float f1"><span class="dot"><svg class="ic"><use href="#i-check"/></svg></span><span>ปล่อยรถแล้ว<b>C-05 · รูปครบ 5 มุม</b></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · ความเชื่อมั่น (ข้อเท็จจริงของระบบ ไม่ใช่ยอดผู้ใช้) -->
+  <section class="trust" aria-label="จุดเด่น">
+    <div class="wrap">
+      <div><svg class="ic"><use href="#i-wallet"/></svg><span><b>ไม่มีค่ารายเดือน</b>6 บาทต่อคันที่ปล่อยจริง</span></div>
+      <div><svg class="ic"><use href="#i-phone"/></svg><span><b>มือถือ แท็บเล็ต คอม</b>เปิดในเบราว์เซอร์ได้เลย</span></div>
+      <div><svg class="ic"><use href="#i-lock"/></svg><span><b>ข้อมูลแต่ละร้านแยกกัน</b>ร้านอื่นมองไม่เห็นข้อมูลของคุณ</span></div>
+      <div><svg class="ic"><use href="#i-globe"/></svg><span><b>ลูกค้าต่างชาติก็สะดวก</b>สัญญาและแชตภาษาอังกฤษ</span></div>
+    </div>
+  </section>
+
+  <!-- 3 · ปัญหา → ผล -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head center"><span class="kicker">ทำไมต้องมีระบบ</span><h2>เงินของร้านเช่ารั่วตรงไหน</h2><p>3 เรื่องที่เจ้าของร้านเสียเงินบ่อยที่สุดตอนไม่อยู่หน้าร้าน และระบบนี้ปิดให้ทุกเรื่อง</p></div>
+      <div class="pains">
+        <div class="pain"><div class="before"><small>ก่อน</small><p>รถคืนมามีรอย แต่ไม่มีรูปตอนปล่อย เถียงกับลูกค้าไม่ได้</p></div><div class="after"><small>หลังใช้ระบบ</small><p>ปล่อยรถไม่ได้ถ้ารูปไม่ครบ 5 มุม และเทียบรูปตอนรับคืนได้ทันที</p></div></div>
+        <div class="pain"><div class="before"><small>ก่อน</small><p>ปิดร้านแล้วเงินสดในลิ้นชักไม่ตรง ไม่รู้ว่าขาดตอนไหน</p></div><div class="after"><small>หลังใช้ระบบ</small><p>ระบบคำนวณเงินที่ควรมีของทุกกะ ยอดไม่ตรงต้องเขียนเหตุผล</p></div></div>
+        <div class="pain"><div class="before"><small>ก่อน</small><p>พาสปอร์ตลูกค้ากองรวมกัน คืนผิดเล่ม หรือหาไม่เจอ</p></div><div class="after"><small>หลังใช้ระบบ</small><p>รู้ว่าพาสปอร์ตแต่ละเล่มอยู่ช่องไหน และคืนให้ถูกคนทุกครั้ง</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · ฟีเจอร์ -->
+  <section class="sec" id="features" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head center"><span class="kicker">ระบบทำอะไรได้</span><h2>ทุกขั้นของร้านเช่า อยู่ในมือถือเครื่องเดียว</h2></div>
+
+      <div class="feat">
+        <div class="copy"><span class="kicker">ปล่อยรถ</span><h3>ปล่อยรถได้ในไม่กี่นาที พร้อมหลักฐานครบ</h3><p>พนักงานสแกน QR ที่รถ ถ่ายรูปตามมุมที่ระบบบอก เลือกมัดจำ แล้วให้ลูกค้าเซ็นบนมือถือ</p>
+          <ul><li><svg class="ic"><use href="#i-check"/></svg>บังคับรูปครบ 5 มุม รวมเลขไมล์</li><li><svg class="ic"><use href="#i-check"/></svg>เน็ตหลุดก็ทำต่อได้ ระบบส่งให้เองเมื่อเน็ตกลับมา</li><li><svg class="ic"><use href="#i-check"/></svg>ลูกค้าต่างชาติอ่านและเซ็นสัญญาเป็นภาษาอังกฤษ</li></ul></div>
+        <div class="art"><div class="mini"><div class="mh"><svg class="ic" style="color:var(--primary)"><use href="#i-cam"/></svg><b>รูปตอนปล่อยรถ C-02</b><span class="badge b-ok">ครบ 5/5</span></div>
+          <div class="slotbox"><div class="slot ok">หน้า</div><div class="slot ok">ขวา</div><div class="slot ok">ซ้าย</div><div class="slot ok">หลัง</div><div class="slot ok">ไมล์</div></div>
+          <div class="row"><span>มัดจำ<small>พาสปอร์ต · ช่อง B3</small></span><span class="sp"></span><span class="badge b-info">เซ็นแล้ว</span></div></div></div>
+      </div>
+
+      <div class="feat rev">
+        <div class="copy"><span class="kicker">หน้าจอเจ้าของ</span><h3>รู้ทุกอย่างของร้าน โดยไม่ต้องโทรถาม</h3><p>เปิดดูจากมือถือได้ทุกที่ ว่ารถอยู่ไหน เงินสดในลิ้นชักควรเป็นเท่าไหร่ และพาสปอร์ตเล่มไหนอยู่ช่องไหน</p>
+          <ul><li><svg class="ic"><use href="#i-check"/></svg>รถเลยกำหนดขึ้นเตือนทันที</li><li><svg class="ic"><use href="#i-check"/></svg>นับรถเช้า–เย็นด้วยการสแกน คันที่หายไม่มีสัญญาก็รู้</li><li><svg class="ic"><use href="#i-check"/></svg>ทุกตัวเลขกดดูที่มาได้</li></ul></div>
+        <div class="art y"><div class="mini"><div class="mh"><b>พาสปอร์ตในลิ้นชัก</b><span class="badge b-warn">6 เล่ม</span></div>
+          <div class="drawer"><div class="dr full"><b>A1</b>Becker</div><div class="dr full"><b>A2</b>Larsen</div><div class="dr"><b>A3</b>ว่าง</div><div class="dr full"><b>A4</b>Rossi</div><div class="dr full"><b>B1</b>Kim</div><div class="dr"><b>B2</b>ว่าง</div><div class="dr full"><b>B3</b>Cohen</div><div class="dr full"><b>B4</b>Walker</div></div>
+          <div class="row"><span>รถออกตอนนี้<small>จาก 16 คัน</small></span><span class="sp"></span><span class="num" style="font-size:20px">9 คัน</span></div></div></div>
+      </div>
+
+      <div class="feat">
+        <div class="copy"><span class="kicker">ใหม่ · แชตลูกค้า</span><h3>แชต LINE และ Messenger รวมที่เดียว แปลไทย–อังกฤษให้</h3><p>ทุกข้อความจากลูกค้าเข้ากล่องเดียว ผูกกับสัญญาและรถคันนั้นให้เอง พนักงานพิมพ์ไทย ระบบร่างอังกฤษให้ส่ง</p>
+          <ul><li><svg class="ic"><use href="#i-check"/></svg>เห็นว่าแชตไหนยังไม่มีใครตอบ</li><li><svg class="ic"><use href="#i-check"/></svg>แปลข้อความลูกค้าต่างชาติเป็นไทย</li><li><svg class="ic"><use href="#i-check"/></svg>เชื่อมบัญชีของร้านเอง ไม่มีค่ารายเดือนเพิ่ม</li></ul></div>
+        <div class="art"><div class="mini"><div class="mh"><span class="ch ch-m">M</span><b>Lukas Becker</b><span class="badge b-danger">เลย 1:20 ชม.</span></div>
+          <div class="chat"><div class="bub">Can I bring the scooter back at 8pm?<small>แปล: เอารถไปคืนตอน 2 ทุ่มได้ไหม</small></div><div class="bub out">Sure, see you at 8pm 👍<small>พิมพ์ไว้ว่า: ได้ครับ เจอกัน 2 ทุ่ม</small></div></div></div></div>
+      </div>
+
+      <div class="feat rev">
+        <div class="copy"><span class="kicker">ปิดยอด</span><h3>ปิดยอดเงินสดรายกะ จบ ไม่ต้องนั่งไล่บิล</h3><p>ระบบรวมค่าเช่าเงินสด มัดจำรับ และมัดจำคืน ของแต่ละกะให้ พนักงานนับเงินจริงแล้วกรอก ยอดต่างจะเห็นทันที</p>
+          <ul><li><svg class="ic"><use href="#i-check"/></svg>ยอดไม่ตรงต้องเขียนเหตุผล</li><li><svg class="ic"><use href="#i-check"/></svg>ส่งแล้วแก้ไม่ได้ เจ้าของเปิดใหม่ได้คนเดียว</li><li><svg class="ic"><use href="#i-check"/></svg>เงินเข้าแยกเงินสด PromptPay บัตร และโอน</li></ul></div>
+        <div class="art y"><div class="mini"><div class="mh"><b>ปิดกะเย็น · นิด</b><span class="badge b-warn">ต่าง −100</span></div>
+          <div class="cashbig"><small>เงินสดที่ควรมี</small><b class="num">฿4,750</b></div>
+          <div class="row"><span>นับได้จริง</span><span class="sp"></span><span class="num">฿4,650</span></div>
+          <div class="row"><span>เหตุผล<small>ทอนเงินลูกค้าเกิน</small></span><span class="sp"></span><span class="badge b-info">ส่งแล้ว</span></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · ราคา -->
+  <section class="sec" id="price" style="background:#fff">
+    <div class="wrap">
+      <div class="sec-head center"><span class="kicker">ราคา</span><h2>จ่ายเฉพาะตอนร้านมีรายได้</h2><p>ไม่มีค่ารายเดือน ไม่มีค่าแรกเข้า เดือนไหนไม่มีลูกค้า ก็ไม่มีบิล</p></div>
+      <div class="price">
+        <div class="l"><small>ราคาเดียว ทุกฟีเจอร์</small><div class="big">6<span>บาท</span></div><p>ต่อรถ 1 คันที่ปล่อยออกจริง</p>
+          <ul><li><svg class="ic"><use href="#i-check"/></svg>ต่อเวลาเช่าไม่คิดเพิ่ม</li><li><svg class="ic"><use href="#i-check"/></svg>ยกเลิกภายใน 15 นาทีหลังปล่อย ไม่คิด</li><li><svg class="ic"><use href="#i-check"/></svg>พนักงานและเครื่องไม่จำกัด</li><li><svg class="ic"><use href="#i-check"/></svg>สิ้นเดือนรวมบิลเดียว จ่ายด้วย PromptPay</li></ul></div>
+        <div class="r"><h3>ลองคิดค่าบริการของร้านคุณ</h3><p>เลื่อนตามจำนวนครั้งที่ปล่อยรถต่อเดือน</p>
+          <div class="calc"><label for="rent">ปล่อยรถต่อเดือน <b><span id="n">150</span> ครั้ง</b></label>
+            <input id="rent" type="range" min="10" max="600" step="10" value="150" aria-describedby="sum">
+            <div class="scale"><span>10</span><span>600</span></div></div>
+          <div class="total" id="sum"><b class="num" id="t">฿900</b><span>ต่อเดือน</span><span class="per" id="d">เฉลี่ยวันละ ฿30 · ถูกกว่าค่ากาแฟของพนักงาน</span></div>
+          <a class="btn btn-primary" href="/signup">เริ่มใช้งาน</a></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · ความปลอดภัย -->
+  <section class="sec safe" id="safe" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head center"><span class="kicker">ข้อมูลลูกค้าปลอดภัย</span><h2>พาสปอร์ตและข้อมูลลูกค้า ดูแลตาม PDPA</h2></div>
+      <div class="safe-grid">
+        <div class="safe-card"><span class="ic-wrap"><svg class="ic"><use href="#i-lock"/></svg></span><h3>แยกข้อมูลรายร้าน</h3><p>ข้อมูลของแต่ละร้านแยกกันตั้งแต่ฐานข้อมูล ร้านอื่นเข้าถึงไม่ได้</p></div>
+        <div class="safe-card"><span class="ic-wrap"><svg class="ic"><use href="#i-eye"/></svg></span><h3>ทีมผู้ให้บริการไม่เห็น</h3><p>เฉพาะคนในร้านตามสิทธิ์ที่เจ้าของกำหนด เห็นข้อมูลลูกค้าและพาสปอร์ต</p></div>
+        <div class="safe-card"><span class="ic-wrap"><svg class="ic"><use href="#i-trash"/></svg></span><h3>ลบรูปพาสปอร์ตเอง</h3><p>รูปพาสปอร์ตถูกลบอัตโนมัติหลังคืนรถ 30 วัน ไม่ค้างในระบบ</p></div>
+        <div class="safe-card"><span class="ic-wrap"><svg class="ic"><use href="#i-key"/></svg></span><h3>ยืนยันตัวตน 2 ชั้น</h3><p>เจ้าของอนุมัติเครื่องของพนักงานแต่ละคนเอง และทุกการแก้ไขมีประวัติ</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 · ขั้นตอน -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head center"><span class="kicker">เริ่มใช้งาน</span><h2>เปิดใช้ได้ภายในวันเดียว</h2></div>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><h3>สมัครร้าน</h3><p>ตั้งชื่อร้านและบัญชีเจ้าของ เครื่องแรกใช้ได้ทันที</p><span class="time">ประมาณ 2 นาที</span></div>
+        <div class="step"><span class="n">2</span><h3>ใส่รถและราคา</h3><p>เพิ่มประเภทรถ ราคาต่อวัน แล้วพิมพ์สติกเกอร์ QR ติดรถทุกคัน</p><span class="time">ตามจำนวนรถ</span></div>
+        <div class="step"><span class="n">3</span><h3>ชวนพนักงาน</h3><p>ส่งลิงก์เชิญ อนุมัติเครื่องของแต่ละคน แล้วเริ่มปล่อยรถได้เลย</p><span class="time">ใช้ได้ทันที</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 · คำถาม -->
+  <section class="sec" id="faq" style="background:#fff">
+    <div class="wrap">
+      <div class="sec-head center"><span class="kicker">คำถามที่พบบ่อย</span><h2>ก่อนเริ่มใช้งาน</h2></div>
+      <div class="faq">
+        <details open><summary>ต้องเสียเงินก่อนไหม</summary><p>ไม่ต้อง สมัครและตั้งร้านได้ฟรี ค่าบริการคิดเฉพาะรถที่ปล่อยออกจริง คันละ 6 บาท รวมเป็นบิลเดียวตอนสิ้นเดือน</p></details>
+        <details><summary>ร้านยังยึดพาสปอร์ตได้เหมือนเดิมไหม</summary><p>ได้ ระบบรองรับมัดจำแบบพาสปอร์ต เงินสด หรือไม่มัดจำ และบันทึกว่าพาสปอร์ตอยู่ช่องไหน</p></details>
+        <details><summary>เน็ตหลุดระหว่างปล่อยรถทำอย่างไร</summary><p>รูปและการปล่อยรถเก็บไว้ในเครื่องก่อน ขึ้นป้าย “รอส่ง” เมื่อเน็ตกลับมาระบบจะส่งให้เอง</p></details>
+        <details><summary>ต้องซื้อเครื่องหรือติดตั้งแอปไหม</summary><p>ไม่ต้อง ใช้มือถือ แท็บเล็ต หรือคอมที่ร้านมีอยู่ เปิดผ่านเบราว์เซอร์ได้เลย</p></details>
+        <details><summary>ใครเห็นข้อมูลลูกค้าของร้าน</summary><p>เฉพาะคนในร้านตามสิทธิ์ที่เจ้าของกำหนด ทีมผู้ให้บริการไม่เห็นข้อมูลลูกค้าหรือพาสปอร์ต</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 · ปิดท้าย -->
+  <section class="sec final">
+    <div class="wrap"><h2>เริ่มคุมร้านได้ตั้งแต่วันนี้</h2><p>สมัครฟรี จ่ายเฉพาะคันที่ปล่อยจริง</p>
+      <div class="ctas"><a class="btn btn-accent" href="/signup">เริ่มใช้งาน</a><a class="btn btn-ghost-w" href="/login">มีบัญชีแล้ว · เข้าสู่ระบบ</a></div></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3C18.2 3 8 13.2 8 26.4c0 12.6 13 25.6 22.6 34.4a2 2 0 0 0 2.8 0C43 52 56 39 56 26.4 56 13.2 45.8 3 32 3z" fill="#003b95"/><g transform="translate(32 27) scale(1.32) translate(-32 -27)"><path d="M23.4 17.6l3 3M40.6 17.6l-3 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="21.6" cy="15.6" r="3" fill="#fff"/><circle cx="42.4" cy="15.6" r="3" fill="#fff"/><rect x="18.5" y="20" width="27" height="3" rx="1.5" fill="#fff"/><circle cx="32" cy="21.8" r="4.6" fill="#fff"/><circle cx="32" cy="21.8" r="2.4" fill="none" stroke="#003b95" stroke-width="1.3"/><path d="M25.5 27c0-1.6 2.6-2.6 6.5-2.6s6.5 1 6.5 2.6l1.4 10.2c.3 2.2-1.2 3.8-3.4 3.8h-9c-2.2 0-3.7-1.6-3.4-3.8z" fill="#fff"/><path d="M27.6 38.6c0-3.6 2-6 4.4-6s4.4 2.4 4.4 6" fill="none" stroke="#003b95" stroke-width="1.5"/><rect x="29.6" y="35.5" width="4.8" height="10.5" rx="2.4" fill="#fff" stroke="#003b95" stroke-width="1.1"/></g><path d="M32 50c-6 .8-7.5 2.6-3 4.2s4.4 3.2 1 4.8" fill="none" stroke="#ffb700" stroke-width="3.4" stroke-linecap="round"/></svg><b>Motocycle</b></span>
+    <span>© 2569</span>
+    <span class="sp"></span>
+    <a href="/terms">ข้อกำหนดการใช้งาน</a><a href="/privacy">ความเป็นส่วนตัว</a>
+    <!-- ช่องทางติดต่อแสดงเฉพาะเมื่อตั้งค่าแล้ว (หน้าเดิมขึ้น "LINE (ยังไม่ได้ตั้ง)" ให้ลูกค้าเห็น) -->
+  </div>
+</footer>
+
+<script>
+  const r = document.getElementById('rent'), n = document.getElementById('n'), t = document.getElementById('t'), d = document.getElementById('d');
+  const fmt = (x) => '฿' + x.toLocaleString('en-US');
+  const up = () => { const v = +r.value; n.textContent = v; t.textContent = fmt(v * 6); d.textContent = `เฉลี่ยวันละ ${fmt(Math.round(v * 6 / 30))} · คิดเฉพาะคันที่ปล่อยจริง`; };
+  r.addEventListener('input', up); up();
+</script>
+</body>
+</html>
