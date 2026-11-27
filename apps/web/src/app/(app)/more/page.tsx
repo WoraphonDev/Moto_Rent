@@ -5,12 +5,13 @@ import { useMe } from '@/components/shell';
 import { PageHeader } from '@/components/ui';
 import { ROLE_LABEL } from '@/lib/messages';
 import { ICONS, NAV_GROUP_LABEL, navFor, settingsFor, type NavItem } from '@/lib/nav';
+import { useBookingOn } from '@/lib/use-booking';
 import styles from './more.module.css';
 
 /** เมนูทั้งหมดบนมือถือ (แถบล่างมีที่แค่ 5 ช่อง) · จัดกลุ่มเดียวกับแถบเมนูบนคอม */
 export default function MorePage() {
   const { me, logout } = useMe();
-  const items = navFor(me.role);
+  const items = navFor(me.role, { booking: useBookingOn(me.org.id) });
   const groups: Array<{ label: string | null; items: NavItem[] }> = [];
   for (const n of items) {
     const label = NAV_GROUP_LABEL[n.group];

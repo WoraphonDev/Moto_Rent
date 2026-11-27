@@ -42,7 +42,8 @@ describe('คิวงาน', () => {
     const q = await screen.findByRole('region', { name: 'คิวงานซ่อม' });
     const heads = within(q).getAllByRole('heading').map((h) => h.textContent);
     expect(heads.map((h) => h!.replace(/\s.*$/, ''))).toEqual(['ต้องทำเลย', 'กำลังซ่อม', 'ใกล้ถึง']);
-    expect(within(q).getByText('ปกติ 1 คัน').closest('details')!.open).toBe(false);
+    // ปกติ = แถวเดียว กดแล้วเปิด popup (ไม่กางลงในหน้า)
+    expect(within(q).getByRole('button', { name: /^ปกติ 1 คัน/ }).getAttribute('aria-haspopup')).toBe('dialog');
     expect(within(q).getByRole('button', { name: /^C03/ }).textContent).toContain('เลยรอบมา 120 กม.');
     fireEvent.click(within(q).getByRole('button', { name: /^C05/ }));
     expect((document.getElementById('record-asset') as HTMLSelectElement).value).toBe('a3');

@@ -67,7 +67,8 @@ describe('โปรไฟล์ลูกค้า', () => {
 
   it('แก้ข้อมูล: ประเภทยังไม่ยืนยันและไม่เปลี่ยน = ไม่ส่ง kind · เลขเอกสารว่าง = ไม่ส่ง', async () => {
     render(<Profile />);
-    fireEvent.click(await screen.findByRole('button', { name: 'แก้ไข' }));
+    // จัดการลูกค้า = แถวเดียว กดแล้วเปิด popup ที่มีฟอร์มแก้ไขเลย
+    fireEvent.click(await screen.findByRole('button', { name: /^จัดการลูกค้า/ }));
     fireEvent.click(screen.getByRole('button', { name: 'บันทึกการแก้ไข' }));
     await waitFor(() => expect(patch).toHaveBeenCalled());
     const body = patch.mock.calls[0]![1] as Record<string, string>;

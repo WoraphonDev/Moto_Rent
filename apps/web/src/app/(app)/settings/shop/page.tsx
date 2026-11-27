@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Fold } from '@/components/fold';
 import { Skeleton } from '@/components/motion';
 import { countDirty, SaveBar } from '@/components/save-bar';
 import { Notice, PageHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { OrgSettings, SettingsResponse } from '@/lib/api-p2';
 import { messageFor } from '@/lib/messages';
+import { BOOKING_CHANGED } from '@/lib/use-booking';
 import { Row } from '../form-row';
 import f from '../settings-form.module.css';
 import { useShopSettings, type Run } from '../use-settings';
@@ -48,7 +51,7 @@ export default function ShopSettingsPage() {
       {d && (
         <>
           <ShopForm key={version} org={d.org} settings={d.settings} run={run} refresh={refresh} />
-          <NotYetFeatures enabled={d.settings.publicBookingEnabled} slug={d.org.slug} run={run} />
+          <BookingFeature enabled={d.settings.publicBookingEnabled} slug={d.org.slug} run={run} />
         </>
       )}
     </div>
@@ -263,50 +266,51 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
 }
 
 /**
- * ฟีเจอร์ที่ยังไม่เปิด (FIX-SET-02d · 03d · ADR 0002 เลื่อนหน้าจองสาธารณะ/Marketplace)
- * ไม่ลบโค้ดหรือ API · ร้านที่เปิดหน้าจองอยู่แล้วยังเห็นสวิตช์และปิดได้ · ร้านที่ปิดอยู่ไม่มีสวิตช์เปิด
+ * หน้าจองออนไลน์ (/book/<slug>) · เจ้าของ 27 พ.ย.: ของที่ค้างทำให้ครบ · กดดูรายละเอียด = popup
+ * ร้านเปิด/ปิดเองได้ · เปิดแล้วเมนู "การจอง" และ "โปสเตอร์ QR" โผล่ · ปิด = ลูกค้าเห็น "ร้านไม่รับจองออนไลน์"
+ * (Marketplace ยังไม่มีในระบบ = ไม่แสดงเลย ไม่ขึ้นว่า "ยังไม่เปิด")
  */
-function NotYetFeatures({ enabled, slug, run }: { enabled: boolean; slug: string; run: Run }) {
+function BookingFeature({ enabled, slug, run }: { enabled: boolean; slug: string; run: Run }) {
   const [busy, setBusy] = useState(false);
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
   const url = `${origin}/book/${slug}`;
-  async function turnOff() {
+  async function toggle(next: boolean) {
     setBusy(true);
-    await run(() => api.patch('/v1/settings', { publicBookingEnabled: false }), 'ปิดหน้าจองออนไลน์แล้ว');
+    await run(() => api.patch('/v1/settings', { publicBookingEnabled: next }), next ? 'เปิดหน้าจองออนไลน์แล้ว · เมนู "การจอง" อยู่ในหน้าร้าน' : 'ปิดหน้าจองออนไลน์แล้ว');
+    window.dispatchEvent(new Event(BOOKING_CHANGED));
     setBusy(false);
   }
   return (
-    <details className={`card ${styles.section} ${styles.wide}`} open={enabled || undefined}>
-      <summary>
-        <b>ฟีเจอร์ที่ยังไม่เปิด (2)</b>
-      </summary>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
-        {enabled ? (
-          <label className={styles.switchRow}>
-            <input type="checkbox" role="switch" className={styles.switch} checked disabled={busy} onChange={() => void turnOff()} />
-            <span>
-              <b>หน้าจองออนไลน์สำหรับลูกค้า</b>
-              <span className="muted" style={{ display: 'block', fontSize: 13 }}>
-                เปิดอยู่ · ฟีเจอร์นี้เลื่อนไปก่อน (ADR 0002) · ปิดได้ แต่เปิดใหม่ไม่ได้จนกว่าจะเปิดให้บริการ
-              </span>
-              {origin && (
-                <a href={url} target="_blank" rel="noreferrer" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>
-                  {url}
-                </a>
-              )}
-            </span>
-          </label>
-        ) : (
-          <p style={{ fontSize: 14 }}>
-            <b>หน้าจองออนไลน์สำหรับลูกค้า</b> <span className="muted">เลื่อนไปก่อน (ADR 0002) · ร้านใหม่ปิดไว้</span>
-          </p>
-        )}
-        <p style={{ fontSize: 14 }}>
-          <b>ลงขาย Marketplace</b> <span className="muted">ยังไม่เปิดให้บริการ</span>
+    <Fold
+      title="หน้าจองออนไลน์"
+      summary={enabled ? 'ลูกค้าสแกน QR แล้วขอจองรถเองได้ · ร้านยืนยันก่อนกันรถ' : 'ยังไม่ได้ใช้ · ให้ลูกค้าขอจองรถเองผ่านลิงก์หรือ QR'}
+      status={enabled ? <span className="badge badge-ok">เปิดอยู่</span> : <span className="badge badge-neutral">ปิด</span>}
+      className={styles.wide}
+    >
+      <label className={styles.switchRow}>
+        <input type="checkbox" role="switch" className={styles.switch} checked={enabled} disabled={busy} onChange={(e) => void toggle(e.target.checked)} />
+        <span>
+          <b>{enabled ? 'เปิดรับจองออนไลน์อยู่' : 'เปิดรับจองออนไลน์'}</b>
+          <span className="muted" style={{ display: 'block', fontSize: 13 }}>
+            ลูกค้าเลือกรถ วันรับ และจำนวนวันเอง · ไม่มีจ่ายเงินออนไลน์ · คำขอขึ้นที่เมนู “การจอง” ให้ร้านกดยืนยันหรือปฏิเสธ
+          </span>
+        </span>
+      </label>
+      {enabled && origin && (
+        <p style={{ margin: 0, fontSize: 13 }}>
+          ลิงก์หน้าจอง:{' '}
+          <a href={url} target="_blank" rel="noreferrer" style={{ overflowWrap: 'anywhere' }}>
+            {url}
+          </a>
         </p>
-      </div>
-    </details>
+      )}
+      {enabled && (
+        <p style={{ margin: 0, fontSize: 13 }}>
+          <Link href="/settings/poster">พิมพ์โปสเตอร์ QR</Link> ติดหน้าร้านหรือโรงแรม · <Link href="/settings/messages">ข้อความยืนยันการจอง</Link>
+        </p>
+      )}
+    </Fold>
   );
 }
 

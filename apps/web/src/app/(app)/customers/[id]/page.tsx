@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { useMe } from '@/components/shell';
+import { Fold } from '@/components/fold';
 import { PageSkeleton, Skeleton, useShowMore } from '@/components/motion';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, type Customer, type RentalStatus } from '@/lib/api';
@@ -33,7 +34,6 @@ export default function CustomerDetailPage() {
   const { me } = useMe();
   const canFlag = me.role === 'owner' || me.role === 'manager';
   const c = useLoad(() => api.get<Customer>(`/v1/customers/${id}`).then((r) => r.data), [id]);
-  const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
   const trips = useShowMore(c.data?.trips ?? [], 5);
 
@@ -259,45 +259,38 @@ export default function CustomerDetailPage() {
 
       <DocumentsCard customerId={x.id} onError={(text) => setNotice({ kind: 'danger', text })} />
 
-      <details className={styles.manage}>
-        <summary>⋯ จัดการลูกค้า (แก้ข้อมูล{canFlag ? ' · ธงไม่ให้เช่า' : ''})</summary>
-        <section className="card">
-          <div className="card-head">
-            <h2>แก้ข้อมูลลูกค้า</h2>
-            <button type="button" className="btn btn-sm" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
-              {editing ? 'ยกเลิก' : 'แก้ไข'}
-            </button>
-          </div>
-          {editing && (
-            <div className="card-body">
-              <CustomerForm
-                initial={initial}
-                docMasked={x.docNoMasked}
-                submitLabel="บันทึกการแก้ไข"
-                onSubmit={async (v) => {
-                  const body = toPayload(v, true);
-                  // ยังไม่เคยยืนยันประเภท และไม่ได้เปลี่ยน = ไม่ส่ง (ไม่ยืนยันแทนพนักงาน)
-                  if (!x.kindConfirmed && v.kind === initial.kind) delete body.kind;
-                  await api.patch(`/v1/customers/${x.id}`, body);
-                  setEditing(false);
-                  setNotice({ kind: 'ok', text: 'บันทึกแล้ว' });
+      {/* เจ้าของ 27 พ.ย.: กดดูรายละเอียด = popup (เดิมกางลงในหน้า) */}
+      <Fold title="จัดการลูกค้า" summary={`แก้ข้อมูล${canFlag ? ' · ธงไม่ให้เช่า' : ''}`} width={640}>
+        {(close) => (
+          <>
+            <CustomerForm
+              initial={initial}
+              docMasked={x.docNoMasked}
+              submitLabel="บันทึกการแก้ไข"
+              onSubmit={async (v) => {
+                const body = toPayload(v, true);
+                // ยังไม่เคยยืนยันประเภท และไม่ได้เปลี่ยน = ไม่ส่ง (ไม่ยืนยันแทนพนักงาน)
+                if (!x.kindConfirmed && v.kind === initial.kind) delete body.kind;
+                await api.patch(`/v1/customers/${x.id}`, body);
+                close();
+                setNotice({ kind: 'ok', text: 'บันทึกแล้ว' });
+                await c.reload();
+              }}
+            />
+            {canFlag && (
+              <FlagCard
+                customer={x}
+                onDone={async (text) => {
+                  close();
+                  setNotice({ kind: 'ok', text });
                   await c.reload();
                 }}
+                onError={(text) => setNotice({ kind: 'danger', text })}
               />
-            </div>
-          )}
-        </section>
-        {canFlag && (
-          <FlagCard
-            customer={x}
-            onDone={async (text) => {
-              setNotice({ kind: 'ok', text });
-              await c.reload();
-            }}
-            onError={(text) => setNotice({ kind: 'danger', text })}
-          />
+            )}
+          </>
         )}
-      </details>
+      </Fold>
     </div>
   );
 }

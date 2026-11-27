@@ -15,6 +15,8 @@ export interface NavItem {
   icon: ReactNode;
   roles?: Role[];
   group: 'top' | 'shop' | 'fleet' | 'money';
+  /** แสดงเฉพาะร้านที่ใช้ฟีเจอร์นี้ (เช่น หน้าจองออนไลน์เปิดอยู่) */
+  feature?: 'booking';
 }
 
 export const icon = (d: string) => (
@@ -44,6 +46,7 @@ const P = {
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.5 16.5 21 21',
   x: 'M6 6l12 12M18 6 6 18',
   chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 };
 
 export const ICONS = {
@@ -69,6 +72,7 @@ export const NAV: NavItem[] = [
   { href: '/bills', label: 'บิล', short: 'บิล', icon: icon(P.bill), group: 'shop' },
   { href: '/customers', label: 'ลูกค้า', short: 'ลูกค้า', icon: icon(P.user), group: 'shop' },
   { href: '/inbox', label: 'แชตลูกค้า', short: 'แชต', icon: icon(P.chat), group: 'shop' },
+  { href: '/bookings', label: 'การจอง', short: 'จอง', icon: icon(P.cal), group: 'shop', feature: 'booking' },
   { href: '/fleet', label: 'รถและของ', short: 'รถ', icon: icon(P.bike), group: 'fleet' },
   { href: '/fleet-count', label: 'นับรถเช้า/เย็น', short: 'นับรถ', icon: icon(P.grid), group: 'fleet' },
   { href: '/maintenance', label: 'ซ่อมบำรุง', short: 'ซ่อม', icon: icon(P.wrench), group: 'fleet' },
@@ -103,9 +107,11 @@ export interface SettingsItem {
   label: string;
   hint: string;
   roles: Role[];
-  group: 'shop' | 'veh' | 'ppl' | 'cust' | 'sys' | 'later';
+  group: 'shop' | 'veh' | 'ppl' | 'cust' | 'sys';
   /** เห็นเฉพาะเจ้าของ (แสดงป้าย "เจ้าของ") */
   ownerOnly?: boolean;
+  /** แสดงเฉพาะร้านที่ใช้ฟีเจอร์นี้ */
+  feature?: 'booking';
 }
 
 export const SETTINGS_GROUP_LABEL: Record<SettingsItem['group'], string> = {
@@ -114,7 +120,6 @@ export const SETTINGS_GROUP_LABEL: Record<SettingsItem['group'], string> = {
   ppl: 'คนและเครื่อง',
   cust: 'คุยกับลูกค้า',
   sys: 'ระบบ',
-  later: 'ยังไม่เปิด',
 };
 
 export const SETTINGS_NAV: SettingsItem[] = [
@@ -129,18 +134,18 @@ export const SETTINGS_NAV: SettingsItem[] = [
   { href: '/settings/account', label: 'บัญชีของฉัน', hint: 'รหัสผ่าน · 2 ชั้น · อีเมล', roles: ['owner'], group: 'ppl', ownerOnly: true },
   { href: '/settings/chat', label: 'ช่องทางแชต', hint: 'เชื่อม LINE OA · Messenger · แปลภาษา', roles: ['owner'], group: 'cust', ownerOnly: true },
   { href: '/settings/messages', label: 'ข้อความ WhatsApp', hint: 'ข้อความสำเร็จรูปถึงลูกค้า', roles: ['owner', 'manager'], group: 'cust' },
+  { href: '/settings/poster', label: 'โปสเตอร์ QR หน้าจอง', hint: 'พิมพ์ QR ให้ลูกค้าจองเอง', roles: ['owner'], group: 'cust', ownerOnly: true, feature: 'booking' },
   { href: '/settings/notifications', label: 'การแจ้งเตือน', hint: 'เรื่องที่แจ้งเจ้าของ', roles: ['owner', 'manager'], group: 'sys' },
   { href: '/settings/security', label: 'เอกสารและความปลอดภัย', hint: 'ลบรูปเอกสาร · ล็อกหน้าจอ', roles: ['owner'], group: 'sys', ownerOnly: true },
   { href: '/settings/billing', label: 'ค่าบริการระบบ', hint: 'บิลรายเดือน · ชำระเงิน', roles: ['owner', 'manager'], group: 'sys' },
-  { href: '/settings/poster', label: 'โปสเตอร์ QR หน้าจอง', hint: 'หน้าจองออนไลน์ยังไม่เปิด', roles: ['owner'], group: 'later', ownerOnly: true },
 ];
 
-export function navFor(role: Role): NavItem[] {
-  return NAV.filter((n) => !n.roles || n.roles.includes(role));
+export function navFor(role: Role, opts: { booking?: boolean } = {}): NavItem[] {
+  return NAV.filter((n) => (!n.roles || n.roles.includes(role)) && (n.feature !== 'booking' || opts.booking));
 }
 
-export function settingsFor(role: Role): SettingsItem[] {
-  return SETTINGS_NAV.filter((s) => s.roles.includes(role));
+export function settingsFor(role: Role, opts: { booking?: boolean } = {}): SettingsItem[] {
+  return SETTINGS_NAV.filter((s) => s.roles.includes(role) && (s.feature !== 'booking' || opts.booking));
 }
 
 /** เมนูที่ถืออยู่: "/" ต้องตรงทุกตัว · อื่นๆ ตรงหรือเป็นหน้าลูก (ไม่ให้ /fleet ติด /fleet-count) */

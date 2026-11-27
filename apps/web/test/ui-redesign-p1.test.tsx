@@ -132,7 +132,8 @@ describe('เปลือกแอป · เมนูไอคอนตามส
 
 describe('สิทธิ์ของหน้าตั้งค่า เท่าเดิม', () => {
   it('เจ้าของเห็นทุกหน้า · ผู้จัดการไม่เห็นข้อมูลร้านและกฎ/บัญชีของฉัน · พนักงานไม่เห็นเลย', () => {
-    expect(settingsFor('owner').map((s) => s.href)).toEqual([
+    // ร้านที่เปิดหน้าจองออนไลน์ = มีโปสเตอร์ QR ในกลุ่ม "คุยกับลูกค้า" · ปิด = ไม่แสดง (ไม่มีกลุ่ม "ยังไม่เปิด" แล้ว)
+    expect(settingsFor('owner', { booking: true }).map((s) => s.href)).toEqual([
       '/settings/shop',
       '/settings/rules',
       '/settings/pay-later',
@@ -143,11 +144,12 @@ describe('สิทธิ์ของหน้าตั้งค่า เท่
       '/settings/account',
       '/settings/chat',
       '/settings/messages',
+      '/settings/poster',
       '/settings/notifications',
       '/settings/security',
       '/settings/billing',
-      '/settings/poster',
     ]);
+    expect(settingsFor('owner').map((s) => s.href)).not.toContain('/settings/poster');
     // ผู้จัดการ = ตาม mock settings: ประเภทและราคา · พนักงานและเครื่อง · ข้อความ WhatsApp · การแจ้งเตือน · ค่าบริการระบบ
     expect(settingsFor('manager').map((s) => s.href)).toEqual(['/settings/assets', '/settings/staff', '/settings/messages', '/settings/notifications', '/settings/billing']);
     expect(settingsFor('staff')).toEqual([]);

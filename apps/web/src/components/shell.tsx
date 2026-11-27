@@ -13,6 +13,7 @@ import { BOTTOM_NAV, ICONS, isActivePath, navFor, settingsFor } from '@/lib/nav'
 import { GlobalSearch } from './global-search';
 import { NavProgress } from './nav-progress';
 import { clearPageCache, setPageCacheOwner } from './ui';
+import { useBookingOn } from '@/lib/use-booking';
 import styles from './shell.module.css';
 import { NotifyBell } from './notify-bell';
 import { ChatButton } from './chat-button';
@@ -114,6 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // ล็อกจอ = ปิด session นี้ทันที (ทำใน LockScreen) ปลดล็อกต้องใส่รหัสใหม่ เพราะเครื่องหน้าร้านใช้ร่วมกันหลายคน
   useIdleLock(me?.settings.idleLockMinutes ?? 15, !!me && !locked, () => setLocked(true));
+  const bookingOn = useBookingOn(me?.org.id);
 
   if (!me && loadError) {
     return (
@@ -128,7 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   if (!me) return <ShellSkeleton />;
 
-  const nav = navFor(me.role);
+  const nav = navFor(me.role, { booking: bookingOn });
   const hasSettings = settingsFor(me.role).length > 0;
   const isActive = (href: string) => isActivePath(pathname, href);
   // ล็อกจอ/ถามก่อนออก: แอปข้างหลังกด/พิมพ์/ค้นไม่ได้ (ค้นลูกค้าข้างหลังหน้าล็อกไม่ได้)

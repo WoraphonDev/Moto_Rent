@@ -1,5 +1,5 @@
 // B2 · SET-02 กฎและข้อมูลร้าน: ความปลอดภัยแจ้งตรงช่อง (02a) · บันทึกได้บางส่วนบอกชัด + กำลังบันทึก (02b)
-// ตัวอย่างค่าปรับใช้ราคาประเภทแรกของร้าน (02c) · สวิตช์หน้าจอง/Marketplace อยู่ใต้ "ฟีเจอร์ที่ยังไม่เปิด" (02d) · เปลี่ยนเขตเวลาต้องยืนยัน (02e)
+// ตัวอย่างค่าปรับใช้ราคาประเภทแรกของร้าน (02c) · หน้าจองออนไลน์เปิด/ปิดได้ใน popup (02d) · เปลี่ยนเขตเวลาต้องยืนยัน (02e)
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/lib/api';
@@ -77,17 +77,25 @@ describe('SET-02', () => {
     expect(await screen.findByText('ตัวอย่าง (ATV ฿700/วัน)')).toBeTruthy();
   });
 
-  it('02d หน้าจองปิดอยู่ → ไม่มีสวิตช์เปิด · อยู่ใต้ "ฟีเจอร์ที่ยังไม่เปิด" · Marketplace ยังไม่เปิดให้บริการ', async () => {
+  it('02d หน้าจองออนไลน์ = แถวเดียวพร้อมสถานะ · กดแล้วเปิด popup มีสวิตช์เปิด/ปิด · ไม่มีข้อความ "ยังไม่เปิด" / Marketplace', async () => {
     render(<ShopSettingsPage />);
-    expect(await screen.findByText('ฟีเจอร์ที่ยังไม่เปิด (2)')).toBeTruthy();
-    expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.getByText(/ยังไม่เปิดให้บริการ/)).toBeTruthy();
+    const row = await screen.findByRole('button', { name: /^หน้าจองออนไลน์/ });
+    expect(row.textContent).toContain('ปิด');
+    expect(screen.queryByText(/ยังไม่เปิด|Marketplace/)).toBeNull();
+    fireEvent.click(row);
+    const sw = within(screen.getByRole('dialog')).getByRole('switch') as HTMLInputElement;
+    expect(sw.checked).toBe(false);
+    fireEvent.click(sw);
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/v1/settings', { publicBookingEnabled: true }));
   });
 
-  it('02d ร้านที่เปิดหน้าจองอยู่แล้ว ยังเห็นสวิตช์และปิดได้', async () => {
+  it('02d ร้านที่เปิดหน้าจองอยู่ → สถานะ "เปิดอยู่" · ปิดได้', async () => {
     s = settings({ publicBookingEnabled: true });
     render(<ShopSettingsPage />);
-    const sw = (await screen.findByRole('switch')) as HTMLInputElement;
+    const row = await screen.findByRole('button', { name: /^หน้าจองออนไลน์/ });
+    expect(row.textContent).toContain('เปิดอยู่');
+    fireEvent.click(row);
+    const sw = within(screen.getByRole('dialog')).getByRole('switch') as HTMLInputElement;
     expect(sw.checked).toBe(true);
   });
 

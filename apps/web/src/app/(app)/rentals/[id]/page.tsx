@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { latestBySlot, PhotoSlots, PHOTO_SLOTS, REQUIRED_RELEASE_SLOTS, useRentalPhotos } from '@/components/photo-slots';
 import { useMe } from '@/components/shell';
+import { Fold } from '@/components/fold';
 import { PageSkeleton, Tabs } from '@/components/motion';
 import { ConfirmButton, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, type Rental, type ReturnPreview } from '@/lib/api';
@@ -316,38 +317,46 @@ export default function RentalPage() {
               onError={(t) => setNotice({ kind: 'danger', text: t })}
             />
             )}
-            <details className={styles.manage}>
-              <summary>⋯ จัดการสัญญา (ต่อวัน · ยกเลิก)</summary>
-            <ExtendCard
-              rental={r}
-              maxDays={me.settings.maxRentalDays}
-              byName={me.user.displayName}
-              onRental={setRental}
-              onDone={(next, days) => {
-                setRental(next);
-                setNotice({ kind: 'ok', text: `ต่ออีก ${days} วันแล้ว · คืน ${dateTimeText(next.dueAt)}` });
-              }}
-              onError={(t) => setNotice({ kind: 'danger', text: t })}
-            />
-            {!freeCancel && me.role !== 'owner' && <CancelLateNotice rentalId={r.id} minutesSince={win.minutesSince ?? 0} />}
-            {(freeCancel || me.role === 'owner') && (
-              <details className={styles.cancelBox} open={!released || undefined}>
-                <summary>{!released ? 'ยกเลิกสัญญา (รถยังไม่ออก)' : freeCancel ? 'ยกเลิกสัญญา (ภายใน 15 นาทีหลังปล่อย)' : 'ยกเลิกสัญญา (เจ้าของ)'}</summary>
-                <CancelCard
-                  id={r.id}
-                  released={released}
-                  freeCancel={freeCancel}
-                  window={win}
-                  deposit={r.depositMethod !== 'none' && !r.depositReturnedAt ? depositText(r) : null}
-                  onDone={(next) => {
+            {/* เจ้าของ 27 พ.ย.: กดดูรายละเอียด = popup (เดิมกางลงในหน้า) */}
+            <Fold title="ต่อวัน" summary={`คืนตอนนี้ ${dateTimeText(r.dueAt)}`}>
+              {(close) => (
+                <ExtendCard
+                  rental={r}
+                  maxDays={me.settings.maxRentalDays}
+                  byName={me.user.displayName}
+                  onRental={setRental}
+                  onDone={(next, days) => {
+                    close();
                     setRental(next);
-                    setNotice({ kind: 'ok', text: 'ยกเลิกสัญญาแล้ว' });
+                    setNotice({ kind: 'ok', text: `ต่ออีก ${days} วันแล้ว · คืน ${dateTimeText(next.dueAt)}` });
                   }}
                   onError={(t) => setNotice({ kind: 'danger', text: t })}
                 />
-              </details>
+              )}
+            </Fold>
+            {!freeCancel && me.role !== 'owner' && <CancelLateNotice rentalId={r.id} minutesSince={win.minutesSince ?? 0} />}
+            {(freeCancel || me.role === 'owner') && (
+              <Fold
+                title="ยกเลิกสัญญา"
+                summary={!released ? 'รถยังไม่ออกจากร้าน · ไม่คิดค่าบริการ' : freeCancel ? 'ภายใน 15 นาทีหลังปล่อย' : 'เจ้าของเท่านั้น · ต้องใส่เหตุผล'}
+              >
+                {(close) => (
+                  <CancelCard
+                    id={r.id}
+                    released={released}
+                    freeCancel={freeCancel}
+                    window={win}
+                    deposit={r.depositMethod !== 'none' && !r.depositReturnedAt ? depositText(r) : null}
+                    onDone={(next) => {
+                      close();
+                      setRental(next);
+                      setNotice({ kind: 'ok', text: 'ยกเลิกสัญญาแล้ว' });
+                    }}
+                    onError={(t) => setNotice({ kind: 'danger', text: t })}
+                  />
+                )}
+              </Fold>
             )}
-            </details>
           </aside>
         )}
 

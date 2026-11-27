@@ -61,6 +61,8 @@ describe('แถบบันทึกจุดเดียว', () => {
     render(<RulesPage />);
     const grace = (await screen.findByLabelText('ผ่อนผัน (นาที)')) as HTMLInputElement;
     fireEvent.change(grace, { target: { value: '45' } });
+    // เพดานรายคน = แถวเดียว กดแล้วเปิด popup
+    fireEvent.click(screen.getByRole('button', { name: /^เพดานส่วนลดรายคน/ }));
     const lim = screen.getByLabelText(/เพดานส่วนลดของ นิด/);
     fireEvent.change(lim, { target: { value: '50' } });
     fireEvent.submit(lim.closest('form')!);
@@ -118,7 +120,8 @@ describe('หน้าใหม่ (เจ้าของเท่านั้�
 
   it('เกณฑ์ความเสี่ยง: ใส่เป็นบาท ส่งเป็นสตางค์ · ปิดเรื่อง', async () => {
     render(<RiskPage />);
-    // ตัวเลขซ่อนจนกด "ปรับเกณฑ์" ของเรื่องนั้น
+    // หมวด = แถวเดียว กดแล้วเปิด popup · ตัวเลขซ่อนจนกด "ปรับเกณฑ์" ของเรื่องนั้น
+    fireEvent.click(await screen.findByRole('button', { name: /^เงินสด/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'ปรับเกณฑ์ ปิดกะยอดไม่ตรง' }));
     fireEvent.change(await screen.findByLabelText('ขาดเกิน (สูง) (บาท)'), { target: { value: '300' } });
     fireEvent.click(screen.getByRole('switch', { name: 'เปิดเรื่อง ปิดกะยอดไม่ตรง' }));
@@ -128,6 +131,7 @@ describe('หน้าใหม่ (เจ้าของเท่านั้�
 
   it('เกณฑ์: ลบตัวเลขจนว่าง = ไม่บันทึก (ไม่กลายเป็น 0) · บอกชื่อเรื่อง', async () => {
     render(<RiskPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /^เงินสด/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'ปรับเกณฑ์ ปิดกะยอดไม่ตรง' }));
     fireEvent.change(await screen.findByLabelText('ขาดเกิน (กลาง) (บาท)'), { target: { value: '' } });
     fireEvent.click(within(bar()!).getByRole('button', { name: 'บันทึก' }));

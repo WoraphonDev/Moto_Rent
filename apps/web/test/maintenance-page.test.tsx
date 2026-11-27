@@ -31,7 +31,10 @@ function setup(fleet: Array<{ id: string; state: string }> | Error) {
 
 const select = () => document.getElementById('record-asset') as HTMLSelectElement;
 /** หน้าตาใหม่ช่วง 4: รายละเอียดคันขึ้นเมื่อกดงานในคิว (ไม่ใช่การ์ดทุกคันเรียงกัน) */
+// รถที่ยังไม่ถึงกำหนดอยู่ในแถว "ปกติ N คัน" → กดแล้วเปิด popup ก่อน (เจ้าของ 27 พ.ย.: ดูรายละเอียด = popup)
+const openNormal = async () => fireEvent.click(await screen.findByRole('button', { name: /^ปกติ \d+ คัน/ }));
 const open = async (code: string) => {
+  await openNormal();
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${code}`) }));
   return screen.getByText(code, { selector: 'span' }).closest('article')!;
 };
@@ -94,7 +97,7 @@ describe('F06 ?asset=<id> จากหน้ารถ', () => {
   it('query เปลี่ยนบนหน้าเดิม (ไม่ mount ใหม่) → เลือกคันใหม่ · ปิดข้อความได้', async () => {
     setup([]);
     const { rerender } = render(<MaintenancePage />);
-    await screen.findByRole('button', { name: /^QA-01/ });
+    await screen.findByRole('button', { name: /^ปกติ \d+ คัน/ });
     expect(select().value).toBe('');
     params = new URLSearchParams('asset=a1');
     rerender(<MaintenancePage />);

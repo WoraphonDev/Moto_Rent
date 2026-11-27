@@ -1,5 +1,5 @@
 // ปิดยอดแบบ 2 (หน้าตาใหม่ช่วง 3): นับก่อน · ปุ่ม +/− ต่อแบงก์ · แถบล่างบอก นับได้/ควรมี/ต่าง ทันที · ไม่ตรง = ต้องใส่เหตุผล
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,9 +36,12 @@ describe('ปิดยอดแบบนับก่อน', () => {
     expect((screen.getByLabelText('แบงก์ 500 จำนวนใบ') as HTMLInputElement).value).toBe('0');
   });
 
-  it('รายการ "ควรมีในลิ้นชัก" พับไว้ใต้การนับ', async () => {
+  it('รายการ "ควรมีในลิ้นชัก" เป็นแถวเดียวใต้การนับ · กดแล้วเปิด popup (เจ้าของ 27 พ.ย.)', async () => {
     render(<ShiftPage />);
-    const sum = await screen.findByText(/ควรมีในลิ้นชัก/);
-    expect(sum.closest('details')?.open).toBe(false);
+    const row = await screen.findByRole('button', { name: /ควรมีในลิ้นชัก/ });
+    expect(row.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(row);
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });

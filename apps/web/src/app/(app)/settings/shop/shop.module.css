@@ -59,7 +59,8 @@
   cursor: pointer;
   min-height: var(--tap);
 }
-.switch {
+/* .switch.switch: ชนะกฎกลาง input[type='checkbox'] (กว้าง 18px) ที่ทำให้สวิตช์เหลือเป็นกล่องเล็ก */
+.switch.switch {
   appearance: none;
   flex: none;
   width: 44px;

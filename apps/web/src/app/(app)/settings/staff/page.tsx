@@ -309,15 +309,18 @@ function StaffAdmin() {
 
         <aside className="split-side">
           {link && <LinkCard link={link} onClose={() => setLink(null)} />}
-          {/* ฟอร์มเชิญหุบไว้เป็นปุ่มเดียว กดแล้วค่อยกรอก (เดิมกางค้างตลอด) */}
+          {/* ฟอร์มเชิญเป็นแถวเดียว กดแล้วเปิด popup · สร้างลิงก์แล้วปิดเอง ลิงก์ขึ้นการ์ดด้านบน */}
           {isOwner && (
             <Fold title="+ เพิ่มพนักงาน" summary="สร้างลิงก์เชิญ · พนักงานตั้งรหัสผ่านเอง">
-              <InviteForm guard={guard}
-                onCreated={(l) => {
-                  setLink(l);
-                  void load();
-                }}
-              />
+              {(close) => (
+                <InviteForm guard={guard}
+                  onCreated={(l) => {
+                    setLink(l);
+                    void load();
+                    close();
+                  }}
+                />
+              )}
             </Fold>
           )}
         </aside>

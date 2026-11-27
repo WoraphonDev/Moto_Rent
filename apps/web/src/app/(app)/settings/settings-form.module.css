@@ -151,3 +151,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ปุ่มท้าย popup (เกณฑ์ความเสี่ยง) · ติดล่าง popup ตอนเลื่อน */
+.popupActions {
+  position: sticky;
+  bottom: -16px;
+  margin: 4px -16px -16px;
+  padding: 12px 16px;
+  background: var(--card);
+  border-top: 1px solid var(--line-subtle);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

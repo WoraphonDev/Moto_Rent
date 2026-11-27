@@ -537,13 +537,18 @@ export default function CheckoutPage() {
         <aside className={styles.panel} aria-label="สัญญา">
           <CustomerSection customer={customer} onPick={setCustomer} />
 
-          {/* ร้านที่ไม่มีรายการที่พัก + ลูกค้าไม่มีที่พักเดิม = หุบไว้ (ไม่บังคับ) · เปิดเองเมื่อร้านตั้งที่พักไว้หรือลูกค้ามีข้อมูลเดิม
+          {/* ร้านที่ไม่มีรายการที่พัก + ลูกค้าไม่มีที่พักเดิม = แถวเดียว กดแล้วเปิด popup (ไม่บังคับ) · เปิดเองเมื่อร้านตั้งที่พักไว้หรือลูกค้ามีข้อมูลเดิม
               key ผูกกับลูกค้า/รายการที่พักเท่านั้น (ไม่ผูกกับช่องที่กำลังพิมพ์ ไม่งั้นช่องหลุดโฟกัส) */}
           <Fold
             key={`stay-${stayFoldOpen ? 'open' : 'closed'}-${customer?.id ?? ''}`}
             title="ที่พัก"
             defaultOpen={stayFoldOpen}
-            summary={stayFoldOpen ? undefined : 'ไม่บังคับ · ชื่อที่พัก ห้อง วันเช็คเอาท์ของลูกค้า'}
+            summary={
+              stayFoldOpen
+                ? undefined
+                : [stayPick === OTHER ? stayName.trim() : stays.data?.find((x) => x.id === stayPick)?.name, stayRoom.trim() && `ห้อง ${stayRoom.trim()}`, stayCheckout && `เช็คเอาท์ ${dateText(stayCheckout)}`].filter(Boolean).join(' · ') ||
+                  'ไม่บังคับ · ชื่อที่พัก ห้อง วันเช็คเอาท์ของลูกค้า'
+            }
             status={partner ? <span className="badge badge-ok">ที่พักคู่ค้า</span> : undefined}
           >
             <div className={styles.fields}>

@@ -1,34 +1,51 @@
-/* การ์ดพับได้ (หน้าตั้งค่า · เจ้าของ 27 พ.ย. 2569: "อะไรที่ยังไม่ได้ใช้ หุบไว้ก่อน")
-   หัว = ชื่อ + สรุปค่าตอนนี้ 1 บรรทัด + สถานะ · กดแล้วกางเนื้อหา · ส่วนที่ใช้อยู่ตั้งให้กางเองได้ */
-.fold.fold {
-  padding: 0;
-  overflow: hidden;
-  /* ในคอลัมน์ flex ที่เลื่อนได้ (เช่น แผงสัญญาหน้าปล่อยเช่า) overflow:hidden ทำให้ถูกบีบเหลือ 0 · ห้ามหด */
-  flex-shrink: 0;
-}
-.head {
-  list-style: none;
+/* ส่วนที่ยังไม่ได้ใช้ = แถวเดียว กดแล้วเปิด popup (เจ้าของ 27 พ.ย. 2569) · ส่วนที่ใช้อยู่ = การ์ดเต็มในหน้า */
+.row,
+.rowPlain {
+  /* ปุ่มทั้งแถว: รีเซ็ตหน้าตาปุ่มของเบราว์เซอร์ */
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 18px;
-  min-height: 56px;
   cursor: pointer;
-  user-select: none;
-  transition: background-color var(--m-dur-s) ease;
+  /* ในคอลัมน์ flex ที่เลื่อนได้ (เช่น แผงสัญญาหน้าปล่อยเช่า) ห้ามถูกบีบ */
+  flex-shrink: 0;
+  transition:
+    background-color var(--m-dur-s) ease,
+    box-shadow var(--m-dur-s) ease,
+    transform var(--m-dur-s) var(--m-ease);
 }
-.head::-webkit-details-marker {
-  display: none;
+.row.row {
+  border: 0;
+  padding: 14px 18px;
+  min-height: 60px;
 }
-.head:hover {
+.row:hover {
   background: var(--hover);
+}
+.row:active {
+  transform: scale(0.995);
+}
+.rowPlain {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line-subtle);
+  padding: 12px 0;
+  min-height: 52px;
+}
+.rowPlain:hover .chev,
+.row:hover .chev {
+  color: var(--primary);
+  transform: translateX(2px);
 }
 .t {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .t b {
   font-size: 15px;
@@ -42,12 +59,21 @@
   height: 20px;
   flex: none;
   color: var(--muted);
-  transition: transform var(--m-dur) var(--m-ease);
+  transition:
+    color var(--m-dur-s) ease,
+    transform var(--m-dur-s) var(--m-ease);
 }
-.fold[open] > .head .chev {
-  transform: rotate(180deg);
+
+/* ใช้อยู่ = เต็มในหน้า */
+.card.card {
+  padding: 0;
+  flex-shrink: 0;
 }
-.fold[open] > .head {
+.headStatic {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--line-subtle);
 }
 .body {
@@ -55,27 +81,21 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: m-fade var(--m-dur-swap) var(--m-ease);
 }
-/* แบบแถวในการ์ด (ไม่มีกรอบของตัวเอง) */
-.plain {
+.plainOpen {
   border-top: 1px solid var(--line-subtle);
 }
-.plain .head {
-  padding: 12px 0;
-  min-height: 48px;
-}
-.plain .head:hover {
-  background: transparent;
-}
-.plain[open] > .head {
+.plainOpen .headStatic {
+  padding: 12px 0 6px;
   border-bottom: 0;
 }
-.plain .body {
+.plainOpen .body {
   padding: 0 0 14px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .body {
-    animation: none;
+  .row,
+  .rowPlain,
+  .chev {
+    transition: none;
   }
 }

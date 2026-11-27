@@ -50,6 +50,7 @@ describe('SET-06', () => {
   it('06c ชื่อผู้ใช้ไม่มีตัวอักษร / เบอร์ผิด → แจ้งตรงช่อง · ไม่ส่ง', async () => {
     render(<StaffPage />);
     await screen.findAllByText('ton.sairee');
+    fireEvent.click(screen.getByRole('button', { name: /^\+ เพิ่มพนักงาน/ }));
     fireEvent.change(screen.getByLabelText('ชื่อเล่น'), { target: { value: 'บอล' } });
     const user = screen.getByLabelText('ชื่อผู้ใช้') as HTMLInputElement;
     fireEvent.change(user, { target: { value: '12345' } });

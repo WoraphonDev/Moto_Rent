@@ -10,6 +10,7 @@ import { api, ApiError, isUncertainOutcome } from '@/lib/api';
 import type { CurrentShift, Shift } from '@/lib/api-owner';
 import { baht, dateText, dateTimeText, parseBaht, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
+import { Fold } from '@/components/fold';
 import styles from './shift.module.css';
 import { Busy } from '@/components/busy';
 
@@ -84,12 +85,10 @@ export default function ShiftPage() {
             }}
             onError={(t) => setNotice({ kind: 'danger', text: t })}
           />
-          <details className={styles.expected}>
-            <summary>
-              ควรมีในลิ้นชัก <b>{baht(shift.expectedCash)}</b> <span className="muted">· ดูรายการ {shift.lines.length}</span>
-            </summary>
+          {/* เจ้าของ 27 พ.ย.: กดดูรายละเอียด = popup */}
+          <Fold title={<>ควรมีในลิ้นชัก {baht(shift.expectedCash)}</>} summary={`ดูรายการ ${shift.lines.length} รายการ`} width={640}>
             <Ledger shift={shift} />
-          </details>
+          </Fold>
         </div>
       )}
 

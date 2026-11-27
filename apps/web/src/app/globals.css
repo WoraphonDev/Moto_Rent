@@ -984,3 +984,20 @@ input[type='checkbox']:checked:active {
     display: none;
   }
 }
+
+/* การ์ดที่ถูกย้ายเข้า popup (เจ้าของ 27 พ.ย.: กดดูรายละเอียด = popup) · ไม่ซ้อนเงาการ์ดบนพื้นขาวของ popup */
+.dialog-body > .card {
+  box-shadow: none;
+  border: 1px solid var(--line-subtle);
+}
+/* popup ที่มีการ์ดเดียว (ต่อวัน · ยกเลิกสัญญา): หัว popup บอกชื่อแล้ว ไม่ต้องมีหัวการ์ดซ้ำ ไม่ต้องมีกรอบซ้อน */
+.dialog-body > .card:only-child {
+  border: 0;
+  padding: 0;
+}
+.dialog-body > .card:only-child > .card-head {
+  display: none;
+}
+.dialog-body > .card:only-child > .card-body {
+  padding: 0;
+}

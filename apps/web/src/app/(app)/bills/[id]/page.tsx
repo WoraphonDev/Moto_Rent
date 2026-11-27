@@ -280,7 +280,7 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
   const [busy, setBusy] = useState(false);
   const needsReason = kind === 'discount' || kind === 'other';
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent, close: () => void) {
     e.preventDefault();
     const minor = parseBaht(amount);
     if (!minor) return onError('ใส่จำนวนเงินเป็นบาท เช่น 100');
@@ -292,6 +292,7 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
       onDone(`เพิ่ม${kind === 'discount' ? 'ส่วนลด' : 'รายการ'} ${baht(kind === 'discount' ? -minor : minor)} แล้ว`);
       setAmount('');
       setReason('');
+      close();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'discount_over_limit') onError('ส่วนลดเกินเพดานของคุณ · ต้องให้เจ้าของร้านทำ');
       else onError(messageFor(err));
@@ -303,7 +304,8 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
   return (
     // เจ้าของ 27 พ.ย.: ของที่นาน ๆ ใช้ทีหุบไว้ · บิลส่วนใหญ่ไม่มีส่วนลด/ค่าน้ำมัน/ค่าเสียหาย
     <Fold title="+ เพิ่มรายการ" summary="ส่วนลด · ค่าน้ำมัน · ค่าเสียหาย · อุปกรณ์ · อื่นๆ">
-    <form onSubmit={submit} aria-label="เพิ่มรายการ">
+    {(close) => (
+    <form onSubmit={(e) => void submit(e, close)} aria-label="เพิ่มรายการ">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className={styles.kinds} role="radiogroup" aria-label="ประเภทรายการ">
           {ADD_KINDS.map(([k, label]) => (
@@ -343,6 +345,7 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
         </button>
       </div>
     </form>
+    )}
     </Fold>
   );
 }
@@ -351,6 +354,7 @@ function VoidCard({ billId, onDone, onError }: { billId: string; onDone: (b: Bil
   const [reason, setReason] = useState('');
   return (
     <Fold title="ยกเลิกบิล" summary="ใช้เมื่อเปิดบิลผิด · ต้องใส่เหตุผล" status={<span className="badge badge-owner">เจ้าของเท่านั้น</span>}>
+      {(close) => (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label className="field">
           เหตุผล
@@ -364,6 +368,7 @@ function VoidCard({ billId, onDone, onError }: { billId: string; onDone: (b: Bil
             if (reason.trim().length < 2) return onError('ใส่เหตุผลก่อนยกเลิกบิล');
             try {
               const { data } = await api.post<Bill>(`/v1/bills/${billId}/void`, { reason: reason.trim() });
+              close();
               onDone(data);
             } catch (e) {
               onError(messageFor(e));
@@ -371,6 +376,7 @@ function VoidCard({ billId, onDone, onError }: { billId: string; onDone: (b: Bil
           }}
         />
       </div>
+      )}
     </Fold>
   );
 }

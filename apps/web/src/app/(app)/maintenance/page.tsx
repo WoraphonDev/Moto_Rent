@@ -11,6 +11,7 @@ import type { DueAsset, DueItem, MaintenanceKind, MaintenanceRecord, Urgency } f
 import { baht, dateText, parseBaht, timeText } from '@/lib/format';
 import { MonthlyCost, prefetchMonthly } from './monthly-cost';
 import { messageFor } from '@/lib/messages';
+import { Fold } from '@/components/fold';
 import styles from './maintenance.module.css';
 import { Busy } from '@/components/busy';
 
@@ -287,10 +288,14 @@ function MaintenancePage() {
                   </div>
                 ))}
               {normal.length > 0 && (
-                <details className={styles.qNormal}>
-                  <summary>ปกติ {normal.length} คัน</summary>
-                  <ul>{normal.map(row)}</ul>
-                </details>
+                // เจ้าของ 27 พ.ย.: กดดูรายละเอียด = popup · เลือกคันแล้วปิด popup ให้เห็นรายละเอียดคันนั้น
+                <Fold plain className={styles.qNormalRow} title={`ปกติ ${normal.length} คัน`} summary="ยังไม่ถึงกำหนด · กดเพื่อดูรายคัน">
+                  {(close) => (
+                    <ul className={styles.qNormalList} onClick={close}>
+                      {normal.map(row)}
+                    </ul>
+                  )}
+                </Fold>
               )}
             </section>
 

@@ -70,8 +70,8 @@ export default function RiskSettingsPage() {
   const edit = (r: Rule, patch: Partial<Draft>) => setDrafts((x) => ({ ...x, [r.id]: { ...value(r), ...patch } }));
   const s = shop.data?.settings;
 
-  async function save() {
-    if (!changed.length) return;
+  async function save(): Promise<boolean> {
+    if (!changed.length) return true;
     setBusy(true);
     setNotice(null);
     const failed: string[] = [];
@@ -106,6 +106,7 @@ export default function RiskSettingsPage() {
     await rules.reload();
     setBusy(false);
     setNotice(failed.length ? { kind: 'danger', text: `บันทึกไม่ได้บางเรื่อง · ${failed.join(' · ')}` } : { kind: 'ok', text: 'บันทึกเกณฑ์แล้ว · รายงานความเสี่ยงใช้เกณฑ์ใหม่ทันที' });
+    return failed.length === 0;
   }
 
   return (
@@ -151,24 +152,36 @@ export default function RiskSettingsPage() {
           }}
         >
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-            ทุกเรื่องมีค่าตั้งต้นให้แล้ว ไม่ต้องตั้งก็ใช้ได้ · กดหมวดเพื่อดู · กด “ปรับเกณฑ์” เฉพาะเรื่องที่อยากเปลี่ยน
+            ทุกเรื่องมีค่าตั้งต้นให้แล้ว ไม่ต้องตั้งก็ใช้ได้ · กดหมวดเพื่อดูและเปิด/ปิด · แก้แล้วกด “บันทึก” ด้านล่าง
           </p>
           {data.groups.map((g) => {
             const list = data.rules.filter((r) => r.group === g.id);
             const on = list.filter((r) => value(r).enabled).length;
             const edited = list.some((r) => drafts[r.id]);
             return (
-              // หมวดพับไว้ทั้งหมด (19 เรื่องกางพร้อมช่องตัวเลขทุกช่อง ยาวเกินจำเป็น) · หมวดที่กำลังแก้ค้างอยู่กางเอง
+              // แต่ละหมวดเป็นแถวเดียว กดแล้วเปิด popup (19 เรื่องพร้อมช่องตัวเลขยาวเกินจำเป็น) · แก้แล้วปิด popup ได้ ป้าย "ยังไม่บันทึก" ค้างไว้จนกดบันทึก
               <Fold
                 key={g.id}
                 title={g.title}
                 summary={`${list.length} เรื่อง · เปิดอยู่ ${on}${on < list.length ? ` · ปิด ${list.length - on}` : ''}`}
                 status={edited ? <span className="badge badge-warn">ยังไม่บันทึก</span> : undefined}
-                defaultOpen={edited}
               >
-                {list.map((r) => (
-                  <RiskRow key={r.id} r={r} d={value(r)} onEdit={(patch) => edit(r, patch)} />
-                ))}
+                {(close) => (
+                  <>
+                    {list.map((r) => (
+                      <RiskRow key={r.id} r={r} d={value(r)} onEdit={(patch) => edit(r, patch)} />
+                    ))}
+                    {/* บันทึกได้จาก popup เลย (แถบบันทึกด้านล่างถูก popup บัง) · บันทึกครบแล้วปิดเอง · มีช่องผิดค้าง popup ไว้ให้แก้ */}
+                    <div className={f.popupActions}>
+                      <button type="button" className="btn" onClick={close}>
+                        ปิด
+                      </button>
+                      <button type="button" className="btn btn-primary" disabled={!edited || busy} onClick={() => void save().then((ok) => ok && close())}>
+                        {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+                      </button>
+                    </div>
+                  </>
+                )}
               </Fold>
             );
           })}
