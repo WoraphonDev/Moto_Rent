@@ -7,6 +7,7 @@ import { useOpsFail, useOpsLoad, useOpsMe } from '@/components/ops-me';
 import { LoadFailed } from '@/components/ui';
 import { api } from '@/lib/api';
 import { baht, hasOpsRole, INVOICE_LINE_LABEL, INVOICE_STATUS_LABEL, OPS_ACTION_LABEL, thaiDateTime, type OpsInvoice } from '@/lib/api-ops';
+import { OpsHead } from '@/components/ops-ui';
 import styles from '../../../../ops.module.css';
 import { Busy } from '@/components/busy';
 
@@ -25,29 +26,32 @@ export default function OpsInvoicePage() {
 
   return (
     <>
-      <Link href={d ? `/ops/billing?period=${d.period}` : '/ops/billing'} className="muted">
-        ‹ รอบบิล
-      </Link>
-      {inv.error && <LoadFailed what="บิล" error={inv.error} onRetry={inv.reload} />}
+      {inv.error && (
+        <>
+          <OpsHead title="บิล" back={{ href: '/ops/billing', label: 'รอบบิล' }} />
+          <LoadFailed what="บิล" error={inv.error} onRetry={inv.reload} />
+        </>
+      )}
       {!d && !inv.error && <div className="skeleton" style={{ height: 200 }} />}
       {d && (
         <>
-          <div className={styles.headRow}>
-            <div>
-              <p className="muted">
-                {d.shop} · {d.label} · ออก {thaiDateTime(d.issuedAt)} · ครบกำหนด {thaiDateTime(d.dueAt)}
-              </p>
-              <h1>
-                {d.number} · {baht(d.total)} บาท{' '}
-                <span className={`badge ${d.status === 'paid' ? 'badge-ok' : d.status === 'issued' ? 'badge-warn' : 'badge-neutral'}`}>{INVOICE_STATUS_LABEL[d.status]}</span>
-              </h1>
-            </div>
-            {canAdjust && (
-              <button className="btn" onClick={() => setAdjusting(true)}>
-                ปรับยอด
-              </button>
-            )}
-          </div>
+          <OpsHead
+            back={{ href: `/ops/billing?period=${d.period}`, label: `รอบบิล ${d.label}` }}
+            title={
+              <>
+                <span className={styles.mono} style={{ fontSize: 'inherit' }}>{d.number}</span> · {baht(d.total)} บาท
+              </>
+            }
+            badge={<span className={`badge ${d.status === 'paid' ? 'badge-ok' : d.status === 'issued' ? 'badge-warn' : 'badge-neutral'}`}>{INVOICE_STATUS_LABEL[d.status]}</span>}
+            sub={`${d.shop} · ${d.label} · ออก ${thaiDateTime(d.issuedAt)} · ครบกำหนด ${thaiDateTime(d.dueAt)}`}
+            actions={
+              canAdjust && (
+                <button className="btn" onClick={() => setAdjusting(true)}>
+                  ปรับยอด
+                </button>
+              )
+            }
+          />
           {notice && (
             <div className="alert alert-ok" role="status">
               {notice}

@@ -22,6 +22,7 @@ import {
   type OpsUsageMonth,
   type ReadinessKey,
 } from '@/lib/api-ops';
+import { OpsHead, ReadyBar } from '@/components/ops-ui';
 import styles from '../../../ops.module.css';
 import { Busy } from '@/components/busy';
 
@@ -49,31 +50,35 @@ export default function OpsShopPage() {
 
   return (
     <>
-      <Link href="/ops/shops" className="muted">
-        ‹ ร้านทั้งหมด
-      </Link>
-      {error && <LoadFailed what="รายละเอียดร้าน" error={error} onRetry={reload} />}
+      {error && (
+        <>
+          <OpsHead title="รายละเอียดร้าน" back={{ href: '/ops/shops', label: 'ร้านทั้งหมด' }} />
+          <LoadFailed what="รายละเอียดร้าน" error={error} onRetry={reload} />
+        </>
+      )}
       {!shop && !error && <div className="skeleton" style={{ height: 160 }} />}
       {shop && (
         <>
-          <div className={styles.headRow}>
-            <div>
-              <p className="muted">
+          <OpsHead
+            back={{ href: '/ops/shops', label: 'ร้านทั้งหมด' }}
+            title={shop.name}
+            badge={<span className={`badge ${shop.status === 'active' ? 'badge-ok' : shop.status === 'suspended' ? 'badge-warn' : 'badge-neutral'}`}>{SHOP_STATUS_LABEL[shop.status]}</span>}
+            sub={
+              <>
                 <span className={styles.mono}>{shop.slug}</span> · สมัคร {thaiDate(shop.createdAt)}
-              </p>
-              <h1>
-                {shop.name} <span className={`badge ${shop.status === 'active' ? 'badge-ok' : 'badge-warn'}`}>{SHOP_STATUS_LABEL[shop.status]}</span>
-              </h1>
+              </>
+            }
+          />
+          <div className="card">
+            <div className={styles.tabs} role="tablist">
+              {tabs
+                .filter(([, , ok]) => ok)
+                .map(([k, label]) => (
+                  <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+                    {label}
+                  </button>
+                ))}
             </div>
-          </div>
-          <div className={styles.tabs} role="tablist">
-            {tabs
-              .filter(([, , ok]) => ok)
-              .map(([k, label]) => (
-                <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
-                  {label}
-                </button>
-              ))}
           </div>
           {tab === 'overview' && <OverviewTab shop={shop} />}
           {tab === 'owner' && contact && <OwnerTab shop={shop} />}
@@ -95,20 +100,23 @@ function OverviewTab({ shop }: { shop: OpsShopDetail }) {
   ];
   return (
     <div className={styles.kpis}>
-      <section className="card card-body">
-        <h2 style={{ fontSize: 16 }}>
+      <section className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h2 style={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
           ความพร้อม {shop.readiness.done}/{shop.readiness.total}
           {shop.firstReleaseAt ? ' · ปล่อยรถแล้ว' : ''}
         </h2>
+        <ReadyBar done={shop.readiness.done} total={shop.readiness.total} />
         <dl className={styles.facts}>
           <dt>ข้อมูลร้าน</dt>
-          <dd>✔ เขตเวลา {shop.timezone}</dd>
+          <dd>
+            <span aria-hidden="true" style={{ color: 'var(--ok-text)', fontWeight: 700 }}>✔ </span>เขตเวลา {shop.timezone}
+          </dd>
           {steps.map(([k, text]) => (
             <FactRow key={k} label={READINESS_LABEL[k]} ok={!shop.readiness.missing.includes(k)} text={text} />
           ))}
         </dl>
       </section>
-      <section className="card card-body">
+      <section className="card card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2 style={{ fontSize: 16 }}>การใช้งาน</h2>
         <dl className={styles.facts}>
           <dt>ใช้งานล่าสุด</dt>
@@ -130,7 +138,9 @@ function FactRow({ label, ok, text }: { label: string; ok: boolean; text: string
     <>
       <dt>{label}</dt>
       <dd>
-        <span aria-hidden="true">{ok ? '✔ ' : '○ '}</span>
+        <span aria-hidden="true" style={{ color: ok ? 'var(--ok-text)' : 'var(--warn-text)', fontWeight: 700 }}>
+          {ok ? '✔ ' : '○ '}
+        </span>
         <span className="sr-only">{ok ? 'ครบ: ' : 'ยังไม่ครบ: '}</span>
         {text}
       </dd>

@@ -6,6 +6,7 @@ import { useOpsFail, useOpsLoad, useOpsMe } from '@/components/ops-me';
 import { LoadFailed } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { baht, hasOpsRole, thaiDate, thaiDateTime, type OpsOpenInvoice, type OpsPaymentQueue } from '@/lib/api-ops';
+import { OpsEmpty, OpsHead } from '@/components/ops-ui';
 import styles from '../../ops.module.css';
 import { Busy } from '@/components/busy';
 
@@ -23,11 +24,20 @@ export default function OpsPaymentsPage() {
   const [rejecting, setRejecting] = useState<{ reportId: string; invoice: OpsOpenInvoice } | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
 
-  if (!hasOpsRole(me, 'admin', 'billing', 'payments')) return <div className="alert alert-warn">หน้านี้สำหรับผู้ดูแล/ออกบิล/ตรวจรับชำระ</div>;
+  if (!hasOpsRole(me, 'admin', 'billing', 'payments'))
+    return (
+      <>
+        <OpsHead title="ตรวจรับชำระ" />
+        <div className="card">
+          <OpsEmpty title="หน้านี้สำหรับผู้ดูแล/ออกบิล/ตรวจรับชำระ" />
+        </div>
+      </>
+    );
 
   return (
     <>
-      <h1>ตรวจรับชำระ</h1>
+      <OpsHead title="ตรวจรับชำระ" sub="จับคู่การแจ้งโอนกับรายการเงินเข้าจาก statement ธนาคาร" />
+      {!canAct && <div className="alert alert-warn">บทบาทออกบิลดูได้อย่างเดียว · การจับคู่และปฏิเสธทำโดยผู้ดูแลหรือตรวจรับชำระ</div>}
       <div className="alert alert-info">
         <span>
           <b>สลิปหรือการแจ้งโอนไม่ทำให้บิลเป็น &quot;ชำระแล้ว&quot;</b> บิลเปลี่ยนสถานะเมื่อจับคู่กับรายการเงินเข้าที่ทีมงานกรอกจาก statement ธนาคารเท่านั้น
@@ -44,7 +54,8 @@ export default function OpsPaymentsPage() {
         <>
           <section className="card scroll-x">
             <div className="card-head">
-              <h2 style={{ fontSize: 16 }}>รอตรวจ · {q.data.reported.length}</h2>
+              <h2 style={{ fontSize: 16 }}>รอตรวจ</h2>
+              <span className={`badge ${q.data.reported.length ? 'badge-warn' : 'badge-neutral'}`}>{q.data.reported.length}</span>
             </div>
             <table className="table table-stack">
               <thead>
@@ -60,20 +71,25 @@ export default function OpsPaymentsPage() {
               <tbody>
                 {q.data.reported.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="muted">
-                      ไม่มีการแจ้งโอนที่รอตรวจ
+                    <td colSpan={6}>
+                      <OpsEmpty title="ไม่มีการแจ้งโอนที่รอตรวจ" />
                     </td>
                   </tr>
                 )}
                 {q.data.reported.map((r) => (
                   <tr key={r.reportId}>
-                    <td data-label="ร้าน">{r.invoice.shop}</td>
+                    <td data-label="ร้าน">
+                      <b>{r.invoice.shop}</b>
+                    </td>
                     <td data-label="บิล">
                       <Link href={`/ops/billing/invoices/${r.invoice.id}`}>{r.invoice.number}</Link>
                     </td>
-                    <td data-label="คงเหลือ">{baht(r.invoice.remaining)}</td>
+                    <td data-label="คงเหลือ" className={styles.num}>
+                      {baht(r.invoice.remaining)} บาท
+                    </td>
                     <td data-label="ร้านแจ้ง">
-                      {baht(r.amount)} · {thaiDateTime(r.transferredAt)}
+                      <b className={styles.num}>{baht(r.amount)} บาท</b>
+                      {r.amount !== r.invoice.remaining && <span className="badge badge-warn">{r.amount < r.invoice.remaining ? 'น้อยกว่าคงเหลือ' : 'มากกว่าคงเหลือ'}</span>} · {thaiDateTime(r.transferredAt)}
                       {r.bankRef ? ` · ref ${r.bankRef}` : ''}
                     </td>
                     <td data-label="สลิป">
@@ -106,24 +122,27 @@ export default function OpsPaymentsPage() {
           </section>
           <section className="card scroll-x">
             <div className="card-head">
-              <h2 style={{ fontSize: 16 }}>ยังไม่มีการแจ้ง · {q.data.notReported.length}</h2>
+              <h2 style={{ fontSize: 16 }}>ยังไม่มีการแจ้ง</h2>
+              <span className="badge badge-neutral">{q.data.notReported.length}</span>
             </div>
             <table className="table table-stack">
               <tbody>
                 {q.data.notReported.length === 0 && (
                   <tr>
-                    <td className="muted">ไม่มีบิลค้าง</td>
+                    <td>
+                      <OpsEmpty title="ไม่มีบิลค้าง" />
+                    </td>
                   </tr>
                 )}
                 {q.data.notReported.map((inv) => (
                   <tr key={inv.id}>
                     <td data-label="บิล">
                       <span>
-                        {inv.shop} · <Link href={`/ops/billing/invoices/${inv.id}`}>{inv.number}</Link>
+                        <b>{inv.shop}</b> · <Link href={`/ops/billing/invoices/${inv.id}`} className={styles.mono}>{inv.number}</Link>
                       </span>
                     </td>
                     <td data-label="คงเหลือ">
-                      {baht(inv.remaining)} · ครบกำหนด {thaiDate(inv.dueAt)}
+                      <span className={styles.num}>{baht(inv.remaining)} บาท</span> · ครบกำหนด {thaiDate(inv.dueAt)}
                     </td>
                     <td data-label="">
                       {canAct && (

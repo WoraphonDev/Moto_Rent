@@ -93,6 +93,8 @@ describe('PLT-11', () => {
       </OpsMeContext.Provider>,
     );
     expect(await screen.findByText(/ตัวส่งไม่ทำงาน/)).toBeTruthy();
+    // รายละเอียด + ปุ่มลองส่งใหม่อยู่ใน popup ของแถวที่ล้มเหลว (เจ้าของ 27 พ.ย.: ดูรายละเอียด = popup)
+    fireEvent.click(screen.getByText('ล้มเหลวถาวร', { selector: '.badge' }).closest('tr')!);
     expect(screen.getByText('push 410 (ผู้รับปิดการแจ้งเตือน)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'ลองส่งใหม่' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/v1/ops/notifications/d1/retry'));
@@ -105,6 +107,8 @@ describe('PLT-11', () => {
       </OpsMeContext.Provider>,
     );
     await screen.findByText('ไทรรี');
+    fireEvent.click(screen.getByText('ล้มเหลวถาวร', { selector: '.badge' }).closest('tr')!);
+    expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'ลองส่งใหม่' })).toBeNull();
   });
 });

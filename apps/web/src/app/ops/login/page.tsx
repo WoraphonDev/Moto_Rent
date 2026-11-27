@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { opsMessage, type OpsMe } from '@/lib/api-ops';
+import { Modal } from '@/components/motion';
+import { OpsAuthArt, OpsStepper } from '@/components/ops-ui';
 import styles from '../ops.module.css';
 import { Busy } from '@/components/busy';
 
@@ -25,6 +27,7 @@ export default function OpsLoginPage() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showSecret, setShowSecret] = useState(false);
 
   // เปิดหน้ามาระหว่างค้างขั้น 2 ชั้น (เช่น รีเฟรช) → ไปขั้นนั้นต่อ · เข้าครบแล้ว → ไปหน้าหลัก
   useEffect(() => {
@@ -92,17 +95,24 @@ export default function OpsLoginPage() {
 
   return (
     <div className={styles.authWrap}>
-      <header className={styles.top}>
-        <div className={styles.topRow}>
-          <span className={styles.brand}>
-            <span className="sun sun-tile" aria-hidden="true" />
-            <span className={styles.tag}>ทีมแพลตฟอร์ม</span>
-          </span>
-          <span className={styles.who}>ไม่ใช่หน้าเข้าระบบของร้าน</span>
-        </div>
-      </header>
+      <OpsAuthArt
+        title="หลังบ้านสำหรับทีมแพลตฟอร์มเท่านั้น"
+        sub="ดูแลร้าน ออกบิลค่าระบบ ตรวจรับเงิน และตอบเรื่องช่วยเหลือ"
+        points={[
+          { mark: '✓', text: 'เห็นเฉพาะข้อมูลระดับร้าน ไม่เห็นลูกค้า สัญญา หรือพาสปอร์ต' },
+          { mark: '✓', text: 'ใส่รหัส 6 หลักทุกครั้งที่เข้า' },
+          { mark: '✓', text: 'ทุกการเปิดดูถูกบันทึกในประวัติการกระทำ' },
+        ]}
+      />
+      <div className={styles.authSide}>
       <main className={styles.authBox}>
-        <h1 style={{ fontSize: 24 }}>เข้าระบบทีมแพลตฟอร์ม</h1>
+        <OpsStepper steps={step.kind === 'enroll' ? ['รหัสผ่าน', 'ตั้ง 2 ชั้น'] : ['รหัสผ่าน', 'รหัส 6 หลัก']} at={step.kind === 'form' ? 0 : step.kind === 'done' ? 2 : 1} />
+        <div>
+          <h1>{step.kind === 'enroll' ? 'ตั้งยืนยันตัวตน 2 ชั้น' : step.kind === 'totp' ? 'ยืนยันตัวตน 2 ชั้น' : 'เข้าระบบทีมแพลตฟอร์ม'}</h1>
+          <p className={styles.note} style={{ margin: '4px 0 0' }}>
+            ไม่ใช่หน้าเข้าระบบของร้าน
+          </p>
+        </div>
         {error && (
           <div className="alert alert-danger" role="alert">
             {error}
@@ -110,7 +120,7 @@ export default function OpsLoginPage() {
         )}
 
         {step.kind === 'form' && (
-          <form className={`card ${styles.authForm}`} onSubmit={login}>
+          <form className={styles.authForm} onSubmit={login}>
             <label className="field">
               <span>ชื่อผู้ใช้ทีมงาน</span>
               <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required />
@@ -126,11 +136,11 @@ export default function OpsLoginPage() {
         )}
 
         {step.kind === 'totp' && (
-          <form className={`card ${styles.authForm}`} onSubmit={verify}>
+          <form className={styles.authForm} onSubmit={verify}>
             <p style={{ margin: 0 }}>ใส่รหัส 6 หลักจากแอปยืนยันตัวตน · ทีมงานต้องใส่ทุกครั้งที่เข้าระบบ</p>
             <label className="field">
               <span>รหัส 6 หลัก</span>
-              <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus required />
+              <input className={`input ${styles.otp}`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus required />
             </label>
             <button className="btn btn-primary btn-block" disabled={busy || code.length !== 6}>
               {busy ? <Busy>กำลังตรวจ…</Busy> : 'เข้าระบบ'}
@@ -140,7 +150,7 @@ export default function OpsLoginPage() {
         )}
 
         {step.kind === 'enroll' && (
-          <form className={`card ${styles.authForm}`} onSubmit={confirmEnroll}>
+          <form className={styles.authForm} onSubmit={confirmEnroll}>
             <div className="alert alert-warn">
               <div>
                 <b>ต้องตั้งยืนยันตัวตน 2 ชั้นก่อนใช้งาน</b>
@@ -156,10 +166,10 @@ export default function OpsLoginPage() {
               <>
                 <p style={{ margin: 0 }}>สแกนด้วยแอปยืนยันตัวตน แล้วใส่รหัส 6 หลัก</p>
                 {step.svg && <div className={styles.qr} role="img" aria-label="QR สำหรับสแกนด้วยแอปยืนยันตัวตน" dangerouslySetInnerHTML={{ __html: step.svg }} />}
-                <details>
-                  <summary className={styles.note}>สแกนไม่ได้? พิมพ์รหัสนี้ในแอป</summary>
-                  <div className={styles.secret}>{step.secret}</div>
-                </details>
+                {/* เจ้าของ 27 พ.ย.: ดูรายละเอียด = popup (เดิมกางลง) */}
+                <button type="button" className="btn btn-sm" style={{ alignSelf: 'center' }} aria-haspopup="dialog" onClick={() => setShowSecret(true)}>
+                  สแกนไม่ได้? พิมพ์รหัสนี้ในแอป
+                </button>
                 <label className="field">
                   <span>รหัส 6 หลัก</span>
                   <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required />
@@ -174,6 +184,13 @@ export default function OpsLoginPage() {
 
         {step.kind === 'done' && <div className="alert alert-ok">เข้าระบบแล้ว · บันทึกในประวัติการกระทำของทีมงาน</div>}
       </main>
+      </div>
+      <Modal open={showSecret && step.kind === 'enroll' && !!step.secret} onClose={() => setShowSecret(false)} title="รหัสสำหรับพิมพ์ในแอป" labelledBy="ops-secret">
+        <div className="dialog-body">
+          <div className={styles.secret}>{step.kind === 'enroll' ? step.secret : ''}</div>
+          <p className={styles.note}>พิมพ์รหัสนี้ในแอปยืนยันตัวตนแทนการสแกน · อย่าส่งรหัสนี้ให้ใคร</p>
+        </div>
+      </Modal>
     </div>
   );
 }

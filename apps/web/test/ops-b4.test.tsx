@@ -1,5 +1,5 @@
 // B4 · หน้าทีมแพลตฟอร์ม (PLT-01/02/03/04/12)
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, within, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/lib/api';
 import { OpsMeContext } from '../src/components/ops-me';
@@ -77,7 +77,10 @@ describe('PLT-01 เข้าระบบ', () => {
     expect(await screen.findByText('ต้องตั้งยืนยันตัวตน 2 ชั้นก่อนใช้งาน')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'เริ่มตั้ง 2 ชั้น' }));
     expect(await screen.findByRole('img', { name: /QR/ })).toBeTruthy();
-    expect(screen.getByText('ABCDEF')).toBeTruthy();
+    // รหัสสำหรับพิมพ์เองอยู่ใน popup (เจ้าของ 27 พ.ย.: ดูรายละเอียด = popup)
+    expect(screen.queryByText('ABCDEF')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'สแกนไม่ได้? พิมพ์รหัสนี้ในแอป' }));
+    expect(within(screen.getByRole('dialog')).getByText('ABCDEF')).toBeTruthy();
   });
 
   it('รหัสผิด = ข้อความรวม + บอกการล็อก · ล้างช่องรหัสผ่าน · บัญชีถูกปิดบอกชัด', async () => {

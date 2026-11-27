@@ -8,6 +8,7 @@ import { LoadFailed } from '@/components/ui';
 import { api } from '@/lib/api';
 import { baht, hasOpsRole, thaiDateTime } from '@/lib/api-ops';
 import { RESOLUTION_LABEL, STATUS_BADGE, STATUS_LABEL, TOPIC_LABEL, type SupportMessage, type SupportStatus, type SupportTopic } from '@/lib/support';
+import { OpsHead } from '@/components/ops-ui';
 import styles from '../../../ops.module.css';
 import { Busy } from '@/components/busy';
 
@@ -72,20 +73,25 @@ export default function OpsSupportCasePage() {
 
   return (
     <>
-      <Link href="/ops/support" className="muted">
-        ‹ เรื่องช่วยเหลือ
-      </Link>
-      <div className={styles.headRow}>
-        <h1>
-          {d.number} <span className={`badge ${STATUS_BADGE[d.status]}`}>{STATUS_LABEL[d.status] ?? d.status}</span>
-        </h1>
-        {!closed && !d.assignee && (
-          <button className="btn btn-sm" disabled={busy} onClick={() => void update({ assignSelf: true })}>
-            รับเรื่องนี้
-          </button>
-        )}
-      </div>
-      <dl className={styles.facts}>
+      <OpsHead
+        back={{ href: '/ops/support', label: 'เรื่องช่วยเหลือ' }}
+        title={
+          <>
+            <span className={styles.mono} style={{ fontSize: 'inherit' }}>{d.number}</span> · {TOPIC_LABEL[d.topic] ?? d.topic}
+          </>
+        }
+        badge={<span className={`badge ${STATUS_BADGE[d.status]}`}>{STATUS_LABEL[d.status] ?? d.status}</span>}
+        actions={
+          !closed &&
+          !d.assignee && (
+            <button className="btn btn-primary" disabled={busy} onClick={() => void update({ assignSelf: true })}>
+              รับเรื่องนี้
+            </button>
+          )
+        }
+      />
+      <section className="card card-body" aria-label="รายละเอียดเรื่อง">
+        <dl className={styles.facts}>
         <dt>ร้าน</dt>
         <dd>
           <Link href={`/ops/shops/${d.orgId}`}>{d.shop}</Link>
@@ -116,16 +122,17 @@ export default function OpsSupportCasePage() {
           </>
         )}
       </dl>
+      </section>
       <div className="card">
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div>
+          <div style={{ background: 'var(--sunk)', borderRadius: 12, padding: '10px 12px', maxWidth: '85%' }}>
             <span className="muted" style={{ fontSize: 12 }}>
               {d.openedBy} · {thaiDateTime(d.createdAt)}
             </span>
             <p style={{ whiteSpace: 'pre-wrap', margin: '4px 0 0' }}>{d.body}</p>
           </div>
           {d.messages.map((m) => (
-            <div key={m.id} style={{ borderTop: '1px solid var(--line-subtle)', paddingTop: 10 }}>
+            <div key={m.id} style={{ background: m.from === 'operator' ? 'var(--primary-soft)' : 'var(--sunk)', borderRadius: 12, padding: '10px 12px', maxWidth: '85%', alignSelf: m.from === 'operator' ? 'flex-end' : 'flex-start' }}>
               <span className="muted" style={{ fontSize: 12 }}>
                 {m.from === 'operator' ? <b>{m.author ?? 'ทีมงาน'} (ทีมงาน)</b> : (m.author ?? 'ร้าน')} · {thaiDateTime(m.createdAt)}
               </span>

@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
-import { OPS_ROLE_LABEL, opsMessage, type OperatorRole } from '@/lib/api-ops';
+import { OPS_ROLE_LABEL, opsMessage, thaiDateTime, type OperatorRole } from '@/lib/api-ops';
+import { OpsAuthArt } from '@/components/ops-ui';
 import { passwordChecks } from '@/lib/messages';
 import styles from '../../ops.module.css';
 import { Busy } from '@/components/busy';
@@ -54,25 +55,28 @@ export default function OpsInvitePage() {
 
   return (
     <div className={styles.authWrap}>
-      <header className={styles.top}>
-        <div className={styles.topRow}>
-          <span className={styles.brand}>
-            <span className="sun sun-tile" aria-hidden="true" />
-            <span className={styles.tag}>ทีมแพลตฟอร์ม</span>
-          </span>
-        </div>
-      </header>
+      <OpsAuthArt
+        title="คุณได้รับเชิญเข้าทีม"
+        sub="ตั้งรหัสผ่าน แล้วตั้งยืนยันตัวตน 2 ชั้นตอนเข้าครั้งแรก"
+        points={[
+          { mark: '1', text: 'ตั้งรหัสผ่าน' },
+          { mark: '2', text: 'เข้าระบบ' },
+          { mark: '3', text: 'ตั้ง 2 ชั้นด้วยแอปยืนยันตัวตน' },
+        ]}
+      />
+      <div className={styles.authSide}>
       <main className={styles.authBox}>
-        <h1 style={{ fontSize: 24 }}>ตั้งรหัสผ่านทีมงาน</h1>
+        <h1>ตั้งรหัสผ่านทีมงาน</h1>
         {loadError && <div className="alert alert-danger">{loadError}</div>}
         {!inv && !loadError && <div className="skeleton" style={{ height: 160 }} />}
         {inv && !done && (
-          <form className={`card ${styles.authForm}`} onSubmit={submit}>
-            <p style={{ margin: 0 }}>
-              {inv.displayName} · <span className={styles.mono}>{inv.username}</span>
-              <br />
-              <span className="muted">บทบาท: {inv.roles.map((r) => OPS_ROLE_LABEL[r]).join(', ')}</span>
-            </p>
+          <form className={styles.authForm} onSubmit={submit}>
+            <div className="card card-body">
+              <b>{inv.displayName}</b> <span className={styles.mono}>{inv.username}</span>
+              <span className={styles.note} style={{ display: 'block' }}>
+                บทบาท: {inv.roles.map((r) => OPS_ROLE_LABEL[r]).join(', ')} · ลิงก์หมดอายุ {thaiDateTime(inv.expiresAt)}
+              </span>
+            </div>
             <label className="field">
               <span>รหัสผ่าน (อย่างน้อย 8 ตัว)</span>
               <input className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -81,10 +85,10 @@ export default function OpsInvitePage() {
               <span>รหัสผ่านอีกครั้ง</span>
               <input className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
             </label>
-            <ul className={styles.note} style={{ margin: 0, paddingLeft: 18 }}>
+            <ul className={styles.checks}>
               {checks.map((c) => (
-                <li key={c.label} style={{ color: c.ok ? 'var(--ok-text)' : undefined }}>
-                  {c.ok ? '✔ ' : ''}
+                <li key={c.label} style={{ color: c.ok ? 'var(--ok-text)' : 'var(--muted)' }}>
+                  {c.ok ? '✔ ' : '○ '}
                   {c.label}
                 </li>
               ))}
@@ -104,6 +108,7 @@ export default function OpsInvitePage() {
           </div>
         )}
       </main>
+      </div>
     </div>
   );
 }

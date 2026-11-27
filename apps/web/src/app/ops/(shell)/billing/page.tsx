@@ -7,6 +7,7 @@ import { useOpsFail, useOpsLoad, useOpsMe } from '@/components/ops-me';
 import { LoadFailed } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { baht, hasOpsRole, INVOICE_STATUS_LABEL, thaiDateTime, type OpsPeriodPreview, type OpsPeriods } from '@/lib/api-ops';
+import { OpsHead } from '@/components/ops-ui';
 import styles from '../../ops.module.css';
 import { Busy } from '@/components/busy';
 
@@ -32,9 +33,11 @@ function Billing() {
 
   return (
     <>
-      <div className={styles.headRow}>
-        <h1>รอบบิลค่าระบบ</h1>
-        {periods.data && (
+      <OpsHead
+        title="บิลค่าระบบ"
+        sub="คันละ 6 บาท · ออกได้หลังสิ้นเดือน 48 ชม. · ยอดคิดในเขตเวลาของแต่ละร้าน"
+        actions={
+        periods.data && (
           <select className="input" style={{ width: 'auto' }} value={period ?? ''} onChange={(e) => pick(e.target.value)} aria-label="เดือน">
             {options.map((p) => {
               const row = periods.data!.rows.find((r) => r.period === p);
@@ -47,8 +50,35 @@ function Billing() {
               );
             })}
           </select>
-        )}
-      </div>
+        )
+        }
+      />
+      {pv && (
+        <div className={styles.kpis}>
+          <div className={`card ${styles.kpi}`} data-hot={pv.totals.toIssue > 0 ? '' : undefined}>
+            <span className={styles.kpiLabel}>รอออก</span>
+            <span className={styles.kpiValue}>{pv.totals.toIssue} บิล</span>
+            <span className={styles.kpiSub}>{baht(pv.totals.amount)} บาท</span>
+          </div>
+          <div className={`card ${styles.kpi}`}>
+            <span className={styles.kpiLabel}>ออกแล้ว</span>
+            <span className={styles.kpiValue}>{pv.totals.issued}</span>
+            <span className={styles.kpiSub}>รอบ {pv.label}</span>
+          </div>
+          <div className={`card ${styles.kpi}`}>
+            <span className={styles.kpiLabel}>0 บาท</span>
+            <span className={styles.kpiValue}>{pv.totals.zero}</span>
+            <span className={styles.kpiSub}>บันทึกไว้ ไม่ต้องจ่าย</span>
+          </div>
+          <div className={`card ${styles.kpi}`}>
+            <span className={styles.kpiLabel}>ยังไม่ถึงเวลา / ไม่มีการเช่า</span>
+            <span className={styles.kpiValue}>
+              {pv.totals.notEligible} / {pv.totals.noUsage}
+            </span>
+            <span className={styles.kpiSub}>ร้าน</span>
+          </div>
+        </div>
+      )}
       {periods.error && <LoadFailed what="รอบบิล" error={periods.error} onRetry={periods.reload} />}
       {notice && (
         <div className={`alert alert-${notice.kind}`} role="status">
@@ -83,14 +113,18 @@ function Billing() {
             <tbody>
               {pv.shops.map((s) => (
                 <tr key={s.orgId}>
-                  <td data-label="ร้าน">{s.name}</td>
+                  <td data-label="ร้าน">
+                    <b>{s.name}</b>
+                  </td>
                   <td data-label="เขตเวลา" className={styles.mono}>
                     {s.timezone}
                   </td>
-                  <td data-label="ปล่อยรถ">{s.invoice ? '–' : s.releases}</td>
-                  <td data-label="ยกเลิกใน 15 นาที">{s.invoice ? '–' : s.reversals}</td>
-                  <td data-label="ย้อนหลัง/ปรับยอด">{s.invoice ? '–' : `${s.late} · ${s.pendingAdjustments}`}</td>
-                  <td data-label="บาท">{baht(s.total)}</td>
+                  <td data-label="ปล่อยรถ" className={styles.num}>{s.invoice ? '–' : s.releases}</td>
+                  <td data-label="ยกเลิกใน 15 นาที" className={styles.num}>{s.invoice ? '–' : s.reversals}</td>
+                  <td data-label="ย้อนหลัง/ปรับยอด" className={styles.num}>{s.invoice ? '–' : `${s.late} · ${s.pendingAdjustments}`}</td>
+                  <td data-label="บาท" className={styles.num}>
+                    <b>{baht(s.total)}</b>
+                  </td>
                   <td data-label="บิล">
                     {s.invoice ? (
                       <Link href={`/ops/billing/invoices/${s.invoice.id}`}>

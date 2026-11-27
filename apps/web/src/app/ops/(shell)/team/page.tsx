@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useOpsFail, useOpsLoad, useOpsMe } from '@/components/ops-me';
-import { LoadFailed } from '@/components/ui';
+import { ConfirmButton, LoadFailed } from '@/components/ui';
 import { api } from '@/lib/api';
 import { hasOpsRole, OPS_ROLE_LABEL, OPS_ROLES, thaiDateTime, type OperatorRole, type OpsInvitation, type OpsTeamRow } from '@/lib/api-ops';
+import { OpsHead } from '@/components/ops-ui';
 import styles from '../../ops.module.css';
 import { Busy } from '@/components/busy';
 
@@ -17,7 +18,7 @@ export default function OpsTeamPage() {
   if (!hasOpsRole(me, 'admin')) {
     return (
       <>
-        <h1>ทีมงาน</h1>
+        <OpsHead title="ทีมงาน" />
         <div className="card card-body">
           <b>หน้านี้สำหรับผู้ดูแลแพลตฟอร์ม</b>
           <p className="muted" style={{ margin: '4px 0 8px' }}>
@@ -41,12 +42,15 @@ function TeamAdmin() {
 
   return (
     <>
-      <div className={styles.headRow}>
-        <h1>ทีมงาน</h1>
-        <button className="btn btn-primary" onClick={() => setDialog({ kind: 'invite' })}>
-          + เชิญทีมงาน
-        </button>
-      </div>
+      <OpsHead
+        title="ทีมงาน"
+        sub={data ? `${data.rows.filter((o) => !o.disabled).length} คนใช้งานอยู่ · ทุกบัญชีต้องเปิด 2 ชั้นก่อนใช้งาน` : undefined}
+        actions={
+          <button className="btn btn-primary" onClick={() => setDialog({ kind: 'invite' })}>
+            + เชิญทีมงาน
+          </button>
+        }
+      />
       {error && <LoadFailed what="ทีมงาน" error={error} onRetry={reload} />}
       {!data && !error && <div className="skeleton" style={{ height: 160 }} />}
       {data && (
@@ -65,7 +69,7 @@ function TeamAdmin() {
               {data.rows.map((o) => {
                 const lastAdmin = !o.disabled && o.roles.includes('admin') && activeAdmins <= 1;
                 return (
-                  <tr key={o.id}>
+                  <tr key={o.id} style={o.disabled ? { background: 'var(--sunk)' } : undefined}>
                     <td data-label="ชื่อ">
                       <span>
                         <b>{o.displayName}</b>
@@ -74,7 +78,15 @@ function TeamAdmin() {
                         </span>
                       </span>
                     </td>
-                    <td data-label="บทบาท">{o.roles.map((r) => OPS_ROLE_LABEL[r]).join(', ')}</td>
+                    <td data-label="บทบาท">
+                      <span className={styles.chips}>
+                        {o.roles.map((r) => (
+                          <span key={r} className="badge badge-info">
+                            {OPS_ROLE_LABEL[r]}
+                          </span>
+                        ))}
+                      </span>
+                    </td>
                     <td data-label="2 ชั้น">
                       <span className={`badge ${o.totp ? 'badge-ok' : 'badge-warn'}`}>{o.totp ? 'เปิด' : 'ยังไม่ตั้ง'}</span>
                     </td>
@@ -104,15 +116,19 @@ function TeamAdmin() {
               })}
             </tbody>
           </table>
-          {data.invitations.length > 0 && (
-            <div className="card-body">
-              <h2 style={{ fontSize: 15 }}>ลิงก์เชิญที่ยังไม่ถูกใช้</h2>
-              {data.invitations.map((i) => (
-                <InviteRow key={i.id} inv={i} onDone={reload} />
-              ))}
-            </div>
-          )}
         </div>
+      )}
+      {data && data.invitations.length > 0 && (
+        <section className="card">
+          <div className="card-head">
+            <h2 style={{ fontSize: 15 }}>ลิงก์เชิญที่ยังไม่ถูกใช้</h2>
+          </div>
+          <div className="card-body" style={{ paddingTop: 4, paddingBottom: 4 }}>
+            {data.invitations.map((i) => (
+              <InviteRow key={i.id} inv={i} onDone={reload} />
+            ))}
+          </div>
+        </section>
       )}
 
       <section className="card card-body">
@@ -170,10 +186,13 @@ function InviteRow({ inv, onDone }: { inv: OpsInvitation; onDone: () => void }) 
       <span style={{ flex: 1, minWidth: 200 }}>
         {inv.displayName} <span className={styles.mono}>{inv.username}</span> · {inv.roles.map((r) => OPS_ROLE_LABEL[r]).join(', ')} · หมด {thaiDateTime(inv.expiresAt)}
       </span>
-      <button
+      {/* เดิมกดแล้วยกเลิกทันที · ตอนนี้ถามยืนยันก่อน (ลิงก์ที่ยกเลิกแล้วเอาคืนไม่ได้) */}
+      <ConfirmButton
+        label="ยกเลิกลิงก์"
+        danger
         className="btn btn-sm"
-        disabled={busy}
-        onClick={async () => {
+        onConfirm={async () => {
+          if (busy) return;
           setBusy(true);
           try {
             await api.post(`/v1/ops/team/invitations/${inv.id}/revoke`);
@@ -184,9 +203,7 @@ function InviteRow({ inv, onDone }: { inv: OpsInvitation; onDone: () => void }) 
             setBusy(false);
           }
         }}
-      >
-        ยกเลิกลิงก์
-      </button>
+      />
       {err && <span className="field-error">{err}</span>}
     </div>
   );
