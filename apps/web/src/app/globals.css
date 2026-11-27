@@ -526,13 +526,18 @@ input[type='radio'] {
 :root {
   --page-max: 1280px;
   /* การเคลื่อนไหว · ปิดเองเมื่อเครื่องตั้ง "ลดการเคลื่อนไหว"
-     ลื่น (27 พ.ย. 2569 · เจ้าของ: "แข็ง ไม่สมูท"): ทุกท่าสั้น · เปลี่ยนหน้าจางอย่างเดียว · ไม่ไล่แถว */
-  --m-dur: 200ms; /* ป้าย เส้นใต้แท็บ ตัวชี้ที่เลือก */
-  --m-dur-s: 120ms; /* hover สี ปุ่ม ขอบ ช่องกรอก */
-  --m-dur-page: 160ms; /* เปลี่ยนหน้า */
-  --m-dur-swap: 140ms; /* สลับเนื้อหา/รายละเอียด */
-  --m-dur-long: 600ms; /* กราฟ/วงความคืบหน้าตอนโหลดครั้งแรกเท่านั้น */
-  --m-ease: cubic-bezier(0.2, 0, 0, 1);
+     ลื่น (27 พ.ย. 2569 · เจ้าของ: "แข็ง ไม่สมูท") → รอบ 2 (เจ้าของ: "ให้สมูทกว่านี้ · การเชื่อมต่อระหว่างขั้นช้าลงหน่อย")
+     หน้าเดิมจางลงตอนกดไป → หน้าใหม่จางเข้า+ลอยขึ้นเล็กน้อย · ข้อมูลที่โหลดเสร็จจางเข้าแทนโครง · แถวไล่เบา ๆ ไม่เกิน 6 แถว */
+  --m-dur: 260ms; /* ป้าย เส้นใต้แท็บ ตัวชี้ที่เลือก */
+  --m-dur-s: 160ms; /* hover สี ปุ่ม ขอบ ช่องกรอก */
+  --m-dur-page: 320ms; /* หน้าใหม่เข้า (กดจนนิ่งไม่เกิน ~0.5 วินาที) */
+  --m-dur-leave: 220ms; /* หน้าเดิมจางลงระหว่างรอหน้าใหม่ */
+  --m-dur-swap: 300ms; /* สลับเนื้อหา/รายละเอียด */
+  --m-dur-load: 320ms; /* ข้อมูลมาแทนโครงหน้า */
+  --m-stagger: 30ms; /* ระยะห่างของแถวที่ไล่เข้า */
+  --m-dur-long: 700ms; /* กราฟ/วงความคืบหน้าตอนโหลดครั้งแรกเท่านั้น */
+  /* ออกตัวเร็วแล้วค่อย ๆ ช้าลงจนหยุด (ไม่กระตุกตอนจบ) */
+  --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --shadow-lift: 0 8px 20px rgb(26 26 26 / 0.14);
   --shadow-dialog: 0 24px 60px rgb(26 26 26 / 0.3);
 }
@@ -707,6 +712,11 @@ input[type='radio'] {
 @keyframes m-fade { from { opacity: 0; } }
 @keyframes m-fade-out { to { opacity: 0; } }
 @keyframes m-rise { from { opacity: 0; translate: 0 10px; } }
+/* หน้า/ส่วนของหน้าเข้า: จางอย่างเดียว ไม่เลื่อน (translate บนกรอบหน้าทำให้ของ position: fixed ข้างใน
+   เช่น แถบปุ่ม "ถัดไป" ของปล่อยเช่าบนมือถือ และ popup หลุดไปอยู่ท้ายหน้าระหว่างเล่นท่า แล้วเด้งกลับ) · แถวในรายการยังลอยขึ้นได้ */
+@keyframes m-page-in { from { opacity: 0; } }
+@keyframes m-load-in { from { opacity: 0; } }
+@keyframes m-row-in { from { opacity: 0; translate: 0 6px; } }
 @keyframes m-dialog-in { from { opacity: 0; translate: 0 10px; scale: 0.97; } }
 @keyframes m-dialog-out { to { opacity: 0; translate: 0 6px; scale: 0.98; } }
 @keyframes m-sheet-in { from { translate: 0 100%; } }
@@ -720,8 +730,33 @@ input[type='radio'] {
 /* 1 · เปลี่ยนหมวด (ส่วนแรกของ path เปลี่ยน เช่น สัญญา → บิล) จางเข้าเบา ๆ อย่างเดียว ทุกขนาดจอ
    รายการเดิมไม่เล่นซ้ำ · ไม่ไล่แถวทีละแถว (เดิมไล่ 7 แถว หน้านิ่งช้าราว 1 วินาที) */
 .page-enter {
-  animation: m-fade var(--m-dur-page) var(--m-ease) backwards;
+  animation: m-page-in var(--m-dur-page) var(--m-ease) backwards;
 }
+/* หน้าเดิมจางลงทันทีที่กดไปหน้าอื่น (nav-progress ตั้ง data-nav-leaving) · หน้าใหม่มาแล้วจางเข้าต่อ = ต่อเนื่อง ไม่ตัดฉับ */
+.page-frame,
+.motion-swap {
+  transition: opacity var(--m-dur-leave) ease;
+}
+/* เริ่มจางหลังกด 120ms (หน้าที่มาเร็วไม่กะพริบ) · จางแค่ 0.6 (ยังดูเป็นหน้าที่ใช้ได้)
+   เปลี่ยนหมวด = ทั้งหน้า · หมวดเดิม (รายการซ้าย/รายละเอียดขวา) = เฉพาะฝั่งรายละเอียด รายการไม่กะพริบ */
+body[data-nav-leaving='page'] .page-frame,
+body[data-nav-leaving='detail'] .motion-swap {
+  opacity: 0.6;
+  transition-delay: 120ms;
+}
+/* ข้อมูลโหลดเสร็จ: ส่วนที่เพิ่งใส่เข้ามาในหน้า (แทนโครงหน้า) จางเข้าเบา ๆ · โครงหน้าเองจางเข้าด้วย ไม่โผล่ฉับ */
+.page-frame:not(.page-frame-static) > * {
+  animation: m-load-in var(--m-dur-load) var(--m-ease) backwards;
+}
+/* รายการไล่เข้าเบา ๆ ทีละแถว เฉพาะ 6 แถวแรก (รวมไม่เกิน 0.2 วินาที) · แถวที่เหลือเข้าพร้อมแถวที่ 6 */
+.motion-list > * {
+  animation: m-row-in var(--m-dur-load) var(--m-ease) backwards;
+}
+.motion-list > :nth-child(2) { animation-delay: calc(var(--m-stagger) * 1); }
+.motion-list > :nth-child(3) { animation-delay: calc(var(--m-stagger) * 2); }
+.motion-list > :nth-child(4) { animation-delay: calc(var(--m-stagger) * 3); }
+.motion-list > :nth-child(5) { animation-delay: calc(var(--m-stagger) * 4); }
+.motion-list > :nth-child(n + 6) { animation-delay: calc(var(--m-stagger) * 5); }
 /* ลิงก์/แถวที่เพิ่งกด (กำลังเปิดหน้าใหม่) = พื้นฟ้าอ่อนทันที ไม่ต้องรอข้อมูล */
 a[data-nav-pending]:not(.btn) {
   background-color: var(--primary-soft);
@@ -768,9 +803,11 @@ input[type='checkbox']:checked:active {
 /* 8 · โครงหน้าระหว่างโหลด */
 .skeleton {
   border-radius: var(--radius-control);
-  /* สีเรียบ ไม่ไล่เฉด (กติกาเจ้าของ) · กระพริบด้วยความจางแทน */
+  /* สีเรียบ ไม่ไล่เฉด (กติกาเจ้าของ) · กระพริบด้วยความจางแทน · โผล่แบบจางเข้า (ไม่วาบ) */
   background: var(--sunk);
-  animation: m-skel 1.6s ease-in-out infinite;
+  animation:
+    m-fade var(--m-dur-load) ease backwards,
+    m-skel 1.6s ease-in-out var(--m-dur-load) infinite;
 }
 
 /* 4/7 · กล่อง popup: คอม = กลางจอ · มือถือ = แผ่นเลื่อนขึ้น */

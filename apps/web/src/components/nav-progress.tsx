@@ -21,28 +21,38 @@ export function NavProgress() {
     timers.current.forEach((t) => window.clearTimeout(t));
     timers.current = [];
   };
+  // หน้าเดิมจางลงระหว่างรอหน้าใหม่ (globals.css body[data-nav-leaving]) · จบ/ยกเลิก = คืนความชัด
+  const leaving = (to: string | false) => {
+    if (to === false) delete document.body.dataset.navLeaving;
+    // หมวดเดียวกัน (/rentals → /rentals/x) = จางเฉพาะฝั่งรายละเอียด · หมวดใหม่ = ทั้งหน้า
+    else document.body.dataset.navLeaving = to.split('/')[1] === location.pathname.split('/')[1] ? 'detail' : 'page';
+  };
 
   // path เปลี่ยน = หน้าใหม่มาแล้ว · เคยโชว์แถบ = วิ่งให้สุดแล้วจาง
   useEffect(() => {
     lastPath.current = pathname;
+    leaving(false);
     pendingEl.current?.removeAttribute('data-nav-pending');
     pendingEl.current = null;
     if (!started.current) return;
     started.current = false;
     clear();
     setPhase((p) => (p === 'run' ? 'done' : 'idle'));
-    timers.current.push(window.setTimeout(() => setPhase('idle'), 350));
+    timers.current.push(window.setTimeout(() => setPhase('idle'), 450));
   }, [pathname]);
 
   useEffect(() => {
+    let nextPath = '';
     const start = () => {
       clear();
       started.current = true;
+      leaving(nextPath);
       timers.current.push(window.setTimeout(() => started.current && setPhase('run'), 150));
       // กันค้าง: ไม่มีหน้าใหม่ใน 10 วินาที = เลิกแสดง
       timers.current.push(
         window.setTimeout(() => {
           started.current = false;
+          leaving(false);
           pendingEl.current?.removeAttribute('data-nav-pending');
           pendingEl.current = null;
           setPhase('idle');
@@ -60,6 +70,7 @@ export function NavProgress() {
         if (started.current) {
           clear();
           started.current = false;
+          leaving(false);
           pendingEl.current?.removeAttribute('data-nav-pending');
           pendingEl.current = null;
           setPhase('idle');
@@ -69,11 +80,16 @@ export function NavProgress() {
       pendingEl.current?.removeAttribute('data-nav-pending');
       a.setAttribute('data-nav-pending', '');
       pendingEl.current = a;
+      nextPath = url.pathname;
       start();
     };
     // ย้อนกลับ/ไปหน้า: เริ่มเฉพาะเมื่อ path เปลี่ยนจริง (แค่ ?query เปลี่ยน = ไม่มีหน้าใหม่ แถบจะค้าง)
     const onPop = () => {
-      if (location.pathname !== lastPath.current) start();
+      if (location.pathname !== lastPath.current) {
+        // popstate: location เปลี่ยนแล้ว เทียบกับหน้าที่เพิ่งออก
+        nextPath = lastPath.current.split('/')[1] === location.pathname.split('/')[1] ? location.pathname : '/__other';
+        start();
+      }
     };
     document.addEventListener('click', onClick, true);
     window.addEventListener('popstate', onPop);
@@ -81,6 +97,7 @@ export function NavProgress() {
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('popstate', onPop);
       clear();
+      leaving(false);
     };
   }, []);
 

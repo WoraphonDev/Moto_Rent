@@ -398,7 +398,7 @@ export function PageFrame({ path, children }: { path: string; children: ReactNod
   const section = path.split('/')[1] ?? '';
   return (
     // หน้าถ่ายรูปปล่อยรถเป็นกล่องเต็มจอ (position: fixed) · ไม่ใส่ animation เข้าหน้า
-    <div key={section} className={/^\/rentals\/[^/]+\/release/.test(path) ? 'page-frame' : 'page-frame page-enter'}>
+    <div key={section} className={/^\/rentals\/[^/]+\/release/.test(path) ? 'page-frame page-frame-static' : 'page-frame page-enter'}>
       {children}
     </div>
   );

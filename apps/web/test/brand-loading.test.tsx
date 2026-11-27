@@ -26,6 +26,8 @@ describe('แถบเปลี่ยนหน้า', () => {
     );
     fireEvent.click(screen.getByText('สัญญา'));
     expect(screen.queryByRole('progressbar')).toBeNull();
+    // หน้าเดิมจางลงทันทีที่กด (ต่อเนื่องกับหน้าใหม่ที่จางเข้า)
+    expect(document.body.dataset.navLeaving).toBe('page');
     await act(async () => {
       vi.advanceTimersByTime(160);
     });
@@ -38,8 +40,9 @@ describe('แถบเปลี่ยนหน้า', () => {
       </>,
     );
     expect(screen.getByRole('progressbar').getAttribute('data-phase')).toBe('done');
+    expect(document.body.dataset.navLeaving).toBeUndefined();
     await act(async () => {
-      vi.advanceTimersByTime(400);
+      vi.advanceTimersByTime(500);
     });
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
