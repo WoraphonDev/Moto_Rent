@@ -6,6 +6,7 @@ import { Segmented, Skeleton } from '@/components/motion';
 import { useMe } from '@/components/shell';
 import { Notice, PageHeader, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
+import type { SettingsResponse } from '@/lib/api-p2';
 import { BOOKING_STATUS_BADGE, BOOKING_STATUS_TH, type RenderedMessage, type StaffBooking } from '@/lib/api-p3';
 import { baht, dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
@@ -31,11 +32,34 @@ export default function BookingsPage() {
   // แผงข้าง: ใช้รายการทั้งหมด (endpoint เดียวกัน) นับวันที่มีจองและสรุปสัปดาห์
   const all = useLoad(() => api.get<StaffBooking[]>('/v1/bookings').then((r) => r.data), []);
   const bookingUrl = typeof window === 'undefined' ? '' : `${window.location.origin}/book/${me.org.slug}`;
+  // หน้าจองออนไลน์ปิดอยู่ + ไม่เคยมีการจอง = ยังไม่ได้ใช้ฟีเจอร์นี้ · การ์ดเดียวแทนแท็บ/ปฏิทิน/สรุปที่ว่างทั้งหมด
+  const shop = useLoad(() => api.get<SettingsResponse>('/v1/settings').then((r) => r.data));
+  const bookingOff = shop.data?.settings.publicBookingEnabled === false;
 
   function reloadAll() {
     void list.reload();
     void all.reload();
   }
+
+  if (bookingOff && all.data?.length === 0)
+    return (
+      <div className={styles.page}>
+        <PageHeader kicker="ลูกค้าจองจากหน้าจองของร้าน · ร้านยืนยันแล้วจึงกันรถ" title="การจอง" />
+        <section className={`card ${styles.empty}`}>
+          <h2>หน้าจองออนไลน์ยังปิดอยู่</h2>
+          <p className="muted">เปิดแล้วลูกค้าสแกน QR หรือเปิดลิงก์ของร้านเพื่อขอจองรถเองได้ · คำขอจะขึ้นที่หน้านี้</p>
+          {me.role === 'owner' ? (
+            <div className={styles.emptyActions}>
+              <Link className="btn btn-primary" href="/settings/shop">
+                เปิดที่ “ข้อมูลร้าน”
+              </Link>
+            </div>
+          ) : (
+            <p className="muted">ให้เจ้าของร้านเปิดที่ ตั้งค่า › ข้อมูลร้าน</p>
+          )}
+        </section>
+      </div>
+    );
 
   return (
     <div className={styles.page}>

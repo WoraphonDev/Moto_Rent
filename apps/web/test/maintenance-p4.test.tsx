@@ -27,7 +27,9 @@ beforeEach(() => {
     if (u === '/v1/maintenance/due') return { data: { today: '2026-11-21', assets } };
     if (u === '/v1/maintenance/monthly') return { data: { today: '2026-11-21', fleet: 30, months } };
     if (u.startsWith('/v1/maintenance?from=2026-11')) return { data: [{ id: 'm1', assetId: 'a1', code: 'C03', kind: 'tire', description: 'ยางหลัง', cost: 390_000, odometer: null, performedOn: '2026-11-03', by: 'นิด', createdAt: '' }] };
-    if (u === '/v1/maintenance' || u.startsWith('/v1/maintenance?')) return { data: [] };
+    // มีประวัติเก่า 1 รายการ (ร้านที่ยังไม่เคยบันทึกงานซ่อมจะไม่เห็นการ์ดประวัติ)
+    if (u === '/v1/maintenance') return { data: [{ id: 'm0', assetId: 'a1', code: 'C03', kind: 'tire', description: 'ยางหน้า', cost: 0, odometer: null, performedOn: '2025-01-05', by: 'นิด', createdAt: '' }] };
+    if (u.startsWith('/v1/maintenance?')) return { data: [] };
     if (u === '/v1/assets') return { data: [] };
     return new Promise(() => {});
   });

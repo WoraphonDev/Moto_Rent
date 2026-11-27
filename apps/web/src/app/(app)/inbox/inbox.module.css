@@ -513,3 +513,21 @@
   color: var(--muted);
   text-align: center;
 }
+
+/* ยังไม่เชื่อมช่องทาง: การ์ดเดียวกลางจอ */
+.setup {
+  max-width: 560px;
+  margin: 24px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.setup h1 {
+  margin: 0;
+  font-size: 20px;
+}
+.setup p {
+  margin: 0;
+}

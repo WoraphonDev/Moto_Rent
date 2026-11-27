@@ -64,13 +64,17 @@ export default function OwnerPage() {
   if (!now.data) return <PageSkeleton />;
   const n = now.data;
   const income = n.incomeToday ?? { total: 0, channels: CHANNELS.map((method) => ({ method, total: 0, count: 0 })), rows: [] };
+  // แสดงเฉพาะช่องทางรับเงินที่มีรายการวันนี้ · ร้านที่ไม่รับบัตร/โอน ไม่ต้องเห็นแถว ฿0
+  const usedMethods = CHANNELS.filter((m) => (income.channels.find((x) => x.method === m)?.count ?? 0) > 0);
+  const hasFleet = fleet.data ? fleet.data.length > 0 : true;
 
   type Alert = { tone: 'danger' | 'warn'; text: string; href: string; open?: Evidence; codes?: string[] };
   const alerts: Alert[] = [
     ...(isOwner && totp.data && !totp.data.enabled
       ? [{ tone: 'warn' as const, text: 'ยังไม่เปิดยืนยันตัวตน 2 ชั้น · ถ้ารหัสผ่านเจ้าของหลุด คนอื่นเพิ่มเครื่องของตัวเองได้ · เปิดที่ พนักงานและเครื่อง', href: '/settings/staff' }]
       : []),
-    ...(n.fleet.morningOverdue ? [{ tone: 'warn' as const, text: 'เลย 9:00 ยังไม่นับรถเช้า', href: '/fleet-count' }] : []),
+    // ร้านที่ยังไม่มีรถ = ยังไม่มีอะไรให้นับ ไม่ต้องเตือน
+    ...(n.fleet.morningOverdue && hasFleet ? [{ tone: 'warn' as const, text: 'เลย 9:00 ยังไม่นับรถเช้า', href: '/fleet-count' }] : []),
     ...[n.fleet.morning, n.fleet.evening]
       .filter((f) => f && f.missing.length)
       .map((f) => {
@@ -105,7 +109,7 @@ export default function OwnerPage() {
   // ลำดับใน popup: ‹ › ไล่ภายในการ์ด แล้วข้ามไปการ์ดถัดไป
   const groups: Array<{ title: string; items: Evidence[] }> = [
     { title: 'รถอยู่กับลูกค้า', items: [{ kind: 'out' }, { kind: 'out', only: 'normal' }, { kind: 'out', only: 'overdue' }] },
-    { title: 'เงินเข้าวันนี้', items: [{ kind: 'income' }, ...CHANNELS.map((m): Evidence => ({ kind: 'income', method: m }))] },
+    { title: 'เงินเข้าวันนี้', items: [{ kind: 'income' }, ...usedMethods.map((m): Evidence => ({ kind: 'income', method: m }))] },
     { title: 'เงินสดในลิ้นชัก', items: [{ kind: 'cash' }, ...n.openShifts.map((s): Evidence => ({ kind: 'openShift', id: s.id }))] },
     { title: 'พาสปอร์ตและมัดจำ', items: [{ kind: 'passports' }, { kind: 'deposits' }] },
   ];
@@ -225,7 +229,9 @@ export default function OwnerPage() {
             </li>
           </ul>
           <div className={styles.foot}>
-            {fleetCount ? (
+            {!hasFleet ? (
+              <span className={styles.none}>ยังไม่มีรถในร้าน</span>
+            ) : fleetCount ? (
               <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setEv({ kind: 'fleet', id: fleetCount.id, label: fleetLabel })}>
                 {fleetLabel}: {!fleetCount.done ? 'กำลังนับ' : fleetCount.missing.length ? `ไม่เจอ ${fleetCount.missing.length}` : 'ครบ'}
               </button>
@@ -247,6 +253,7 @@ export default function OwnerPage() {
           <button type="button" className={styles.big} aria-haspopup="dialog" aria-label={`เงินเข้าวันนี้ ${baht(income.total)}`} onClick={() => setEv({ kind: 'income' })}>
             {baht(income.total)}
           </button>
+          {income.total > 0 && (
           <div className={styles.seg} aria-hidden="true">
             {income.channels
               .filter((c) => c.total > 0)
@@ -254,8 +261,10 @@ export default function OwnerPage() {
                 <i key={c.method} style={{ flex: `${c.total} 0 0`, background: CH_COLOR[c.method as PaymentMethod] }} onClick={() => setEv({ kind: 'income', method: c.method as PaymentMethod })} />
               ))}
           </div>
+          )}
           <ul className={styles.sum}>
-            {CHANNELS.map((m) => {
+            {usedMethods.length === 0 && <li className={styles.none}>ยังไม่มีการรับเงินวันนี้</li>}
+            {usedMethods.map((m) => {
               const c = income.channels.find((x) => x.method === m) ?? { total: 0, count: 0 };
               return (
                 <li key={m}>

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Segmented } from '@/components/motion';
 import { useMe } from '@/components/shell';
-import { Empty, LoadFailed, Notice, useLoad } from '@/components/ui';
+import { LoadFailed, Notice, useLoad } from '@/components/ui';
 import { api, ApiError, type CustomerSummary } from '@/lib/api';
 import {
   CHANNEL_NAME,
@@ -52,6 +52,7 @@ export default function InboxPage() {
 function Inbox() {
   const params = useSearchParams();
   const router = useRouter();
+  const { me } = useMe();
   const selected = params.get('c');
   const [filter, setFilter] = useState<Filter>('waiting');
   const [q, setQ] = useState('');
@@ -84,6 +85,24 @@ function Inbox() {
   }, [selected, first]);
   const s = summary.data;
   const noChannels = s && !s.channels.line && !s.channels.messenger;
+  // ร้านที่ใช้ช่องทางเดียว (เช่น LINE อย่างเดียว) ไม่ต้องมีป้าย L/M ทุกแชต
+  const oneChannel = !!s && Object.keys(s.channels).length === 1;
+
+  // ยังไม่เคยเชื่อมช่องทางไหนเลย = ยังไม่มีแชตให้ดู · แสดงการ์ดเดียวแทนกล่องค้นหา/แท็บ/ช่องว่างกลางจอ
+  if (noChannels)
+    return (
+      <div className={`card card-body ${styles.setup}`}>
+        <h1>แชตลูกค้า</h1>
+        <p className="muted">รวมแชต LINE OA และ Facebook Messenger ของร้านไว้ที่เดียว ทุกคนในร้านเห็นและตอบได้ · ยังไม่ได้เชื่อมช่องทาง</p>
+        {me.role === 'owner' ? (
+          <Link href="/settings/chat" className="btn btn-primary">
+            เชื่อมช่องทางแชต
+          </Link>
+        ) : (
+          <p className="muted">ให้เจ้าของร้านเชื่อมที่ ตั้งค่า › ช่องทางแชต</p>
+        )}
+      </div>
+    );
 
   return (
     <div className={styles.page} data-open={selected ? '' : undefined}>
@@ -102,21 +121,14 @@ function Inbox() {
           </div>
         ) : (
           <ul className={styles.list}>
-            {noChannels && (
-              <li style={{ padding: 16 }}>
-                <Empty>
-                  ยังไม่ได้เชื่อม LINE OA หรือ Messenger · เจ้าของร้านเชื่อมได้ที่ <Link href="/settings/chat">ตั้งค่า › ช่องทางแชต</Link>
-                </Empty>
-              </li>
-            )}
-            {list.data?.rows.length === 0 && !noChannels && (
+            {list.data?.rows.length === 0 && (
               <li style={{ padding: 16 }} className="muted">
                 ไม่มีแชตในกลุ่มนี้
               </li>
             )}
             {list.data?.rows.map((c) => (
               <li key={c.id}>
-                <ConvItem c={c} current={c.id === selected} onOpen={() => open(c.id)} />
+                <ConvItem c={c} current={c.id === selected} showChannel={!oneChannel} onOpen={() => open(c.id)} />
               </li>
             ))}
           </ul>
@@ -156,15 +168,17 @@ function QuotaMeter({ s }: { s: ChatSummary }) {
   );
 }
 
-function ConvItem({ c, current, onOpen }: { c: ConversationRow; current: boolean; onOpen: () => void }) {
+function ConvItem({ c, current, showChannel = true, onOpen }: { c: ConversationRow; current: boolean; showChannel?: boolean; onOpen: () => void }) {
   const name = c.customer?.fullName ?? c.displayName ?? 'ลูกค้า';
   return (
     <button type="button" className={styles.conv} aria-current={current} data-unread={c.unread > 0 || undefined} onClick={onOpen}>
       <span className={styles.pic} aria-hidden="true">
         {initials(name)}
-        <span className={styles.ch} data-p={c.provider}>
-          {c.provider === 'line' ? 'L' : 'M'}
-        </span>
+        {showChannel && (
+          <span className={styles.ch} data-p={c.provider}>
+            {c.provider === 'line' ? 'L' : 'M'}
+          </span>
+        )}
       </span>
       <span style={{ minWidth: 0 }}>
         <span className={styles.name} style={{ display: 'block' }}>

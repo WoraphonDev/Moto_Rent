@@ -71,10 +71,10 @@ describe('ภาพรวมร้าน รอบ 3', () => {
     const dlg = screen.getByRole('dialog');
     expect(within(dlg).getAllByRole('link')).toHaveLength(3);
     expect(within(dlg).getByText('รวม PromptPay').closest('tr')!.textContent).toContain('฿2,200');
-    expect(within(dlg).getByText(/เงินเข้าวันนี้ · 3 จาก 5/)).toBeTruthy();
+    // บัตรวันนี้ 0 รายการ = ไม่มีแถวบนการ์ดและไม่อยู่ในลำดับ ‹ › (เจ้าของ 27 พ.ย.: ของที่ไม่ได้ใช้ไม่ต้องแสดง)
+    expect(within(dlg).getByText(/เงินเข้าวันนี้ · 3 จาก 4/)).toBeTruthy();
     fireEvent.click(within(dlg).getByRole('button', { name: 'เรื่องถัดไป' }));
     expect(within(screen.getByRole('dialog')).getByText('รวม โอน').closest('tr')!.textContent).toContain('฿2,300');
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'เรื่องถัดไป' }));
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'ถัดไป: เงินสดในลิ้นชัก' })).toBeTruthy();
   });
 });

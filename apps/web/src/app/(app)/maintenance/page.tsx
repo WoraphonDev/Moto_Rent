@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMe } from '@/components/shell';
@@ -191,6 +192,19 @@ function MaintenancePage() {
   // รอคิวงานและรายการซ่อมครบก่อนแสดงทั้งหน้า (แผงรายละเอียดไม่กระโดดตามความสูงของคิว)
   if (!pageReady) return <PageSkeleton />;
 
+  // ร้านที่ยังไม่มีรถ: ไม่มีคิว/ฟอร์ม/ประวัติให้ใช้ → เหลือบรรทัดเดียว
+  if (due.data && assets.length === 0)
+    return (
+      <div className={styles.page}>
+        <PageHeader kicker="เตือนก่อนถึงกำหนด · ค่าซ่อมเข้ารายงานกำไรต่อคัน" title="ซ่อมบำรุง" />
+        <div className="card card-body">
+          <Empty>
+            ยังไม่มีรถในร้าน · เพิ่มรถก่อนที่ <Link href="/fleet">รถและของ</Link> แล้วงานซ่อมจะขึ้นที่นี่
+          </Empty>
+        </div>
+      </div>
+    );
+
   return (
     <div className={styles.page}>
       <PageHeader
@@ -306,6 +320,8 @@ function MaintenancePage() {
                 run={run}
               />
 
+              {/* ยังไม่เคยบันทึกงานซ่อมเลย = ไม่ต้องมีการ์ดประวัติว่าง ๆ */}
+              {(records.data?.length ?? 0) > 0 && (
               <section className="card">
                 <div className="card-head">
                   <h2>ประวัติงานซ่อม</h2>
@@ -341,6 +357,7 @@ function MaintenancePage() {
                 )}
                 {histMore.more}
               </section>
+              )}
             </div>
           </div>
         </>

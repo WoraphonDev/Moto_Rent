@@ -143,3 +143,42 @@ describe('กล่องแชต · ลูกค้าไทย', () => {
     expect(await screen.findByText('LINE: ส่งจากที่นี่ใช้โควตา 1 · ใช้ไป 10/300 เดือนนี้ (เหลือ 290)')).toBeTruthy();
   });
 });
+
+// เจ้าของ 27 พ.ย.: ร้านใช้ช่องทางไหนก็แสดงแค่ช่องทางนั้น · ยังไม่เชื่อมเลย = การ์ดเดียว
+describe('กล่องแชต · แสดงเฉพาะช่องทางที่ร้านใช้', () => {
+  // ไม่ได้เปิดแชตไหน (?c= ว่าง) หน้าเช็กขนาดจอก่อนเปิดแชตแรก · jsdom ไม่มี matchMedia
+  beforeEach(() => {
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  });
+  it('เชื่อม LINE อย่างเดียว → ไม่มีป้าย L/M ทุกแชต · มีแถบโควตา LINE', async () => {
+    search = '';
+    mockApi(false);
+    const { container } = render(<InboxPage />);
+    expect(await screen.findByText('Emma Larsen')).toBeTruthy();
+    expect(container.querySelector('[data-p]')).toBeNull();
+    expect(screen.getByText(/LINE ใช้ไป 10\/300/)).toBeTruthy();
+  });
+
+  it('เชื่อมทั้ง LINE และ Messenger → มีป้ายบอกช่องทาง', async () => {
+    search = '';
+    mockApi(false);
+    const both = { ...summary, channels: { line: 'active', messenger: 'active' } };
+    const base = get.getMockImplementation()!;
+    get.mockImplementation(async (url: string) => (url.startsWith('/v1/chat/summary') ? { data: both } : base(url)));
+    const { container } = render(<InboxPage />);
+    await screen.findByText('Emma Larsen');
+    await waitFor(() => expect(container.querySelector('[data-p="line"]')).toBeTruthy());
+  });
+
+  it('ยังไม่เชื่อมช่องทางไหน → การ์ดเดียว ไม่มีช่องค้นหา/แท็บ', async () => {
+    search = '';
+    mockApi(false);
+    const none = { ...summary, channels: {} };
+    const base = get.getMockImplementation()!;
+    get.mockImplementation(async (url: string) => (url.startsWith('/v1/chat/summary') ? { data: none } : base(url)));
+    render(<InboxPage />);
+    expect(await screen.findByText(/ยังไม่ได้เชื่อมช่องทาง/)).toBeTruthy();
+    expect(screen.queryByRole('searchbox', { name: 'ค้นชื่อลูกค้า' })).toBeNull();
+    expect(screen.getByText(/ให้เจ้าของร้านเชื่อมที่/)).toBeTruthy();
+  });
+});

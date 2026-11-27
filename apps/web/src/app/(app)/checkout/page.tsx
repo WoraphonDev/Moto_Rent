@@ -32,6 +32,7 @@ import { vehicleModel, type VehicleRef } from '@/lib/vehicle';
 import styles from './checkout.module.css';
 import { allowedDeposit, defaultTermsForStay, isRiskyTermsForStay, type DepositMethod, type PartnerStay, type PaymentMode } from '@/lib/rental-terms';
 import { Busy } from '@/components/busy';
+import { Fold } from '@/components/fold';
 import { customerFieldErrors, emptyCustomer } from '../customers/customer-form';
 
 interface Picked {
@@ -392,6 +393,7 @@ export default function CheckoutPage() {
 
   const ref = (a: Asset): VehicleRef => ({ id: a.id, code: a.code, typeName: a.typeName, model: a.model, color: a.color, plate: a.plate, coverMediaId: a.coverMediaId ?? null });
 
+  const stayFoldOpen = (stays.data?.length ?? 0) > 0 || !!(customer?.hotelRoom || customer?.lastStay || customer?.checkoutDate);
   // รอข้อมูลหลักครบก่อนแสดงทั้งหน้าในครั้งเดียว (ล้มก็แสดง พร้อมข้อความ) · ไม่ให้การ์ดที่พัก/วันกระโดดตามข้อมูลที่มาทีหลัง
   if (!dataReady) return <PageSkeleton />;
 
@@ -535,12 +537,16 @@ export default function CheckoutPage() {
         <aside className={styles.panel} aria-label="สัญญา">
           <CustomerSection customer={customer} onPick={setCustomer} />
 
-          <section className="card" aria-labelledby="sec-stay">
-            <div className="card-head">
-              <h2 id="sec-stay">ที่พัก</h2>
-              {partner && <span className="badge badge-ok">ที่พักคู่ค้า</span>}
-            </div>
-            <div className={`card-body ${styles.fields}`}>
+          {/* ร้านที่ไม่มีรายการที่พัก + ลูกค้าไม่มีที่พักเดิม = หุบไว้ (ไม่บังคับ) · เปิดเองเมื่อร้านตั้งที่พักไว้หรือลูกค้ามีข้อมูลเดิม
+              key ผูกกับลูกค้า/รายการที่พักเท่านั้น (ไม่ผูกกับช่องที่กำลังพิมพ์ ไม่งั้นช่องหลุดโฟกัส) */}
+          <Fold
+            key={`stay-${stayFoldOpen ? 'open' : 'closed'}-${customer?.id ?? ''}`}
+            title="ที่พัก"
+            defaultOpen={stayFoldOpen}
+            summary={stayFoldOpen ? undefined : 'ไม่บังคับ · ชื่อที่พัก ห้อง วันเช็คเอาท์ของลูกค้า'}
+            status={partner ? <span className="badge badge-ok">ที่พักคู่ค้า</span> : undefined}
+          >
+            <div className={styles.fields}>
               <label className="field" style={{ gridColumn: '1 / -1' }}>
                 ที่พัก
                 <select className="input" value={stayPick} onChange={(e) => setStayPick(e.target.value)}>
@@ -568,11 +574,13 @@ export default function CheckoutPage() {
                 วันเช็คเอาท์
                 <input className="input" type="date" value={stayCheckout} onChange={(e) => setStayCheckout(e.target.value)} />
               </label>
-              <span className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>
-                ★ = ที่พักคู่ค้า (ร้านตั้งให้จ่ายภายหลัง/ไม่ต้องมัดจำได้)
-              </span>
+              {(stays.data ?? []).some((x) => x.payLater || x.noDeposit) && (
+                <span className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>
+                  ★ = ที่พักคู่ค้า (ร้านตั้งให้จ่ายภายหลัง/ไม่ต้องมัดจำได้)
+                </span>
+              )}
             </div>
-          </section>
+          </Fold>
 
           <section className="card" aria-labelledby="sec-days">
             <div className="card-head">

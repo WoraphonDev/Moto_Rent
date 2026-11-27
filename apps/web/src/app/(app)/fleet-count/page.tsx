@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { AssetPopup } from '@/components/asset-popup';
 import { Modal, PageSkeleton } from '@/components/motion';
 import { parseScan, QrScanner } from '@/components/qr-scanner';
-import { Notice, PageHeader, useLoad } from '@/components/ui';
+import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
 import { VehicleTile } from '@/components/vehicle-chip';
 import { api } from '@/lib/api';
 import type { FleetCount, FleetResult, FleetToday } from '@/lib/api-owner';
@@ -31,6 +31,8 @@ const LABEL: Record<FleetResult, string> = {
  */
 export default function FleetCountPage() {
   const today = useLoad(() => api.get<FleetToday>('/v1/fleet-counts/today').then((r) => r.data));
+  // ร้านที่ยังไม่มีรถ: ไม่มีอะไรให้นับ → ไม่โชว์ปุ่มนับ/คำเตือนเลย 9:00
+  const assets = useLoad(() => api.get<Array<{ id: string }>>('/v1/assets').then((r) => r.data));
   const [count, setCount] = useState<FleetCount | null>(null);
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState<NoticeT>(null);
@@ -98,6 +100,19 @@ export default function FleetCountPage() {
   if (today.error) return <Notice notice={{ kind: 'danger', text: today.error }} />;
   if (!today.data) return <PageSkeleton />;
   const t = today.data;
+  const noFleet = assets.data?.length === 0 && !count;
+
+  if (noFleet)
+    return (
+      <div className={styles.page}>
+        <PageHeader kicker="หน้าร้าน" title="นับรถ" />
+        <div className="card card-body">
+          <Empty>
+            ยังไม่มีรถให้นับ · เพิ่มรถก่อนที่ <Link href="/fleet">รถและของ</Link>
+          </Empty>
+        </div>
+      </div>
+    );
 
   return (
     <div className={styles.page}>

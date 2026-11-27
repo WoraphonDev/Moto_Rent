@@ -3,6 +3,8 @@
 .fold.fold {
   padding: 0;
   overflow: hidden;
+  /* ในคอลัมน์ flex ที่เลื่อนได้ (เช่น แผงสัญญาหน้าปล่อยเช่า) overflow:hidden ทำให้ถูกบีบเหลือ 0 · ห้ามหด */
+  flex-shrink: 0;
 }
 .head {
   list-style: none;

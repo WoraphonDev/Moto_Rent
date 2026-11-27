@@ -173,7 +173,12 @@ export default function ReportsPage() {
                         </span>
                       </div>
                       <div className="card-body">
-                        <DailyChart daily={r.daily} />
+                        {/* ช่วงที่ยังไม่มีรายได้/เงินเข้าเลย = กราฟเปล่า · บอกบรรทัดเดียวแทน */}
+                        {r.daily.some((d) => d.revenue > 0 || d.payments > 0) ? (
+                          <DailyChart daily={r.daily} />
+                        ) : (
+                          <Empty>ยังไม่มีรายได้ในช่วงนี้ · กราฟจะขึ้นเมื่อมีการปล่อยเช่าหรือรับเงิน</Empty>
+                        )}
                       </div>
                     </section>
                   )}

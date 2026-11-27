@@ -68,7 +68,7 @@ export const NAV: NavItem[] = [
   { href: '/rentals', label: 'สัญญา / รับคืน', short: 'สัญญา', icon: icon(P.ret), group: 'shop' },
   { href: '/bills', label: 'บิล', short: 'บิล', icon: icon(P.bill), group: 'shop' },
   { href: '/customers', label: 'ลูกค้า', short: 'ลูกค้า', icon: icon(P.user), group: 'shop' },
-  { href: '/inbox', label: 'แชตลูกค้า (LINE · Messenger)', short: 'แชต', icon: icon(P.chat), group: 'shop' },
+  { href: '/inbox', label: 'แชตลูกค้า', short: 'แชต', icon: icon(P.chat), group: 'shop' },
   { href: '/fleet', label: 'รถและของ', short: 'รถ', icon: icon(P.bike), group: 'fleet' },
   { href: '/fleet-count', label: 'นับรถเช้า/เย็น', short: 'นับรถ', icon: icon(P.grid), group: 'fleet' },
   { href: '/maintenance', label: 'ซ่อมบำรุง', short: 'ซ่อม', icon: icon(P.wrench), group: 'fleet' },

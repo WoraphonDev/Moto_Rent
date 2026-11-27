@@ -19,7 +19,8 @@ const due = (id: string, code: string) => ({ id, code, model: null, status: 'ava
 function setup(fleet: Array<{ id: string; state: string }> | Error) {
   get.mockImplementation(async (url: string) => {
     if (url === '/v1/maintenance/due') return { data: { today: '2026-11-21', assets: [due('a1', 'QA-01'), due('a2', 'QA-02')] } };
-    if (url === '/v1/maintenance') return { data: [] };
+    // มีประวัติเก่า 1 รายการ (ร้านที่ยังไม่เคยบันทึกงานซ่อมจะไม่เห็นการ์ดประวัติ)
+    if (url === '/v1/maintenance') return { data: [{ id: 'm0', assetId: 'a1', code: 'QA-01', kind: 'tire', description: 'ยางหน้า', cost: 0, odometer: null, performedOn: '2025-01-05', by: 'นิด', createdAt: '' }] };
     if (url === '/v1/assets') {
       if (fleet instanceof Error) throw fleet;
       return { data: fleet };
