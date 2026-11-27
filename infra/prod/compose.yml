@@ -23,6 +23,8 @@ services:
       DATABASE_OWNER_URL: postgres://rental_owner:${RENTAL_OWNER_PASSWORD}@postgres:5432/rental
       RENTAL_API_DB_PASSWORD: ${RENTAL_API_DB_PASSWORD}
       RENTAL_WORKER_DB_PASSWORD: ${RENTAL_WORKER_DB_PASSWORD:?RENTAL_WORKER_DB_PASSWORD is required}
+      # บัญชีฐานข้อมูลของทีมแพลตฟอร์ม (/ops) · role แยก ไม่ใช่สมาชิก role ร้าน
+      RENTAL_PLATFORM_DB_PASSWORD: ${RENTAL_PLATFORM_DB_PASSWORD:?RENTAL_PLATFORM_DB_PASSWORD is required}
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
@@ -58,6 +60,8 @@ services:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
       # งานเบื้องหลัง (แจ้งเตือน/เตือนบิล/กู้บัญชีครบ 72 ชม./ลบข้อมูลครบกำหนด)
       DATABASE_WORKER_URL: postgres://rental_worker_api:${RENTAL_WORKER_DB_PASSWORD:?RENTAL_WORKER_DB_PASSWORD is required}@postgres:5432/rental
+      # ฝั่งทีมแพลตฟอร์ม (/ops) · ไม่ตั้ง = /v1/ops ตอบ 503 ops_disabled
+      DATABASE_PLATFORM_URL: postgres://rental_platform_api:${RENTAL_PLATFORM_DB_PASSWORD:?RENTAL_PLATFORM_DB_PASSWORD is required}@postgres:5432/rental
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}

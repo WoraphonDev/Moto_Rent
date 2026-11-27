@@ -21,7 +21,7 @@ function fakeHost(override = OVERRIDE) {
   if (override) writeFileSync(join(dir, 'compose.override.yml'), override);
   copyFileSync(join(VPS, 'compose.yml'), join(dir, 'compose.yml'));
   // .env ที่พยายามเปลี่ยนไฟล์/ชื่อ project ต้องไม่มีผล · ค่าหลอกสำหรับ render เท่านั้น
-  writeFileSync(join(dir, '.env'), 'COMPOSE_PROJECT_NAME=friday\nCOMPOSE_FILE=/nonexistent.yml\nTAG=abc\nTOTP_ENC_KEY=render-only\nCHANNEL_ENC_KEY=render-only\nRENTAL_WORKER_DB_PASSWORD=render-only\n');
+  writeFileSync(join(dir, '.env'), 'COMPOSE_PROJECT_NAME=friday\nCOMPOSE_FILE=/nonexistent.yml\nTAG=abc\nTOTP_ENC_KEY=render-only\nCHANNEL_ENC_KEY=render-only\nRENTAL_WORKER_DB_PASSWORD=render-only\nRENTAL_PLATFORM_DB_PASSWORD=render-only\n');
   return dir;
 }
 function bash(script, env) {

@@ -28,6 +28,12 @@
 3. `ssh -t -i ~/.ssh/friday_vps root@45.141.26.85 /opt/moto/set-r2.sh` (ใส่ค่า R2 บนเครื่อง ไม่ผ่านแชต) · ย้ายไฟล์เดิมขึ้น bucket
 4. `infra/vps/deploy.sh` อีกครั้ง
 
+## ฝั่งทีมแพลตฟอร์ม (/ops)
+`deploy.sh` สุ่มรหัส `RENTAL_PLATFORM_DB_PASSWORD` ให้ครั้งแรก · migrate สร้างบัญชี `rental_platform_api` (ไม่ใช่สมาชิก role ร้าน) · API ได้ `DATABASE_PLATFORM_URL`
+สร้างผู้ดูแลคนแรก (พิมพ์รหัสผ่านใน terminal เท่านั้น ไม่ผ่านแชต):
+`ssh -t -i ~/.ssh/friday_vps root@45.141.26.85 docker exec -it moto-api-1 node dist/scripts/ops-create-admin.js`
+แล้วเข้า `https://<APP_HOST>/ops/login` · ครั้งแรกระบบบังคับตั้งยืนยันตัวตน 2 ชั้นก่อนใช้งาน · คนถัดไปเชิญจากหน้า ทีมงาน
+
 ## แจ้งเตือนบนมือถือ (Web Push · ฟรี ไม่ต้องมีบัญชี)
 `deploy.sh` สร้างคู่กุญแจ VAPID ใน `.env` ให้เองครั้งแรก (`WEB_PUSH_PUBLIC_KEY` / `WEB_PUSH_PRIVATE_KEY`) และตั้ง `WEB_PUSH_SUBJECT=https://<APP_HOST>`
 ห้ามลบหรือเปลี่ยนกุญแจคู่นี้ ไม่งั้นทุกเครื่องที่เปิดแจ้งเตือนไว้ต้องเปิดใหม่ (กุญแจอยู่ใน `/opt/moto/.env` ที่เดียว · `backup.sh` ไม่ได้สำรอง `.env`)

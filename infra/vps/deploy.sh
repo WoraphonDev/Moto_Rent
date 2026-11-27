@@ -98,6 +98,7 @@ put VALKEY_PASSWORD "$(rnd)"
 put TOTP_ENC_KEY "$(openssl rand -base64 32)"
 put CHANNEL_ENC_KEY "$(openssl rand -base64 32)"
 put RENTAL_WORKER_DB_PASSWORD "$(rnd)"
+put RENTAL_PLATFORM_DB_PASSWORD "$(rnd)"
 # แจ้งเตือนบนมือถือ (Web Push · VAPID) · สร้างคู่กุญแจครั้งแรกเท่านั้น (เปลี่ยนทีหลัง = เครื่องที่เปิดแจ้งเตือนไว้ต้องเปิดใหม่)
 # subject ใช้ที่อยู่เว็บ ไม่ใส่อีเมลส่วนตัว
 if ! grep -q '^WEB_PUSH_PUBLIC_KEY=.' .env || ! grep -q '^WEB_PUSH_PRIVATE_KEY=.' .env; then
