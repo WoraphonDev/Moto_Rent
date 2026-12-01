@@ -156,7 +156,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .ch {
   position: absolute;
@@ -168,7 +168,7 @@
   border: 2px solid var(--card);
   color: #fff;
   font-size: 8px;
-  font-weight: 700;
+  font-weight: var(--w-head);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -180,7 +180,7 @@
   background: #0057b8;
 }
 .name {
-  font-weight: 600;
+  font-weight: var(--w-name);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -217,7 +217,7 @@
   background: var(--accent);
   color: var(--accent-on);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--w-head);
   line-height: 20px;
   text-align: center;
 }
@@ -256,7 +256,7 @@
 }
 .win a {
   color: inherit;
-  font-weight: 600;
+  font-weight: var(--w-name);
   text-decoration: underline;
   min-height: 24px;
   display: inline-flex;
@@ -467,7 +467,7 @@
   margin: 0;
   font-size: 13px;
   color: var(--muted);
-  font-weight: 600;
+  font-weight: var(--w-head);
 }
 .kv {
   display: grid;

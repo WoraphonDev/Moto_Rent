@@ -14,6 +14,7 @@ import { messageFor } from '@/lib/messages';
 import { Fold } from '@/components/fold';
 import styles from './maintenance.module.css';
 import { Busy } from '@/components/busy';
+import { DateInput } from '@/components/date-input';
 
 type NoticeT = { kind: 'ok' | 'danger'; text: string } | null;
 
@@ -456,11 +457,11 @@ function DueCard({ asset: a, canAdmin, rent, onRecord, run }: { asset: DueAsset;
         >
           <label className="field">
             พ.ร.บ./ประกัน หมด
-            <input className="input" type="date" value={ins} onChange={(e) => setIns(e.target.value)} />
+            <DateInput className="input" value={ins} onChange={(e) => setIns(e.target.value)} />
           </label>
           <label className="field">
             ภาษี หมด
-            <input className="input" type="date" value={tax} onChange={(e) => setTax(e.target.value)} />
+            <DateInput className="input" value={tax} onChange={(e) => setTax(e.target.value)} />
           </label>
           <label className="field">
             เปลี่ยนน้ำมันเครื่องครั้งถัดไปที่ (กม.)
@@ -545,12 +546,12 @@ function RecordForm({ assets, assetId, setAssetId, initialKind, today, run }: { 
       </div>
       <label className="field">
         วันที่ทำ
-        <input className="input" type="date" value={performedOn} onChange={(e) => setPerformedOn(e.target.value)} required />
+        <DateInput className="input" value={performedOn} onChange={(e) => setPerformedOn(e.target.value)} required />
       </label>
       {(kind === 'insurance' || kind === 'tax') && (
         <label className="field">
           วันหมดอายุใหม่
-          <input className="input" type="date" value={newExpiry} onChange={(e) => setNewExpiry(e.target.value)} />
+          <DateInput className="input" value={newExpiry} onChange={(e) => setNewExpiry(e.target.value)} />
         </label>
       )}
       {kind === 'oil' && asset && (

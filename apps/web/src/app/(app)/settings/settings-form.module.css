@@ -13,7 +13,7 @@
 .h2 {
   margin: 10px 0 2px;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: var(--w-head);
 }
 .h2:first-child {
   margin-top: 0;
@@ -31,7 +31,6 @@
   gap: 2px;
   font-size: 14px;
 }
-.rowHead .muted,
 .rowHead :global(.muted) {
   font-size: 12.5px;
 }
@@ -54,7 +53,7 @@
 .fieldErr {
   color: var(--danger-text);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .example {
   padding: 10px 12px;

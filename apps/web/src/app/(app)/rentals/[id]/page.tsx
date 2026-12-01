@@ -130,18 +130,28 @@ export default function RentalPage() {
         </div>
       </div>
 
+      {/* นุ่ม v2: เลยกำหนด = การ์ดขาว "กำหนดคืน" (เดิมการ์ดฟ้าทึบซ้อนกับ "ยังไม่ได้ปล่อยรถ") · "เลย X ชม." อยู่ที่ช่อง "คืน" ด้านบนที่เดียว */}
       {active && r.overdue && (
-        <section className="now" aria-label="ตอนนี้">
-          <span className="now-label">ตอนนี้ · {overdueText(r.dueAt)}</span>
-          <h2 style={{ fontSize: 20 }}>ครบคืน {dateTimeText(r.dueAt)}</h2>
-          <span className="now-sub">
+        <section className={`card ${styles.when}`} aria-label="กำหนดคืน">
+          <span className={styles.whenK}>กำหนดคืน</span>
+          <b className={styles.whenBig}>{dateTimeText(r.dueAt)}</b>
+          <span className={styles.whenWho}>
             {r.customer.hotelRoom ? `ห้อง ${r.customer.hotelRoom}` : 'นอกโรงแรม'}
             {r.customer.phone ? ` · ${r.customer.phone}` : ''}
           </span>
-          {r.customer.phone && (
-            <a className={styles.nowBtn} href={`https://wa.me/${r.customer.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
-              ทัก WhatsApp
-            </a>
+          {(r.customer.phone || released) && (
+            <span className={styles.whenActs}>
+              {r.customer.phone && (
+                <a className="btn btn-sm" href={`https://wa.me/${r.customer.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
+                  ทัก WhatsApp
+                </a>
+              )}
+              {released && (
+                <a className="btn btn-sm btn-primary" href="#return">
+                  รับคืน
+                </a>
+              )}
+            </span>
           )}
         </section>
       )}

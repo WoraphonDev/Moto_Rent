@@ -42,7 +42,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 600;
+  font-weight: var(--w-head);
 }
 .sn {
   width: 26px;
@@ -82,13 +82,13 @@
 }
 .secret {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--w-name);
   word-break: break-all;
 }
 .otp {
   font-family: var(--font-head);
   font-size: 22px;
-  font-weight: 700;
+  font-weight: var(--w-num);
   letter-spacing: 0.3em;
   text-align: center;
 }

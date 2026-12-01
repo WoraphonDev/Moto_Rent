@@ -46,12 +46,12 @@
 }
 .kpiLabel {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .kpiValue {
   font-family: var(--font-head);
   font-size: 28px;
-  font-weight: 600;
+  font-weight: var(--w-num);
   color: var(--ink);
   line-height: 1.2;
 }
@@ -134,12 +134,12 @@
 }
 .qCard span {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--w-name);
   color: var(--ink-soft);
 }
 .qCard b {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: var(--w-num);
   color: var(--navy);
   font-variant-numeric: tabular-nums;
 }
@@ -178,7 +178,7 @@
 .h3 {
   margin-bottom: 8px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--w-head);
 }
 .summary ul {
   margin: 0;
@@ -238,7 +238,7 @@
 .riskGroup h3 {
   padding: 10px 14px 4px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--w-head);
   color: var(--ink-soft);
 }
 .riskList {
@@ -293,7 +293,7 @@
 }
 .riskNum {
   grid-area: num;
-  font-weight: 700;
+  font-weight: var(--w-num);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }

@@ -36,7 +36,7 @@
 }
 .topText b {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: var(--w-num);
 }
 .topText small {
   color: var(--muted);

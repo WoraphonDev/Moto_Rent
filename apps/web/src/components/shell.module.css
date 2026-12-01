@@ -39,7 +39,7 @@
   align-items: center;
   gap: 10px;
   font-family: var(--font-head);
-  font-weight: 700;
+  font-weight: var(--w-head);
   font-size: 16px;
   overflow: hidden;
 }
@@ -114,7 +114,7 @@
   background: var(--accent);
   color: var(--accent-on);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--w-head);
   line-height: 15px;
   text-align: center;
 }
@@ -148,7 +148,7 @@
   display: grid;
   place-items: center;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--w-head);
   flex: none;
 }
 .userName {
@@ -259,7 +259,7 @@
 .navLink[aria-current='page'] {
   background: var(--primary-soft);
   color: var(--navy);
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .push {
   margin-top: auto;
@@ -328,25 +328,26 @@
   }
   .bottomLink[aria-current='page'] {
     color: var(--primary);
-    font-weight: 600;
+    font-weight: var(--w-name);
   }
   .bottomPrimary {
     color: var(--primary);
-    font-weight: 600;
+    font-weight: var(--w-name);
   }
-  /* ปุ่มกลาง "ปล่อยเช่า" ใหญ่สุด · ฟ้ามีกรอบเหลือง (เหมือนปุ่มหลักบนการ์ดทักทาย) */
+  /* ปุ่มกลาง "ปล่อยเช่า" (นุ่ม v2): ไม่มีกรอบเหลือง · ใหญ่กว่าปุ่มอื่นและยกขึ้นเหนือแถบแทน */
   .bottomPrimary .bottomIcon {
-    width: 40px;
-    height: 32px;
-    border-radius: var(--radius-control);
+    width: 48px;
+    height: 48px;
+    margin-top: -22px;
+    margin-bottom: 2px;
+    border-radius: 14px;
     background: var(--primary);
     color: var(--primary-on);
-    box-shadow: 0 0 0 3px var(--accent);
-    margin-bottom: 2px;
+    box-shadow: 0 6px 14px rgb(0 108 228 / 0.35);
   }
   .bottomPrimary .bottomIcon svg {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
   }
 }
 

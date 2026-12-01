@@ -41,6 +41,7 @@ const TAB: Record<Focus, { label: string; empty: string }> = {
 
 /**
  * หน้าหลัก (mock home-layout แบบ 2 + 3 · ธีม Booking · ชั้นแบบนุ่ม mock home-soft 26 พ.ย. 2569)
+ * นุ่ม v2 (เจ้าของเลือก 2 ธ.ค. 2569 · mocks/soft-v2-mock.html): การ์ดกรมท่าเป็นจุดทึบจุดเดียว · แถวคิวพื้นขาว · ไทล์รถพื้นขาว จุดสี + คำ
  * การ์ดทักทายกรมท่า + ตัวเลขวันนี้ 4 ช่อง · ซ้าย: คิวงานแท็บ (เลยกำหนด / ค้างจ่าย / คืนวันนี้ / เช่าอยู่) + เงินเข้าวันนี้แยกช่องทาง
  * ขวา: กระดานรถแยกรุ่น (ช่องที่เช่าอยู่มีแถบเวลาเช่าที่ใช้ไป)
  */
@@ -92,14 +93,6 @@ export default function HomePage() {
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
-        <svg className={styles.dots} aria-hidden="true">
-          <defs>
-            <pattern id="home-dots" width="18" height="18" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1" fill="rgb(255 255 255 / 0.11)" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#home-dots)" />
-        </svg>
         <div className={styles.heroText}>
           <p className={styles.date}>{dateLabel}</p>
           <h1 className={styles.title}>
@@ -291,17 +284,21 @@ function QueueList({
     return (
       <ul className={`${styles.rows} motion-list`}>
         {today.unpaidCheckouts.slice(0, LIMIT).map((u) => (
-          <li key={u.billId} className={styles.plain}>
-            <span className={styles.plainMain}>
-              <Link href={`/bills/${u.billId}`}>
-                <b>{u.customerName}</b>
-              </Link>
-              <span className="muted">{u.hotelRoom ? `ห้อง ${u.hotelRoom} · เช็คเอาท์วันนี้` : 'เช็คเอาท์วันนี้'}</span>
-            </span>
-            <span className="badge badge-warn">ค้าง {baht(u.balance)}</span>
-            <Link className="btn btn-sm btn-primary" href={`/bills/${u.billId}`}>
-              รับเงิน
-            </Link>
+          <li key={u.billId}>
+            <div className={styles.plain}>
+              <span className={styles.plainMain}>
+                <Link href={`/bills/${u.billId}`} className={styles.titleLink}>
+                  <b>{u.customerName}</b>
+                </Link>
+                <span className="muted">{u.hotelRoom ? `ห้อง ${u.hotelRoom} · เช็คเอาท์วันนี้` : 'เช็คเอาท์วันนี้'}</span>
+              </span>
+              <span className={styles.end}>
+                <span className="badge badge-warn">ค้าง {baht(u.balance)}</span>
+                <Link className="btn btn-sm btn-primary" href={`/bills/${u.billId}`}>
+                  รับเงิน
+                </Link>
+              </span>
+            </div>
           </li>
         ))}
         {today.unpaidCheckouts.length > LIMIT && <MoreLink href="/bills" n={today.unpaidCheckouts.length} />}
@@ -332,6 +329,8 @@ function QueueList({
         );
         // QA U4: สัญญาที่รถยังไม่ออกจากร้าน = ไปถ่ายรูป/ปล่อยรถ ไม่ใช่รับคืน
         const notReleased = r.releasedAt === null;
+        // แถบแดงซ้ายเฉพาะที่เลยกำหนดนาน (≥ 6 ชม.) ให้เห็นว่าอันไหนด่วนก่อน (นุ่ม v2)
+        const urgent = !notReleased && now - new Date(r.dueAt).getTime() >= 6 * 3600_000;
         const badge = notReleased ? (
           <span className="badge badge-warn">ยังไม่ปล่อยรถ</span>
         ) : (
@@ -347,8 +346,8 @@ function QueueList({
           focus === 'overdue' ? (
             <span className={styles.acts}>
               {wa && (
-                <a className="btn btn-sm" href={wa} target="_blank" rel="noreferrer">
-                  ทัก WhatsApp
+                <a className="btn btn-sm btn-ghost" href={wa} target="_blank" rel="noreferrer" aria-label="ทัก WhatsApp">
+                  ทัก
                 </a>
               )}
               <Link className="btn btn-sm btn-primary" href={`/rentals/${r.id}#return`}>
@@ -356,6 +355,12 @@ function QueueList({
               </Link>
             </span>
           ) : null;
+        const end = (
+          <span className={styles.end}>
+            {badge}
+            {actions}
+          </span>
+        );
         return (
           <li key={r.id}>
             {vehicle ? (
@@ -363,19 +368,17 @@ function QueueList({
                 v={toRef(vehicle)}
                 title={title}
                 idExtra={others.length ? <span>+ {others.join(', ')}</span> : undefined}
-                right={badge}
-                below={actions}
-                tone={focus === 'overdue' ? 'danger' : undefined}
+                right={end}
+                flag={urgent ? 'late' : undefined}
                 onOpen={onOpen}
               />
             ) : (
-              <div className={styles.plain} data-tone={focus === 'overdue' ? 'danger' : undefined}>
+              <div className={styles.plain} data-flag={urgent ? 'late' : undefined}>
                 <span className={styles.plainMain}>
                   <b>{title}</b>
                   <span className="muted">{labels.join(', ') || '—'}</span>
-                  {actions}
                 </span>
-                {badge}
+                {end}
               </div>
             )}
           </li>
@@ -444,7 +447,7 @@ function FleetBoard({ assets, onOpen, now }: { assets: Asset[]; onOpen: (id: str
     <section className={`card ${styles.board}`}>
       <div className="card-head">
         <h2>กระดานรถ · {assets.length} คัน</h2>
-        <Link href="/fleet" className="tap" style={{ fontSize: 13, fontWeight: 600 }}>
+        <Link href="/fleet" className="tap" style={{ fontSize: 13.5, fontWeight: 'var(--w-name)' }}>
           รถทั้งหมด →
         </Link>
       </div>

@@ -15,7 +15,7 @@
 }
 .count {
   flex: 1;
-  font-weight: 700;
+  font-weight: var(--w-head);
   font-size: 14px;
 }
 .ghost {

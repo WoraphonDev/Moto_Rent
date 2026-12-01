@@ -13,6 +13,7 @@ import { messageFor } from '@/lib/messages';
 import { Fold } from '@/components/fold';
 import styles from './shift.module.css';
 import { Busy } from '@/components/busy';
+import { DateInput } from '@/components/date-input';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 
@@ -372,7 +373,7 @@ function ShiftsByDay({
         <h2>กะวันที่ {label}</h2>
         <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 13, whiteSpace: 'nowrap', marginLeft: 'auto' }}>
           วันที่
-          <input className="input" type="date" value={date} onChange={(e) => onDate(e.target.value)} style={{ maxWidth: 170 }} />
+          <DateInput className="input" value={date} onChange={(e) => onDate(e.target.value)} style={{ maxWidth: 220 }} />
         </label>
         {date && (
           <button type="button" className="btn btn-sm" onClick={() => onDate('')}>

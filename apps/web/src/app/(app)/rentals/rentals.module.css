@@ -28,25 +28,41 @@
   padding: 0;
 }
 .row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: var(--s3);
+  min-height: 64px;
+  padding: 8px var(--s3) 8px var(--s4);
   border-top: 1px solid var(--line-subtle);
+  transition: background-color var(--m-dur-s);
 }
 .row:first-child {
   border-top: 0;
 }
-.row[data-overdue='true'] {
-  background: var(--danger-soft);
+@media (hover: hover) {
+  .row:hover {
+    background: var(--hover);
+  }
+}
+/* นุ่ม v2: แถวพื้นขาว · เลยกำหนดนาน = แถบแดงซ้าย 3px (ป้ายแดงบอกเวลาอยู่แล้ว) */
+.row[data-flag='late']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--danger);
 }
 .main {
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(160px, 1.2fr) minmax(0, 2fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px 14px;
+  gap: 4px var(--s3);
   color: var(--ink);
 }
 .main:hover {
@@ -58,8 +74,18 @@
   min-width: 0;
   font-size: 14px;
 }
-.who .muted {
-  font-size: 12px;
+/* ชื่อยาวตัดด้วย … บรรทัดเดียว · แถวสูงเท่ากันทุกแถว */
+.who > b,
+.who :global(.muted) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.who > b {
+  font-weight: var(--w-name);
+}
+.who :global(.muted) {
+  font-size: 12.5px;
 }
 .items {
   font-size: 13px;
@@ -71,28 +97,16 @@
   justify-self: end;
 }
 .returnBtn {
-  min-height: 44px;
   flex: none;
 }
 
+/* มือถือ: ป้ายเวลาอยู่ใต้ชื่อ · ปุ่มอยู่ขวาแถวเดียวกัน (ไม่ซ้อนลงเต็มความกว้าง) · ชื่อมีที่มากขึ้น */
 @media (max-width: 760px) {
-  .row {
-    flex-wrap: wrap;
-  }
   .main {
-    grid-template-columns: 1fr auto;
-  }
-  .items {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr);
   }
   .when {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .returnBtn {
-    width: 100%;
-    min-height: 48px;
+    justify-self: start;
   }
 }
 
@@ -100,7 +114,7 @@
 .md {
   display: grid;
   grid-template-columns: 360px minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--s4);
   align-items: start;
 }
 .masterCol {
@@ -126,8 +140,8 @@
 .listHead {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: var(--s2);
+  padding: var(--s3);
   border-bottom: 1px solid var(--line-subtle);
 }
 .row[aria-current='true'],

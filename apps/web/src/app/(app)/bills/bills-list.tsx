@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useAutoSelectFirst } from '@/components/auto-select';
 import { Segmented, Skeleton, useShowMore } from '@/components/motion';
 import { Empty, Notice, useLoad } from '@/components/ui';
 import { api, onDataChanged, type BillSummary } from '@/lib/api';
@@ -41,6 +42,8 @@ export function BillsList() {
   const { visible, more } = useShowMore(rows, 20);
   const today = localToday();
   const outstanding = all.reduce((s, b) => s + (b.status === 'open' ? b.balance : 0), 0);
+  // คอม: เปิดบิลแรกให้เอง ฝั่งขวาไม่โล่ง (นุ่ม v2)
+  useAutoSelectFirst('/bills', !needle && visible[0] ? `/bills/${visible[0].id}` : null);
 
   return (
     <div className={styles.page}>

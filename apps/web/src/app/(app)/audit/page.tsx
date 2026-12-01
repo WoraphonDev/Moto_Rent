@@ -12,6 +12,7 @@ import { baht, dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './audit.module.css';
 import { Busy } from '@/components/busy';
+import { DateInput } from '@/components/date-input';
 
 /** ชื่อเหตุการณ์เป็นภาษาไทย · ไม่รู้จัก = แสดงรหัสเดิม */
 const ACTION_LABEL: Record<string, string> = {
@@ -372,8 +373,8 @@ export default function AuditPage() {
         </select>
         {period === 'custom' && (
           <>
-            <input className="input" type="date" aria-label="ตั้งแต่" value={from} onChange={(e) => setRange([e.target.value, to])} />
-            <input className="input" type="date" aria-label="ถึง" value={to} onChange={(e) => setRange([from, e.target.value])} />
+            <DateInput className="input" aria-label="ตั้งแต่" value={from} onChange={(e) => setRange([e.target.value, to])} />
+            <DateInput className="input" aria-label="ถึง" value={to} onChange={(e) => setRange([from, e.target.value])} />
           </>
         )}
         <select className="input" aria-label="ใครทำ" value={actor} onChange={(e) => setActor(e.target.value)}>

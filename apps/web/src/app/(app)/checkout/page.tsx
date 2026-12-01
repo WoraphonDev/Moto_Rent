@@ -34,6 +34,7 @@ import { allowedDeposit, defaultTermsForStay, isRiskyTermsForStay, type DepositM
 import { Busy } from '@/components/busy';
 import { Fold } from '@/components/fold';
 import { customerFieldErrors, emptyCustomer } from '../customers/customer-form';
+import { DateInput } from '@/components/date-input';
 
 interface Picked {
   id: string;
@@ -577,7 +578,7 @@ export default function CheckoutPage() {
               </label>
               <label className="field">
                 วันเช็คเอาท์
-                <input className="input" type="date" value={stayCheckout} onChange={(e) => setStayCheckout(e.target.value)} />
+                <DateInput className="input" value={stayCheckout} onChange={(e) => setStayCheckout(e.target.value)} />
               </label>
               {(stays.data ?? []).some((x) => x.payLater || x.noDeposit) && (
                 <span className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>

@@ -28,7 +28,7 @@
 }
 .gh {
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: var(--w-head);
   color: var(--muted);
   padding: 10px 8px 4px;
 }
@@ -51,7 +51,7 @@
 .item[aria-current='page'] {
   background: var(--primary-soft);
   color: var(--navy);
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .t {
   flex: 1;
@@ -68,7 +68,7 @@
 }
 .own {
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: var(--w-name);
   color: var(--muted);
   border: 1px solid var(--line);
   border-radius: var(--radius-badge);

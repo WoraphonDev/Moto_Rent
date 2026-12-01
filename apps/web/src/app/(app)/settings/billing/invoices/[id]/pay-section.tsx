@@ -7,6 +7,7 @@ import type { PlatformInvoice } from '@/lib/api-owner';
 import { baht, dateText, dateTimeText, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { Busy } from '@/components/busy';
+import { DateInput } from '@/components/date-input';
 
 /** ส่งการแจ้งโอน (JSON หรือ multipart เมื่อมีสลิป) · โยน ApiError เหมือน api.post */
 async function sendReport(invoiceId: string, f: { clientId: string; amount: number; transferredAt: string; bankRef: string; slip: File | null }): Promise<PlatformInvoice> {
@@ -234,7 +235,7 @@ function ReportDialog({ inv, onClose, onDone }: { inv: PlatformInvoice; onClose:
           <div style={{ display: 'flex', gap: 8 }}>
             <div className="field" style={{ flex: 1 }}>
               <label htmlFor="rp-date">วันที่โอน</label>
-              <input id="rp-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={unsure} />
+              <DateInput id="rp-date" className="input" value={date} onChange={(e) => setDate(e.target.value)} disabled={unsure} />
             </div>
             <div className="field" style={{ flex: 1 }}>
               <label htmlFor="rp-time">เวลา</label>

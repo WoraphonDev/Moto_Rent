@@ -54,7 +54,7 @@
   border: 1px solid var(--line-strong);
   color: var(--primary);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--w-num);
   display: grid;
   place-items: center;
 }
@@ -65,6 +65,7 @@
 
 /* แถว */
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -75,11 +76,21 @@
 .row:last-child {
   border-bottom: 0;
 }
-.row[data-tone='danger'] {
-  background: var(--danger-soft);
+/* นุ่ม v2: แถวพื้นขาวเสมอ · เรื่องด่วนบอกด้วยแถบซ้าย 3px + ป้าย */
+.row[data-flag]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
 }
-.row[data-tone='warn'] {
-  background: var(--warn-soft);
+.row[data-flag='late']::before {
+  background: var(--danger);
+}
+.row[data-flag='due']::before {
+  background: var(--accent);
 }
 .main {
   flex: 1;
@@ -111,76 +122,88 @@
 }
 .tileBtn {
   width: 100%;
-  min-height: 58px;
+  min-height: 64px;
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
-  gap: 1px;
-  padding: 7px 22px 7px 9px;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-tile);
   background: var(--card);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+  transition: border-color var(--m-dur-s);
+}
+@media (hover: hover) {
+  .tileBtn:not(:disabled):hover {
+    border-color: var(--line-strong);
+  }
+}
+/* ไทล์ที่มีปุ่ม i ที่มุม: เว้นที่ด้านขวาให้ i ไม่ทับข้อความ */
+.tile:has(.tileInfo) .tileBtn {
+  padding-right: 22px;
 }
 .tileBtn:disabled {
   cursor: default;
 }
-.tile[data-state='available'] .tileBtn {
-  background: var(--card);
-  border-color: transparent;
+/* นุ่ม v2: ทุกสถานะพื้นขาว ขอบบาง 1px · สถานะบอกด้วยจุดสี + คำสีเดียวกัน (ไม่ใช้ขอบสีหลายสี · ไม่ทำจาง ตัวหนังสือชัดทุกคัน ≥ 4.5:1)
+   ซ่อม/ปลด = พื้นเทาอ่อน · หาย (นับรถ) = ขอบประ */
+.tile[data-state='available'] .tileLabel,
+.tile[data-state='found'] .tileLabel {
   color: var(--ok-text);
-  box-shadow: inset 0 0 0 1.5px var(--ok-line);
 }
-.tile[data-state='rented'] .tileBtn {
-  background: var(--info-soft);
-  border-color: var(--info-line);
+.tile[data-state='available'] .stDot,
+.tile[data-state='found'] .stDot {
+  background: var(--ok-dot);
+}
+.tile[data-state='rented'] .tileLabel {
   color: var(--info-text);
 }
-.tile[data-state='overdue'] .tileBtn {
-  background: var(--danger-soft);
-  border-color: var(--danger-line);
+.tile[data-state='rented'] .stDot {
+  background: var(--primary);
+}
+.tile[data-state='overdue'] .tileLabel,
+.tile[data-state='notfound'] .tileLabel {
   color: var(--danger-text);
 }
+.tile[data-state='overdue'] .stDot,
+.tile[data-state='notfound'] .stDot {
+  background: var(--danger);
+}
+.tile[data-state='yardOpen'] .tileLabel {
+  color: var(--warn-text);
+}
+.tile[data-state='yardOpen'] .stDot {
+  background: var(--accent);
+}
 .tile[data-state='maintenance'] .tileBtn,
-.tile[data-state='retired'] .tileBtn {
-  background: var(--sunk);
+.tile[data-state='retired'] .tileBtn,
+.tile[data-state='away'] .tileBtn {
+  background: var(--field);
+}
+.tile[data-state='maintenance'] .tileLabel,
+.tile[data-state='retired'] .tileLabel,
+.tile[data-state='away'] .tileLabel {
   color: var(--muted);
+}
+.tile[data-state='maintenance'] .stDot,
+.tile[data-state='retired'] .stDot,
+.tile[data-state='away'] .stDot,
+.tile[data-state='missing'] .stDot {
+  background: var(--faint);
 }
 .tile[data-state='missing'] .tileBtn {
   border-style: dashed;
   border-color: var(--line-strong);
 }
-/* นับรถ: เจอแล้ว · ไม่เจอ (จบรอบ) · อยู่ในลานแต่สัญญายังเปิด · ออก/ซ่อม ไม่ต้องหา */
-.tile[data-state='found'] .tileBtn {
-  background: var(--ok-soft);
-  border-color: var(--ok-line);
-  color: var(--ok-text);
-}
-.tile[data-state='notfound'] .tileBtn {
-  background: var(--danger-soft);
-  border-color: var(--danger-line);
-  color: var(--danger-text);
-}
-.tile[data-state='yardOpen'] .tileBtn {
-  background: var(--warn-soft);
-  border-color: var(--warn-line);
-  color: var(--warn-text);
-}
-.tile[data-state='away'] .tileBtn {
-  background: var(--sunk);
-  border-color: transparent;
-  color: var(--muted);
-}
-.tile[data-state='away'] .tileLabel {
-  color: var(--muted);
-}
+/* เลือกอยู่ = ขอบเหลืองเข้ม 2px (ขอบ 1 + วงใน 1 · ขนาดไทล์ไม่ขยับ) */
 .tile[data-pressed] .tileBtn {
   border-color: var(--accent-line);
-  box-shadow: 0 0 0 1px var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .tileCode {
   display: inline-flex;
@@ -213,8 +236,26 @@
   background: var(--danger);
 }
 .tileLabel {
-  font-size: 11.5px;
-  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tileLabel > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.stDot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faint);
 }
 .tileInfo {
   position: absolute;
@@ -228,7 +269,7 @@
   background: var(--card);
   color: var(--primary);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--w-num);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -250,11 +291,8 @@
   .tileInfo::after {
     inset: -8px -8px -4px -4px;
   }
-  .tileBtn {
+  .tile:has(.tileInfo) .tileBtn {
     padding-right: 32px;
-  }
-  .tileLabel {
-    font-size: 12px;
   }
   .ii {
     width: 20px;
@@ -271,7 +309,7 @@
   background: transparent;
   color: var(--primary);
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--w-num);
   text-decoration: underline dotted;
   text-underline-offset: 3px;
   cursor: pointer;

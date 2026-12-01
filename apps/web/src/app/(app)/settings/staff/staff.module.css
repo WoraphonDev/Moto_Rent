@@ -67,7 +67,7 @@
   width: 130px;
   text-align: center;
   letter-spacing: 4px;
-  font-weight: 700;
+  font-weight: var(--w-num);
   text-transform: uppercase;
 }
 .invite {
@@ -110,7 +110,7 @@
 .roleOption[data-on='true'] {
   border: 2px solid var(--primary);
   background: var(--primary-soft);
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .roleOption input {
   accent-color: var(--primary);

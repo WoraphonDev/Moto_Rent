@@ -55,7 +55,7 @@
 }
 .table th {
   text-align: left;
-  font-weight: 600;
+  font-weight: var(--w-name);
   color: var(--muted);
   font-size: 12px;
   padding: 8px 16px;
@@ -67,7 +67,7 @@
   border-bottom: 1px solid var(--line-subtle);
 }
 .table tfoot td {
-  font-weight: 700;
+  font-weight: var(--w-num);
   border-top: 2px solid var(--ink);
   border-bottom: 0;
   font-size: 15px;
@@ -114,7 +114,7 @@
 .stepper input {
   text-align: center;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: var(--w-num);
   font-variant-numeric: tabular-nums;
 }
 .stepper button {
@@ -124,7 +124,7 @@
   background: var(--card);
   color: var(--primary);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: var(--w-name);
   cursor: pointer;
 }
 .stepper button:hover {
@@ -190,7 +190,7 @@
   justify-content: space-between;
   border-top: 2px solid var(--ink);
   padding-top: 8px;
-  font-weight: 700;
+  font-weight: var(--w-num);
   font-size: 16px;
 }
 .diff {

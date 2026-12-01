@@ -14,7 +14,7 @@
   display: none;
   align-self: flex-start;
   color: var(--info-text); /* ฟ้าเข้ม: ฟ้าปกติบนพื้นเทาได้ 4.35:1 */
-  font-weight: 600;
+  font-weight: var(--w-name);
   font-size: 13px;
 }
 .indexList {
