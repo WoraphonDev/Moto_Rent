@@ -152,10 +152,31 @@ describe('Codex 2a/2b รอบ 2', () => {
     expect(bill.customer.checkoutDate).toBe(today);
   });
 
-  it('เลขเอกสารรับเฉพาะตัวอักษรอังกฤษ ตัวเลข ช่องว่าง . - /', async () => {
+  it('เลขเอกสาร (ADR 0004): ยังไม่ระบุกลุ่ม = รับพาสปอร์ต A–Z 0–9 หรือเลขบัตร 13 หลักที่ผ่านสูตร · อักขระอื่น = ผิด', async () => {
     const bad = await staff.post('/v1/customers').set(json).send({ fullName: 'X', docNo: 'abſ1' });
     expect(bad.status).toBe(400);
-    expect((await staff.post('/v1/customers').set(json).send({ fullName: 'Y', docNo: 'AB-12/34' })).body.docNoMasked).toBe('••••1234');
+    expect((await staff.post('/v1/customers').set(json).send({ fullName: 'X', docNo: 'AB-12/34' })).body).toMatchObject({ error: 'doc_no_format' });
+    expect((await staff.post('/v1/customers').set(json).send({ fullName: 'Y', docNo: 'ab-1234' })).body.docNoMasked).toBe('••••1234');
+    expect((await staff.post('/v1/customers').set(json).send({ fullName: 'Z', docNo: '1101700230709' })).body).toMatchObject({ error: 'thai_id_invalid' });
+  });
+
+  it('ลูกค้าไทย: เลขบัตรต้อง 13 หลักผ่านสูตร · เบอร์ 10 หลักขึ้นต้น 0 · จังหวัดจากรายการ · ต่างชาติ: เบอร์ต้องมี + · สัญชาติเป็นรหัสประเทศ', async () => {
+    const t = (b: Record<string, unknown>) => staff.post('/v1/customers').set(json).send({ fullName: 'ทดสอบ', kind: 'thai', ...b });
+    expect((await t({ docNo: 'AB1234567' })).body).toMatchObject({ error: 'doc_no_format' });
+    expect((await t({ docNo: '1-1017-00230-70-9' })).body).toMatchObject({ error: 'thai_id_invalid' });
+    expect((await t({ phone: '812345678' })).body).toMatchObject({ error: 'phone_format' });
+    expect((await t({ province: 'สุราษ' })).status).toBe(400);
+    const ok = (await t({ docNo: '1-1017-00230-70-8', phone: '081 234 5678', province: 'สุราษฎร์ธานี' })).body;
+    expect(ok).toMatchObject({ docNoMasked: '••••0708', phone: '0812345678', province: 'สุราษฎร์ธานี' });
+    const f = (b: Record<string, unknown>) => staff.post('/v1/customers').set(json).send({ fullName: 'Test', kind: 'foreign', ...b });
+    expect((await f({ phone: '4915123456' })).body).toMatchObject({ error: 'phone_format' });
+    expect((await f({ nationality: 'Germany' })).status).toBe(400);
+    expect((await f({ nationality: 'de', phone: '+49 151 2345678', docNo: 'c01x-9876' })).body).toMatchObject({ nationality: 'DE', phone: '+491512345678', docNoMasked: '••••9876' });
+    // แก้ไข: ตรวจตามกลุ่มที่ยืนยันไว้แล้ว (ลูกค้าไทยใส่พาสปอร์ตไม่ได้)
+    expect((await staff.patch(`/v1/customers/${ok.id}`).set(json).send({ docNo: 'AB12345' })).body).toMatchObject({ error: 'doc_no_format' });
+    // แก้ไข: จังหวัดนอกรายการไม่ได้ · เบอร์ที่ส่งกลับมาเหมือนเดิมไม่ถูกตรวจซ้ำ · สร้างด้วยเบอร์ว่างไม่ได้
+    expect((await staff.patch(`/v1/customers/${ok.id}`).set(json).send({ province: 'สุราษ' })).status).toBe(400);
+    expect((await staff.post('/v1/customers').set(json).send({ fullName: 'ว่าง', phone: '' })).status).toBe(400);
   });
 
   it('เครื่องรุ่นเก่า: เจ้าของปิดที่พักคู่ค้าของระบบจากรายการเลือก → ยังไม่เสี่ยงเหมือนเดิม', async () => {
@@ -238,10 +259,10 @@ describe('ลูกค้าไทย/ต่างชาติ', () => {
   it('ลูกค้าเดิม/ไม่ระบุ = ต่างชาติ "ยังไม่ระบุ" · ระบุแล้วยืนยัน · เลขเอกสารตอบแค่ 4 ตัวท้าย', async () => {
     const id = await newCustomer();
     expect((await staff.get(`/v1/customers/${id}`)).body).toMatchObject({ kind: 'foreign', kindConfirmed: false, docNoMasked: null });
-    const thai = await staff.post('/v1/customers').set(json).send({ fullName: 'สมชาย ใจดี', kind: 'thai', docNo: '1-2345-67890-12-3', phone: '081-234-5678', lineId: 'somchai', province: 'สุราษฎร์ธานี' });
-    expect(thai.body).toMatchObject({ kind: 'thai', kindConfirmed: true, docNoMasked: '••••0123', lineId: 'somchai' });
-    expect(JSON.stringify(thai.body)).not.toContain('1234567890123');
-    expect(JSON.stringify((await staff.get(`/v1/customers/${thai.body.id}`)).body)).not.toContain('1234567890123');
+    const thai = await staff.post('/v1/customers').set(json).send({ fullName: 'สมชาย ใจดี', kind: 'thai', docNo: '1-1017-00230-70-8', phone: '081-234-5678', lineId: 'somchai', province: 'สุราษฎร์ธานี' });
+    expect(thai.body).toMatchObject({ kind: 'thai', kindConfirmed: true, docNoMasked: '••••0708', lineId: 'somchai' });
+    expect(JSON.stringify(thai.body)).not.toContain('1101700230708');
+    expect(JSON.stringify((await staff.get(`/v1/customers/${thai.body.id}`)).body)).not.toContain('1101700230708');
   });
 
   it('หาลูกค้าซ้ำจากเลขเอกสาร/เบอร์ (คนละรูปแบบก็เจอ) · ร้านอื่นไม่เจอ', async () => {

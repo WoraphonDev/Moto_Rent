@@ -5,6 +5,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
+import { reasonFields, resolveReason } from '../common/reasons.js';
 import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
@@ -18,10 +19,13 @@ const closeBody = z.object({
   countedCash: money,
   /** นับตามแบงก์ (ไม่บังคับ) · เก็บไว้ดูย้อนหลัง */
   countedDetail: z.record(z.string().regex(/^(1000|500|100|50|20|coins)$/), z.number().int().min(0).max(100_000_000)).optional(),
-  note: z.string().trim().min(2).max(500).optional(),
+  /** ยอดไม่ตรง: เหตุผลจากรายการ (ADR 0004 ขั้น 4) · note = รายละเอียด / เหตุผลที่พิมพ์เอง */
+  reasonId: z.string().uuid().optional(),
+  /** รายละเอียด (เลือกเหตุผลแล้ว ≥ 1 ตัว) หรือเหตุผลที่พิมพ์เอง (≥ 2 ตัว · ตรวจใน resolveReason) */
+  note: z.string().trim().min(1).max(500).optional(),
   floatLeft: money,
 });
-const reopenBody = z.object({ reason: z.string().trim().min(2).max(300) });
+const reopenBody = z.object(reasonFields);
 
 /**
  * ปิดยอดเงินสดแยกตามพนักงาน/กะ (ADR 0002 ขั้น 4 · canvas "ปิดยอด")
@@ -99,9 +103,12 @@ export class ShiftsController {
         // ล็อกช่วงเวลาไว้ที่ now() ของธุรกรรมนี้ แล้วคิดยอดถึงเวลานั้น
         const [{ now }] = (await tx.execute<{ now: Date }>(sql`select now() as now`)).rows as [{ now: Date }];
         const { lines, expected } = await shiftLedger(tx, { ...s, closedAt: new Date(now) });
-        if (closeNeedsReason(expected, input.countedCash) && !input.note) {
-          throw new AppError(HttpStatus.BAD_REQUEST, 'reason_required', { expected, counted: input.countedCash });
-        }
+        const needs = closeNeedsReason(expected, input.countedCash);
+        if (needs && !input.note && !input.reasonId) throw new AppError(HttpStatus.BAD_REQUEST, 'reason_required', { expected, counted: input.countedCash });
+        const why =
+          needs || input.reasonId
+            ? await resolveReason(tx, 'shift_mismatch', { reasonId: input.reasonId, reason: input.note }, { required: needs, max: 500 })
+            : { text: input.note && input.note.length >= 2 ? input.note : null, reasonId: null };
         const [row] = await tx
           .update(cashShifts)
           .set({
@@ -109,7 +116,7 @@ export class ShiftsController {
             expectedCash: expected,
             countedCash: input.countedCash,
             countedDetail: input.countedDetail ?? null,
-            note: input.note ?? null,
+            note: why.text,
             floatLeft: input.floatLeft,
           })
           .where(eq(cashShifts.id, id))
@@ -119,8 +126,8 @@ export class ShiftsController {
           action: 'shift.closed',
           entityType: 'cash_shift',
           entityId: id,
-          after: { expected, counted: input.countedCash, difference, lines: lines.length, floatLeft: input.floatLeft },
-          reason: input.note ?? null,
+          after: { expected, counted: input.countedCash, difference, lines: lines.length, floatLeft: input.floatLeft, ...(why.reasonId ? { reasonId: why.reasonId } : {}) },
+          reason: why.text,
           risk: difference !== 0 ? 'risky' : 'normal',
         });
         if (difference !== 0) await emit(tx, a, 'owner.alert', { type: 'cash_mismatch', shiftId: id, difference, by: s.userId });
@@ -134,11 +141,12 @@ export class ShiftsController {
   @HttpCode(200)
   @Roles('owner')
   async reopen(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const { reason } = parse(reopenBody, body);
+    const input = parse(reopenBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         const s = await this.load(tx, id, true);
         if (!s.closedAt) throw new AppError(HttpStatus.CONFLICT, 'shift_open');
+        const { text: reason, reasonId } = await resolveReason(tx, 'shift_reopen', input);
         const [row] = await tx
           .update(cashShifts)
           .set({ closedAt: null, expectedCash: null, countedCash: null, countedDetail: null, floatLeft: null, reopenedAt: sql`now()`, reopenedBy: a.userId, reopenReason: reason })
@@ -151,6 +159,7 @@ export class ShiftsController {
           reason,
           risk: 'risky',
           before: { closedAt: s.closedAt, expected: s.expectedCash, counted: s.countedCash, note: s.note },
+          ...(reasonId ? { after: { reasonId } } : {}),
         });
         return this.view(tx, row!);
       }),

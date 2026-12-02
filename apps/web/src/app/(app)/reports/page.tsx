@@ -11,6 +11,7 @@ import type { ReportSummary } from '@/lib/api-p2';
 import { baht, dateText, LINE_LABEL, METHOD_LABEL } from '@/lib/format';
 import styles from './reports.module.css';
 import { RiskTab } from './risk-tab';
+import { DateInput } from '@/components/date-input';
 
 type Preset = 'today' | '7d' | 'month' | 'custom';
 
@@ -137,11 +138,11 @@ export default function ReportsPage() {
             <div className={styles.custom}>
               <label className="field">
                 ตั้งแต่
-                <input className="input" type="date" value={from} max={to} onChange={(e) => e.target.value && setRange([e.target.value, to])} />
+                <DateInput className="input" value={from} max={to} onChange={(e) => e.target.value && setRange([e.target.value, to])} />
               </label>
               <label className="field">
                 ถึง
-                <input className="input" type="date" value={to} min={from} onChange={(e) => e.target.value && setRange([from, e.target.value])} />
+                <DateInput className="input" value={to} min={from} onChange={(e) => e.target.value && setRange([from, e.target.value])} />
               </label>
             </div>
           )}

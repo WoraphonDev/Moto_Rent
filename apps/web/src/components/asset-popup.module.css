@@ -28,7 +28,10 @@
   transition: border-color var(--m-dur-s);
 }
 .thumb[aria-pressed='true'] {
-  border-color: var(--primary);
+  border-color: var(--accent-line);
+  /* รูปเต็มกรอบบังเงาด้านใน → ใช้เส้นวาดทับขอบแทน (ขอบเหลืองหนา 2px ขนาดเท่าเดิม) */
+  outline: 1px solid var(--accent-line);
+  outline-offset: -2px;
 }
 .nav {
   display: inline-flex;
@@ -137,7 +140,7 @@
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--w-body);
   color: var(--ink-soft);
 }
 /* ทะเบียน · สี · รุ่น ตัวโต */

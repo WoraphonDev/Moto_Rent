@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CHAT_AUTO_REPLY_DEFAULT,
@@ -64,6 +64,12 @@ const DEFAULT_SETTINGS: ChatSettingsView = {
 };
 
 const TRANSLATION_CACHE_SECONDS = 24 * 3600;
+/** รหัสเชื่อม LINE ของลูกค้า (ADR 0004 ขั้น 3) · "เชื่อม 482913" / "link 482913" */
+const LINK_RE = /^\s*(เชื่อม|link)\s*(\d{6})\s*$/i;
+const LINK_TTL_SECONDS = 15 * 60;
+const linkKey = (orgId: string, code: string) => `line-link:${orgId}:${code}`;
+const LINK_FAIL_PER_CHAT = 5;
+const LINK_FAIL_PER_ORG = 50;
 const last4 = (s: string) => s.slice(-4);
 
 /**
@@ -141,7 +147,7 @@ export class ChatService {
     for (const m of parsed.messages) {
       const res = await this.ingest(c.connection_id, m, m.replyToken ? this.seal(m.replyToken) : null);
       if (!res?.inserted) continue;
-      this.background(this.afterLineInbound(c.connection_id, c.token_enc, res.conversation_id, m, res.new_conversation, res.prev_inbound_at));
+      this.background(this.afterLineInbound(c.connection_id, c.token_enc, res.conversation_id, m, res.new_conversation, res.prev_inbound_at, res.org_id));
     }
     return true;
   }
@@ -185,9 +191,12 @@ export class ChatService {
     if (name) await this.db.execute(sql`select auth.chat_set_profile(${connectionId}, ${conversationId}, ${name})`);
   }
 
-  private async afterLineInbound(connectionId: string, tokenEnc: string, conversationId: string, m: InboundMessage, isNew: boolean, prevInbound: string | null) {
+  private async afterLineInbound(connectionId: string, tokenEnc: string, conversationId: string, m: InboundMessage, isNew: boolean, prevInbound: string | null, orgId: string) {
     const token = this.open(tokenEnc);
     if (isNew) await this.setProfile(connectionId, conversationId, () => this.line.profileName(token, m.externalUserId));
+    // "เชื่อม 482913" = ลูกค้าเชื่อม LINE กับร้าน (ตอบผลแทนข้อความตอบรับอัตโนมัติ)
+    const code = m.kind === 'text' ? LINK_RE.exec(m.body) : null;
+    if (code) return this.linkByCode(connectionId, token, conversationId, orgId, code[2]!, /^link/i.test(code[1]!) ? 'en' : 'th');
     if (!m.replyToken) return;
     const s = (await this.db.execute<{ enabled: boolean; body: string | null }>(sql`select * from auth.chat_auto_reply(${connectionId})`)).rows[0];
     if (!shouldAutoReply({ enabled: s?.enabled ?? true, newConversation: isNew, prevInboundAt: prevInbound ? new Date(prevInbound) : null, now: new Date() })) return;
@@ -201,6 +210,92 @@ export class ChatService {
       if (e instanceof ProviderError && e.code === 'channel_token_invalid') await this.db.execute(sql`select auth.chat_connection_error(${connectionId}, 'channel_token_invalid')`);
       throw e;
     }
+  }
+
+  // ---------------------------------------------------------------- เชื่อม LINE ของลูกค้า (ADR 0004 ขั้น 3)
+
+  /**
+   * พนักงานขอรหัสเชื่อม LINE ให้ลูกค้า · รหัส 6 หลัก ใช้ครั้งเดียว 15 นาที (Valkey) · คืนลิงก์ที่เปิดแชตร้านพร้อมข้อความ "เชื่อม <รหัส>"
+   * ร้านยังไม่เชื่อม LINE OA = 409 line_not_connected
+   */
+  async startCustomerLink(a: Tenant, customerId: string) {
+    const prep = await withTenant(this.db, a, async (tx) => {
+      const c = (await tx.execute<{ id: string }>(sql`select id from customers where id = ${customerId}`)).rows[0];
+      if (!c) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+      const [conn] = await tx.select().from(chatConnections).where(and(eq(chatConnections.provider, 'line'), eq(chatConnections.status, 'active')));
+      if (!conn) throw new AppError(HttpStatus.CONFLICT, 'line_not_connected');
+      return conn;
+    });
+    let basicId = prep.basicId;
+    if (!basicId) {
+      // ร้านที่เชื่อมไว้ก่อนมี basic_id: ถาม LINE ครั้งเดียวแล้วเก็บ
+      const info = await this.line.botInfo(this.open(prep.tokenEnc)).catch((e: unknown) => {
+        if (e instanceof ProviderError) throw new AppError(e.code === 'channel_token_invalid' ? HttpStatus.CONFLICT : HttpStatus.BAD_GATEWAY, e.code === 'channel_token_invalid' ? 'channel_token_invalid' : 'provider_unreachable');
+        throw e;
+      });
+      if (!info.basicId) throw new AppError(HttpStatus.BAD_GATEWAY, 'provider_unreachable');
+      basicId = info.basicId;
+      await this.db.execute(sql`select auth.chat_set_basic_id(${prep.id}, ${a.orgId}, ${basicId})`);
+    }
+    for (let i = 0; i < 8; i++) {
+      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      const ok = await this.valkey.set(linkKey(a.orgId, code), JSON.stringify({ customerId, actor: a.userId }), 'EX', LINK_TTL_SECONDS, 'NX');
+      if (ok !== 'OK') continue;
+      const text = `เชื่อม ${code}`;
+      return {
+        code,
+        text,
+        url: `https://line.me/R/oaMessage/${encodeURIComponent(basicId)}/?${encodeURIComponent(text)}`,
+        expiresAt: new Date(Date.now() + LINK_TTL_SECONDS * 1000).toISOString(),
+        oaName: prep.displayName,
+      };
+    }
+    throw new AppError(HttpStatus.SERVICE_UNAVAILABLE, 'try_again');
+  }
+
+  /** เลิกผูกแชต LINE ทุกแชตของลูกค้านี้ · คืนจำนวนแชต */
+  async unlinkCustomer(a: AuthCtx, customerId: string) {
+    return withTenant(this.db, a, async (tx) => {
+      // ลูกค้าของร้านอื่นมองไม่เห็นใต้ RLS = 404 (เหมือนเส้นทางอื่น)
+      if (!(await tx.execute(sql`select 1 from customers where id = ${customerId}`)).rows.length) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+      const rows = await tx
+        .update(chatConversations)
+        .set({ customerId: null })
+        .where(and(eq(chatConversations.customerId, customerId), eq(chatConversations.provider, 'line')))
+        .returning({ id: chatConversations.id });
+      for (const r of rows) await audit(tx, a, { action: 'chat.customer_unlinked', entityType: 'chat_conversation', entityId: r.id, before: { customerId } });
+      return { unlinked: rows.length };
+    });
+  }
+
+  /** ลูกค้าส่ง "เชื่อม <รหัส>" มาที่ LINE OA · รหัสใช้ครั้งเดียว (GETDEL) · ตอบผลด้วย reply token (ฟรี) */
+  private async linkByCode(connectionId: string, token: string, conversationId: string, orgId: string, code: string, lang: 'th' | 'en') {
+    // กันเดารหัส: พลาดเกิน 5 ครั้ง/ชม. ต่อแชต หรือ 50 ครั้ง/ชม. ต่อร้าน = เงียบ ไม่ตรวจ ไม่ตอบ
+    const failKey = `line-link-fail:${conversationId}`;
+    const orgFailKey = `line-link-fail-org:${orgId}`;
+    const [mine, shop] = await Promise.all([this.valkey.get(failKey), this.valkey.get(orgFailKey)]).catch(() => [null, null]);
+    if (Number(mine ?? 0) >= LINK_FAIL_PER_CHAT || Number(shop ?? 0) >= LINK_FAIL_PER_ORG) return;
+    const raw = await this.valkey.getdel(linkKey(orgId, code)).catch(() => null);
+    let name: string | null = null;
+    if (raw) {
+      const v = JSON.parse(raw) as { customerId: string; actor: string };
+      name = (await this.db.execute<{ n: string | null }>(sql`select auth.chat_link_customer(${connectionId}, ${conversationId}, ${orgId}, ${v.customerId}, ${v.actor}) as n`)).rows[0]?.n ?? null;
+    }
+    if (!name) {
+      await this.valkey.multi().incr(failKey).expire(failKey, 3600).incr(orgFailKey).expire(orgFailKey, 3600).exec().catch(() => undefined);
+    }
+    // ลูกค้าอยู่ในแชตของร้านอยู่แล้ว (ชื่อ OA อยู่บนหัวแชต) · ไม่ต้องอ่านชื่อร้านก่อนรู้ตัวตน
+    const text = name
+      ? lang === 'th'
+        ? 'เชื่อมกับร้านแล้ว ✓\nร้านจะส่งใบเสร็จและเตือนคืนรถทางแชตนี้'
+        : "Connected with the shop ✓\nWe'll send your receipt and return reminders here."
+      : lang === 'th'
+        ? 'รหัสนี้หมดอายุหรือไม่ถูกต้อง · ขอรหัสใหม่จากพนักงานร้านได้เลย'
+        : 'This code has expired or is not valid. Please ask the staff for a new one.';
+    const sealed = (await this.db.execute<{ t: string | null }>(sql`select auth.chat_take_reply(${connectionId}, ${conversationId}) as t`)).rows[0]?.t;
+    if (!sealed) return;
+    await this.line.reply(token, this.open(sealed), { kind: 'text', text });
+    await this.db.execute(sql`select auth.chat_log_auto(${connectionId}, ${conversationId}, ${text})`);
   }
 
   // ---------------------------------------------------------------- ค่าตั้ง / ยอดใช้
@@ -515,11 +610,13 @@ export class ChatService {
     const token = input.token.trim();
     let externalId: string;
     let displayName: string | null;
+    let basicId: string | null = null;
     try {
       if (provider === 'line') {
         const info = await this.line.botInfo(token);
         externalId = info.userId;
         displayName = info.displayName;
+        basicId = info.basicId;
       } else {
         const page = await this.messenger.page(token);
         externalId = page.id;
@@ -537,6 +634,7 @@ export class ChatService {
         status: 'active',
         displayName,
         externalId,
+        basicId,
         secretEnc: this.seal(secret),
         tokenEnc: this.seal(token),
         verifyTokenEnc: verifyToken,

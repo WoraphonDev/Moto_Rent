@@ -1,5 +1,6 @@
 'use client';
 
+import { emptyReason, ReasonPicker, reasonPayload, reasonReady, type ReasonValue } from '@/components/reason-picker';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMe } from '@/components/shell';
@@ -13,6 +14,8 @@ import { messageFor } from '@/lib/messages';
 import { Fold } from '@/components/fold';
 import styles from './shift.module.css';
 import { Busy } from '@/components/busy';
+import { DateInput } from '@/components/date-input';
+import { moneyInput } from '@rental/core';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 
@@ -135,7 +138,7 @@ function OpenShift({ suggested, onOpened, onError }: { suggested: number; onOpen
         <p className="muted" style={{ fontSize: 13 }}>นับเงินทอนในลิ้นชักก่อนเริ่มงาน · เงินสดที่คุณรับ/คืนหลังจากนี้เข้ากะของคุณ</p>
         <label className="field" style={{ maxWidth: 260 }}>
           เงินทอนตั้งต้น (บาท)
-          <input className="input" inputMode="decimal" value={float} onChange={(e) => setFloat(e.target.value)} />
+          <input className="input" inputMode="decimal" value={float} onChange={(e) => setFloat(moneyInput(e.target.value))} />
         </label>
         <button type="button" className="btn btn-primary" style={{ minHeight: 48, alignSelf: 'flex-start' }} disabled={busy} onClick={() => void open()}>
           {busy ? <Busy>กำลังบันทึก…</Busy> : 'เปิดกะ'}
@@ -193,7 +196,8 @@ function Ledger({ shift }: { shift: Shift }) {
 function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: Shift) => void; onError: (t: string) => void }) {
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [coins, setCoins] = useState('');
-  const [note, setNote] = useState('');
+  // ADR 0004 ขั้น 4: ยอดไม่ตรง = เหตุผลจากรายการของร้าน (+ รายละเอียด) หรือพิมพ์เอง
+  const [note, setNote] = useState<ReasonValue>(emptyReason);
   const [floatLeft, setFloatLeft] = useState(String(shift.openingFloat / 100));
   const [busy, setBusy] = useState(false);
 
@@ -230,14 +234,14 @@ function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: S
   async function submit() {
     const fl = parseBaht(floatLeft || '0');
     if (fl === null) return onError('ใส่เงินทอนที่เหลือเป็นบาท');
-    if (needReason && note.trim().length < 2) return onError('ยอดไม่ตรง ต้องเขียนเหตุผล');
+    if (needReason && !reasonReady(note)) return onError('ยอดไม่ตรง ต้องเลือกหรือเขียนเหตุผล');
     setBusy(true);
     setChecked(null);
     try {
       const detail: Record<string, number> = {};
       for (const d of DENOMS) if (n(String(d))) detail[String(d)] = n(String(d));
       if (coinsMinor) detail.coins = coinsMinor;
-      const { data } = await api.post<Shift>(`/v1/shifts/${shift.id}/close`, { countedCash: counted, countedDetail: detail, floatLeft: fl, ...(note.trim() ? { note: note.trim() } : {}) });
+      const { data } = await api.post<Shift>(`/v1/shifts/${shift.id}/close`, { countedCash: counted, countedDetail: detail, floatLeft: fl, ...(needReason ? closeReason(note) : {}) });
       setUnsure(false);
       onClosed(data);
     } catch (e) {
@@ -280,22 +284,17 @@ function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: S
         ))}
         <div className={styles.den}>
           <b>เหรียญ</b>
-          <input className="input" inputMode="decimal" aria-label="เหรียญรวม บาท" value={coins} placeholder="0" onChange={(e) => setCoins(e.target.value)} />
+          <input className="input" inputMode="decimal" aria-label="เหรียญรวม บาท" value={coins} placeholder="0" onChange={(e) => setCoins(moneyInput(e.target.value))} />
           <span className={styles.r}>{baht(coinsMinor)}</span>
         </div>
         <div className={styles.sum}>
           <span>นับได้</span>
           <span>{baht(counted)}</span>
         </div>
-        {needReason && (
-          <label className="field">
-            เหตุผล (ต้องกรอกเมื่อยอดไม่ตรง)
-            <textarea className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="เช่น ทอนลูกค้าเกิน คัน C-09" />
-          </label>
-        )}
+        {needReason && <ReasonPicker kind="shift_mismatch" label="เหตุผล (ต้องเลือกเมื่อยอดไม่ตรง)" value={note} onChange={setNote} max={500} />}
         <label className="field">
           เงินทอนที่เหลือไว้ให้กะถัดไป (บาท)
-          <input className="input" inputMode="decimal" value={floatLeft} onChange={(e) => setFloatLeft(e.target.value)} />
+          <input className="input" inputMode="decimal" value={floatLeft} onChange={(e) => setFloatLeft(moneyInput(e.target.value))} />
         </label>
         {unsure && (
           <div className="alert alert-warn" role="status" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
@@ -324,7 +323,7 @@ function CloseForm({ shift, onClosed, onError }: { shift: Shift; onClosed: (s: S
               <b>{diff === 0 ? 'ตรง' : `${diff < 0 ? 'ขาด' : 'เกิน'} ${baht(Math.abs(diff))}`}</b>
             </span>
           </div>
-          <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} disabled={busy || (needReason && note.trim().length < 2)} onClick={() => void submit()}>
+          <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} disabled={busy || (needReason && !reasonReady(note))} onClick={() => void submit()}>
             {busy ? <Busy>กำลังส่ง…</Busy> : 'ส่งปิดยอด'}
           </button>
         </div>
@@ -372,7 +371,7 @@ function ShiftsByDay({
         <h2>กะวันที่ {label}</h2>
         <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, fontSize: 13, whiteSpace: 'nowrap', marginLeft: 'auto' }}>
           วันที่
-          <input className="input" type="date" value={date} onChange={(e) => onDate(e.target.value)} style={{ maxWidth: 170 }} />
+          <DateInput className="input" value={date} onChange={(e) => onDate(e.target.value)} style={{ maxWidth: 220 }} />
         </label>
         {date && (
           <button type="button" className="btn btn-sm" onClick={() => onDate('')}>
@@ -432,4 +431,10 @@ function ShiftsByDay({
       </Modal>
     </section>
   );
+}
+
+/** ปิดกะ: API ใช้ชื่อช่อง note สำหรับรายละเอียด/เหตุผลที่พิมพ์ (ADR 0004 ขั้น 4) */
+function closeReason(v: ReasonValue): { reasonId?: string; note?: string } {
+  const p = reasonPayload(v);
+  return { ...(p.reasonId ? { reasonId: p.reasonId } : {}), ...(p.reason ? { note: p.reason } : {}) };
 }

@@ -12,6 +12,8 @@ import { baht, dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './audit.module.css';
 import { Busy } from '@/components/busy';
+import { DateInput } from '@/components/date-input';
+import { useWideMd } from '@/components/auto-select';
 
 /** ชื่อเหตุการณ์เป็นภาษาไทย · ไม่รู้จัก = แสดงรหัสเดิม */
 const ACTION_LABEL: Record<string, string> = {
@@ -333,6 +335,9 @@ export default function AuditPage() {
   // ค้นในรายการที่โหลดแล้ว (ชื่อ เหตุการณ์ เหตุผล ค่า)
   const needle = q.trim().toLowerCase();
   const visible = (needle ? items.filter((i) => [i.actorName, label(i), i.reason, JSON.stringify(i.before ?? {}), JSON.stringify(i.after ?? {}), i.entityId].some((x) => x?.toLowerCase().includes(needle))) : items).slice(0, shown);
+  // นุ่ม v2: คอมยังไม่เลือก = ฝั่งขวาแสดงรายการแรกแทนการ์ดว่าง · มือถือไม่แสดง (และไม่โหลดเส้นเวลาที่มองไม่เห็น)
+  const wide = useWideMd();
+  const shownSel = sel ?? (wide ? visible[0] : null) ?? null;
   const days: Array<{ day: string; rows: AuditItem[] }> = [];
   for (const i of visible) {
     const d = ymd(new Date(i.createdAt));
@@ -372,8 +377,8 @@ export default function AuditPage() {
         </select>
         {period === 'custom' && (
           <>
-            <input className="input" type="date" aria-label="ตั้งแต่" value={from} onChange={(e) => setRange([e.target.value, to])} />
-            <input className="input" type="date" aria-label="ถึง" value={to} onChange={(e) => setRange([from, e.target.value])} />
+            <DateInput className="input" aria-label="ตั้งแต่" value={from} onChange={(e) => setRange([e.target.value, to])} />
+            <DateInput className="input" aria-label="ถึง" value={to} onChange={(e) => setRange([from, e.target.value])} />
           </>
         )}
         <select className="input" aria-label="ใครทำ" value={actor} onChange={(e) => setActor(e.target.value)}>
@@ -417,7 +422,7 @@ export default function AuditPage() {
                 <ul className={styles.rows}>
                   {d.rows.map((i) => (
                     <li key={i.id}>
-                      <button type="button" className={styles.row} data-risky={i.risk === 'risky' || undefined} aria-current={sel?.id === i.id || undefined} onClick={() => setSel(i)}>
+                      <button type="button" className={styles.row} data-risky={i.risk === 'risky' || undefined} aria-current={shownSel?.id === i.id || undefined} onClick={() => setSel(i)}>
                         <span className={styles.time}>{new Date(i.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}</span>
                         <span className={styles.sentence}>
                           <b>{i.actorName ?? 'ระบบ'}</b> <span>{label(i)}</span>
@@ -449,8 +454,8 @@ export default function AuditPage() {
         </section>
 
         <div className={styles.detailCol}>
-          {sel ? (
-            <AuditDetail item={sel} onBack={() => setSel(null)} onShift={setShiftId} onPick={setSel} />
+          {shownSel ? (
+            <AuditDetail item={shownSel} onBack={() => setSel(null)} onShift={setShiftId} onPick={setSel} />
           ) : (
             <section className="card">
               <Empty>เลือกรายการทางซ้ายเพื่อดูรายละเอียด · ค่าเดิม→ค่าใหม่ · เรื่องเดียวกันก่อน–หลัง</Empty>

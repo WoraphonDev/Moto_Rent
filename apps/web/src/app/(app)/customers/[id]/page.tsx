@@ -15,6 +15,9 @@ import { CustomerForm, toPayload, type CustomerValues } from '../customer-form';
 import styles from '../customers.module.css';
 import docStyles from './docs.module.css';
 import { Busy } from '@/components/busy';
+import { TextArea } from '@/components/fields';
+import { countryName, splitPhone } from '@rental/core';
+import { LineLinkDialog } from '@/components/contact';
 
 const RENTAL_STATUS: Record<RentalStatus, { label: string; badge: string }> = {
   active: { label: 'เช่าอยู่', badge: 'badge-info' },
@@ -35,7 +38,18 @@ export default function CustomerDetailPage() {
   const canFlag = me.role === 'owner' || me.role === 'manager';
   const c = useLoad(() => api.get<Customer>(`/v1/customers/${id}`).then((r) => r.data), [id]);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
+  const [linking, setLinking] = useState(false);
   const trips = useShowMore(c.data?.trips ?? [], 5);
+  async function unlinkLine() {
+    if (!window.confirm('เลิกเชื่อม LINE ของลูกค้านี้? ส่งใบเสร็จ/เตือนคืนรถทาง LINE ไม่ได้จนกว่าจะเชื่อมใหม่')) return;
+    try {
+      await api.delete(`/v1/customers/${id}/line`);
+      setNotice({ kind: 'ok', text: 'เลิกเชื่อม LINE แล้ว' });
+      await c.reload();
+    } catch (e) {
+      setNotice({ kind: 'danger', text: messageFor(e) });
+    }
+  }
 
   if (c.error && !c.data) {
     return (
@@ -72,7 +86,7 @@ export default function CustomerDetailPage() {
     <div className={styles.profile}>
       <PageHeader
         kicker={
-          <Link href="/customers" className={`${styles.back} tap`}>
+          <Link href="/customers" className={`${styles.back} tap md-back`}>
             ← ลูกค้าทั้งหมด
           </Link>
         }
@@ -178,19 +192,43 @@ export default function CustomerDetailPage() {
             <dt>{thai ? 'บัตรประชาชน' : 'พาสปอร์ต'}</dt>
             <dd>{x.docNoMasked ?? '—'}</dd>
             <dt>{thai ? 'เบอร์โทร' : 'WhatsApp'}</dt>
-            <dd>{x.phone ?? '—'}</dd>
+            <dd>{phoneText(x.phone)}</dd>
+            <dt>LINE</dt>
+            <dd>
+              <span className={styles.lineCell}>
+                {x.line ? (
+                  <>
+                    <span className="badge badge-ok">เชื่อมแล้ว</span>
+                    <span>{x.line.displayName ?? 'LINE'}</span>
+                    <Link className="btn btn-sm" href={`/inbox?c=${x.line.conversationId}`}>
+                      เปิดแชต
+                    </Link>
+                    {canFlag && (
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void unlinkLine()}>
+                        เลิกเชื่อม
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className="muted">ยังไม่เชื่อม · ส่งข้อความทาง LINE ไม่ได้</span>
+                    <button type="button" className="btn btn-sm btn-line" onClick={() => setLinking(true)}>
+                      เชื่อม LINE
+                    </button>
+                  </>
+                )}
+              </span>
+              {x.lineId && (
+                <span className="muted" style={{ display: 'block', fontSize: 12.5, marginTop: 4 }}>
+                  LINE ID ที่พิมพ์ไว้เดิม: {x.lineId} · เก็บไว้ดูเท่านั้น (LINE ไม่ให้ส่งข้อความหาคนจาก LINE ID)
+                </span>
+              )}
+            </dd>
             {/* ช่องไม่บังคับที่ยังว่าง ไม่ต้องขึ้นแถว "—" · แก้/เติมได้ที่ "จัดการลูกค้า" ด้านล่าง */}
             {(
               [
-                ...(thai
-                  ? [
-                      ['LINE', x.lineId],
-                      ['จังหวัด', x.province],
-                    ]
-                  : [
-                      ['สัญชาติ', x.nationality],
-                      ['อีเมล', x.email],
-                    ]),
+                ...(thai ? [['จังหวัด', x.province]] : [['สัญชาติ', countryName(x.nationality)]]),
+                ['อีเมล (ส่งใบเสร็จ)', x.email],
                 ['หมายเหตุ', x.notes],
               ] as Array<[string, string | null | undefined]>
             )
@@ -204,6 +242,17 @@ export default function CustomerDetailPage() {
           </dl>
         </div>
       </section>
+
+      <LineLinkDialog
+        open={linking}
+        customerId={x.id}
+        onClose={() => setLinking(false)}
+        onLinked={(l) => {
+          setLinking(false);
+          setNotice({ kind: 'ok', text: `เชื่อม LINE แล้ว${l.displayName ? ` · ${l.displayName}` : ''} · ส่งใบเสร็จ/เตือนคืนรถทาง LINE ได้` }); 
+          void c.reload();
+        }}
+      />
 
       {!fresh && (
       <section className="card" aria-labelledby="trips-h">
@@ -266,9 +315,10 @@ export default function CustomerDetailPage() {
             <CustomerForm
               initial={initial}
               docMasked={x.docNoMasked}
+              kindConfirmed={x.kindConfirmed}
               submitLabel="บันทึกการแก้ไข"
               onSubmit={async (v) => {
-                const body = toPayload(v, true);
+                const body = toPayload(v, true, initial);
                 // ยังไม่เคยยืนยันประเภท และไม่ได้เปลี่ยน = ไม่ส่ง (ไม่ยืนยันแทนพนักงาน)
                 if (!x.kindConfirmed && v.kind === initial.kind) delete body.kind;
                 await api.patch(`/v1/customers/${x.id}`, body);
@@ -331,7 +381,7 @@ function FlagCard({ customer, onDone, onError }: { customer: Customer; onDone: (
         ) : (
           <label className="field">
             เหตุผล (จำเป็น)
-            <input className="input" required minLength={2} maxLength={300} placeholder="เช่น ขับประมาท ทำรถล้ม" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <TextArea required minLength={2} max={300} placeholder="เช่น ขับประมาท ทำรถล้ม" value={reason} onChange={(v) => setReason(v)} />
           </label>
         )}
         <button className={`btn btn-block ${customer.doNotRent ? '' : 'btn-danger'}`} disabled={busy || (!customer.doNotRent && reason.trim().length < 2)}>
@@ -419,8 +469,9 @@ function DocumentsCard({ customerId, onError }: { customerId: string; onError: (
         <span className="muted" style={{ fontSize: 12 }}>เบลอไว้ · เปิดดูแต่ละครั้งบันทึกในประวัติ</span>
       </div>
       <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* ส่วนใหญ่ยังไม่มีเอกสาร: โครงสูงเท่าบรรทัด "ยังไม่มีรูปเอกสาร" (เดิม 90 แล้วหดเหลือบรรทัดเดียว ปุ่มถ่ายเอกสารกระโดดขึ้น) */}
         {docs === null ? (
-          <Skeleton h={90} />
+          <Skeleton h={22} />
         ) : docs.length === 0 ? (
           <p className="muted">ยังไม่มีรูปเอกสาร</p>
         ) : (
@@ -479,4 +530,14 @@ function DocumentsCard({ customerId, onError }: { customerId: string; onError: (
       </div>
     </section>
   );
+}
+
+/** +66812345678 → +66 81 234 5678 · เบอร์เก่าที่ไม่ใช่รูปแบบสากล แสดงตามเดิม */
+function phoneText(phone: string | null | undefined) {
+  if (!phone) return '—';
+  const p = splitPhone(phone);
+  if (!p) return phone;
+  const r = p.rest;
+  const groups = p.dial === '66' && r.length === 9 ? [r.slice(0, 2), r.slice(2, 5), r.slice(5)] : r.length > 6 ? [r.slice(0, r.length - 7), r.slice(-7, -4), r.slice(-4)].filter(Boolean) : [r];
+  return `+${p.dial} ${groups.join(' ')}`;
 }

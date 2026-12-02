@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStaff, json, releaseRental, signupShop, startApp, suffix, type Agent } from './helpers.js';
+import { addStaff, json, releaseRental, signupShop, startApp, suffix, type Agent, payRef } from './helpers.js';
 
 let app: INestApplication;
 let owner: Agent;
@@ -84,7 +84,7 @@ describe('Q9 คืนเงินลูกค้า', () => {
     expect(r.status).toBe(201);
     await releaseRental(owner, r.body.id, new Date(Date.now() - 3_600_000).toISOString());
     // จ่ายบางส่วน (บิลยังเปิด) แล้วเจ้าของยกเลิกหลังปล่อยเกิน 15 นาที → ยอดคืนอยู่บิลเดิม
-    await owner.post(`/v1/bills/${r.body.billId}/payments`).set(json).send({ payments: [{ method: 'transfer', amount: 50_000, clientId: randomUUID() }] });
+    await owner.post(`/v1/bills/${r.body.billId}/payments`).set(json).send({ payments: [{ method: 'transfer', reference: payRef(), amount: 50_000, clientId: randomUUID() }] });
     const billId = await cancel(owner, r.body.id, 'รถเสีย เปลี่ยนคันไม่ได้');
     expect(billId).toBe(r.body.billId);
     const b = await staff.get(`/v1/bills/${billId}`);
@@ -133,7 +133,7 @@ describe('Q9 คืนเงินลูกค้า', () => {
   it('บิลมีส่วนลดทั้งบิลแล้วจ่ายปิด · ยกเลิกทีหลัง → คืนได้ไม่เกินเงินที่จ่ายจริง', async () => {
     const r = await owner.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: await customer('D'), days: 1, items: [{ variantId: ids.gearM, quantity: 1 }] });
     await owner.post(`/v1/bills/${r.body.billId}/lines`).set(json).send({ kind: 'discount', description: 'ส่วนลด', amount: 3_000, reason: 'ลูกค้าประจำ' });
-    await owner.post(`/v1/bills/${r.body.billId}/payments`).set(json).send({ payments: [{ method: 'transfer', amount: 7_000, clientId: randomUUID() }] });
+    await owner.post(`/v1/bills/${r.body.billId}/payments`).set(json).send({ payments: [{ method: 'transfer', reference: payRef(), amount: 7_000, clientId: randomUUID() }] });
     const billId = await cancel(owner, r.body.id, 'ทดสอบ');
     expect((await owner.get(`/v1/bills/${billId}`)).body.refundDue).toBe(7_000);
   });

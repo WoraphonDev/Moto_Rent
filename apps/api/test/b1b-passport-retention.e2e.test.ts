@@ -97,7 +97,7 @@ describe('Q8 เลข/ชื่อพาสปอร์ตเหลือ 4 ต
     expect(old.passportNo).toBe('••••4567');
     expect(old.passportName).toBe('••••eber');
     const fresh = (await owner.get(`/v1/rentals/${newR.body.id}`)).body;
-    expect(fresh.passportNo).toBe('AB 1234567');
+    expect(fresh.passportNo).toBe('AB1234567'); // ADR 0004: เก็บแบบตัวใหญ่ไม่มีช่องว่าง
     // ทำซ้ำไม่แตะซ้ำ
     const again = await app.get(PurgeService).maskPassports();
     const oldAgain = (await owner.get(`/v1/rentals/${oldR.body.id}`)).body;

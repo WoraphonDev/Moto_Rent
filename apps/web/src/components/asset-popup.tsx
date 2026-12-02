@@ -1,6 +1,6 @@
 'use client';
 
-import { getCached, pageCacheOwner, putCached } from './ui';
+import { CloseIcon, getCached, pageCacheOwner, putCached } from './ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AssetImage, visualKind } from '@/components/asset-visual';
@@ -59,7 +59,7 @@ export function AssetPanel(p: AssetViewProps) {
         <h2 id="asset-panel-title">{v.title}</h2>
         {v.headExtra}
         <button type="button" className="icon-btn" aria-label="ปิดรายละเอียด" onClick={p.onClose}>
-          ×
+          <CloseIcon />
         </button>
       </div>
       {v.body}

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent, releaseRental } from './helpers.js';
+import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent, releaseRental, payRef } from './helpers.js';
 
 let app: INestApplication;
 let owner: Agent;
@@ -185,7 +185,7 @@ describe('บิลและรับเงิน', () => {
   it('แยกจ่ายเงินสด + PromptPay ครบยอด → ปิดบิล ออกเลขใบเสร็จ', async () => {
     const bill = await staff.get(`/v1/bills/${billId}`);
     const balance = bill.body.balance as number;
-    const r = await staff.post(`/v1/bills/${billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 100_000 }, { method: 'promptpay', amount: balance - 100_000 }] });
+    const r = await staff.post(`/v1/bills/${billId}/payments`).set(json).send({ payments: [{ method: 'cash', amount: 100_000 }, { method: 'promptpay', reference: payRef(), amount: balance - 100_000 }] });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ status: 'paid', balance: 0 });
     // 0001 เป็นของบิล Noa ที่ปิดเองตอนยกเลิกสัญญา (ยอดเหลือ 0)

@@ -7,6 +7,9 @@ import type { PlatformInvoice } from '@/lib/api-owner';
 import { baht, dateText, dateTimeText, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { Busy } from '@/components/busy';
+import { DateInput } from '@/components/date-input';
+import { CloseIcon } from '@/components/ui';
+import { moneyInput } from '@rental/core';
 
 /** ส่งการแจ้งโอน (JSON หรือ multipart เมื่อมีสลิป) · โยน ApiError เหมือน api.post */
 async function sendReport(invoiceId: string, f: { clientId: string; amount: number; transferredAt: string; bankRef: string; slip: File | null }): Promise<PlatformInvoice> {
@@ -208,7 +211,7 @@ function ReportDialog({ inv, onClose, onDone }: { inv: PlatformInvoice; onClose:
         <div className="dialog-head">
           <h2 style={{ fontSize: 17 }}>แจ้งว่าโอนแล้ว</h2>
           <button className="icon-btn" aria-label="ปิด" onClick={onClose} disabled={busy}>
-            ×
+            <CloseIcon />
           </button>
         </div>
         <form className="dialog-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -224,7 +227,7 @@ function ReportDialog({ inv, onClose, onDone }: { inv: PlatformInvoice; onClose:
           )}
           <div className="field">
             <label htmlFor="rp-amount">จำนวนเงิน (บาท)</label>
-            <input id="rp-amount" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={unsure} aria-invalid={!!errors.amount} aria-describedby={errors.amount ? 'rp-amount-err' : undefined} />
+            <input id="rp-amount" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(moneyInput(e.target.value))} disabled={unsure} aria-invalid={!!errors.amount} aria-describedby={errors.amount ? 'rp-amount-err' : undefined} />
             {errors.amount && (
               <span id="rp-amount-err" className="field-error">
                 {errors.amount}
@@ -234,7 +237,7 @@ function ReportDialog({ inv, onClose, onDone }: { inv: PlatformInvoice; onClose:
           <div style={{ display: 'flex', gap: 8 }}>
             <div className="field" style={{ flex: 1 }}>
               <label htmlFor="rp-date">วันที่โอน</label>
-              <input id="rp-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={unsure} />
+              <DateInput id="rp-date" className="input" value={date} onChange={(e) => setDate(e.target.value)} disabled={unsure} />
             </div>
             <div className="field" style={{ flex: 1 }}>
               <label htmlFor="rp-time">เวลา</label>

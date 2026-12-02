@@ -340,3 +340,55 @@ export const platformPaymentMatches = platform.table(
     check('payment_matches_reverse_check', sql`(${t.reversedAt} is null) = (${t.reversedBy} is null) and (${t.reversedAt} is null or char_length(btrim(coalesce(${t.reverseReason}, ''))) >= 3)`),
   ],
 );
+
+/**
+ * ข้อมูลหลักรุ่นรถ (ADR 0004 · 2 ธ.ค. 2569) · ทุกร้านใช้ชุดเดียวกัน · ทีมงาน (ops: admin/support) ดูแล
+ * - ร้านอ่านได้ผ่าน app.vehicle_catalog() เท่านั้น (role แอปร้านไม่มีสิทธิ์ใน schema platform)
+ * - ชื่อที่เปลี่ยนตามปี (Click125i / Click 125) = รุ่นเดียว · ปีรุ่นเก็บที่รถแต่ละคัน (assets.model_year)
+ * - ซีซีเป็นรุ่นซีซี (160 ไม่ใช่ 156.9) · Vespa และแบรนด์ที่แยกรุ่นย่อยละเอียด = ตระกูลรุ่น
+ * - ปิดใช้ได้ (active=false) ลบไม่ได้เมื่อมีรถใช้อยู่ (FK จาก assets)
+ */
+export const VEHICLE_CATEGORIES = ['scooter', 'moped', 'big_scooter', 'motorcycle', 'atv', 'electric'] as const;
+
+export const vehicleBrands = platform.table(
+  'vehicle_brands',
+  {
+    id: id(),
+    name: text().notNull(),
+    active: boolean().notNull().default(true),
+    sortOrder: integer().notNull().default(100),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('vehicle_brands_name_key').on(sql`lower(${t.name})`),
+    check('vehicle_brands_name_len', sql`char_length(btrim(${t.name})) between 1 and 40`),
+  ],
+);
+
+export const vehicleModels = platform.table(
+  'vehicle_models',
+  {
+    id: id(),
+    brandId: uuid()
+      .notNull()
+      .references(() => vehicleBrands.id),
+    name: text().notNull(),
+    category: text().notNull(),
+    /** รุ่นซีซี (เช่น 125 160) · ไฟฟ้า = null */
+    ccClass: integer(),
+    /** ยังขายอยู่ในไทยไหม (ข้อมูลจากผู้ผลิต) · ไม่เกี่ยวกับการปิดใช้ */
+    discontinued: boolean().notNull().default(false),
+    active: boolean().notNull().default(true),
+    /** แหล่งที่มา (เว็บผู้ผลิต) · คำขอจากร้านที่ทีมงานอนุมัติไม่มี */
+    sourceUrl: text(),
+    createdBy: uuid(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('vehicle_models_brand_name_key').on(t.brandId, sql`lower(${t.name})`),
+    index('vehicle_models_brand_idx').on(t.brandId),
+    check('vehicle_models_name_len', sql`char_length(btrim(${t.name})) between 1 and 60`),
+    check('vehicle_models_category_check', sql`${t.category} in ('scooter', 'moped', 'big_scooter', 'motorcycle', 'atv', 'electric')`),
+    check('vehicle_models_cc_check', sql`${t.ccClass} is null or ${t.ccClass} between 30 and 2500`),
+  ],
+);

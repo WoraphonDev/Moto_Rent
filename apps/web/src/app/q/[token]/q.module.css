@@ -58,7 +58,7 @@
   border: 0;
   background: var(--card);
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--w-name);
   cursor: pointer;
 }
 .langs button[aria-pressed='true'] {

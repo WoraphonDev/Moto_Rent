@@ -1,0 +1,1 @@
+ALTER TABLE "assets" ADD COLUMN "legacy_model" text;

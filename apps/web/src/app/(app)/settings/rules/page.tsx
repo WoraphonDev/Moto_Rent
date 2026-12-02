@@ -13,6 +13,7 @@ import { Row } from '../form-row';
 import f from '../settings-form.module.css';
 import styles from '../shop/shop.module.css';
 import { useShopSettings, type Run } from '../use-settings';
+import { moneyInput, onlyDigits } from '@rental/core';
 
 /**
  * ค่าคืนช้า (ตัวอย่างสด) · สูตรเดียวกับ packages/core lateFee:
@@ -64,7 +65,7 @@ function RulesForm({ s, run }: { s: OrgSettings; run: Run }) {
     warn: String(s.expiryWarnDays ?? 30),
   };
   const [v, setV] = useState(init);
-  const set = (k: keyof typeof init, digits = false) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: digits ? e.target.value.replace(/\D/g, '') : e.target.value }));
+  const set = (k: keyof typeof init, digits = false) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: digits ? onlyDigits(e.target.value) : moneyInput(e.target.value) })); // ADR 0004: ทุกช่องในหน้านี้เป็นตัวเลข/เงิน
   const [error, setError] = useState<string | null>(null);
   // ครึ่งวันสั้นกว่าผ่อนผัน → แจ้งใต้ช่อง "คิดครึ่งวันถึง" (mock NRulesFieldError · ตรวจรับ P02 A3)
   const [halfError, setHalfError] = useState<string | null>(null);
@@ -292,7 +293,7 @@ function LimitEditor({ m, cap, run }: { m: SettingsResponse['staff'][number]; ca
       <label className="sr-only" htmlFor={`lim-${m.userId}`}>
         เพดานส่วนลดของ {m.displayName} (บาท)
       </label>
-      <input id={`lim-${m.userId}`} className="input" inputMode="decimal" placeholder={`ค่าร้าน ${baht(cap)}`} value={v} onChange={(e) => setV(e.target.value)} />
+      <input id={`lim-${m.userId}`} className="input" inputMode="decimal" placeholder={`ค่าร้าน ${baht(cap)}`} value={v} onChange={(e) => setV(moneyInput(e.target.value))} />
       <button className="btn btn-sm">บันทึก</button>
     </form>
   );

@@ -61,19 +61,19 @@
 .totals dd {
   margin: 0;
   text-align: right;
-  font-weight: 600;
+  font-weight: var(--w-num);
 }
 .balanceLabel {
   align-self: center;
 }
 .balance {
-  font-family: var(--font-head);
-  font-size: 24px;
+  font-size: 22px;
+  font-weight: var(--w-num);
 }
 .receipt {
   font-family: var(--font-head);
   font-size: 30px;
-  font-weight: 600;
+  font-weight: var(--w-num);
   letter-spacing: 1px;
   overflow-wrap: anywhere;
 }
@@ -86,7 +86,10 @@
   border-radius: var(--radius-card);
   background: var(--bg);
   color: var(--primary);
-  font-weight: 600;
+  font: inherit;
+  font-weight: var(--w-name);
+  border: 0;
+  cursor: pointer;
 }
 .nowBtn:hover {
   color: var(--primary-hover);
@@ -111,22 +114,25 @@
   margin: 0;
   accent-color: var(--primary);
 }
+/* เลือกอยู่ = ขอบเหลืองเข้ม 2px + พื้นเหลืองอ่อน (ระบบเดียวกับไทล์รถ · นุ่ม v2) */
 .kind[data-on='true'] {
-  border: 2px solid var(--primary);
-  background: var(--primary-soft);
-  font-weight: 600;
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
+  font-weight: var(--w-name);
 }
 .grid2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 10px;
 }
+/* นุ่ม v2: การ์ดรับเงินเป็นการ์ดปกติ (เลิกกรอบฟ้าหนา) · ปุ่มรับเงินเป็นจุดเด่นเดียว */
 .payCard {
-  border: 2px solid var(--primary);
+  min-width: 0;
 }
 .payBalance {
-  font-family: var(--font-head);
   font-size: 20px;
+  font-weight: var(--w-num);
 }
 .payRow {
   display: flex;
@@ -150,10 +156,11 @@
   cursor: pointer;
 }
 .method[aria-pressed='true'] {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-on);
-  font-weight: 600;
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
+  color: var(--ink);
+  font-weight: var(--w-name);
 }
 .amountRow {
   display: flex;
@@ -190,8 +197,8 @@
   gap: 2px;
 }
 .sumBig {
-  font-family: var(--font-head);
-  font-size: 32px;
+  font-size: 30px;
+  font-weight: var(--w-num);
   line-height: 1.2;
 }
 
@@ -215,5 +222,16 @@
 /* เงินทอนตัวใหญ่ (mock bills) */
 .changeBox b {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: var(--w-num);
+}
+
+/* ADR 0004 ขั้น 5 · เลขอ้างอิงการรับเงิน */
+.payRef {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--r-badge-sm, 6px);
+  background: var(--sunk, var(--field));
+  color: var(--ink-soft, var(--ink));
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
 }

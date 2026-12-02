@@ -49,7 +49,7 @@
 }
 .t b {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--w-head);
 }
 .t span {
   font-size: 13px;

@@ -36,7 +36,7 @@
 }
 .gh {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--w-head);
   color: var(--muted);
   padding: 0 4px;
 }

@@ -65,7 +65,7 @@
   display: flex;
   flex-direction: column;
 }
-.main .muted {
+.main :global(.muted) {
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -150,7 +150,7 @@
 }
 .masterCol {
   position: sticky;
-  top: 76px; /* แถบบน 60 + 16 */
+  top: var(--sticky-top); /* 16 จากขอบบนของกล่องเนื้อหาที่เลื่อน */
   max-height: calc(100dvh - 92px);
   overflow-y: auto;
   min-width: 0;
@@ -217,31 +217,45 @@
 .now h2 {
   font-size: 15px;
 }
+/* นุ่ม v2: รายการ "ตอนนี้" เป็นแถวขาวคั่นเส้นบาง · เรื่องด่วนบอกด้วยแถบซ้าย 3px (แดง = เลยกำหนด · เหลือง = ต้องทำต่อ) */
 .nowList {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 .nowList li {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 12px;
-  border-radius: var(--radius-control);
-  background: var(--info-soft);
+  min-height: 48px;
+  padding: 6px 0 6px 14px;
+  border-top: 1px solid var(--line-subtle);
   font-size: 14px;
 }
+.nowList li:first-child {
+  border-top: 0;
+}
+.nowList li[data-tone]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+}
 .nowList li[data-tone='bad'] {
-  background: var(--danger-soft);
   color: var(--danger-text);
 }
-.nowList li[data-tone='warn'] {
-  background: var(--warn-soft);
-  color: var(--warn-text);
+.nowList li[data-tone='bad']::before {
+  background: var(--danger);
+}
+.nowList li[data-tone='warn']::before {
+  background: var(--accent);
 }
 .stats {
   display: grid;
@@ -262,7 +276,7 @@
 }
 .stats b {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: var(--w-num);
   color: var(--navy);
   font-variant-numeric: tabular-nums;
 }
@@ -286,7 +300,7 @@
   background: var(--sunk);
   font-size: 13.5px;
 }
-.tripHead .muted {
+.tripHead :global(.muted) {
   flex: 1;
   min-width: 0;
   font-size: 12.5px;
@@ -320,7 +334,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--card);
-  font-weight: 700;
+  font-weight: var(--w-name);
   list-style: none;
 }
 .manage[open] > summary {
@@ -344,14 +358,14 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--card);
-  font-weight: 600;
+  font-weight: var(--w-name);
   cursor: pointer;
 }
 .kindPick label[data-on] {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  /* --primary บนพื้นฟ้าอ่อน = 4.41:1 ไม่ถึง 4.5 */
-  color: var(--primary-hover);
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
+  color: var(--ink);
 }
 .kindPick input {
   accent-color: var(--primary);
@@ -387,4 +401,29 @@
 .md > .head {
   grid-column: 1 / -1;
   margin-bottom: 2px;
+}
+
+/* แบบผสม (motion v28): ชี้แถวแล้วยกขึ้น 2px + เงา · รูปย่อขยายนิด */
+@media (hover: hover) {
+  .row {
+    transition: background-color var(--m-dur-s), box-shadow var(--m-dur-s), translate 260ms var(--spring), border-radius var(--m-dur-s);
+  }
+  .row:hover {
+    position: relative;
+    z-index: 1;
+    translate: 0 -2px;
+    box-shadow: var(--shadow-row);
+    border-radius: var(--radius-control);
+  }
+  .row:hover :global(.avatar) {
+    scale: 1.08;
+  }
+}
+
+/* ADR 0004 ขั้น 3 · แถว LINE ในข้อมูลติดต่อ */
+.lineCell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }

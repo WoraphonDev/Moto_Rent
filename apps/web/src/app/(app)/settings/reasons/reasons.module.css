@@ -1,0 +1,61 @@
+/* ADR 0004 ขั้น 4 · ตั้งค่าเหตุผล */
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line-subtle, var(--line));
+}
+.row:first-child {
+  border-top: 0;
+}
+.row[data-off] .label {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.bar {
+  width: 80px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sunk, var(--field));
+}
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+}
+.use {
+  min-width: 54px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.add {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.add .input {
+  flex: 1;
+}
+@media (max-width: 560px) {
+  .bar {
+    display: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type AnyPgColumn, bigint, boolean, check, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { vehicleBrands, vehicleModels } from './platform.ts';
 import { branches, orgs, users } from './tenancy.ts';
 
 const id = () => uuid().primaryKey().default(sql`uuidv7()`);
@@ -56,7 +57,16 @@ export const assets = pgTable(
       .references(() => assetTypes.id),
     branchId: uuid().references(() => branches.id),
     code: text().notNull(),
+    /** ชื่อรุ่นที่แสดง · มาจากข้อมูลหลัก (model_id) หรือชื่อที่ร้านขอเพิ่ม · รถเก่าก่อนมีข้อมูลหลัก = ข้อความที่พิมพ์ไว้ */
     model: text(),
+    /** รุ่นจากข้อมูลหลัก (ADR 0004) */
+    modelId: uuid().references(() => vehicleModels.id),
+    /** คำขอเพิ่มรุ่นที่รอทีมงานตรวจ · อนุมัติ/จับคู่แล้วระบบใส่ model_id ให้ */
+    modelRequestId: uuid().references((): AnyPgColumn => vehicleModelRequests.id, { onDelete: 'set null' }),
+    /** ปีรุ่นของคันนี้ (ไม่บังคับ) */
+    modelYear: integer(),
+    /** ชื่อรุ่นที่ร้านพิมพ์ไว้ก่อนมีรายการ (ระบบย้ายใน migration 0091 · เก็บไว้ดูย้อนหลัง ไม่ใช้คำนวณ) */
+    legacyModel: text(),
     plate: text(),
     color: text(),
     odometer: integer(),
@@ -83,6 +93,48 @@ export const assets = pgTable(
     uniqueIndex('assets_org_code_key').on(t.orgId, sql`upper(${t.code})`),
     index('assets_type_idx').on(t.assetTypeId),
     check('assets_status_check', sql`${t.status} in ('available', 'maintenance', 'retired')`),
+    check('assets_model_year_check', sql`${t.modelYear} is null or ${t.modelYear} between 1980 and 2100`),
+    index('assets_model_idx').on(t.modelId),
+  ],
+);
+
+/**
+ * ร้านขอเพิ่มรุ่นที่ไม่มีในข้อมูลหลัก (ADR 0004) · org_id + RLS
+ * ร้านบันทึกรถได้ทันที (assets.model_request_id) · ทีมงานตรวจผ่าน platform.model_request_* :
+ *   approved = เพิ่มเป็นรุ่นใหม่ · matched = จับคู่กับรุ่นที่มีอยู่ · rejected = ไม่เพิ่ม (ร้านเลือกรุ่นใหม่เอง)
+ */
+export const vehicleModelRequests = pgTable(
+  'vehicle_model_requests',
+  {
+    id: id(),
+    orgId: orgId(),
+    /** แบรนด์ในรายการ หรือพิมพ์ชื่อแบรนด์ใหม่ (brandName) */
+    brandId: uuid().references(() => vehicleBrands.id),
+    brandName: text(),
+    modelName: text().notNull(),
+    note: text(),
+    /** ระบบย้ายมาจากรุ่นที่ร้านพิมพ์ไว้ก่อนมีรายการ (migration 0088) · อาจไม่รู้แบรนด์ ทีมงานเลือกแบรนด์ตอนเพิ่ม */
+    fromLegacy: boolean().notNull().default(false),
+    status: text().notNull().default('pending'),
+    resolvedModelId: uuid().references(() => vehicleModels.id),
+    resolvedBy: uuid(),
+    resolvedAt: timestamp({ withTimezone: true }),
+    requestedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('vehicle_model_requests_org_idx').on(t.orgId, t.status),
+    // ร้านเดียวกันขอแบรนด์+รุ่นเดิมซ้ำระหว่างรอตรวจไม่ได้ (กดบันทึกพร้อมกัน 2 เครื่อง = คำขอเดียว)
+    uniqueIndex('vehicle_model_requests_pending_uniq')
+      .on(t.orgId, sql`coalesce(${t.brandId}::text, lower(btrim(${t.brandName})), '')`, sql`lower(btrim(${t.modelName}))`)
+      .where(sql`${t.status} = 'pending'`),
+    check('vehicle_model_requests_status_check', sql`${t.status} in ('pending', 'approved', 'matched', 'rejected')`),
+    check('vehicle_model_requests_brand_check', sql`${t.brandId} is not null or (${t.fromLegacy} and ${t.brandName} is null) or char_length(btrim(coalesce(${t.brandName}, ''))) between 1 and 40`),
+    check('vehicle_model_requests_name_len', sql`char_length(btrim(${t.modelName})) between 1 and 60`),
+    check('vehicle_model_requests_note_len', sql`${t.note} is null or char_length(${t.note}) <= 300`),
+    check('vehicle_model_requests_resolved_check', sql`(${t.status} = 'pending') = (${t.resolvedAt} is null)`),
   ],
 );
 
@@ -192,6 +244,47 @@ export const payLaterReasons = pgTable(
     uniqueIndex('pay_later_reasons_org_label_key').on(t.orgId, sql`lower(btrim(${t.label}))`),
     uniqueIndex('pay_later_reasons_one_partner_default').on(t.orgId).where(sql`${t.partnerDefault}`),
     check('pay_later_reasons_label_len', sql`char_length(btrim(${t.label})) between 1 and 80`),
+  ],
+);
+
+/**
+ * เหตุผลแบบรายการ 8 ชนิด (ADR 0004 ขั้น 4 · mock "ReasonsSlots") · ร้านละชุด (ชุดตั้งต้นจากระบบ · เจ้าของเพิ่ม/ซ่อน · ไม่มีลบ)
+ * จุดที่ใช้ส่ง reasonId (+ รายละเอียด) · ข้อความที่เก็บในตารางเดิมยังเป็นข้อความ · ประวัติเก็บ reasonId ไว้นับว่าอะไรเกิดบ่อย
+ */
+export const REASON_KINDS = ['rental_cancel', 'bill_void', 'refund', 'late_fee', 'discount', 'stock_adjust', 'shift_mismatch', 'shift_reopen'] as const;
+export type ReasonKind = (typeof REASON_KINDS)[number];
+export const reasonOptions = pgTable(
+  'reason_options',
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text().notNull(),
+    label: text().notNull(),
+    sortOrder: integer().notNull().default(0),
+    hidden: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('reason_options_org_kind_label_key').on(t.orgId, t.kind, sql`lower(btrim(${t.label}))`),
+    check('reason_options_kind_check', sql`${t.kind} in ('rental_cancel', 'bill_void', 'refund', 'late_fee', 'discount', 'stock_adjust', 'shift_mismatch', 'shift_reopen')`),
+    check('reason_options_label_len', sql`char_length(btrim(${t.label})) between 1 and 80`),
+  ],
+);
+
+/** ช่องลิ้นชักเก็บพาสปอร์ต (ADR 0004 ขั้น 4) · เจ้าของตั้ง · ตอนปล่อยเช่าเลือกจากช่องที่ว่าง · ร้านที่ยังไม่ตั้ง = พิมพ์เหมือนเดิม */
+export const drawerSlots = pgTable(
+  'drawer_slots',
+  {
+    id: id(),
+    orgId: orgId(),
+    label: text().notNull(),
+    sortOrder: integer().notNull().default(0),
+    active: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('drawer_slots_org_label_key').on(t.orgId, sql`upper(${t.label})`),
+    check('drawer_slots_label_format', sql`${t.label} ~ '^[A-Z0-9-]{1,12}$'`),
   ],
 );
 
@@ -440,10 +533,14 @@ export const payments = pgTable(
       .references(() => users.id),
     /** id จากเครื่อง · ส่งซ้ำ (โหมดออฟไลน์) แล้วไม่รับเงินซ้ำ */
     clientId: uuid(),
+    /** เลขอ้างอิงจากสลิป (โอน/PromptPay) · รหัสอนุมัติ (บัตร) · เงินสด = null · รายการก่อน ADR 0004 ขั้น 5 = null */
+    reference: text(),
     createdAt: createdAt(),
   },
   (t) => [
     index('payments_bill_idx').on(t.billId),
+    index('payments_reference_idx').on(t.orgId, t.method, t.reference).where(sql`${t.reference} is not null`),
+    check('payments_reference_format', sql`${t.reference} is null or (${t.method} <> 'cash' and ${t.reference} ~ '^[A-Z0-9]{4,40}$')`),
     uniqueIndex('payments_client_key').on(t.orgId, t.clientId),
     index('payments_org_time_idx').on(t.orgId, t.createdAt),
     check('payments_method_check', sql`${t.method} in ('cash', 'promptpay', 'transfer', 'card')`),

@@ -4,17 +4,22 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api, type Me } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
+import { readLocal, writeLocal } from '@/lib/storage';
+
+/** ผู้ใช้กดปิดแถบยืนยันอีเมลแล้ว (จำในเครื่องนี้ต่อผู้ใช้ · ยืนยันแล้วแถบไม่ขึ้นอยู่แล้ว) */
+const emailStripKey = (userId: string) => `rental.emailStrip.hidden.${userId}`;
 
 /**
- * แถบในเนื้อหาทุกหน้า (เจ้าของ) · B8 Q1-B · ยืนยันอีเมลเป็นแถบบาง (mock home-layout)
+ * แถบในเนื้อหาทุกหน้า (เจ้าของ) · B8 Q1-B · ยืนยันอีเมลเป็นแถบบางสีขาว กดปิดได้ (นุ่ม v2)
  * แดง: มีคำขอกู้บัญชีเจ้าของรออยู่ (ยกเลิกได้ถ้าไม่ใช่ตัวเอง) · เหลือง: ยังไม่ยืนยันอีเมล (กู้เองไม่ได้)
  */
-export function AccountBanners({ initial }: { initial?: Me['account'] }) {
+export function AccountBanners({ initial, userId }: { initial?: Me['account']; userId?: string }) {
   // เริ่มจากค่าที่มากับ me (แสดงพร้อมหน้า ไม่โผล่ทีหลังดันเนื้อหาลง) แล้วค่อยตรวจซ้ำ
   const [pending, setPending] = useState<{ requestedAt: string; waitUntil: string | null } | null>(initial?.recoveryPending ?? null);
   // เซิร์ฟเวอร์ยังส่งอีเมลไม่ได้ = ไม่แสดงแถบ (กด "ยืนยันอีเมล" แล้วจะเจอ "ส่งไม่สำเร็จ") · หน้าบัญชีของฉันยังบอกสถานะไว้
   const [unverified, setUnverified] = useState(initial ? !initial.emailVerified && initial.mailEnabled !== false : false);
   const [mine, setMine] = useState(false);
+  const [stripHidden, setStripHidden] = useState(() => (userId && typeof window !== 'undefined' ? readLocal(emailStripKey(userId)) === '1' : false));
   const [msg, setMsg] = useState<string | null>(null);
   // me โหลดใหม่ทุกครั้งที่เปลี่ยนหน้า → ใช้ค่าจาก me (ไม่ยิงซ้ำ) · ไม่มี initial (เผื่อเรียกที่อื่น) ค่อยถามเอง
   useEffect(() => {
@@ -59,14 +64,33 @@ export function AccountBanners({ initial }: { initial?: Me['account'] }) {
           {msg}
         </div>
       )}
-      {unverified && !pending && (
-        <div className="strip strip-warn" role="status">
-          <span>
-            <b>ยังไม่ได้ยืนยันอีเมล</b> · ถ้าลืมรหัสผ่านหรือมือถือหาย จะกู้บัญชีเองไม่ได้
+      {unverified && !pending && !stripHidden && (
+        <div className="strip" role="status">
+          <i className="strip-dot" aria-hidden="true" />
+          <span className="strip-text">
+            <b>ยังไม่ได้ยืนยันอีเมล</b>
+            <span className="strip-more">
+              <span> · ถ้าลืมรหัสผ่านหรือมือถือหาย จะกู้บัญชีเองไม่ได้</span>
+            </span>
           </span>
           <Link href="/settings/account" className="tap">
-            ยืนยันอีเมล <span aria-hidden="true">›</span>
+            ยืนยันอีเมล
           </Link>
+          {userId && (
+            <button
+              type="button"
+              className="strip-x"
+              aria-label="ปิดแถบยืนยันอีเมล"
+              onClick={() => {
+                writeLocal(emailStripKey(userId), '1');
+                setStripHidden(true);
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          )}
         </div>
       )}
     </>

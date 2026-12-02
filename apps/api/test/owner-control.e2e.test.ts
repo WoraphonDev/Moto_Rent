@@ -59,7 +59,7 @@ describe('ปล่อยรถ: ยึดพาสปอร์ต + รูป�
   });
 
   it('ช่องลิ้นชักที่มีพาสปอร์ตอยู่แล้ว ใช้ซ้ำไม่ได้', async () => {
-    const r = await staff.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: ids.emma, days: 2, items: [{ assetId: ids.c02 }], depositMethod: 'passport', passport: { no: 'X999', name: 'TOM', drawerSlot: 'A-07' } });
+    const r = await staff.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: ids.emma, days: 2, items: [{ assetId: ids.c02 }], depositMethod: 'passport', passport: { no: 'X99912', name: 'TOM', drawerSlot: 'A-07' } });
     expect(r.status).toBe(409);
     expect(r.body.error).toBe('drawer_slot_taken');
   });

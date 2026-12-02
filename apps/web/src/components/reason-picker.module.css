@@ -1,0 +1,40 @@
+/* ADR 0004 ขั้น 4 · เหตุผลแบบรายการ (mock "ReasonsSlots") */
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 200ms,
+    background-color 200ms,
+    translate 220ms var(--spring, ease);
+}
+.chip:hover {
+  translate: 0 -1px;
+}
+.chip[aria-checked='true'] {
+  border-color: var(--primary);
+  background: var(--card, #fff);
+  color: var(--primary-hover, var(--primary));
+}

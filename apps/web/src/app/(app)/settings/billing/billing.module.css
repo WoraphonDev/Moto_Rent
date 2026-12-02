@@ -70,7 +70,7 @@
 }
 .table th {
   text-align: left;
-  font-weight: 600;
+  font-weight: var(--w-name);
   color: var(--muted);
   font-size: 12px;
   padding: 8px 16px;

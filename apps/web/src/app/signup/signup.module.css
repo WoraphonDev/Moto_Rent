@@ -26,7 +26,7 @@
   align-items: center;
   gap: 10px;
   font-family: var(--font-head);
-  font-weight: 600;
+  font-weight: var(--w-head);
   font-size: 17px;
 }
 .pitch {
@@ -89,16 +89,16 @@
 }
 .hint {
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--w-body);
   color: var(--muted);
 }
 .err {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--w-name);
   color: var(--danger-text);
 }
 .optional {
-  font-weight: 400;
+  font-weight: var(--w-body);
   color: var(--muted);
 }
 .checks {
@@ -113,7 +113,7 @@
 }
 .checks li[data-ok='true'] {
   color: var(--ok-text);
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .checks li[data-ok='false'] {
   color: var(--danger-text);

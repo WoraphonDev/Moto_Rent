@@ -4,6 +4,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
+import { reasonFields, resolveReason } from '../common/reasons.js';
 import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, Roles, type AuthCtx } from '../auth/context.js';
@@ -16,7 +17,8 @@ const adjustBody = z.object({
     .min(-10_000)
     .max(10_000)
     .refine((v) => v !== 0, 'delta_zero'),
-  reason: z.string().trim().min(2).max(300),
+  /** ADR 0004 ขั้น 4: เหตุผลจากรายการ (reasonId) หรือพิมพ์เอง */
+  ...reasonFields,
 });
 
 /** ปรับสต็อกของนับจำนวน: ซื้อเพิ่ม / ชำรุด / หาย / นับใหม่ (mock 2.01 / 2.W3) */
@@ -56,15 +58,16 @@ export class StockController {
         const booked = Number(peak?.n ?? 0);
         const next = v.quantity + input.delta;
         if (next < out + booked) throw new AppError(HttpStatus.CONFLICT, 'stock_below_out', { out, booked, quantity: v.quantity });
-        await tx.insert(stockAdjustments).values({ orgId: a.orgId, variantId: id, delta: input.delta, reason: input.reason, createdBy: a.userId });
+        const why = await resolveReason(tx, 'stock_adjust', input);
+        await tx.insert(stockAdjustments).values({ orgId: a.orgId, variantId: id, delta: input.delta, reason: why.text!, createdBy: a.userId });
         const [row] = await tx.update(assetVariants).set({ quantity: next }).where(eq(assetVariants.id, id)).returning();
         await audit(tx, a, {
           action: 'stock.adjusted',
           entityType: 'asset_variant',
           entityId: id,
           before: { quantity: v.quantity },
-          after: { quantity: next, delta: input.delta, label: `${v.typeName} ${v.label}` },
-          reason: input.reason,
+          after: { quantity: next, delta: input.delta, label: `${v.typeName} ${v.label}`, ...(why.reasonId ? { reasonId: why.reasonId } : {}) },
+          reason: why.text,
           // ตัดสต็อกจำนวนมาก (ของหาย) ให้เจ้าของเห็นเป็นรายการเสี่ยง
           risk: input.delta <= -3 ? 'risky' : 'normal',
         });

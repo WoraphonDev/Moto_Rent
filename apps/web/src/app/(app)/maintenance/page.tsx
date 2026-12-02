@@ -14,6 +14,9 @@ import { messageFor } from '@/lib/messages';
 import { Fold } from '@/components/fold';
 import styles from './maintenance.module.css';
 import { Busy } from '@/components/busy';
+import { DateInput } from '@/components/date-input';
+import { TEXT_MAX, moneyInput } from '@rental/core';
+import { TextArea } from '@/components/fields';
 
 type NoticeT = { kind: 'ok' | 'danger'; text: string } | null;
 
@@ -456,11 +459,11 @@ function DueCard({ asset: a, canAdmin, rent, onRecord, run }: { asset: DueAsset;
         >
           <label className="field">
             พ.ร.บ./ประกัน หมด
-            <input className="input" type="date" value={ins} onChange={(e) => setIns(e.target.value)} />
+            <DateInput className="input" value={ins} onChange={(e) => setIns(e.target.value)} />
           </label>
           <label className="field">
             ภาษี หมด
-            <input className="input" type="date" value={tax} onChange={(e) => setTax(e.target.value)} />
+            <DateInput className="input" value={tax} onChange={(e) => setTax(e.target.value)} />
           </label>
           <label className="field">
             เปลี่ยนน้ำมันเครื่องครั้งถัดไปที่ (กม.)
@@ -531,12 +534,12 @@ function RecordForm({ assets, assetId, setAssetId, initialKind, today, run }: { 
       </label>
       <label className="field">
         รายละเอียด
-        <input className="input" maxLength={300} placeholder={KIND_LABEL[kind]} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <TextArea max={TEXT_MAX.maintenanceDescription} placeholder={KIND_LABEL[kind]} value={description} onChange={(v) => setDescription(v)} />
       </label>
       <div className={styles.twoCol}>
         <label className="field">
           ค่าใช้จ่าย (บาท)
-          <input className="input" inputMode="decimal" placeholder="0" value={cost} onChange={(e) => setCost(e.target.value)} />
+          <input className="input" inputMode="decimal" placeholder="0" value={cost} onChange={(e) => setCost(moneyInput(e.target.value))} />
         </label>
         <label className="field">
           ไมล์ตอนทำ
@@ -545,12 +548,12 @@ function RecordForm({ assets, assetId, setAssetId, initialKind, today, run }: { 
       </div>
       <label className="field">
         วันที่ทำ
-        <input className="input" type="date" value={performedOn} onChange={(e) => setPerformedOn(e.target.value)} required />
+        <DateInput className="input" value={performedOn} onChange={(e) => setPerformedOn(e.target.value)} required />
       </label>
       {(kind === 'insurance' || kind === 'tax') && (
         <label className="field">
           วันหมดอายุใหม่
-          <input className="input" type="date" value={newExpiry} onChange={(e) => setNewExpiry(e.target.value)} />
+          <DateInput className="input" value={newExpiry} onChange={(e) => setNewExpiry(e.target.value)} />
         </label>
       )}
       {kind === 'oil' && asset && (

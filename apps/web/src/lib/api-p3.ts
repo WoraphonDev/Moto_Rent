@@ -67,18 +67,37 @@ export type TemplateKey = 'booking_confirmed' | 'booking_rejected' | 'return_rem
 
 export interface MessageTemplate {
   key: TemplateKey;
+  /** ภาษาอังกฤษ */
   body: string;
   isDefault: boolean;
   defaultBody: string;
+  /** ภาษาไทย (ADR 0004 ขั้น 3) */
+  bodyTh: string;
+  isDefaultTh: boolean;
+  defaultBodyTh: string;
   updatedAt: string | null;
   variables: string[];
 }
 
+export type MessageLang = 'th' | 'en';
+
 export interface RenderedMessage {
   key: TemplateKey;
+  lang: MessageLang;
   text: string;
   phone: string | null;
   waUrl: string;
+  /** ช่องทางที่ส่งได้ · line = แชตที่ผูกกับลูกค้า · email = ใบเสร็จเท่านั้น */
+  channels: { line: { conversationId: string; displayName: string | null } | null; email: string | null; whatsapp: boolean };
+}
+
+/** รหัสเชื่อม LINE ของลูกค้า (ใช้ครั้งเดียว 15 นาที) */
+export interface LineLinkCode {
+  code: string;
+  text: string;
+  url: string;
+  expiresAt: string;
+  oaName: string | null;
 }
 
 // ---------- หน้าจองสาธารณะ ----------

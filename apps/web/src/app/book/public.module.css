@@ -23,7 +23,7 @@
   padding: 18px 18px 6px;
 }
 .brand {
-  font-weight: 600;
+  font-weight: var(--w-head);
   font-size: 18px;
 }
 .wrap {
@@ -87,7 +87,7 @@
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--w-name);
   margin-right: 8px;
 }
 .typeRow {
@@ -129,7 +129,7 @@
 .counter output {
   min-width: 28px;
   text-align: center;
-  font-weight: 600;
+  font-weight: var(--w-num);
   font-size: 18px;
 }
 .calHead {
@@ -198,17 +198,17 @@
   flex-direction: column;
   gap: 6px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .field small {
-  font-weight: 400;
+  font-weight: var(--w-body);
   color: var(--muted);
 }
 /* F05 · ข้อความใต้ช่องที่ยังไม่ถูกต้อง (ใช้สี danger เดิม) */
 .field small.fieldError,
 small.fieldError {
   display: block;
-  font-weight: 400;
+  font-weight: var(--w-body);
   color: var(--danger-text);
 }
 .input {
@@ -249,9 +249,10 @@ small.fieldError {
   cursor: pointer;
 }
 .seg label:has(input:checked) {
-  border: 2px solid var(--primary);
-  background: var(--primary-soft);
-  font-weight: 600;
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
+  font-weight: var(--w-name);
 }
 .honeypot {
   position: absolute;
@@ -275,7 +276,7 @@ small.fieldError {
 }
 .total b {
   font-size: 28px;
-  font-weight: 600;
+  font-weight: var(--w-num);
 }
 .primary {
   min-height: 56px;
@@ -284,7 +285,7 @@ small.fieldError {
   background: var(--ink);
   color: var(--bg);
   font-size: 17px;
-  font-weight: 600;
+  font-weight: var(--w-name);
   cursor: pointer;
   width: 100%;
 }
@@ -298,7 +299,7 @@ small.fieldError {
   border: 1px solid var(--line-strong);
   background: var(--card);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--w-name);
   cursor: pointer;
   padding: 0 16px;
 }
@@ -332,7 +333,7 @@ small.fieldError {
 .nowLabel {
   align-self: flex-start;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--w-name);
   color: var(--primary);
   background: var(--bg);
   padding: 4px 12px;
@@ -340,7 +341,7 @@ small.fieldError {
 }
 .code {
   font-size: 44px;
-  font-weight: 600;
+  font-weight: var(--w-num);
   letter-spacing: 4px;
   line-height: 1.1;
 }
@@ -353,7 +354,7 @@ small.fieldError {
 }
 .faq summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--w-name);
   font-size: 15px;
 }
 .faq p {
@@ -385,7 +386,7 @@ small.fieldError {
 }
 .steps li[data-done='true'] {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .steps li[data-done='true']::before {
   background: var(--accent);

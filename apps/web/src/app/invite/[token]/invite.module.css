@@ -50,5 +50,5 @@
 }
 .checks li[data-ok='true'] {
   color: var(--ok-text);
-  font-weight: 600;
+  font-weight: var(--w-name);
 }

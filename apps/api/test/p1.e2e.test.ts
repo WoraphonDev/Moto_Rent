@@ -4,7 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { createDb, withTenant } from '@rental/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent, releaseRental } from './helpers.js';
+import { addStaff, json, nobody, signupShop, startApp, suffix, type Agent, releaseRental, payRef } from './helpers.js';
 
 // PNG 1×1 ที่ถูกต้อง + JPEG ขนาดเล็ก (magic bytes ถูกต้อง)
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -206,7 +206,7 @@ describe('ปิดยอดสิ้นวัน', () => {
     // เดิม: จ่ายได้แต่ยกเลิกบิลไม่ได้ · ตอนนี้ฐานข้อมูลกันรับเงินในวันที่ปิดยอดแล้วตั้งแต่แรก (migration 0009)
     const { billId } = await setupRental(owner);
     const bill = await owner.get(`/v1/bills/${billId}`);
-    const p = await owner.post(`/v1/bills/${billId}/payments`).set(json).send({ payments: [{ method: 'promptpay', amount: bill.body.balance }] });
+    const p = await owner.post(`/v1/bills/${billId}/payments`).set(json).send({ payments: [{ method: 'promptpay', reference: payRef(), amount: bill.body.balance }] });
     expect(p.status).toBe(409);
     expect(p.body.error).toBe('day_closed');
     const after = await owner.get(`/v1/bills/${billId}`);

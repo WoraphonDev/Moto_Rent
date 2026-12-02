@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { api, ApiError, type LoginResponse, type Me } from '@/lib/api';
 import { messageFor, ROLE_LABEL } from '@/lib/messages';
 import { clearOutbox, listQueued, setOutboxOwner } from '@/lib/offline';
@@ -67,7 +67,15 @@ export function Shell({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<{ n: number; text: string } | null>(null);
   const [confirmOut, setConfirmOut] = useState<{ n: number; text: string } | null>(null);
   const sideRef = useRef<HTMLElement>(null);
-  useSlidingIndicator(sideRef, "a[aria-current='page']", [pathname, !!me]);
+  // แบบผสม (v28): กดเมนูแล้วแถบขาวเลื่อนไปหาเมนูนั้นทันที ไม่ต้องรอหน้าใหม่โหลดเสร็จ
+  // pendingNav = เมนูที่เพิ่งกด · ล้างเมื่อหน้าเปลี่ยนจริง หรือเมื่อการเปิดหน้าไม่เกิดภายใน 10 วินาที (เท่าแถบโหลด nav-progress)
+  const [pendingNav, setPendingNav] = useState<string | null>(null);
+  useEffect(() => setPendingNav(null), [pathname]);
+  useEffect(() => {
+    if (!pendingNav) return;
+    const t = setTimeout(() => setPendingNav(null), 10_000);
+    return () => clearTimeout(t);
+  }, [pendingNav]);
 
   const reload = useCallback(async () => {
     try {
@@ -116,6 +124,9 @@ export function Shell({ children }: { children: ReactNode }) {
   // ล็อกจอ = ปิด session นี้ทันที (ทำใน LockScreen) ปลดล็อกต้องใส่รหัสใหม่ เพราะเครื่องหน้าร้านใช้ร่วมกันหลายคน
   useIdleLock(me?.settings.idleLockMinutes ?? 15, !!me && !locked, () => setLocked(true));
   const bookingOn = useBookingOn(me?.org.id);
+  // วัดตำแหน่งแถบขาวใหม่เมื่อเมนูเปลี่ยนจำนวน (เมนู "จอง" โผล่ทีหลัง) ด้วย
+  useSlidingIndicator(sideRef, 'a[data-on]', [pathname, !!me, pendingNav, bookingOn]);
+  useMainScroll(pathname, !!me);
 
   if (!me && loadError) {
     return (
@@ -133,6 +144,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const nav = navFor(me.role, { booking: bookingOn });
   const hasSettings = settingsFor(me.role).length > 0;
   const isActive = (href: string) => isActivePath(pathname, href);
+  // ไฮไลต์ของเมนูซ้าย = เมนูที่เพิ่งกด (ถ้ามี) ไม่อย่างนั้น = หน้าปัจจุบัน · aria-current ยังบอกหน้าจริงเสมอ
+  const railOn = (href: string) => (pendingNav ? pendingNav === href : isActive(href)) || undefined;
+  const pickNav = (href: string) => (e: MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    setPendingNav(href);
+  };
   // ล็อกจอ/ถามก่อนออก: แอปข้างหลังกด/พิมพ์/ค้นไม่ได้ (ค้นลูกค้าข้างหลังหน้าล็อกไม่ได้)
   const blocked = locked || !!confirmOut;
 
@@ -171,6 +188,8 @@ export function Shell({ children }: { children: ReactNode }) {
                 href={n.href}
                 className={styles.navLink}
                 aria-current={isActive(n.href) ? 'page' : undefined}
+                data-on={railOn(n.href)}
+                onClick={pickNav(n.href)}
                 aria-label={n.label === n.short ? undefined : n.label}
                 title={n.label}
               >
@@ -180,14 +199,14 @@ export function Shell({ children }: { children: ReactNode }) {
             </span>
           ))}
           {hasSettings && (
-            <Link href="/settings" className={`${styles.navLink} ${styles.push}`} aria-current={isActive('/settings') ? 'page' : undefined}>
+            <Link href="/settings" className={`${styles.navLink} ${styles.push}`} aria-current={isActive('/settings') ? 'page' : undefined} data-on={railOn('/settings')} onClick={pickNav('/settings')}>
               {ICONS.gear}
               <span>ตั้งค่า</span>
             </Link>
           )}
         </nav>
         <main className={styles.main}>
-          {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners initial={me.account} />}
+          {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners key={me.user.id} initial={me.account} userId={me.user.id} />}
           {/* เปลี่ยนคน (อีกแท็บเข้าระบบเป็นคนอื่น) = หน้าเริ่มใหม่ทั้งหมด · ข้อมูลของคนก่อนที่ค้างใน state ไม่โผล่ใต้เมนูของคนใหม่ */}
           <PageFrame key={`${me.user.id}:${me.org.id}:${me.role}`} path={pathname}>
             {children}
@@ -335,12 +354,13 @@ function useIdleLock(minutes: number, enabled: boolean, onIdle: () => void) {
       }
     };
     const events = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
-    events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    // capture: การเลื่อนในกล่องเนื้อหา (shell .main เลื่อนเอง) ไม่ bubble ถึง window
+    events.forEach((e) => window.addEventListener(e, touch, { passive: true, capture: true }));
     const t = setInterval(() => {
       if (Date.now() - last.current > minutes * 60_000) cb.current();
     }, 15_000);
     return () => {
-      events.forEach((e) => window.removeEventListener(e, touch));
+      events.forEach((e) => window.removeEventListener(e, touch, { capture: true }));
       clearInterval(t);
     };
   }, [minutes, enabled]);
@@ -446,4 +466,71 @@ function ShellSkeleton() {
       )}
     </div>
   );
+}
+
+/**
+ * กล่องเนื้อหาเลื่อนเอง (แบบผสม · มุมโค้งไม่เลื่อนหาย) แทนการเลื่อนทั้งหน้า จึงต้องทำเองสองเรื่องที่เบราว์เซอร์เคยทำให้:
+ * - เปลี่ยนหมวด (ส่วนแรกของ path) = กลับบนสุด (Next เลื่อนแค่ให้หัวหน้าโผล่ ทับแถบแจ้งบัญชีด้านบน)
+ * - ย้อนกลับ/ไปหน้า = คืนตำแหน่งเลื่อนเดิมของหน้านั้น (จำไว้ในแท็บนี้)
+ * effect ของ Shell ทำงานหลังของหน้าลูก จึงทับการเลื่อนของ Next ได้
+ */
+function useMainScroll(pathname: string, ready: boolean) {
+  const popNav = useRef(false);
+  const lastSection = useRef<string | null>(null);
+  useEffect(() => {
+    const onPop = () => {
+      popNav.current = true;
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    const main = document.querySelector('main');
+    if (!ready || !main) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const save = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        try {
+          sessionStorage.setItem(`main-scroll:${window.location.pathname}`, String(Math.round(main.scrollTop)));
+        } catch {
+          /* โหมดส่วนตัว/พื้นที่เต็ม: ไม่จำก็ได้ */
+        }
+      }, 120);
+    };
+    main.addEventListener('scroll', save, { passive: true });
+    return () => {
+      clearTimeout(t);
+      main.removeEventListener('scroll', save);
+    };
+  }, [ready]);
+  useLayoutEffect(() => {
+    const main = document.querySelector('main');
+    if (!ready || !main) return;
+    const section = pathname.split('/')[1] ?? '';
+    const sectionChanged = lastSection.current !== null && lastSection.current !== section;
+    lastSection.current = section;
+    if (popNav.current) {
+      popNav.current = false;
+      let saved = 0;
+      try {
+        saved = Number(sessionStorage.getItem(`main-scroll:${pathname}`)) || 0;
+      } catch {
+        saved = 0;
+      }
+      if (!saved) {
+        if (sectionChanged) main.scrollTop = 0;
+        return;
+      }
+      // ข้อมูลอาจยังโหลดไม่ครบ (หน้ายังสั้น) · ลองคืนซ้ำทุกเฟรมราว 1 วินาที
+      let tries = 0;
+      const restore = () => {
+        main.scrollTop = saved;
+        if (Math.abs(main.scrollTop - saved) > 2 && ++tries < 60) requestAnimationFrame(restore);
+      };
+      requestAnimationFrame(restore);
+      return;
+    }
+    if (sectionChanged) main.scrollTop = 0;
+  }, [pathname, ready]);
 }

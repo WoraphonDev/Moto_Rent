@@ -5,7 +5,10 @@ WORKDIR /app
 RUN npm install --global pnpm@10.34.5
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
-RUN pnpm --filter @rental/web install --frozen-lockfile
+# เว็บใช้กติกาช่องกรอกกลางจาก @rental/core (ADR 0004) · ติดตั้งแบบรวมแพ็กเกจที่เว็บพึ่ง (เหมือน api.Dockerfile)
+COPY packages/core/package.json packages/core/package.json
+RUN pnpm --filter @rental/web... install --frozen-lockfile
+COPY packages/core packages/core
 COPY apps/web apps/web
 ENV NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production
 RUN pnpm --filter @rental/web build

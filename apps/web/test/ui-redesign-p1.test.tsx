@@ -137,6 +137,8 @@ describe('สิทธิ์ของหน้าตั้งค่า เท่
       '/settings/shop',
       '/settings/rules',
       '/settings/pay-later',
+      '/settings/reasons',
+      '/settings/drawer-slots',
       '/settings/stays',
       '/settings/risk',
       '/settings/assets',

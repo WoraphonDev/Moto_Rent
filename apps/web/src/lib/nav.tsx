@@ -100,7 +100,7 @@ export const BOTTOM_NAV: Array<{ href: string; label: string; icon: ReactNode; p
 /**
  * หน้าย่อยของ "ตั้งค่า" (mock settings แบบ 1 · 5 กลุ่ม)
  * ช่วง 1 ใช้เนื้อหาหน้าเดิม · หน้าใหม่ 3 หน้า (เหตุผลจ่ายภายหลัง · ที่พักคู่ค้า · เกณฑ์ความเสี่ยง) มาในช่วง 5
- * roles = ตาม mock settings (ผู้จัดการ: ประเภทและราคา · พนักงานและเครื่อง · ข้อความ WhatsApp · การแจ้งเตือน · ค่าบริการระบบ) · ห้ามขยาย
+ * roles = ตาม mock settings (ผู้จัดการ: ประเภทและราคา · พนักงานและเครื่อง · ข้อความถึงลูกค้า · การแจ้งเตือน · ค่าบริการระบบ) · ห้ามขยาย
  */
 export interface SettingsItem {
   href: string;
@@ -127,13 +127,15 @@ export const SETTINGS_NAV: SettingsItem[] = [
   { href: '/settings/shop', label: 'ข้อมูลร้าน', hint: 'ชื่อร้าน · เวลาเปิด · ช่องทางติดต่อ', roles: ['owner'], group: 'shop', ownerOnly: true },
   { href: '/settings/rules', label: 'กฎเช่าและเงิน', hint: 'ค่าคืนช้า · มัดจำ · ส่วนลด · เงินสดในลิ้นชัก', roles: ['owner'], group: 'shop', ownerOnly: true },
   { href: '/settings/pay-later', label: 'เหตุผลจ่ายภายหลัง', hint: 'ตัวเลือกตอนปล่อยเช่า', roles: ['owner'], group: 'shop', ownerOnly: true },
+  { href: '/settings/reasons', label: 'เหตุผล', hint: 'ยกเลิก · คืนเงิน · ส่วนลด · กะ ฯลฯ 8 ชนิด', roles: ['owner'], group: 'shop', ownerOnly: true },
+  { href: '/settings/drawer-slots', label: 'ช่องลิ้นชักพาสปอร์ต', hint: 'ตั้งช่อง A1–A20 · เลือกตอนปล่อยเช่า', roles: ['owner'], group: 'shop', ownerOnly: true },
   { href: '/settings/stays', label: 'ที่พักคู่ค้า', hint: 'จ่ายภายหลังได้ · ไม่ต้องมัดจำ', roles: ['owner'], group: 'shop', ownerOnly: true },
   { href: '/settings/risk', label: 'เกณฑ์ความเสี่ยง', hint: '19 เรื่อง · ระดับกลาง/สูง', roles: ['owner'], group: 'shop', ownerOnly: true },
   { href: '/settings/assets', label: 'ประเภทและราคา', hint: 'ประเภทรถ/ของ · ราคาต่อวัน', roles: ['owner', 'manager'], group: 'veh' },
   { href: '/settings/staff', label: 'พนักงานและเครื่อง', hint: 'เชิญ · สิทธิ์ · อนุมัติเครื่อง', roles: ['owner', 'manager'], group: 'ppl' },
   { href: '/settings/account', label: 'บัญชีของฉัน', hint: 'รหัสผ่าน · 2 ชั้น · อีเมล', roles: ['owner'], group: 'ppl', ownerOnly: true },
   { href: '/settings/chat', label: 'ช่องทางแชต', hint: 'เชื่อม LINE OA · Messenger · แปลภาษา', roles: ['owner'], group: 'cust', ownerOnly: true },
-  { href: '/settings/messages', label: 'ข้อความ WhatsApp', hint: 'ข้อความสำเร็จรูปถึงลูกค้า', roles: ['owner', 'manager'], group: 'cust' },
+  { href: '/settings/messages', label: 'ข้อความถึงลูกค้า', hint: 'ข้อความสำเร็จรูป ไทย/อังกฤษ · LINE อีเมล WhatsApp', roles: ['owner', 'manager'], group: 'cust' },
   { href: '/settings/poster', label: 'โปสเตอร์ QR หน้าจอง', hint: 'พิมพ์ QR ให้ลูกค้าจองเอง', roles: ['owner'], group: 'cust', ownerOnly: true, feature: 'booking' },
   { href: '/settings/notifications', label: 'การแจ้งเตือน', hint: 'เรื่องที่แจ้งเจ้าของ', roles: ['owner', 'manager'], group: 'sys' },
   { href: '/settings/security', label: 'เอกสารและความปลอดภัย', hint: 'ลบรูปเอกสาร · ล็อกหน้าจอ', roles: ['owner'], group: 'sys', ownerOnly: true },

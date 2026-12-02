@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useAutoSelectFirst } from '@/components/auto-select';
 import { Segmented, Skeleton, useShowMore } from '@/components/motion';
 import { Empty, Notice, useLoad } from '@/components/ui';
 import { api, onDataChanged, type RentalSummary } from '@/lib/api';
@@ -36,6 +37,9 @@ export function RentalsList() {
   const notReleased = (r: RentalSummary) => r.status === 'active' && r.releasedAt === null;
   const overdue = all.filter((r) => r.overdue && !notReleased(r)).length;
   const waiting = all.filter(notReleased).length;
+  // คอม: เปิดสัญญาแรกให้เอง ฝั่งขวาไม่โล่ง (นุ่ม v2)
+  useAutoSelectFirst('/rentals', !needle && visible[0] ? `/rentals/${visible[0].id}` : null);
+  const now = Date.now();
 
   return (
     <section className={`card ${styles.listCard}`} aria-live="polite" aria-label="รายการสัญญา">
@@ -66,7 +70,14 @@ export function RentalsList() {
       {list.data && rows.length === 0 && <Empty>{needle ? 'ไม่พบสัญญาที่ค้นหา' : tab === 'active' ? 'ไม่มีสัญญาที่เช่าอยู่' : tab === 'returned' ? 'ยังไม่มีสัญญาที่คืนแล้ว' : 'ยังไม่มีสัญญาที่ยกเลิก'}</Empty>}
       <ul className={`${styles.list} motion-list`} key={tab}>
         {visible.map((r) => (
-          <li key={r.id} className={styles.row} data-overdue={r.overdue && !notReleased(r)} aria-current={pathname === `/rentals/${r.id}` ? 'true' : undefined}>
+          <li
+            key={r.id}
+            className={styles.row}
+            data-overdue={r.overdue && !notReleased(r)}
+            // แถบแดงซ้ายเฉพาะที่เลยกำหนดนาน (≥ 6 ชม.) · แถวพื้นขาวเสมอ (นุ่ม v2)
+            data-flag={r.overdue && !notReleased(r) && now - new Date(r.dueAt).getTime() >= 6 * 3600_000 ? 'late' : undefined}
+            aria-current={pathname === `/rentals/${r.id}` ? 'true' : undefined}
+          >
             <Link href={`/rentals/${r.id}`} className={styles.main}>
               <span className={styles.who}>
                 <b>{r.customerName}</b>

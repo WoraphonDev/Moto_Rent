@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import styles from './totp.module.css';
 import { Busy } from '@/components/busy';
+import { onlyDigits } from '@rental/core';
 
 export type TwoFactorStatus = Status;
 interface Status {
@@ -141,7 +142,7 @@ function CodeDialog({
               maxLength={7}
               required
               value={value}
-              onChange={(e) => setValue(e.target.value.replace(/[^0-9 ]/g, ''))}
+              onChange={(e) => setValue(onlyDigits(e.target.value).replace(/[^0-9 ]/g, ''))}
             />
           </label>
         )}
@@ -334,7 +335,7 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
                 maxLength={7}
                 disabled={!setupActive}
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/[^0-9 ]/g, ''))}
+                onChange={(e) => setCode(onlyDigits(e.target.value).replace(/[^0-9 ]/g, ''))}
               />
               <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>รหัสเปลี่ยนทุก 30 วินาที</span>
             </label>

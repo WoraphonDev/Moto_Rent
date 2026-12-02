@@ -108,3 +108,6 @@ export async function releaseRental(agent: Agent, rentalId: string | undefined, 
   if (r.status !== 200) throw new Error(`release failed: ${r.status} ${JSON.stringify(r.body)}`);
   return r;
 }
+
+/** เลขอ้างอิงสลิป/รหัสอนุมัติที่ไม่ซ้ำ (ADR 0004 ขั้น 5: รับเงินที่ไม่ใช่เงินสดต้องมีเลข) */
+export const payRef = () => `T${randomBytes(6).toString('hex').toUpperCase()}`;

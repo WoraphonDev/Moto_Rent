@@ -12,6 +12,7 @@ import { api, type Asset, type PaymentMethod } from '@/lib/api';
 import type { FleetCount, OwnerNow, Shift } from '@/lib/api-owner';
 import { baht, dateText, dateTimeText, METHOD_LABEL, overdueText, timeText } from '@/lib/format';
 import styles from './owner.module.css';
+import { BankPaymentsCard } from './bank-payments';
 
 const REFRESH_MS = 60_000;
 
@@ -356,6 +357,9 @@ export default function OwnerPage() {
           </div>
         </section>
       </div>
+
+      {/* ADR 0004 ขั้น 5: เทียบเงินโอน/PromptPay/บัตรกับแอปธนาคาร */}
+      <BankPaymentsCard />
 
       <Modal open={!!ev} onClose={() => setEv(null)} title={ev ? `ที่มาของตัวเลข · ${evTitle(ev)}` : ''} headExtra={nav} width={680} labelledBy="evidence-title">
         {ev && (

@@ -1,0 +1,1447 @@
+{
+  "fetchedOn": "2026-12-02",
+  "brands": [
+    {
+      "brand": "Honda",
+      "country": "JP",
+      "sources": [
+        "https://www.thaihonda.co.th/honda/motorcycle",
+        "https://www.thaihonda.co.th/hondabigbike/",
+        "https://www.thaihonda.co.th/cubhouse/",
+        "https://ev.thaihonda.co.th/",
+        "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle",
+        "http://web.archive.org/web/20210414050314/https://www.thaihonda.co.th/honda/motorcycle/automatic"
+      ],
+      "models": [
+        {
+          "name": "Click160",
+          "category": "scooter",
+          "cc": 156.9,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/new-click-160-2026"
+        },
+        {
+          "name": "Click 125",
+          "category": "scooter",
+          "cc": 124.88,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/new-click-125-2022",
+          "note": "Still listed on the official site, but the newest model-year page is old; confirm it is still on sale. Earlier generations were written 'Click125i' / 'Click 125i'."
+        },
+        {
+          "name": "PCX160",
+          "category": "scooter",
+          "cc": 156.93,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/newpcx160-2026"
+        },
+        {
+          "name": "PCX 160 e:HEV",
+          "category": "scooter",
+          "cc": 156.93,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/all-new-pcx-160-ehev",
+          "note": "Still listed on the official site, but the newest model-year page is old; confirm it is still on sale. Hybrid variant of PCX160."
+        },
+        {
+          "name": "ADV160",
+          "category": "scooter",
+          "cc": 156.93,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/new-adv160-2024",
+          "note": "Current page is new-adv160-2026 (states 'eSP+ 157 ซีซี'); exact 156.93 taken from the 2024 page."
+        },
+        {
+          "name": "Giorno+",
+          "category": "scooter",
+          "cc": 124.77,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/new-honda-giorno-2026"
+        },
+        {
+          "name": "SCOOPY",
+          "category": "scooter",
+          "cc": 109.51,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/new-honda-scoopy-2026",
+          "note": "Official casing varies: 'SCOOPY' (2024-2026), 'Scoopy' (2022-2023), 'Scoopy i' (pre-2021)."
+        },
+        {
+          "name": "LEAD125",
+          "category": "scooter",
+          "cc": 124.77,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/new-honda-lead125-2026",
+          "note": "Written 'Lead125' on the 2026 page and 'LEAD125' on earlier pages."
+        },
+        {
+          "name": "Forza350",
+          "category": "big-scooter",
+          "cc": 329.6,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/forza350-2024"
+        },
+        {
+          "name": "ADV350",
+          "category": "big-scooter",
+          "cc": 329.6,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/automatic/adv350-2025"
+        },
+        {
+          "name": "Wave110",
+          "category": "underbone-moped",
+          "cc": 109.5,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/family/all-new-wave110-2026",
+          "note": "2026 model drops the 'i' (previously Wave110i)."
+        },
+        {
+          "name": "Wave110i",
+          "category": "underbone-moped",
+          "cc": 109.5,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/family/newhondawave110i-2024",
+          "note": "2024 page still listed; superseded in name by 'Wave110' (2026)."
+        },
+        {
+          "name": "Wave125",
+          "category": "underbone-moped",
+          "cc": 123.94,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/family/all-new-honda-wave-125-2025",
+          "note": "2025 model drops the 'i' (previously Wave125i)."
+        },
+        {
+          "name": "Wave125i",
+          "category": "underbone-moped",
+          "cc": 125,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/family/newhondawave125i-2024",
+          "note": "Page states '125 ซีซี' (nominal). Superseded in name by 'Wave125' (2025)."
+        },
+        {
+          "name": "Super Cub",
+          "category": "underbone-moped",
+          "cc": 109.5,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/family/all-new-supercub2025",
+          "note": "Site writes both 'Supercub' and 'Super Cub'."
+        },
+        {
+          "name": "CT125",
+          "category": "underbone-moped",
+          "cc": 124.89,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/onoff/ct125"
+        },
+        {
+          "name": "C125",
+          "category": "underbone-moped",
+          "cc": 125,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/cubhouse/C125-2026/",
+          "note": "Page states '125 ซีซี' (nominal). Sold via CUB House."
+        },
+        {
+          "name": "Monkey",
+          "category": "motorcycle",
+          "cc": 125,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/cubhouse/monkey-2026/",
+          "note": "Page states '125 ซีซี' (nominal). Sold via CUB House."
+        },
+        {
+          "name": "Dax125",
+          "category": "motorcycle",
+          "cc": 125,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/cubhouse/new-dax-original-2026/",
+          "note": "Page states '125 ซีซี' (nominal). CUB House writes 'Dax125' / 'DAX'."
+        },
+        {
+          "name": "Grom",
+          "category": "motorcycle",
+          "cc": 123.9,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/sport/new-grom-2023",
+          "note": "Successor name of MSX125SF in Thailand; newest page is sport/new-grom-2024."
+        },
+        {
+          "name": "CBR150R",
+          "category": "motorcycle",
+          "cc": 149.16,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/sport/new-cbr150r-2025"
+        },
+        {
+          "name": "CBR250RR SP",
+          "category": "motorcycle",
+          "cc": 249.7,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/sport/new-cbr250rr-2023"
+        },
+        {
+          "name": "CBR300R",
+          "category": "motorcycle",
+          "cc": 286,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/sport/cbr300r",
+          "note": "Still listed on the official site, but the newest model-year page is old; confirm it is still on sale."
+        },
+        {
+          "name": "CB150R",
+          "category": "motorcycle",
+          "cc": 149,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/neo-sport-cafe/new-cb150r-2024"
+        },
+        {
+          "name": "CB300R",
+          "category": "motorcycle",
+          "cc": 286,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/neo-sport-cafe/cb300r-2022",
+          "note": "Still listed on the official site, but the newest model-year page is old; confirm it is still on sale."
+        },
+        {
+          "name": "CRF300L",
+          "category": "motorcycle",
+          "cc": 286.01,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/onoff/newcrf300l-2024"
+        },
+        {
+          "name": "CRF300 Rally",
+          "category": "motorcycle",
+          "cc": 286.01,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/onoff/crf300rally"
+        },
+        {
+          "name": "Rebel 300",
+          "category": "motorcycle",
+          "cc": 286,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/bobber/new-rebel300-2024",
+          "note": "Also written 'Rebel300'; an E-Clutch variant exists."
+        },
+        {
+          "name": "CL300",
+          "category": "motorcycle",
+          "cc": 286,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/honda/motorcycle/scrambler/cl300-2025"
+        },
+        {
+          "name": "GB350C",
+          "category": "motorcycle",
+          "cc": 348,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/classicbike/gb350c-2026"
+        },
+        {
+          "name": "Rebel500",
+          "category": "motorcycle",
+          "cc": 471,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/custombomber/new-rebel500-eclutch-2026",
+          "note": "Listed as 'New Rebel500 E-Clutch'."
+        },
+        {
+          "name": "CL500",
+          "category": "motorcycle",
+          "cc": 471,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/scrambler/cl500-2024"
+        },
+        {
+          "name": "NX500",
+          "category": "motorcycle",
+          "cc": 471,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/500series/new-nx500-eclutch-2026",
+          "note": "Listed as 'New NX500 E-Clutch'. Successor of CB500X."
+        },
+        {
+          "name": "CBR500R",
+          "category": "motorcycle",
+          "cc": 471.03,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/500series/new-cbr500r-eclutch-2026"
+        },
+        {
+          "name": "Hornet 500",
+          "category": "motorcycle",
+          "cc": 471.03,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/500series/new-hornet500-2024"
+        },
+        {
+          "name": "CB650R",
+          "category": "motorcycle",
+          "cc": 649,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/650series/new-cb650r-2025"
+        },
+        {
+          "name": "CBR650R",
+          "category": "motorcycle",
+          "cc": 648.72,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/650series/new-cbr650r-2025"
+        },
+        {
+          "name": "CB750 Hornet",
+          "category": "motorcycle",
+          "cc": 755,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/sport/hornet-cb750-2025"
+        },
+        {
+          "name": "TRANSALP",
+          "category": "motorcycle",
+          "cc": 755,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/adventure/transalp-xl750-eclutch-2026",
+          "note": "Listed as 'NEW TRANSALP E-Clutch' (XL750)."
+        },
+        {
+          "name": "NC750X",
+          "category": "motorcycle",
+          "cc": 745,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/adventure/all-new-nc750x-2022",
+          "note": "Still listed on the official site, but the newest model-year page is old; confirm it is still on sale."
+        },
+        {
+          "name": "X-ADV750",
+          "category": "big-scooter",
+          "cc": 745,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/adventure/new-x-adv-2026"
+        },
+        {
+          "name": "FORZA750",
+          "category": "big-scooter",
+          "cc": 745,
+          "status": "current",
+          "source": "https://www.thaihonda.co.th/hondabigbike/motorcycle/sport-touring/newforza750-2025"
+        },
+        {
+          "name": "CUV e:",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://ev.thaihonda.co.th/products/cuv-e",
+          "kw": 6
+        },
+        {
+          "name": "UC3",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://ev.thaihonda.co.th/products/uc3",
+          "kw": 6
+        },
+        {
+          "name": "WN7",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://ev.thaihonda.co.th/products/wn7",
+          "kw": 50,
+          "note": "Electric motorcycle (not a scooter); page slug says 'hide until 1st Dec'."
+        },
+        {
+          "name": "Click125i",
+          "category": "scooter",
+          "cc": null,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/automatic/click125i-2017",
+          "note": "Displacement not stated in the fetched page text (spec table loads dynamically); the model name indicates the nominal class. 2016-2017 pages write 'Click125i'; 2018 page 'All New Click 125i'; 2021 'New Click 125i'."
+        },
+        {
+          "name": "Click 150i",
+          "category": "scooter",
+          "cc": 150,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/automatic/new-click150i-2018",
+          "note": "Page states 'เครื่องยนต์ 150 ซีซี' (nominal). Replaced by Click160."
+        },
+        {
+          "name": "PCX150",
+          "category": "scooter",
+          "cc": null,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/automatic/pcx150-2018",
+          "note": "Displacement not stated in the fetched page text (spec table loads dynamically); the model name indicates the nominal class. Replaced by PCX160 (2021)."
+        },
+        {
+          "name": "PCX HYBRID",
+          "category": "scooter",
+          "cc": null,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/automatic/new-pcx-hybrid-2018",
+          "note": "Displacement not stated in the fetched page text (spec table loads dynamically); the model name indicates the nominal class."
+        },
+        {
+          "name": "Scoopy i",
+          "category": "scooter",
+          "cc": null,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/automatic/scoopy-i-2018",
+          "note": "Displacement not stated in fetched page. Also written 'Scoopy-i'. Same family as current SCOOPY - owner may prefer one 'Scoopy' entry."
+        },
+        {
+          "name": "Zoomer-X",
+          "category": "scooter",
+          "cc": 110,
+          "status": "discontinued",
+          "source": "https://www.sanook.com/auto/59885/",
+          "note": "Name from archived official listing (http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle, still listed 2021); '110 ซีซี' per Sanook Auto launch article (2017). Absent from current official lineup."
+        },
+        {
+          "name": "Moove",
+          "category": "scooter",
+          "cc": null,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/automatic/moove-2017",
+          "note": "Displacement not stated in fetched page."
+        },
+        {
+          "name": "ADV150",
+          "category": "scooter",
+          "cc": null,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20210414050314/https://www.thaihonda.co.th/honda/motorcycle/automatic",
+          "note": "Displacement not stated in the fetched page text (spec table loads dynamically); the model name indicates the nominal class. Listed as 'New ADV150 (2020)' on the April 2021 official site; replaced by ADV160."
+        },
+        {
+          "name": "Forza 300",
+          "category": "big-scooter",
+          "cc": 300,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/automatic/forza-300-2015",
+          "note": "Page states 'เครื่องยนต์ 300 ซีซี' (nominal). 2018 model listed as 'All New Forza'. Replaced by Forza350."
+        },
+        {
+          "name": "MSX125SF",
+          "category": "motorcycle",
+          "cc": null,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/sport/msx125sf-2018",
+          "note": "Displacement not stated in the fetched page text (spec table loads dynamically); the model name indicates the nominal class. Renamed Grom."
+        },
+        {
+          "name": "CRF250L",
+          "category": "motorcycle",
+          "cc": 250,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/onoff/new-crf250l-2019",
+          "note": "Page states '250 ซีซี' (nominal). Replaced by CRF300L."
+        },
+        {
+          "name": "CRF250RALLY",
+          "category": "motorcycle",
+          "cc": null,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/onoff/new-crf250rally-2019-",
+          "note": "Displacement not stated in the fetched page text (spec table loads dynamically); the model name indicates the nominal class. Replaced by CRF300 Rally."
+        },
+        {
+          "name": "CB300F",
+          "category": "motorcycle",
+          "cc": 300,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/sport/cb300f-2016",
+          "note": "Page states '300 ซีซี' (nominal)."
+        },
+        {
+          "name": "CB150R Exmotion",
+          "category": "motorcycle",
+          "cc": 150,
+          "status": "discontinued",
+          "source": "http://web.archive.org/web/20190330134501/https://www.aphonda.co.th/honda2017/motorcycle/neo-sport-cafe/cb150r-exmotion",
+          "note": "Page states '150 ซีซี' (nominal). Later simply 'CB150R'."
+        }
+      ]
+    },
+    {
+      "brand": "Yamaha",
+      "country": "JP",
+      "sources": [
+        "https://www.yamaha-motor.co.th/commuter/model",
+        "https://www.yamaha-motor.co.th/commuter/model?p=1&cate=%E0%B8%A3%E0%B8%B8%E0%B9%88%E0%B8%99%E0%B8%97%E0%B8%B5%E0%B9%88%E0%B9%80%E0%B8%84%E0%B8%A2%E0%B8%9C%E0%B8%A5%E0%B8%B4%E0%B8%95,,,,,,,"
+      ],
+      "models": [
+        {
+          "name": "NMAX",
+          "category": "scooter",
+          "cc": 155,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/nmax-2026/overview",
+          "note": "Older pages: 'NMAX 155', 'NMAX Connected'."
+        },
+        {
+          "name": "AEROX",
+          "category": "scooter",
+          "cc": 155,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/all-new-aerox-2025/overview",
+          "note": "Variants: 'AEROX SP' (2026). Older pages: 'AEROX 155'."
+        },
+        {
+          "name": "XMAX",
+          "category": "big-scooter",
+          "cc": 292,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/xmax-2026/overview",
+          "note": "Written 'XMAX 300' up to 2022, then 'XMAX Connected' / 'XMAX'."
+        },
+        {
+          "name": "GRAND FILANO HYBRID",
+          "category": "scooter",
+          "cc": 125,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/grand-filano-hybrid-2026/overview"
+        },
+        {
+          "name": "FAZZIO",
+          "category": "scooter",
+          "cc": 125,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/fazzio-2026/overview"
+        },
+        {
+          "name": "Fino 125",
+          "category": "scooter",
+          "cc": 125,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/fino-125-2021/overview",
+          "note": "A 'Fino Final Edition [2024]' is listed (https://www.yamaha-motor.co.th/commuter/fino-final-edition-2024/overview) - end of the line; confirm status."
+        },
+        {
+          "name": "QBIX",
+          "category": "scooter",
+          "cc": 125,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/qbix-2023/overview",
+          "note": "Not in the discontinued category, but newest page is 2023."
+        },
+        {
+          "name": "GT125",
+          "category": "scooter",
+          "cc": 125,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/gt125-2023/overview",
+          "note": "Not in the discontinued category, but newest page is 2023."
+        },
+        {
+          "name": "FINN",
+          "category": "underbone-moped",
+          "cc": 114,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/finn-2026/overview"
+        },
+        {
+          "name": "PG-1",
+          "category": "underbone-moped",
+          "cc": 114,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/pg-1-2025/overview"
+        },
+        {
+          "name": "EXCITER 155",
+          "category": "underbone-moped",
+          "cc": 155,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/exciter-155-2025/overview",
+          "note": "Manual-clutch sport underbone."
+        },
+        {
+          "name": "R15",
+          "category": "motorcycle",
+          "cc": 155,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/r15-2026/overview",
+          "note": "Listed as 'R15 / R15M'; older pages 'YZF-R15'."
+        },
+        {
+          "name": "R3",
+          "category": "motorcycle",
+          "cc": 321,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/r3-2025/overview",
+          "note": "Older pages 'YZF-R3'."
+        },
+        {
+          "name": "MT-15",
+          "category": "motorcycle",
+          "cc": 155,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/mt-15-2024/overview"
+        },
+        {
+          "name": "MT-03",
+          "category": "motorcycle",
+          "cc": 321,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/mt-03-2024/overview"
+        },
+        {
+          "name": "XSR155",
+          "category": "motorcycle",
+          "cc": 155,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/xsr155-2024/overview"
+        },
+        {
+          "name": "WR155R",
+          "category": "motorcycle",
+          "cc": 155,
+          "status": "current",
+          "source": "https://www.yamaha-motor.co.th/commuter/wr155r-2022/overview",
+          "note": "Not in the discontinued category, but newest page is 2022."
+        },
+        {
+          "name": "Grand Filano",
+          "category": "scooter",
+          "cc": 125,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/grand-filano/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category. Non-hybrid generation (2015-2017)."
+        },
+        {
+          "name": "Fino",
+          "category": "scooter",
+          "cc": 114,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/fino-fashion-vintage-2015/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category. 115 cc-class Fino ('Fino Fashion Vintage [2015]')."
+        },
+        {
+          "name": "Mio125i",
+          "category": "scooter",
+          "cc": 124,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/mio125i-2015/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category."
+        },
+        {
+          "name": "Freego",
+          "category": "scooter",
+          "cc": 125,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/freego-2020/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category."
+        },
+        {
+          "name": "LEXi 125 VVA",
+          "category": "scooter",
+          "cc": 125,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/lexi-125-vva-2019/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category."
+        },
+        {
+          "name": "TRICITY",
+          "category": "scooter",
+          "cc": 124,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/tricity-abs-edition-2015/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category. Three-wheel scooter."
+        },
+        {
+          "name": "TRICITY 155",
+          "category": "scooter",
+          "cc": 155,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/tricity-155/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category. Three-wheel scooter."
+        },
+        {
+          "name": "Spark 115i",
+          "category": "underbone-moped",
+          "cc": 114,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/spark-115i/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category."
+        },
+        {
+          "name": "Spark LX",
+          "category": "underbone-moped",
+          "cc": 114,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/spark-lx/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category."
+        },
+        {
+          "name": "Jupiter RC",
+          "category": "underbone-moped",
+          "cc": 114,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/jupiter-rc/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category."
+        },
+        {
+          "name": "Exciter 150",
+          "category": "underbone-moped",
+          "cc": 150,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/exciter-150-2019/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category."
+        },
+        {
+          "name": "M-SLAZ",
+          "category": "motorcycle",
+          "cc": 150,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/m-slaz/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category."
+        },
+        {
+          "name": "SR400",
+          "category": "motorcycle",
+          "cc": 399,
+          "status": "discontinued",
+          "source": "https://www.yamaha-motor.co.th/commuter/sr400/overview",
+          "note": "Listed under the official 'รุ่นที่เคยผลิต' (discontinued) category."
+        }
+      ]
+    },
+    {
+      "brand": "Suzuki",
+      "country": "JP",
+      "sources": [
+        "https://www.suzukimotosales.co.th/motorcycle/"
+      ],
+      "models": [
+        {
+          "name": "Burgman Street",
+          "category": "scooter",
+          "cc": 124.3,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/burgmanstreet125ex/",
+          "note": "Page title 'Burgman Street'; URL slug says 125EX."
+        },
+        {
+          "name": "Nex Crossover",
+          "category": "scooter",
+          "cc": 112.8,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/nex-crossover/"
+        },
+        {
+          "name": "Burgman 400",
+          "category": "big-scooter",
+          "cc": 399.9,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/burgman-400/"
+        },
+        {
+          "name": "Smash Fi 115 “Plus”",
+          "category": "underbone-moped",
+          "cc": 112.8,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/smash-115-fi-plus/",
+          "note": "An ABS variant page also exists (smash-fi-115-plus-abs)."
+        },
+        {
+          "name": "Raider J Crossover",
+          "category": "underbone-moped",
+          "cc": 112.8,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/raider-j/"
+        },
+        {
+          "name": "V-Strom SX",
+          "category": "motorcycle",
+          "cc": 249.1,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/v-strom-sx/"
+        },
+        {
+          "name": "DR-Z4S",
+          "category": "motorcycle",
+          "cc": 398,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/dr-z4s/"
+        },
+        {
+          "name": "GSX-8S",
+          "category": "motorcycle",
+          "cc": 775.9,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/gsx-8s/"
+        },
+        {
+          "name": "GSX-8R",
+          "category": "motorcycle",
+          "cc": 775.9,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/gsx-8r/"
+        },
+        {
+          "name": "V-Strom 800DE",
+          "category": "motorcycle",
+          "cc": 775.9,
+          "status": "current",
+          "source": "https://www.suzukimotosales.co.th/bikes/v-strom-800de/"
+        }
+      ]
+    },
+    {
+      "brand": "Kawasaki",
+      "country": "JP",
+      "sources": [
+        "https://www.kawasaki.co.th/th"
+      ],
+      "models": [
+        {
+          "name": "KLX110R L",
+          "category": "motorcycle",
+          "cc": 112,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/klx110rl",
+          "note": "Off-road mini bike."
+        },
+        {
+          "name": "KLX140R F",
+          "category": "motorcycle",
+          "cc": 144,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/klx140rf",
+          "note": "Off-road bike."
+        },
+        {
+          "name": "KLX230",
+          "category": "motorcycle",
+          "cc": 233,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/klx230",
+          "note": "Variants on site: KLX230 S, KLX230 SE, KLX230R."
+        },
+        {
+          "name": "KLX230 SM",
+          "category": "motorcycle",
+          "cc": 233,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/klx230sm"
+        },
+        {
+          "name": "KLX230 Sherpa",
+          "category": "motorcycle",
+          "cc": 233,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/klx230-sherpa"
+        },
+        {
+          "name": "W230",
+          "category": "motorcycle",
+          "cc": 233,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/w230"
+        },
+        {
+          "name": "Eliminator",
+          "category": "motorcycle",
+          "cc": 399,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/eliminator"
+        },
+        {
+          "name": "Ninja 500 SE",
+          "category": "motorcycle",
+          "cc": 451,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/ninja500se"
+        },
+        {
+          "name": "Z500 SE",
+          "category": "motorcycle",
+          "cc": 451,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/z500se"
+        },
+        {
+          "name": "KLE500",
+          "category": "motorcycle",
+          "cc": 451,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/kle500"
+        },
+        {
+          "name": "Versys 650",
+          "category": "motorcycle",
+          "cc": 649,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/versys650"
+        },
+        {
+          "name": "Z650RS",
+          "category": "motorcycle",
+          "cc": 649,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/z650rs"
+        },
+        {
+          "name": "Vulcan S",
+          "category": "motorcycle",
+          "cc": 649,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/vulcans"
+        },
+        {
+          "name": "KLR650",
+          "category": "motorcycle",
+          "cc": 652,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/klr650"
+        },
+        {
+          "name": "Ninja e-1",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/motorcycle/ninjae1",
+          "kw": 9.0,
+          "note": "Electric motorcycle; page states max 9.0 kW."
+        },
+        {
+          "name": "Brute Force 300",
+          "category": "ATV",
+          "cc": 271,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/wheeler/bruteforce300"
+        },
+        {
+          "name": "Brute Force 450",
+          "category": "ATV",
+          "cc": 443,
+          "status": "current",
+          "source": "https://www.kawasaki.co.th/th/wheeler/bruteforce450"
+        }
+      ]
+    },
+    {
+      "brand": "Vespa",
+      "country": "IT",
+      "sources": [
+        "https://www.vespa.co.th/models"
+      ],
+      "models": [
+        {
+          "name": "LX 125 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/lx/lx-125-i-get-abs",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "LX 150 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/lx/lx-150-i-get-abs",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "S 125 i-Get",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/s/s-125-i-get-my24",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "S 150 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/s/s-150-i-get-abs",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "Primavera 150 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/primavera/primavera-150-i-get-abs-my-25",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "Primavera S 150 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/primavera/primavera-s-150-i-get-abs",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "Primavera 180 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/primavera/primavera-180-i-get-abs",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "Primavera S 180 i-Get ABS",
+          "category": "scooter",
+          "cc": 174.1,
+          "status": "current",
+          "source": "https://www.vespa.co.th/models"
+        },
+        {
+          "name": "Sprint 125 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/sprint/sprint-125-i-get-abs-my-24",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "Sprint 150 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/sprint/sprint-150-i-get-abs-my-24",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "Sprint S 150 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/sprint/sprint-s-150-i-get-abs-my-25",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "Sprint Tech 150 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/sprint/sprint-tech-150-i-get",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "Sprint 180 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/sprint/sprint-180-i-get-abs",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "Sprint S 180 i-Get ABS",
+          "category": "scooter",
+          "cc": 174.1,
+          "status": "current",
+          "source": "https://www.vespa.co.th/models"
+        },
+        {
+          "name": "Sprint Tech 180 i-Get ABS",
+          "category": "scooter",
+          "cc": 174.1,
+          "status": "current",
+          "source": "https://www.vespa.co.th/models"
+        },
+        {
+          "name": "GTS Super Sport 150 i-Get ABS",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/gts/gts-super-sport-150-my26",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "GTS 300 HPE",
+          "category": "big-scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/gts/gts-300-hpe",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "GTS Super Tech 300 HPE",
+          "category": "big-scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/gts/gts-super-tech-300-hpe-my26",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "GTV 300 HPE",
+          "category": "big-scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/gtv/gtv-300-hpe-my26",
+          "note": "Displacement not captured from the official page; model name carries the nominal class."
+        },
+        {
+          "name": "946",
+          "category": "scooter",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.vespa.co.th/946/946-snake",
+          "note": "Limited editions (Snake, Dragon, Horse, 10° Anniversario); displacement not captured."
+        }
+      ]
+    },
+    {
+      "brand": "Lambretta",
+      "country": "IT",
+      "sources": [
+        "https://lambretta.co.th/"
+      ],
+      "models": [
+        {
+          "name": "V125",
+          "category": "scooter",
+          "cc": 124.7,
+          "status": "current",
+          "source": "https://lambretta.co.th/lambretta-v125/"
+        },
+        {
+          "name": "V200",
+          "category": "scooter",
+          "cc": 168.9,
+          "status": "current",
+          "source": "https://lambretta.co.th/lambretta-v200/",
+          "note": "Page header also shows '164 cc'; spec table says Displacement 168.9."
+        },
+        {
+          "name": "V200 GP",
+          "category": "scooter",
+          "cc": 168.9,
+          "status": "current",
+          "source": "https://lambretta.co.th/lambretta-v200-gp/"
+        },
+        {
+          "name": "J200",
+          "category": "scooter",
+          "cc": 174.5,
+          "status": "current",
+          "source": "https://lambretta.co.th/j200/"
+        },
+        {
+          "name": "X300 GP",
+          "category": "big-scooter",
+          "cc": 275,
+          "status": "current",
+          "source": "https://lambretta.co.th/lambretta-x300-gp-new/"
+        },
+        {
+          "name": "X300 GT",
+          "category": "big-scooter",
+          "cc": 275,
+          "status": "current",
+          "source": "https://lambretta.co.th/lambretta-new-x300-gt/"
+        },
+        {
+          "name": "X300 Casa",
+          "category": "big-scooter",
+          "cc": 275,
+          "status": "current",
+          "source": "https://lambretta.co.th/lambretta-300-casa/"
+        },
+        {
+          "name": "G350 Series 3",
+          "category": "big-scooter",
+          "cc": 330.1,
+          "status": "current",
+          "source": "https://lambretta.co.th/lambretta-g350-series-3/"
+        },
+        {
+          "name": "Elettra S",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://lambretta.co.th/lambretta-elettra-s/",
+          "kw": 3,
+          "note": "Page states 'Max. Power 3 KW สูงสุด 5KW' (3 kW rated, 5 kW peak)."
+        }
+      ]
+    },
+    {
+      "brand": "GPX",
+      "country": "TH",
+      "sources": [
+        "https://www.gpxthailand.com/"
+      ],
+      "models": [
+        {
+          "name": "DX1",
+          "category": "scooter",
+          "cc": 124.8,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-dx1"
+        },
+        {
+          "name": "DZ2",
+          "category": "scooter",
+          "cc": 149.6,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-dz2"
+        },
+        {
+          "name": "Tuscany 150",
+          "category": "scooter",
+          "cc": 149.6,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-tuscany-150/"
+        },
+        {
+          "name": "Drone",
+          "category": "scooter",
+          "cc": 149.6,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-drone/"
+        },
+        {
+          "name": "Drone 4 Valves",
+          "category": "scooter",
+          "cc": 149.6,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-new-drone4v/",
+          "note": "Listed as 'New Drone 4 Valves'; an earlier 'Drone 4 Valves' page also exists."
+        },
+        {
+          "name": "DZ3",
+          "category": "big-scooter",
+          "cc": 278.2,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-dz3"
+        },
+        {
+          "name": "DZ3 Plus",
+          "category": "big-scooter",
+          "cc": 278.2,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-dz3-plus"
+        },
+        {
+          "name": "POPZ 110",
+          "category": "underbone-moped",
+          "cc": 110,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-popz-110/",
+          "note": "Page states '110 cc' (nominal). Mini moped."
+        },
+        {
+          "name": "Popz 125",
+          "category": "underbone-moped",
+          "cc": 124,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-popz-125/",
+          "note": "Mini moped."
+        },
+        {
+          "name": "Rock Classic",
+          "category": "underbone-moped",
+          "cc": 109,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-rock-2022/",
+          "note": "An older 'Rock' page also exists."
+        },
+        {
+          "name": "Legend 150Fi",
+          "category": "motorcycle",
+          "cc": 149,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-legend-150fi/"
+        },
+        {
+          "name": "Demon 150GR FI",
+          "category": "motorcycle",
+          "cc": 149,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-demon-150gr-fi/"
+        },
+        {
+          "name": "Demon GR200R",
+          "category": "motorcycle",
+          "cc": 198,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-demon-new-gr200r/"
+        },
+        {
+          "name": "GR200R Dacorsa2",
+          "category": "motorcycle",
+          "cc": 198,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-gr200r-dacorsa2/"
+        },
+        {
+          "name": "Legend250 Brighton",
+          "category": "motorcycle",
+          "cc": 234,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-legend-250-brighton/"
+        },
+        {
+          "name": "Legend250 TWIN III",
+          "category": "motorcycle",
+          "cc": 234,
+          "status": "current",
+          "source": "https://gpxthailand.com/gpx-legend250-twin-3/"
+        }
+      ]
+    },
+    {
+      "brand": "Zontes",
+      "country": "CN",
+      "sources": [
+        "https://www.zontes.co.th/"
+      ],
+      "models": [
+        {
+          "name": "150X",
+          "category": "scooter",
+          "cc": 149.5,
+          "status": "current",
+          "source": "https://www.zontes.co.th/zontes-150x/",
+          "note": "Described as 'คลาส AT150', CVT."
+        },
+        {
+          "name": "350D",
+          "category": "big-scooter",
+          "cc": 349,
+          "status": "current",
+          "source": "https://www.zontes.co.th/zontes-350d/"
+        },
+        {
+          "name": "350E",
+          "category": "big-scooter",
+          "cc": 349,
+          "status": "current",
+          "source": "https://www.zontes.co.th/zontes-350e/"
+        },
+        {
+          "name": "368D",
+          "category": "big-scooter",
+          "cc": 368,
+          "status": "current",
+          "source": "https://www.zontes.co.th/zontes-368d/"
+        },
+        {
+          "name": "368E",
+          "category": "big-scooter",
+          "cc": 368,
+          "status": "current",
+          "source": "https://www.zontes.co.th/zontes-368e/"
+        },
+        {
+          "name": "368G",
+          "category": "big-scooter",
+          "cc": 368,
+          "status": "current",
+          "source": "https://www.zontes.co.th/zontes-368g/",
+          "note": "Adventure scooter."
+        },
+        {
+          "name": "368K",
+          "category": "big-scooter",
+          "cc": 368,
+          "status": "current",
+          "source": "https://www.zontes.co.th/zontes-368k/"
+        },
+        {
+          "name": "703F",
+          "category": "motorcycle",
+          "cc": 699,
+          "status": "current",
+          "source": "https://www.zontes.co.th/zontes-703f/"
+        }
+      ]
+    },
+    {
+      "brand": "AJ EV",
+      "country": "TH",
+      "sources": [
+        "https://www.aj-ev.com/"
+      ],
+      "models": [
+        {
+          "name": "Mine Plus",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.aj-ev.com/mine-plus.php",
+          "kw": 1.2
+        },
+        {
+          "name": "C-Like",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.aj-ev.com/c-like.php",
+          "kw": 2
+        },
+        {
+          "name": "C-Lion",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.aj-ev.com/c-lion.php",
+          "kw": 2
+        },
+        {
+          "name": "Saber Tiger",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.aj-ev.com/saber-tiger.php",
+          "kw": 2
+        },
+        {
+          "name": "Beats",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.aj-ev.com/beats.php",
+          "kw": 3
+        },
+        {
+          "name": "Goddess",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.aj-ev.com/goddess.php",
+          "kw": 3
+        },
+        {
+          "name": "Taurus",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.aj-ev.com/taurus.php",
+          "kw": 3
+        },
+        {
+          "name": "NCV",
+          "category": "electric",
+          "cc": null,
+          "status": "current",
+          "source": "https://www.aj-ev.com/ncv.php",
+          "kw": 5
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "All entries were read from pages fetched on 2026-12-02; nothing was added from memory. 'source' is the page the name (and cc/kW when present) was taken from.",
+    "cc is the displacement exactly as the source states it (e.g. 156.9, 124.88); when a page only gives the marketing class (e.g. '125 ซีซี') the note says 'nominal'. cc is null when the fetched page did not state it. Round for display (e.g. 156.9 -> 160 class) in the app, not in this file.",
+    "Electric models have cc null and an extra 'kw' field (motor power as stated by the source; rated vs peak is not consistent across brands).",
+    "Names are the brand's Thai-site spelling with marketing prefixes ('New', 'All New') and model-year suffixes removed. Special/limited editions (Disney, Kuromi, H2C, MotoGP, etc.) are not listed as separate models.",
+    "Status 'current' = on the brand's live Thai site and not flagged as discontinued. Honda's site does not flag discontinued models, so a few old pages (Click 125 2022, CBR300R, CB300R 2022, NC750X 2022, PCX 160 e:HEV) are 'current' with a note. Yamaha 'discontinued' = in Yamaha Thailand's own 'รุ่นที่เคยผลิต' category.",
+    "Discontinued Honda models come from Wayback Machine copies of the official A.P. Honda site (aphonda.co.th, 2019-03-30) and Thai Honda site (2021-04-14); their spec tables load by script, so most have cc null. Honda Click 110i, Scoopy i pre-2016, Spacy i, Dream, PCX125, CB500X and Yamaha Mio 115, Filano (pre-Grand), Nouvo, TTX are common in old rental fleets but no official page was found - NOT included.",
+    "Suzuki: thaisuzuki.co.th is now a marine-only site; motorcycles are on suzukimotosales.co.th. Discontinued rental-fleet models (Address, Let's, Skydrive, older Nex, GD110, GSX-R150) return 404 there - NOT verified, not included. Hayabusa and V-Strom 1050XT are on the site but omitted (not rental-relevant).",
+    "ATV: only Kawasaki Brute Force 300 and 450 could be verified on an official Thai site. Yamaha Thailand and Honda Thailand list no ATVs. CFMOTO Thailand (cfmotothailand.com returned only a script stub), Polaris, Can-Am, Linhai, TGB and the generic Chinese 110-250 cc quads that most Thai tour/rental operators use could NOT be verified from any official Thai source - not included. Recommend allowing a free-text 'Other / generic' brand+model for ATVs.",
+    "Not covered / not verified: SYM (no official Thai site found; symthailand.com and sym.co.th do not resolve), Royal Enfield, Triumph, Benelli/Keeway, CFMOTO motorcycles, Scomadi, Stallions, Ryuka, Yamaha big bikes (site lists R7, R9), Honda and Kawasaki models above ~750 cc, and electric brands other than Honda / Kawasaki / Lambretta / AJ EV (e.g. EM, H SEM, NIU, Yadea were not checked).",
+    "Vespa: displacement was only present in the page data for the 180 variants (174.1 ซีซี); other variants have cc null. Vespa sells by variant name (e.g. 'Sprint S 150 i-Get ABS'); the owner may prefer family-level entries (LX, S, Primavera, Sprint, GTS, GTV, 946) plus a displacement field.",
+    "Category judgement calls: PCX/ADV160/NMAX/AEROX = 'scooter'; ~250 cc and above automatics = 'big-scooter'; Exciter, PG-1, CT125, Super Cub, GPX Popz/Rock = 'underbone-moped'; Monkey/Dax/Grom = 'motorcycle'; three-wheel Yamaha TRICITY = 'scooter'."
+  ]
+}

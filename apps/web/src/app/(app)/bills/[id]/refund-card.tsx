@@ -5,6 +5,8 @@ import { api, ApiError, isUncertainOutcome, type Bill, type RefundMethod } from 
 import { baht, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { Busy } from '@/components/busy';
+import { moneyInput } from '@rental/core';
+import { emptyReason, ReasonPicker, reasonPayload, reasonReady, type ReasonValue } from '@/components/reason-picker';
 
 const METHODS: Array<[RefundMethod, string]> = [
   ['cash', 'เงินสด'],
@@ -17,7 +19,9 @@ interface Attempt {
   clientId: string;
   method: RefundMethod;
   amount: number;
-  reason: string;
+  /** ADR 0004 ขั้น 4: เหตุผลจากรายการ + รายละเอียด / พิมพ์เอง */
+  reasonId?: string;
+  reason?: string;
 }
 
 /**
@@ -31,7 +35,7 @@ export function RefundCard({ bill, role, onDone }: { bill: Bill; role: 'owner' |
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<RefundMethod>('cash');
   const [amount, setAmount] = useState(() => String(due / 100));
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState<ReasonValue>(emptyReason);
   const [errors, setErrors] = useState<{ amount?: string; reason?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [unsure, setUnsure] = useState<Attempt | null>(null);
@@ -45,7 +49,7 @@ export function RefundCard({ bill, role, onDone }: { bill: Bill; role: 'owner' |
       const { data } = await api.post<Bill>(`/v1/bills/${bill.id}/refunds`, { ...at });
       setUnsure(null);
       setOpen(false);
-      setReason('');
+      setReason(emptyReason);
       onDone(data, `บันทึกคืนเงิน ${baht(at.amount)} แล้ว${data.status === 'paid' ? ` · ปิดบิล ใบเสร็จ ${data.receiptNo}` : ''}`);
     } catch (e) {
       if (isUncertainOutcome(e)) {
@@ -89,10 +93,10 @@ export function RefundCard({ bill, role, onDone }: { bill: Bill; role: 'owner' |
     const next: typeof errors = {};
     if (satang === null || satang <= 0) next.amount = 'ใส่จำนวนเงินที่คืน';
     else if (satang > due) next.amount = `คืนได้ไม่เกิน ${baht(due)}`;
-    if (!reason.trim()) next.reason = 'ใส่เหตุผล';
+    if (!reasonReady(reason, 1)) next.reason = 'เลือกหรือพิมพ์เหตุผล';
     setErrors(next);
     if (Object.keys(next).length) return;
-    void send({ clientId: crypto.randomUUID(), method, amount: satang!, reason: reason.trim() });
+    void send({ clientId: crypto.randomUUID(), method, amount: satang!, ...reasonPayload(reason) });
   }
 
   return (
@@ -141,7 +145,7 @@ export function RefundCard({ bill, role, onDone }: { bill: Bill; role: 'owner' |
                     className="input"
                     inputMode="decimal"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => setAmount(moneyInput(e.target.value))}
                     aria-invalid={!!errors.amount}
                     aria-describedby={errors.amount ? 'refund-amount-err' : undefined}
                   />
@@ -152,16 +156,7 @@ export function RefundCard({ bill, role, onDone }: { bill: Bill; role: 'owner' |
                   )}
                 </div>
                 <div className="field">
-                  <label htmlFor="refund-reason">เหตุผล</label>
-                  <input
-                    id="refund-reason"
-                    className="input"
-                    maxLength={500}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    aria-invalid={!!errors.reason}
-                    aria-describedby={errors.reason ? 'refund-reason-err' : undefined}
-                  />
+                  <ReasonPicker kind="refund" label="เหตุผลที่คืนเงิน" value={reason} onChange={setReason} max={500} otherMin={1} />
                   {errors.reason && (
                     <span id="refund-reason-err" className="field-error">
                       {errors.reason}

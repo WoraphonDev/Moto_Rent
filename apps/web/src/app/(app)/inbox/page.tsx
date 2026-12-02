@@ -23,6 +23,7 @@ import { resizeImage } from '@/lib/api-p1';
 import { dateTimeText, newId, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './inbox.module.css';
+import { countryName } from '@rental/core';
 
 type Filter = 'waiting' | 'all' | 'mine' | 'done';
 const TABS: Array<[Filter, string]> = [
@@ -766,7 +767,7 @@ function Side({ detail, onPatch }: { detail: ConversationDetail; onPatch: (p: Re
                         >
                           {x.fullName}
                           <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                            {[x.phone, x.hotelRoom && `ห้อง ${x.hotelRoom}`, x.nationality].filter(Boolean).join(' · ') || '—'}
+                            {[x.phone, x.hotelRoom && `ห้อง ${x.hotelRoom}`, countryName(x.nationality)].filter(Boolean).join(' · ') || '—'}
                           </span>
                         </button>
                       </li>

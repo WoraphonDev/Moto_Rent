@@ -9,7 +9,7 @@ import styles from './vehicle-chip.module.css';
 /**
  * ป้ายรถ 3 ทรง (mock vehicle-chip · ใช้ทั้งระบบ) ทุกทรงเปิด popup รถตัวเดียวกัน (AssetPopup) ผ่าน onOpen
  * - VehicleRow: แถว · รูปซ้าย (แตะ = popup) · บรรทัดบน = เรื่องหลักของหน้า · บรรทัดล่าง = ตัวตนรถ
- * - VehicleTile: ไทล์บนกระดาน · จุดสี + ปุ่ม i ที่มุม (แตะไทล์ = งานของหน้า · i = popup)
+ * - VehicleTile: ไทล์บนกระดาน · นุ่ม v2: พื้นขาว ขอบบาง · สถานะ = จุดสี + คำสีเดียวกัน · ปุ่ม i ที่มุม (แตะไทล์ = งานของหน้า · i = popup)
  * - VehicleCode: รหัสในข้อความยาว · ขีดเส้นใต้จุด (แตะ = popup)
  */
 
@@ -74,7 +74,7 @@ export function VehicleRow({
   below,
   idExtra,
   onOpen,
-  tone,
+  flag,
   className,
 }: {
   v: VehicleRef;
@@ -85,11 +85,12 @@ export function VehicleRow({
   /** ต่อท้ายบรรทัดตัวตน เช่น ราคา × วัน */
   idExtra?: ReactNode;
   onOpen: (id: string) => void;
-  tone?: 'danger' | 'warn';
+  /** แถบสีซ้าย 3px (นุ่ม v2 · แทนพื้นสีทั้งแถว): late = เลยกำหนดนาน · due = ถึงกำหนดวันนี้ */
+  flag?: 'late' | 'due';
   className?: string;
 }) {
   return (
-    <div className={`${styles.row} ${className ?? ''}`} data-tone={tone}>
+    <div className={`${styles.row} ${className ?? ''}`} data-flag={flag}>
       <VehicleThumb v={v} onOpen={onOpen} />
       <span className={styles.main}>
         <b className={styles.title}>{title ?? `${v.code} · ${vehicleModel(v)}${v.color ? ` · ${v.color}` : ''}`}</b>
@@ -100,6 +101,22 @@ export function VehicleRow({
     </div>
   );
 }
+
+type TileState = 'available' | 'rented' | 'overdue' | 'maintenance' | 'retired' | 'missing' | 'found' | 'notfound' | 'yardOpen' | 'away';
+
+/** คำอ่านสถานะของไทล์ (ตาเห็นจุดสี + คำ · โปรแกรมอ่านจอต้องได้คำเดียวกัน) */
+const TILE_STATE_WORD: Record<TileState, string> = {
+  available: 'ว่าง',
+  rented: 'เช่าอยู่',
+  overdue: 'เลยกำหนด',
+  maintenance: 'ซ่อม',
+  retired: 'เลิกใช้',
+  missing: 'ยังต้องหา',
+  found: 'เจอแล้ว',
+  notfound: 'ไม่เจอ',
+  yardOpen: 'อยู่ในลาน สัญญายังเปิด',
+  away: 'ไม่อยู่ในลาน',
+};
 
 export function VehicleTile({
   v,
@@ -117,7 +134,7 @@ export function VehicleTile({
   ariaLabel?: string;
   /** บรรทัดเล็กใต้รหัส เช่น เวลาคืน */
   label?: ReactNode;
-  state?: 'available' | 'rented' | 'overdue' | 'maintenance' | 'retired' | 'missing' | 'found' | 'notfound' | 'yardOpen' | 'away';
+  state?: TileState;
   onOpen: (id: string) => void;
   /** งานของหน้าเมื่อแตะไทล์ (เลือกรถ · เจอแล้ว) · ไม่ใส่ = แตะไทล์ก็เปิด popup */
   onClick?: (id: string) => void;
@@ -128,12 +145,20 @@ export function VehicleTile({
 }) {
   const body = (
     <>
+      {/* นุ่ม v2: จุดในไทล์มีจุดเดียว = สถานะ (สีรถอยู่ในคำอ่านของปุ่มและ popup) · ไม่มีสถานะ (เช่น ไทล์เลือกรถ) = จุดสีรถเหมือนเดิม */}
       <b className={styles.tileCode}>
-        <ColorDot color={v.color} />
+        {!state && <ColorDot color={v.color} />}
+        {/* ไม่มีบรรทัดสถานะ (เช่น กระดานภาพรวมร้าน) = จุดสถานะอยู่หน้ารหัสแทน */}
+        {state && !label && <i className={styles.stDot} aria-hidden="true" />}
         {v.code}
       </b>
-      {label && <small className={styles.tileLabel}>{label}</small>}
-      {progress != null && (
+      {label && (
+        <small className={styles.tileLabel}>
+          {state && <i className={styles.stDot} aria-hidden="true" />}
+          <span>{label}</span>
+        </small>
+      )}
+      {progress != null && state !== 'overdue' && (
         <span className={styles.tileProg} aria-hidden="true">
           <i style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
         </span>
@@ -146,7 +171,7 @@ export function VehicleTile({
         type="button"
         className={styles.tileBtn}
         aria-pressed={onClick && pressed !== undefined ? pressed : undefined}
-        aria-label={ariaLabel ?? vehicleLabel(v)}
+        aria-label={ariaLabel ?? (state && TILE_STATE_WORD[state] ? `${vehicleLabel(v)} · ${TILE_STATE_WORD[state]}` : vehicleLabel(v))}
         disabled={disabled}
         // แตะ/ชี้ก่อนคลิกจริง ~100ms = เริ่มโหลดรายละเอียดรถไว้ก่อน (popup เปิดมาพร้อมข้อมูล)
         // ชี้ค้าง 120ms (ไม่ใช่แค่เลื่อนเมาส์ผ่าน) หรือแตะ = โหลดไว้ก่อน · ไทล์ที่แตะเพื่อเลือก (มี onClick) ไม่ต้องโหลด

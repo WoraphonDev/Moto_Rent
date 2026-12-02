@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { assets, assetTypes, maintenanceRecords, orgSettings, users, withTenant, type Db } from '@rental/db';
+import { TEXT_MAX } from '@rental/core';
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -19,7 +20,7 @@ const date = z.string().date();
 const recordBody = z.object({
   assetId: z.string().uuid(),
   kind: z.enum(['oil', 'tire', 'brake', 'repair', 'insurance', 'tax', 'other']),
-  description: z.string().trim().min(1).max(300),
+  description: z.string().trim().min(1).max(TEXT_MAX.maintenanceDescription),
   cost: z.number().int().min(0).max(100_000_000).default(0),
   odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
   performedOn: date,

@@ -3,11 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useAutoSelectFirst } from '@/components/auto-select';
 import { Segmented, Skeleton, useShowMore } from '@/components/motion';
 import { Empty, Notice, useLoad } from '@/components/ui';
 import { api, onDataChanged, type CustomerSummary } from '@/lib/api';
 import { baht } from '@/lib/format';
 import styles from './customers.module.css';
+import { countryName } from '@rental/core';
 
 type Filter = 'all' | 'active' | 'owing' | 'checkout_today' | 'blocked';
 const FILTERS: Array<{ value: Filter; label: string }> = [
@@ -45,6 +47,8 @@ export function CustomersList() {
     void reloadList();
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   const { visible, more } = useShowMore(list.data ?? [], 20);
+  // คอม: เปิดลูกค้าคนแรกให้เอง ฝั่งขวาไม่โล่ง (นุ่ม v2) · ระหว่างค้นหาไม่เปลี่ยนให้
+  useAutoSelectFirst('/customers', !term && visible[0] ? `/customers/${visible[0].id}` : null);
 
   return (
     <section className={`card ${styles.listCard}`} aria-label="รายชื่อลูกค้า">
@@ -85,7 +89,7 @@ export function CustomersList() {
                 </span>
                 <span className={styles.main}>
                   <b>{c.fullName}</b>
-                  <span className="muted">{[c.lastStay, c.kind === 'thai' ? 'ไทย' : c.nationality, c.phone].filter(Boolean).join(' · ') || '—'}</span>
+                  <span className="muted">{[c.lastStay, c.kind === 'thai' ? 'ไทย' : countryName(c.nationality), c.phone].filter(Boolean).join(' · ') || '—'}</span>
                 </span>
                 <span className={styles.badges}>
                   {c.doNotRent && <span className="badge badge-danger">ไม่ให้เช่า</span>}

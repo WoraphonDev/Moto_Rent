@@ -19,6 +19,7 @@ export function normalizePhone(phone: string | null | undefined): string | null 
   let d = (phone ?? '').replace(/\D/g, '');
   if (d.startsWith('00')) d = d.slice(2);
   if (/^0\d{8,9}$/.test(d)) d = `66${d.slice(1)}`;
+  else if (/^660\d{8,9}$/.test(d)) d = `66${d.slice(3)}`;
   return d.length >= 8 ? d : null;
 }
 

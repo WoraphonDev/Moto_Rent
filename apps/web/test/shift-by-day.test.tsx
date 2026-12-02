@@ -48,8 +48,8 @@ describe('FIX-DAY-11a/b', () => {
     fireEvent.click(await within(dlg).findByRole('button', { name: 'เปิดกะใหม่' }));
     const buttons = within(dlg).getAllByRole('button', { name: 'เปิดกะใหม่' });
     fireEvent.click(buttons[buttons.length - 1]!);
-    expect(within(dlg).getByText('ใส่เหตุผล (บังคับ)', { selector: '.field-error' })).toBeTruthy();
-    fireEvent.change(within(dlg).getByLabelText(/เหตุผล \(บังคับ\)/), { target: { value: 'ลูกค้าห้อง 305 คืนเงินทอน 100 บาทแล้ว ให้นับใหม่' } });
+    expect(within(dlg).getByText('เลือกหรือพิมพ์เหตุผล (บังคับ)', { selector: '.field-error' })).toBeTruthy();
+    fireEvent.change((await within(dlg).findByLabelText(/เหตุผล \(บังคับ\)/)), { target: { value: 'ลูกค้าห้อง 305 คืนเงินทอน 100 บาทแล้ว ให้นับใหม่' } });
     fireEvent.click(buttons[buttons.length - 1]!);
     await waitFor(() => expect(post).toHaveBeenCalledWith('/v1/shifts/s21/reopen', { reason: 'ลูกค้าห้อง 305 คืนเงินทอน 100 บาทแล้ว ให้นับใหม่' }));
   });
@@ -61,7 +61,7 @@ describe('FIX-DAY-11a/b', () => {
     fireEvent.click(await screen.findByRole('button', { name: /นิด/ }));
     const dlg = await screen.findByRole('dialog');
     fireEvent.click(await within(dlg).findByRole('button', { name: 'เปิดกะใหม่' }));
-    const reason = within(dlg).getByLabelText(/เหตุผล \(บังคับ\)/);
+    const reason = (await within(dlg).findByLabelText(/เหตุผล \(บังคับ\)/));
     fireEvent.change(reason, { target: { value: 'นับใหม่' } });
     const buttons = within(dlg).getAllByRole('button', { name: 'เปิดกะใหม่' });
     fireEvent.click(buttons[buttons.length - 1]!);

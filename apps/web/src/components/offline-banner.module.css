@@ -34,7 +34,7 @@
 .text {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font-weight: var(--w-name);
 }
 .toggle {
   min-height: 32px;
@@ -44,7 +44,7 @@
   background: transparent;
   color: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--w-name);
   cursor: pointer;
 }
 .list {

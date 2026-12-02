@@ -8,6 +8,7 @@ import { ShopSetupCard } from '@/components/shop-setup';
 import { Skeleton } from '@/components/motion';
 import { VehicleRow, VehicleTile } from '@/components/vehicle-chip';
 import { Empty, Notice, useLoad } from '@/components/ui';
+import { SendToCustomer } from '@/components/contact';
 import { api, type Asset, type AssetState, type PaymentMethod, type RentalSummary, type Today } from '@/lib/api';
 import { baht, dueText, METHOD_LABEL, overdueText, STATE_LABEL } from '@/lib/format';
 import { rentalProgress } from '@/lib/rental-progress';
@@ -22,10 +23,6 @@ function greeting(hour: number) {
   return 'สวัสดีตอนเย็น';
 }
 
-const waLink = (phone: string | null) => {
-  const digits = (phone ?? '').replace(/\D/g, '');
-  return digits.length >= 8 ? `https://wa.me/${digits}` : null;
-};
 
 const CHANNEL_ORDER: PaymentMethod[] = ['cash', 'promptpay', 'transfer', 'card'];
 const CHANNEL_COLOR: Record<PaymentMethod, string> = { cash: 'var(--ch-cash)', promptpay: 'var(--ch-promptpay)', transfer: 'var(--ch-transfer)', card: 'var(--ch-card)' };
@@ -41,6 +38,7 @@ const TAB: Record<Focus, { label: string; empty: string }> = {
 
 /**
  * หน้าหลัก (mock home-layout แบบ 2 + 3 · ธีม Booking · ชั้นแบบนุ่ม mock home-soft 26 พ.ย. 2569)
+ * นุ่ม v2 (เจ้าของเลือก 2 ธ.ค. 2569 · mocks/soft-v2-mock.html): การ์ดกรมท่าเป็นจุดทึบจุดเดียว · แถวคิวพื้นขาว · ไทล์รถพื้นขาว จุดสี + คำ
  * การ์ดทักทายกรมท่า + ตัวเลขวันนี้ 4 ช่อง · ซ้าย: คิวงานแท็บ (เลยกำหนด / ค้างจ่าย / คืนวันนี้ / เช่าอยู่) + เงินเข้าวันนี้แยกช่องทาง
  * ขวา: กระดานรถแยกรุ่น (ช่องที่เช่าอยู่มีแถบเวลาเช่าที่ใช้ไป)
  */
@@ -92,14 +90,6 @@ export default function HomePage() {
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
-        <svg className={styles.dots} aria-hidden="true">
-          <defs>
-            <pattern id="home-dots" width="18" height="18" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1" fill="rgb(255 255 255 / 0.11)" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#home-dots)" />
-        </svg>
         <div className={styles.heroText}>
           <p className={styles.date}>{dateLabel}</p>
           <h1 className={styles.title}>
@@ -278,6 +268,8 @@ function QueueList({
   byCode: Map<string, Asset>;
   onOpen: (id: string) => void;
 }) {
+  // ADR 0004 ขั้น 3: เตือนคืนรถทาง LINE / WhatsApp (เดิมปุ่ม "ทัก" เปิด WhatsApp อย่างเดียว)
+  const [remind, setRemind] = useState<{ id: string; name: string } | null>(null);
   if (!today)
     return (
       <div className="card-body" style={{ gap: 10, display: 'flex', flexDirection: 'column' }}>
@@ -291,17 +283,21 @@ function QueueList({
     return (
       <ul className={`${styles.rows} motion-list`}>
         {today.unpaidCheckouts.slice(0, LIMIT).map((u) => (
-          <li key={u.billId} className={styles.plain}>
-            <span className={styles.plainMain}>
-              <Link href={`/bills/${u.billId}`}>
-                <b>{u.customerName}</b>
-              </Link>
-              <span className="muted">{u.hotelRoom ? `ห้อง ${u.hotelRoom} · เช็คเอาท์วันนี้` : 'เช็คเอาท์วันนี้'}</span>
-            </span>
-            <span className="badge badge-warn">ค้าง {baht(u.balance)}</span>
-            <Link className="btn btn-sm btn-primary" href={`/bills/${u.billId}`}>
-              รับเงิน
-            </Link>
+          <li key={u.billId}>
+            <div className={styles.plain}>
+              <span className={styles.plainMain}>
+                <Link href={`/bills/${u.billId}`} className={styles.titleLink}>
+                  <b>{u.customerName}</b>
+                </Link>
+                <span className="muted">{u.hotelRoom ? `ห้อง ${u.hotelRoom} · เช็คเอาท์วันนี้` : 'เช็คเอาท์วันนี้'}</span>
+              </span>
+              <span className={styles.end}>
+                <span className="badge badge-warn">ค้าง {baht(u.balance)}</span>
+                <Link className="btn btn-sm btn-primary" href={`/bills/${u.billId}`}>
+                  รับเงิน
+                </Link>
+              </span>
+            </div>
           </li>
         ))}
         {today.unpaidCheckouts.length > LIMIT && <MoreLink href="/bills" n={today.unpaidCheckouts.length} />}
@@ -316,6 +312,7 @@ function QueueList({
         : (active ?? []).map((r) => ({ id: r.id, dueAt: r.dueAt, releasedAt: r.releasedAt, customerId: r.customerId, customerName: r.customerName, hotelRoom: r.hotelRoom, phone: r.phone, items: r.items }));
   if (!list.length) return <Empty>{TAB[focus].empty}</Empty>;
   return (
+    <>
     <ul className={`${styles.rows} motion-list`}>
       {list.slice(0, LIMIT).map((r) => {
         const late = new Date(r.dueAt).getTime() < now;
@@ -323,7 +320,6 @@ function QueueList({
         const labels = (r.items as Array<string | RentalSummary['items'][number]>).map((i) => (typeof i === 'string' ? i : (i.code ?? i.label)));
         const vehicle = labels.map((l) => byCode.get(l)).find((x): x is Asset => !!x);
         const others = labels.filter((l) => l !== vehicle?.code);
-        const wa = focus === 'overdue' ? waLink(r.phone) : null;
         const title = (
           <Link href={`/rentals/${r.id}`} className={styles.titleLink}>
             {r.customerName}
@@ -332,6 +328,8 @@ function QueueList({
         );
         // QA U4: สัญญาที่รถยังไม่ออกจากร้าน = ไปถ่ายรูป/ปล่อยรถ ไม่ใช่รับคืน
         const notReleased = r.releasedAt === null;
+        // แถบแดงซ้ายเฉพาะที่เลยกำหนดนาน (≥ 6 ชม.) ให้เห็นว่าอันไหนด่วนก่อน (นุ่ม v2)
+        const urgent = !notReleased && now - new Date(r.dueAt).getTime() >= 6 * 3600_000;
         const badge = notReleased ? (
           <span className="badge badge-warn">ยังไม่ปล่อยรถ</span>
         ) : (
@@ -344,18 +342,24 @@ function QueueList({
             </Link>
           </span>
         ) :
-          focus === 'overdue' ? (
+          focus === 'overdue' || focus === 'due' ? (
             <span className={styles.acts}>
-              {wa && (
-                <a className="btn btn-sm" href={wa} target="_blank" rel="noreferrer">
-                  ทัก WhatsApp
-                </a>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRemind({ id: r.id, name: r.customerName })} aria-label={`ส่งเตือนคืนรถ ${r.customerName}`}>
+                เตือน
+              </button>
+              {focus === 'overdue' && (
+                <Link className="btn btn-sm btn-primary" href={`/rentals/${r.id}#return`}>
+                  รับคืน
+                </Link>
               )}
-              <Link className="btn btn-sm btn-primary" href={`/rentals/${r.id}#return`}>
-                รับคืน
-              </Link>
             </span>
           ) : null;
+        const end = (
+          <span className={styles.end}>
+            {badge}
+            {actions}
+          </span>
+        );
         return (
           <li key={r.id}>
             {vehicle ? (
@@ -363,19 +367,17 @@ function QueueList({
                 v={toRef(vehicle)}
                 title={title}
                 idExtra={others.length ? <span>+ {others.join(', ')}</span> : undefined}
-                right={badge}
-                below={actions}
-                tone={focus === 'overdue' ? 'danger' : undefined}
+                right={end}
+                flag={urgent ? 'late' : undefined}
                 onOpen={onOpen}
               />
             ) : (
-              <div className={styles.plain} data-tone={focus === 'overdue' ? 'danger' : undefined}>
+              <div className={styles.plain} data-flag={urgent ? 'late' : undefined}>
                 <span className={styles.plainMain}>
                   <b>{title}</b>
                   <span className="muted">{labels.join(', ') || '—'}</span>
-                  {actions}
                 </span>
-                {badge}
+                {end}
               </div>
             )}
           </li>
@@ -383,6 +385,10 @@ function QueueList({
       })}
       {list.length > LIMIT && <MoreLink href="/rentals" n={list.length} />}
     </ul>
+    {remind && (
+      <SendToCustomer open onClose={() => setRemind(null)} templateKey="return_reminder" target={{ rentalId: remind.id }} title={`เตือนคืนรถ · ${remind.name}`} />
+    )}
+    </>
   );
 }
 
@@ -444,7 +450,7 @@ function FleetBoard({ assets, onOpen, now }: { assets: Asset[]; onOpen: (id: str
     <section className={`card ${styles.board}`}>
       <div className="card-head">
         <h2>กระดานรถ · {assets.length} คัน</h2>
-        <Link href="/fleet" className="tap" style={{ fontSize: 13, fontWeight: 600 }}>
+        <Link href="/fleet" className="tap" style={{ fontSize: 13.5, fontWeight: 'var(--w-name)' }}>
           รถทั้งหมด →
         </Link>
       </div>

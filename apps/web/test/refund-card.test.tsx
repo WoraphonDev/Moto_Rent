@@ -59,10 +59,10 @@ describe('RefundCard', () => {
     fireEvent.change(screen.getByLabelText('จำนวนที่คืน (บาท)'), { target: { value: '800' } });
     fireEvent.click(screen.getByRole('button', { name: 'ยืนยันคืนเงิน' }));
     expect(await screen.findByText(/คืนได้ไม่เกิน/)).toBeTruthy();
-    expect(screen.getByText('ใส่เหตุผล')).toBeTruthy();
+    expect(screen.getByText('เลือกหรือพิมพ์เหตุผล')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('จำนวนที่คืน (บาท)'), { target: { value: '700' } });
-    fireEvent.change(screen.getByLabelText('เหตุผล'), { target: { value: 'ยกเลิกสัญญา' } });
+    fireEvent.change(await screen.findByLabelText(/เหตุผลที่คืนเงิน/), { target: { value: 'ยกเลิกสัญญา' } });
     fireEvent.click(screen.getByRole('button', { name: 'โอน' }));
     fireEvent.click(screen.getByRole('button', { name: 'ยืนยันคืนเงิน' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -75,7 +75,7 @@ describe('RefundCard', () => {
     post.mockRejectedValueOnce(new ApiError(0, 'network_error'));
     render(<RefundCard bill={bill()} role="owner" onDone={onDone} />);
     fireEvent.click(screen.getByRole('button', { name: 'บันทึกคืนเงิน' }));
-    fireEvent.change(screen.getByLabelText('เหตุผล'), { target: { value: 'ยกเลิก' } });
+    fireEvent.change(await screen.findByLabelText(/เหตุผลที่คืนเงิน/), { target: { value: 'ยกเลิก' } });
     fireEvent.click(screen.getByRole('button', { name: 'ยืนยันคืนเงิน' }));
     expect(await screen.findByText(/ไม่แน่ใจว่าบันทึกคืนเงินสำเร็จหรือยัง/)).toBeTruthy();
     const sent = post.mock.calls[0]![1] as { clientId: string };
@@ -91,7 +91,7 @@ describe('RefundCard', () => {
     get.mockResolvedValue({ data: bill() });
     render(<RefundCard bill={bill()} role="owner" onDone={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'บันทึกคืนเงิน' }));
-    fireEvent.change(screen.getByLabelText('เหตุผล'), { target: { value: 'ยกเลิก' } });
+    fireEvent.change(await screen.findByLabelText(/เหตุผลที่คืนเงิน/), { target: { value: 'ยกเลิก' } });
     fireEvent.click(screen.getByRole('button', { name: 'ยืนยันคืนเงิน' }));
     fireEvent.click(await screen.findByRole('button', { name: 'ตรวจผล' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));

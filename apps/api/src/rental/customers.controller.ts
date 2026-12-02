@@ -8,7 +8,7 @@ import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
 import { SessionGuard } from '../auth/session.guard.js';
-import { groupTrips, maskDocNo, normalizeDocNo, normalizePhone, TRIP_GAP_DAYS } from '@rental/core';
+import { canonicalDocNo, canonicalPhone, docNoError, groupTrips, isCountryCode, isThaiProvince, maskDocNo, normalizeDocNo, normalizePhone, phoneError, TEXT_MAX, TRIP_GAP_DAYS } from '@rental/core';
 import { localToday, orgTimezone } from '../p2/common.js';
 import { stayCheckoutSql, stayRoomSql } from './stay-sql.js';
 import { billBalanceSql } from './billing.js';
@@ -16,39 +16,45 @@ import { billBalanceSql } from './billing.js';
 const LIST_FILTERS = ['active', 'owing', 'checkout_today', 'blocked'] as const;
 type ListFilter = (typeof LIST_FILTERS)[number];
 
+/**
+ * กติกาช่องกรอก (ADR 0004 · 2 ธ.ค. 2569): สัญชาติ = รหัสประเทศจากรายการ · จังหวัด = 77 จังหวัด
+ * เลขเอกสารและเบอร์ตรวจตามกลุ่มลูกค้าใน checkFormats() (ไทย = เลขบัตร 13 หลักผ่านสูตร · ต่างชาติ = พาสปอร์ต)
+ */
+const nationalityField = z
+  .string()
+  .trim()
+  .transform((v) => v.toUpperCase())
+  .refine(isCountryCode, 'nationality_invalid');
+const provinceField = z.string().trim().refine(isThaiProvince, 'province_invalid');
 const customerBody = z.object({
   fullName: z.string().trim().min(1).max(100),
-  nationality: z.string().trim().max(40).optional(),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+?[0-9 ()-]{6,20}$/, 'phone_format')
-    .optional(),
+  nationality: nationalityField.optional(),
+  phone: z.string().trim().min(1).max(30).optional(),
   email: z.string().trim().email().max(120).optional(),
   hotelRoom: z.string().trim().max(10).optional(),
   checkoutDate: z.string().date().optional(),
-  notes: z.string().trim().max(1000).optional(),
+  notes: z.string().trim().max(TEXT_MAX.note).optional(),
   /** ช่วง 2a: กลุ่มลูกค้า · ส่งมา = พนักงานยืนยันกลุ่มแล้ว (ป้าย "ยังไม่ระบุ" หาย) */
   kind: z.enum(['thai', 'foreign']).optional(),
-  /** เลขพาสปอร์ต (ต่างชาติ) / เลขบัตรประชาชน (ไทย) · ตอบกลับเป็น 4 ตัวท้ายเท่านั้น */
-  docNo: z.string().trim().min(4).max(30).regex(/^[A-Za-z0-9 ./-]+$/, 'doc_no_format').optional(),
+  /** เลขพาสปอร์ต (ต่างชาติ) / เลขบัตรประชาชน (ไทย) · ตอบกลับเป็น 4 ตัวท้ายเท่านั้น · รูปแบบตรวจใน checkFormats() */
+  docNo: z.string().trim().min(1).max(30).optional(),
   lineId: z.string().trim().max(60).optional(),
-  province: z.string().trim().max(60).optional(),
+  province: provinceField.optional(),
 });
 /** ตอนแก้ไข ช่องที่ไม่บังคับส่งสตริงว่างหรือ null มา = ล้างค่าเดิม */
 const clearable = <T extends z.ZodTypeAny>(t: T) => z.preprocess((v) => (v === '' ? null : v), t.nullable().optional());
 const customerPatch = z.object({
   fullName: customerBody.shape.fullName.optional(),
-  nationality: clearable(z.string().trim().max(40)),
-  phone: clearable(z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/, 'phone_format')),
+  nationality: clearable(nationalityField),
+  phone: clearable(z.string().trim().max(30)),
   email: clearable(z.string().trim().email().max(120)),
   hotelRoom: clearable(z.string().trim().max(10)),
   checkoutDate: clearable(z.string().date()),
-  notes: clearable(z.string().trim().max(1000)),
+  notes: clearable(z.string().trim().max(TEXT_MAX.note)),
   kind: z.enum(['thai', 'foreign']).optional(),
-  docNo: clearable(z.string().trim().min(4).max(30).regex(/^[A-Za-z0-9 ./-]+$/, 'doc_no_format')),
+  docNo: clearable(z.string().trim().max(30)),
   lineId: clearable(z.string().trim().max(60)),
-  province: clearable(z.string().trim().max(60)),
+  province: clearable(provinceField),
 }).extend({
   doNotRent: z.boolean().optional(),
   doNotRentReason: z.string().trim().max(300).nullable().optional(),
@@ -149,7 +155,8 @@ export class CustomersController {
 
   @Post()
   async create(@Auth() a: AuthCtx, @Body() body: unknown) {
-    const input = parse(customerBody, body);
+    const parsed = parse(customerBody, body);
+    const input = checkFormats(parsed, parsed.kind ?? null);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         const [row] = await tx
@@ -211,8 +218,15 @@ export class CustomersController {
           const stays = [...new Set(rs.map((r) => [r.stayName, r.stayRoom ? `ห้อง ${r.stayRoom}` : null].filter(Boolean).join(' · ')).filter(Boolean))];
           return { startAt: tr.startAt, endAt: tr.endAt, rentalIds: tr.rentalIds, stays, amount: rs.reduce((s, r) => s + r.amount, 0) };
         });
+      // แชต LINE ที่ผูกกับลูกค้า (เชื่อมด้วยรหัส หรือพนักงานผูกในหน้าแชต) · ล่าสุดก่อน (ADR 0004 ขั้น 3)
+      const [line] = (
+        await tx.execute<{ conversation_id: string; display_name: string | null }>(
+          sql`select id as conversation_id, display_name from chat_conversations where customer_id = ${id} and provider = 'line' order by last_message_at desc limit 1`,
+        )
+      ).rows;
       return {
         ...publicCustomer(c),
+        line: line ? { conversationId: line.conversation_id, displayName: line.display_name } : null,
         rentals: rows,
         openBill: openBill ?? null,
         trips,
@@ -229,6 +243,10 @@ export class CustomersController {
       withTenant(this.db, a, async (tx) => {
         const [before] = await tx.select().from(customers).where(eq(customers.id, id));
         if (!before) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        // ตรวจตามกลุ่มที่ส่งมา หรือกลุ่มเดิมที่ยืนยันแล้ว (ยังไม่ยืนยัน = รับได้ทั้งสองแบบ)
+        // เบอร์ที่ส่งกลับมาเหมือนเดิม = ไม่ตรวจซ้ำ (เบอร์เก่ารูปแบบเดิมไม่ขวางการแก้ช่องอื่น · เหมือนสีรถ)
+        if (input.phone && input.phone === before.phone) delete input.phone;
+        checkFormats(input, input.kind ?? (before.kindConfirmed ? (before.kind as 'thai' | 'foreign') : null));
         const base = input.doNotRent === false ? { ...input, doNotRentReason: null } : input;
         const patch = { ...base, ...derived(input) };
         const [row] = await tx.update(customers).set(patch).where(eq(customers.id, id)).returning();
@@ -262,6 +280,39 @@ function changedFields(before: Record<string, unknown>, after: Record<string, un
 }
 
 /** ส่งกลุ่มมา = พนักงานยืนยันกลุ่มแล้ว · ค่าเทียบหาลูกค้าซ้ำฐานข้อมูลคำนวณเอง (trigger customers_norm · ทุกช่องทาง) */
+/**
+ * ตรวจและจัดรูปแบบเลขเอกสาร/เบอร์ตามกลุ่มลูกค้า แล้วเขียนค่าที่จัดแล้วกลับลง input
+ * กลุ่มยังไม่ยืนยัน (null) = ผ่านได้ถ้าเข้ากติกาแบบใดแบบหนึ่ง
+ */
+function checkFormats<T extends { docNo?: string | null; phone?: string | null }>(input: T, kind: 'thai' | 'foreign' | null): T {
+  const bad = (field: string, code: string) => new AppError(HttpStatus.BAD_REQUEST, code, { fields: [{ path: field, message: code }] });
+  if (input.docNo) {
+    const v = input.docNo;
+    if (kind) {
+      const err = docNoError(kind, v);
+      if (err) throw bad('docNo', err);
+      input.docNo = canonicalDocNo(kind, v);
+    } else if (/^\d{13}$/.test(v.replace(/[\s-]/g, ''))) {
+      // ตัวเลขล้วน 13 หลัก = เลขบัตรประชาชน ต้องผ่านสูตร (กันพิมพ์ผิดหลักเดียวแล้วถูกเก็บเป็น "พาสปอร์ต")
+      const err = docNoError('thai', v);
+      if (err) throw bad('docNo', err);
+      input.docNo = canonicalDocNo('thai', v);
+    } else {
+      const asThai = docNoError('thai', v);
+      if (asThai === null) input.docNo = canonicalDocNo('thai', v);
+      else if (docNoError('foreign', v) === null) input.docNo = canonicalDocNo('foreign', v);
+      else throw bad('docNo', asThai === 'thai_id_invalid' ? 'thai_id_invalid' : 'doc_no_format');
+    }
+  }
+  if (input.phone) {
+    const v = input.phone;
+    const ok = kind ? phoneError(kind, v) === null : phoneError('thai', v) === null || phoneError('foreign', v) === null;
+    if (!ok) throw bad('phone', 'phone_format');
+    input.phone = canonicalPhone(v);
+  }
+  return input;
+}
+
 function derived(input: { kind?: string }) {
   return input.kind !== undefined ? { kindConfirmed: true } : {};
 }
