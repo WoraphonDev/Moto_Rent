@@ -69,7 +69,9 @@ export function AccountBanners({ initial, userId }: { initial?: Me['account']; u
           <i className="strip-dot" aria-hidden="true" />
           <span className="strip-text">
             <b>ยังไม่ได้ยืนยันอีเมล</b>
-            <span className="strip-more"> · ถ้าลืมรหัสผ่านหรือมือถือหาย จะกู้บัญชีเองไม่ได้</span>
+            <span className="strip-more">
+              <span> · ถ้าลืมรหัสผ่านหรือมือถือหาย จะกู้บัญชีเองไม่ได้</span>
+            </span>
           </span>
           <Link href="/settings/account" className="tap">
             ยืนยันอีเมล

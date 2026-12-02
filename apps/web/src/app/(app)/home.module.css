@@ -193,7 +193,7 @@
   display: flex;
   flex-direction: column;
 }
-.rows > li > * {
+.rows > li > :not(.moreLink) {
   position: relative;
   min-height: 76px;
   padding: var(--s3) 20px;
@@ -403,7 +403,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin: 0 var(--s4) var(--s3);
   }
-  .rows > li > * {
+  .rows > li > :not(.moreLink) {
     padding: var(--s3) var(--s4);
   }
   .moreLink {

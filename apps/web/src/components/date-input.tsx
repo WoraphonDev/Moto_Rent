@@ -11,7 +11,8 @@ export function thaiDateLabel(value: string): string {
 /**
  * ช่องวันที่ (นุ่ม v2 ข้อ 2.5): เบราว์เซอร์แสดง "dd/mm/yyyy" ดิบ → แสดงวันที่แบบไทยทับในช่องแทน
  * ใต้ข้อความยังเป็น <input type="date"> ตัวจริง (ค่า yyyy-mm-dd ส่ง API เท่าเดิม · ปฏิทินของเครื่อง · โปรแกรมอ่านจอ · ฟอร์มตรวจค่า)
- * แตะตรงไหนของช่องก็เปิดปฏิทิน · ช่องว่าง = ตัวอักษรจาง "เลือกวันที่"
+ * กำลังกรอก (โฟกัส) = เห็นช่องจริงของเบราว์เซอร์ พิมพ์ด้วยแป้นพิมพ์ได้ · ออกจากช่อง = วันที่แบบไทย
+ * จอสัมผัสแตะตรงไหนก็เปิดปฏิทิน · ช่องว่าง = ตัวอักษรจาง "เลือกวันที่"
  */
 export function DateInput({ className, placeholder = 'เลือกวันที่', onClick, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { value: string }) {
   const label = thaiDateLabel(rest.value);
@@ -29,7 +30,8 @@ export function DateInput({ className, placeholder = 'เลือกวัน�
         className={className ?? 'input'}
         onClick={(e) => {
           onClick?.(e);
-          // แตะตัวช่อง (ไม่ใช่แค่ไอคอนปฏิทิน) = เปิดปฏิทิน · เบราว์เซอร์เก่าไม่มี showPicker ก็พิมพ์ได้ตามเดิม
+          // จอสัมผัส: แตะตรงไหนของช่องก็เปิดปฏิทิน · คอม: คลิกแล้วพิมพ์วันที่ได้ (ปฏิทินเปิดจากไอคอนเหมือนเดิม)
+          if (e.detail === 0 || !window.matchMedia?.('(pointer: coarse)').matches) return;
           try {
             (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
           } catch {

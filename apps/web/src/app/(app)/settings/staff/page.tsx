@@ -385,7 +385,7 @@ function ApproveDevice({ device, canApprove, onApprove, onLocked }: { device: De
         <span className="now-sub">รอเจ้าของร้านอนุมัติ</span>
       )}
       {error && (
-        <span id={errId} role="alert" className="now-sub" style={{ flexBasis: '100%', fontWeight: 600 }}>
+        <span id={errId} role="alert" className="now-sub" style={{ flexBasis: '100%', fontWeight: 'var(--w-name)' }}>
           {error}
         </span>
       )}

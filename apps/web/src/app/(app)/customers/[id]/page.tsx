@@ -72,7 +72,7 @@ export default function CustomerDetailPage() {
     <div className={styles.profile}>
       <PageHeader
         kicker={
-          <Link href="/customers" className={`${styles.back} tap`}>
+          <Link href="/customers" className={`${styles.back} tap md-back`}>
             ← ลูกค้าทั้งหมด
           </Link>
         }
@@ -419,8 +419,9 @@ function DocumentsCard({ customerId, onError }: { customerId: string; onError: (
         <span className="muted" style={{ fontSize: 12 }}>เบลอไว้ · เปิดดูแต่ละครั้งบันทึกในประวัติ</span>
       </div>
       <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* ส่วนใหญ่ยังไม่มีเอกสาร: โครงสูงเท่าบรรทัด "ยังไม่มีรูปเอกสาร" (เดิม 90 แล้วหดเหลือบรรทัดเดียว ปุ่มถ่ายเอกสารกระโดดขึ้น) */}
         {docs === null ? (
-          <Skeleton h={90} />
+          <Skeleton h={22} />
         ) : docs.length === 0 ? (
           <p className="muted">ยังไม่มีรูปเอกสาร</p>
         ) : (

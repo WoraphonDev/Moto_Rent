@@ -1029,8 +1029,26 @@ input[type='checkbox']:checked:active {
   background: var(--hover);
   color: var(--ink);
 }
+/* มือถือ: ซ่อนคำอธิบายจากตา แต่โปรแกรมอ่านจอยังอ่าน */
 @media (max-width: 760px) {
   .strip-more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+@media (pointer: coarse) {
+  .strip-x {
+    width: 40px;
+    height: 40px;
+  }
+}
+/* สัญญา/บิล/ลูกค้า บนคอมเห็นรายการซ้ายอยู่แล้ว และหน้ารายการเปิดรายการแรกเอง → ไม่ต้องมีลิงก์ "← ทั้งหมด" */
+@media (min-width: 1001px) {
+  .md-back {
     display: none;
   }
 }
@@ -1098,6 +1116,7 @@ input[type='checkbox']:checked:active {
   translate: 0 -50%;
   pointer-events: none;
   font-size: 16px;
+  font-weight: var(--w-body);
   line-height: 1.3;
   color: var(--ink);
   white-space: nowrap;
@@ -1106,4 +1125,15 @@ input[type='checkbox']:checked:active {
 }
 .date-input[data-empty]::after {
   color: var(--muted);
+}
+.date-input:has(> input:disabled)::after {
+  color: var(--muted);
+}
+/* กำลังกรอก: ซ่อนข้อความไทย เห็นช่องจริงของเบราว์เซอร์ (พิมพ์ด้วยแป้นพิมพ์ได้) */
+.date-input:focus-within::after {
+  display: none;
+}
+.date-input:focus-within > input,
+.date-input:focus-within > input::-webkit-datetime-edit {
+  color: inherit;
 }

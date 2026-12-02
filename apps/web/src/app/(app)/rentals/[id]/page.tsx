@@ -92,7 +92,7 @@ export default function RentalPage() {
     <div className={styles.page}>
       <PageHeader
         kicker={
-          <Link href="/rentals" className="tap" style={{ fontSize: 13 }}>
+          <Link href="/rentals" className="tap md-back" style={{ fontSize: 13 }}>
             ← สัญญาทั้งหมด
           </Link>
         }

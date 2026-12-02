@@ -329,7 +329,7 @@ function EditType({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
           </span>
         </label>
         <div className={styles.preview} aria-label="ตัวอย่างที่ลูกค้าเห็น">
-          <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>ตัวอย่างที่ลูกค้าเห็น</span>
+          <span className="muted" style={{ fontSize: 12, fontWeight: 'var(--w-name)' }}>ตัวอย่างที่ลูกค้าเห็น</span>
           <div className={styles.previewItem} lang="en">
             <b>{shown}</b>
             {sample && <span className="muted"> size {sample}</span>}

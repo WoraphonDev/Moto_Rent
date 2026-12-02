@@ -102,6 +102,22 @@ export function VehicleRow({
   );
 }
 
+type TileState = 'available' | 'rented' | 'overdue' | 'maintenance' | 'retired' | 'missing' | 'found' | 'notfound' | 'yardOpen' | 'away';
+
+/** คำอ่านสถานะของไทล์ (ตาเห็นจุดสี + คำ · โปรแกรมอ่านจอต้องได้คำเดียวกัน) */
+const TILE_STATE_WORD: Record<TileState, string> = {
+  available: 'ว่าง',
+  rented: 'เช่าอยู่',
+  overdue: 'เลยกำหนด',
+  maintenance: 'ซ่อม',
+  retired: 'เลิกใช้',
+  missing: 'ยังต้องหา',
+  found: 'เจอแล้ว',
+  notfound: 'ไม่เจอ',
+  yardOpen: 'อยู่ในลาน สัญญายังเปิด',
+  away: 'ไม่อยู่ในลาน',
+};
+
 export function VehicleTile({
   v,
   label,
@@ -118,7 +134,7 @@ export function VehicleTile({
   ariaLabel?: string;
   /** บรรทัดเล็กใต้รหัส เช่น เวลาคืน */
   label?: ReactNode;
-  state?: 'available' | 'rented' | 'overdue' | 'maintenance' | 'retired' | 'missing' | 'found' | 'notfound' | 'yardOpen' | 'away';
+  state?: TileState;
   onOpen: (id: string) => void;
   /** งานของหน้าเมื่อแตะไทล์ (เลือกรถ · เจอแล้ว) · ไม่ใส่ = แตะไทล์ก็เปิด popup */
   onClick?: (id: string) => void;
@@ -132,6 +148,8 @@ export function VehicleTile({
       {/* นุ่ม v2: จุดในไทล์มีจุดเดียว = สถานะ (สีรถอยู่ในคำอ่านของปุ่มและ popup) · ไม่มีสถานะ (เช่น ไทล์เลือกรถ) = จุดสีรถเหมือนเดิม */}
       <b className={styles.tileCode}>
         {!state && <ColorDot color={v.color} />}
+        {/* ไม่มีบรรทัดสถานะ (เช่น กระดานภาพรวมร้าน) = จุดสถานะอยู่หน้ารหัสแทน */}
+        {state && !label && <i className={styles.stDot} aria-hidden="true" />}
         {v.code}
       </b>
       {label && (
@@ -153,7 +171,7 @@ export function VehicleTile({
         type="button"
         className={styles.tileBtn}
         aria-pressed={onClick && pressed !== undefined ? pressed : undefined}
-        aria-label={ariaLabel ?? vehicleLabel(v)}
+        aria-label={ariaLabel ?? (state && TILE_STATE_WORD[state] ? `${vehicleLabel(v)} · ${TILE_STATE_WORD[state]}` : vehicleLabel(v))}
         disabled={disabled}
         // แตะ/ชี้ก่อนคลิกจริง ~100ms = เริ่มโหลดรายละเอียดรถไว้ก่อน (popup เปิดมาพร้อมข้อมูล)
         // ชี้ค้าง 120ms (ไม่ใช่แค่เลื่อนเมาส์ผ่าน) หรือแตะ = โหลดไว้ก่อน · ไทล์ที่แตะเพื่อเลือก (มี onClick) ไม่ต้องโหลด

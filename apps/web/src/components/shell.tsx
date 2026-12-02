@@ -187,7 +187,7 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
         </nav>
         <main className={styles.main}>
-          {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners initial={me.account} userId={me.user.id} />}
+          {me.role === 'owner' && !me.customerModeRentalId && <AccountBanners key={me.user.id} initial={me.account} userId={me.user.id} />}
           {/* เปลี่ยนคน (อีกแท็บเข้าระบบเป็นคนอื่น) = หน้าเริ่มใหม่ทั้งหมด · ข้อมูลของคนก่อนที่ค้างใน state ไม่โผล่ใต้เมนูของคนใหม่ */}
           <PageFrame key={`${me.user.id}:${me.org.id}:${me.role}`} path={pathname}>
             {children}
