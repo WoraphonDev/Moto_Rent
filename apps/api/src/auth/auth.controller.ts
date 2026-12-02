@@ -183,7 +183,7 @@ export class AuthController {
       const [e] = es.rows;
       const [r] = rs.rows;
       // mailEnabled: เซิร์ฟเวอร์ยังไม่มีบัญชีส่งอีเมล = ไม่ชวนยืนยันอีเมลทุกหน้า (กดแล้วส่งไม่ได้)
-      account = { emailVerified: !!e?.verified, mailEnabled: this.mailer.enabled, recoveryPending: r ? { requestedAt: r.created_at, waitUntil: r.wait_until } : null };
+      account = { emailVerified: !!e?.verified, mailEnabled: await this.mailer.isEnabled(), recoveryPending: r ? { requestedAt: r.created_at, waitUntil: r.wait_until } : null };
     }
     return withTenant(this.db, a, async (tx) => {
       const [user] = await tx

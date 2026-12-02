@@ -320,3 +320,29 @@ export interface OpsNotifications {
   health: { pending: number; oldestPendingAt: string | null; sent24h: number; retrying: number; failed: number; lastTickAt: string | null };
   rows: Array<{ id: string; at: string; orgId: string; shop: string; kind: string; recipient: string; recipientRole: string | null; channel: string; attempts: number; status: string; lastError: string | null; sentAt: string | null }>;
 }
+
+/** ops › ตั้งค่า › อีเมลระบบ */
+export type MailFailureCode =
+  | 'mail_auth_failed'
+  | 'mail_connect_failed'
+  | 'mail_timeout'
+  | 'mail_tls_failed'
+  | 'mail_host_not_found'
+  | 'mail_host_not_allowed'
+  | 'mail_sender_rejected'
+  | 'mail_recipient_rejected'
+  | 'mail_disabled'
+  | 'mail_not_configured'
+  | 'mail_failed';
+export interface OpsMailSettings {
+  /** db = ตั้งจากหน้านี้ · env = SMTP_URL ใน .env · none = ยังไม่มี */
+  source: 'db' | 'env' | 'none';
+  enabled: boolean;
+  account: { host: string; port: number; security: 'tls' | 'starttls'; username: string; fromName: string; fromEmail: string; hasPassword: boolean } | null;
+  envFallback: boolean;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  lastTest: { at: string; ok: boolean } | null;
+  stats: { today: { sent: number; failed: number }; week: { sent: number; failed: number }; lastFailure: { at: string; code: MailFailureCode } | null };
+  history: Array<{ at: string; action: 'update' | 'enable' | 'disable' | 'test_send'; by: string | null; detail: Record<string, unknown> | null }>;
+}

@@ -392,3 +392,40 @@ export const vehicleModels = platform.table(
     check('vehicle_models_cc_check', sql`${t.ccClass} is null or ${t.ccClass} between 30 and 2500`),
   ],
 );
+
+/**
+ * อีเมลระบบ (ops › ตั้งค่า · admin) · แถวเดียวทั้งแพลตฟอร์ม (id = true)
+ * - ยังไม่ตั้งบัญชี (host … null ทั้งชุด) = ใช้ SMTP_URL ใน .env ถ้ามี · enabled = false = ปิดการส่งทั้งระบบ (ทุกแหล่ง)
+ * - รหัสผ่านเก็บแบบเข้ารหัส (sealSecret · กุญแจแยกจาก CHANNEL_ENC_KEY) · ไม่ส่งกลับหน้าเว็บ · ไม่ลงประวัติ
+ * - การเข้ารหัสตามพอร์ต: 465/2465 = TLS ตั้งแต่ต้น · อื่น ๆ = STARTTLS บังคับ
+ * - API ร้าน/ก่อนเข้าระบบ (rental_app) อ่านผ่าน auth.mail_settings() เท่านั้น
+ */
+export const mailSettings = platform.table(
+  'mail_settings',
+  {
+    id: boolean().primaryKey().default(true),
+    enabled: boolean().notNull().default(true),
+    host: text(),
+    port: integer(),
+    username: text(),
+    passwordSealed: text(),
+    fromName: text(),
+    fromEmail: text(),
+    lastTestAt: timestamp({ withTimezone: true }),
+    lastTestOk: boolean(),
+    updatedBy: uuid().references(() => operators.id),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('mail_settings_single_row', sql`${t.id}`),
+    check(
+      'mail_settings_account_complete',
+      sql`(${t.host} is null and ${t.port} is null and ${t.username} is null and ${t.passwordSealed} is null and ${t.fromName} is null and ${t.fromEmail} is null)
+        or (${t.host} is not null and ${t.port} is not null and ${t.username} is not null and ${t.passwordSealed} is not null and ${t.fromName} is not null and ${t.fromEmail} is not null)`,
+    ),
+    check('mail_settings_port_check', sql`${t.port} is null or ${t.port} between 1 and 65535`),
+    check('mail_settings_host_len', sql`${t.host} is null or char_length(${t.host}) between 3 and 253`),
+    check('mail_settings_from_name_len', sql`${t.fromName} is null or char_length(${t.fromName}) between 1 and 80`),
+    check('mail_settings_test_pair', sql`(${t.lastTestAt} is null) = (${t.lastTestOk} is null)`),
+  ],
+);

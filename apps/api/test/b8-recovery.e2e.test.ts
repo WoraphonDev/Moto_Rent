@@ -22,11 +22,11 @@ const email = `own.${s}@example.test`;
 let password = 'Owner-island-2026';
 
 /** อีเมลล่าสุดถึงที่อยู่นี้ (เครื่องทดสอบเก็บไว้ใน Valkey · ไม่ส่งออก) */
-async function mailTo(to: string, subjectPart?: string) {
-  // คำขอกู้ส่งอีเมลแบบไม่รอผล (เวลาตอบเท่ากัน) → รอสั้น ๆ
+async function mailTo(to: string, subjectPart?: string, since = 0) {
+  // คำขอกู้ส่งอีเมลแบบไม่รอผล (เวลาตอบเท่ากัน) → รอสั้น ๆ · since = เอาเฉพาะฉบับที่ส่งหลังเวลานี้ (หัวเรื่องเดียวกับฉบับก่อน)
   for (let i = 0; i < 20; i++) {
-    const all = (await valkey.lrange(DEV_MAIL_KEY, 0, 199)).map((x) => JSON.parse(x) as { to: string; subject: string; text: string });
-    const m = all.find((x) => x.to === to && (!subjectPart || x.subject.includes(subjectPart)));
+    const all = (await valkey.lrange(DEV_MAIL_KEY, 0, 199)).map((x) => JSON.parse(x) as { to: string; subject: string; text: string; at: string });
+    const m = all.find((x) => x.to === to && (!subjectPart || x.subject.includes(subjectPart)) && new Date(x.at).getTime() >= since);
     if (m) return m;
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -112,13 +112,14 @@ describe('มือถือ 2 ชั้นหาย: รอ 72 ชม.', () => 
 
   it('เริ่มรอ → อีเมลมีลิงก์ยกเลิก · เครื่องที่เข้าอยู่เห็นแถบ + กล่องแจ้งเตือน · ยกเลิกจากเครื่อง → ลิงก์ใช้ไม่ได้', async () => {
     await valkey.del(`rl:recovery-id:${user}`);
+    const since = Date.now();
     await request(app.getHttpServer()).post('/v1/auth/recovery').set(json).send({ identifier: user });
-    const token = tokenIn((await mailTo(email, 'ลิงก์กู้บัญชี'))!.text, '/recover')!;
+    const token = tokenIn((await mailTo(email, 'ลิงก์กู้บัญชี', since))!.text, '/recover')!;
     const w = await request(app.getHttpServer()).post(`/v1/auth/recovery/${token}/wait`).set(nobody);
     expect(w.body.status).toBe('waiting');
     expect(new Date(w.body.waitUntil).getTime() - Date.now()).toBeGreaterThan(71.9 * 3_600_000);
     expect((await request(app.getHttpServer()).get(`/v1/auth/recovery/${token}`)).body.stage).toBe('waiting');
-    expect(await mailTo(email, 'รอ 72')).toBeTruthy();
+    expect(await mailTo(email, 'รอ 72', since)).toBeTruthy();
     expect((await session.get('/v1/auth/recovery-pending')).body.pending).toMatchObject({ status: 'waiting' });
     await app.get(NotifyService).runOnce();
     expect((await session.get('/v1/notifications')).body.rows[0].title).toBe('มีคำขอกู้บัญชีเจ้าของ');
@@ -129,14 +130,15 @@ describe('มือถือ 2 ชั้นหาย: รอ 72 ชม.', () => 
 
   it('ครบ 72 ชม. → ลิงก์ใหม่ทางอีเมล → ตั้งรหัส + 2 ชั้น + รหัสสำรองใหม่ · secret เดิมใช้ไม่ได้ · เครื่องเก่าออก', async () => {
     await valkey.del(`rl:recovery-id:${user}`);
+    const since = Date.now();
     await request(app.getHttpServer()).post('/v1/auth/recovery').set(json).send({ identifier: user });
-    const token = tokenIn((await mailTo(email, 'ลิงก์กู้บัญชี'))!.text, '/recover')!;
+    const token = tokenIn((await mailTo(email, 'ลิงก์กู้บัญชี', since))!.text, '/recover')!;
     await request(app.getHttpServer()).post(`/v1/auth/recovery/${token}/wait`).set(nobody);
     // ยังไม่ครบ: ตัวส่งไม่ออกลิงก์ใหม่
     expect((await app.get(NotifyService).runOnce()).recovery).toBe(0);
     await ownerDb.execute(sql`update recovery_requests set wait_until = now() - interval '1 minute' where status = 'waiting' and user_id = (select id from users where username = ${user})`);
     expect((await app.get(NotifyService).runOnce()).recovery).toBe(1);
-    const ready = tokenIn((await mailTo(email, 'ครบ 72'))!.text, '/recover')!;
+    const ready = tokenIn((await mailTo(email, 'ครบ 72', since))!.text, '/recover')!;
     expect((await request(app.getHttpServer()).get(`/v1/auth/recovery/${ready}`)).body.stage).toBe('ready');
     const begin = await request(app.getHttpServer()).post(`/v1/auth/recovery/${ready}/begin`).set(nobody);
     expect(begin.body.uri).toMatch(/^otpauth:/);
