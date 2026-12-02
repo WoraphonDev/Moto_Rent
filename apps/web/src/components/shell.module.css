@@ -450,3 +450,202 @@
     padding: 0;
   }
 }
+
+/* =====================================================================
+ * แบบผสม (เจ้าของเลือก 2 ธ.ค. 2569 · mock "CustomersShell"):
+ * แถบบน + เมนูซ้ายแบบ v28 ในสีกรมท่าของ soft v2 · พื้นที่เนื้อหามุมโค้งบนซ้าย · เนื้อหาข้างในไม่เปลี่ยน
+ * ===================================================================== */
+.top {
+  background: var(--topbar);
+  color: var(--topbar-ink);
+  border-bottom: 0;
+}
+/* เส้นโฟกัสสีขาวเฉพาะปุ่มที่วางบนพื้นกรมท่า (กล่องขาวที่เปิดจากแถบบนยังใช้เส้นน้ำเงินปกติ) */
+.topBtn:focus-visible,
+.iconBtn:focus-visible,
+.userBtn:focus-visible,
+.navLink:focus-visible {
+  outline-color: #fff;
+}
+/* ลิงก์ที่เพิ่งกดระหว่างรอหน้าใหม่ (nav-progress ใส่ data-nav-pending) บนพื้นกรมท่า: พื้นขาวโปร่ง ไม่ใช่ฟ้าอ่อน (ตัวขาวจะหาย) */
+.top a[data-nav-pending]:not(.btn) {
+  background-color: rgb(255 255 255 / 0.3);
+}
+/* เมนูซ้าย: แถบขาวที่เลื่อนมาคือไฮไลต์เดียว · เมนูที่กด/ชี้อยู่ไม่มีกล่องของตัวเองซ้อน (เดิมเห็นสองกล่องระหว่างเลื่อน) */
+.side.side a[data-nav-pending]:not(.btn),
+.side.side[data-indicator] .navLink[data-on],
+.side.side[data-indicator] .navLink[data-on]:hover {
+  background-color: transparent;
+}
+/* โลโก้บนพื้นกรมท่า = แผ่นขาวมุมมนรองโลโก้ (เหมือน .sun-tile) */
+.brand :global(.sun) {
+  border-radius: var(--radius-control);
+  background: #fff url('/icon.svg') center / 26px no-repeat;
+}
+.sync {
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+.sync:has(.dot[data-online='false']) {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+.dot {
+  background: #7fc79a;
+  animation: shell-pulse 2.4s ease-out infinite;
+}
+.dot[data-online='false'] {
+  background: var(--accent-line);
+  animation: none;
+}
+@keyframes shell-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(127 199 154 / 0.6); }
+  70%, 100% { box-shadow: 0 0 0 6px rgb(127 199 154 / 0); }
+}
+.topBtn,
+.iconBtn {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+  transition: background-color var(--m-dur-s), translate 220ms var(--spring);
+}
+.topBtn:hover,
+.iconBtn:hover {
+  background: rgb(255 255 255 / 0.3);
+  color: #fff;
+}
+@media (hover: hover) {
+  .topBtn:hover,
+  .iconBtn:hover,
+  .userBtn:hover {
+    translate: 0 -1px;
+  }
+}
+.count {
+  box-shadow: 0 0 0 2px var(--topbar);
+}
+.userBtn {
+  border-color: transparent;
+  background: #fff;
+  transition: box-shadow var(--m-dur-s), translate 220ms var(--spring);
+}
+.userBtn:hover {
+  background: #fff;
+  box-shadow: 0 8px 18px -6px rgb(0 0 0 / 0.35);
+}
+
+.body {
+  background: var(--topbar);
+}
+.side {
+  background: transparent;
+  border-right: 0;
+  padding: 6px 8px 12px;
+}
+.railSep {
+  border-top-color: rgb(255 255 255 / 0.35);
+}
+.navLink {
+  border-radius: 12px;
+  color: #fff;
+  font-weight: var(--w-name);
+}
+.navLink:hover {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+/* สีตัวอักษร/ไอคอนเปลี่ยนตอนแถบขาวเลื่อนไปได้ราวครึ่งทาง (เดิมเปลี่ยนทันที = ตัวเข้มบนกรมท่า / ตัวขาวบนแถบขาว ชั่วขณะ) */
+.side[data-indicator='on'] .navLink {
+  transition: color 120ms 180ms, background-color var(--m-dur-s);
+}
+.navLink :global(svg) {
+  transition: scale 240ms var(--spring), color 120ms 180ms;
+}
+@media (hover: hover) {
+  .navLink:hover :global(svg) {
+    scale: 1.14;
+  }
+}
+/* หน้าจริงที่กำลังจะออก (กดเมนูอื่นแล้ว) กลับเป็นตัวขาว */
+.navLink[aria-current='page']:not([data-on]) {
+  background: transparent;
+  color: #fff;
+  font-weight: var(--w-name);
+}
+.navLink[data-on] {
+  background: #fff;
+  color: var(--ink);
+  font-weight: var(--w-head);
+}
+.navLink[data-on] :global(svg) {
+  color: var(--navy);
+}
+/* แถบขาวเลื่อนตามเมนูที่เลือก · 500ms เด้งนุ่ม */
+.side[data-indicator]::before {
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 16px -8px rgb(16 40 90 / 0.5);
+}
+/* .side.side = น้ำหนักสูงกว่ากฎตัวชี้ทั่วไปใน globals.css (ลำดับโหลดไฟล์ไม่แน่นอน) */
+.side.side[data-indicator='on']::before {
+  transition: translate 500ms var(--spring-soft), height 500ms var(--spring-soft), width 500ms var(--spring-soft);
+}
+.side[data-indicator] .navLink[data-on] {
+  background: transparent;
+}
+.side[data-indicator] .navLink:hover:not([data-on]) {
+  background: rgb(255 255 255 / 0.16);
+}
+.main {
+  background: var(--bg);
+  border-radius: 28px 0 0 0;
+}
+@media (max-width: 900px) {
+  .main {
+    border-radius: 22px 22px 0 0;
+  }
+}
+@media print {
+  .body {
+    background: none;
+  }
+  .main {
+    border-radius: 0;
+  }
+}
+/* กล่องที่เปิดจากแถบบน (แจ้งเตือน) พื้นขาว · ตัวอักษรต้องไม่รับสีขาวจากแถบกรมท่า */
+.top :global(.card) {
+  color: var(--ink);
+}
+
+/* พื้นที่เนื้อหา = กล่องมุมโค้งที่เลื่อนอยู่ข้างในตัวเอง (หน้าทั้งหน้าไม่เลื่อน)
+   มุมโค้งเป็นของกล่องจริง จึงอยู่กับที่เสมอ ไม่เลื่อนหาย ไม่เหลื่อมตอนเด้งหรือเปลี่ยนหน้า (เจ้าของ 2 ธ.ค. 2569)
+   ของที่ติดหัวในหน้า (รายการซ้าย ฯลฯ) ใช้ --sticky-top = ระยะจากขอบบนของกล่องนี้ */
+.body {
+  height: calc(100dvh - 60px);
+  min-height: 0;
+  overflow: hidden;
+}
+.main {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 18px; /* scrollIntoView ไม่ชิดขอบโค้ง */
+  scrollbar-gutter: stable; /* ล็อกการเลื่อนตอนเปิด popup แล้วความกว้างไม่กระโดด */
+}
+/* เปิด popup / กล้องสแกน (อยู่ในกล่องเนื้อหา) = หน้าด้านหลังไม่เลื่อนตาม (เดิมล็อกที่ body ซึ่งไม่ได้เลื่อนแล้ว) */
+.main:has(:global(.overlay), [aria-modal='true']) {
+  overflow: hidden;
+}
+@media (max-width: 900px) {
+  .body {
+    height: calc(100dvh - 56px);
+  }
+}
+@media print {
+  .body,
+  .main {
+    height: auto;
+    overflow: visible;
+  }
+}

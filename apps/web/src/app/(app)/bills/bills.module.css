@@ -130,7 +130,7 @@
 }
 .masterCol {
   position: sticky;
-  top: 76px; /* แถบบน 60 + 16 */
+  top: var(--sticky-top); /* 16 จากขอบบนของกล่องเนื้อหาที่เลื่อน */
   max-height: calc(100dvh - 92px);
   overflow-y: auto;
   min-width: 0;
@@ -181,4 +181,21 @@
 .md > .head {
   grid-column: 1 / -1;
   margin-bottom: 2px;
+}
+
+/* แบบผสม (motion v28): ชี้แถวแล้วยกขึ้น 2px + เงา · รูปย่อขยายนิด */
+@media (hover: hover) {
+  .row {
+    transition: background-color var(--m-dur-s), box-shadow var(--m-dur-s), translate 260ms var(--spring), border-radius var(--m-dur-s);
+  }
+  .row:hover {
+    position: relative;
+    z-index: 1;
+    translate: 0 -2px;
+    box-shadow: var(--shadow-row);
+    border-radius: var(--radius-control);
+  }
+  .row:hover :global(.avatar) {
+    scale: 1.08;
+  }
 }

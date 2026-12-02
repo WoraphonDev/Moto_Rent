@@ -1,5 +1,6 @@
 'use client';
 
+import { emptyReason, ReasonPicker, reasonPayload, reasonReady, type ReasonValue } from '@/components/reason-picker';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useLoad } from '@/components/ui';
@@ -8,6 +9,7 @@ import type { Shift } from '@/lib/api-owner';
 import { baht, dateTimeText, timeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { Busy } from '@/components/busy';
+import { TextArea } from '@/components/fields';
 
 /**
  * รายละเอียดกะ (FIX-DAY-11b · ใช้ในภาพรวมร้านด้วย)
@@ -87,7 +89,7 @@ export function ShiftDetail({ id, data, canReopen, onChanged }: { id: string; da
 
 function Reopen({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState<ReasonValue>(emptyReason);
   const [error, setError] = useState<string | null>(null);
   // error ของ server (ไม่ใช่ช่องเหตุผลผิด) แยกจาก error ของช่อง
   const [serverError, setServerError] = useState<string | null>(null);
@@ -100,12 +102,12 @@ function Reopen({ id, name, onDone }: { id: string; name: string; onDone: () => 
     );
   }
   async function submit() {
-    if (reason.trim().length < 2) return setError('ใส่เหตุผล (บังคับ)');
+    if (!reasonReady(reason)) return setError('เลือกหรือพิมพ์เหตุผล (บังคับ)');
     setBusy(true);
     setError(null);
     setServerError(null);
     try {
-      await api.post(`/v1/shifts/${id}/reopen`, { reason: reason.trim() });
+      await api.post(`/v1/shifts/${id}/reopen`, reasonPayload(reason));
       setOpen(false);
       onDone();
     } catch (e) {
@@ -122,16 +124,13 @@ function Reopen({ id, name, onDone }: { id: string; name: string; onDone: () => 
       <span style={{ fontSize: 13 }}>
         ผลที่จะเกิด: กะกลับเป็น “เปิดอยู่” · {name}ต้องนับและปิดใหม่ · ค่าเดิมเก็บในประวัติ แก้ไม่ได้ · บันทึกเป็นรายการเสี่ยง
       </span>
-      <label className="field">
-        เหตุผล (บังคับ)
-        <input
-          className="input"
-          maxLength={300}
+      <div className="field">
+        <ReasonPicker
+          kind="shift_reopen"
+          label="เหตุผล (บังคับ)"
           value={reason}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `reopen-${id}-err` : undefined}
-          onChange={(e) => {
-            setReason(e.target.value);
+          onChange={(v) => {
+            setReason(v);
             setError(null);
           }}
         />
@@ -140,7 +139,7 @@ function Reopen({ id, name, onDone }: { id: string; name: string; onDone: () => 
             {error}
           </span>
         )}
-      </label>
+      </div>
       {serverError && (
         <span role="alert" style={{ fontSize: 13, fontWeight: 600 }}>
           เปิดกะใหม่ไม่ได้ · {serverError}

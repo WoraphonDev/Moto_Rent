@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import request from 'supertest';
-import { addStaff, json, signupShop, startApp, suffix, type Agent } from './helpers.js';
+import { addStaff, json, signupShop, startApp, suffix, type Agent, payRef } from './helpers.js';
 
 let app: INestApplication;
 let owner: Agent;
@@ -187,7 +187,7 @@ describe('รายงานจากข้อมูลจริง', () => {
     const c = await newCustomer();
     const rt = (await rent(c, { paymentMode: 'pay_now' })).body as { billId: string };
     for (const n of [1, 2]) await owner.post(`/v1/bills/${rt.billId}/lines`).set(json).send({ kind: 'damage', description: `รอย ${n}`, amount: 100_000, reason: `รอย ${n}` });
-    await staff.post(`/v1/bills/${rt.billId}/payments`).set(json).send({ payments: [{ method: 'transfer', amount: 150_000, clientId: randomUUID() }] });
+    await staff.post(`/v1/bills/${rt.billId}/payments`).set(json).send({ payments: [{ method: 'transfer', reference: payRef(), amount: 150_000, clientId: randomUUID() }] });
     const r = await rule('damage');
     expect(r.count).toBe(1);
     expect(r.total).toBe(100_000);

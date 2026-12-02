@@ -19,6 +19,10 @@ import { vehicleModel } from '@/lib/vehicle';
 import styles from './fleet.module.css';
 import { useFleetQuery } from './use-fleet-query';
 import { Busy } from '@/components/busy';
+import { onlyDigits } from '@rental/core';
+import { TextArea } from '@/components/fields';
+import { COLOR_NAMES } from '@/lib/choices';
+import { initialChoice, ModelPicker, modelPayload, useCatalog, type ModelChoice } from './model-picker';
 
 type Filter = 'all' | AssetState;
 const FILTERS: Array<[Filter, string]> = [
@@ -311,7 +315,8 @@ function useWide() {
 
 function AddAsset({ types, onDone }: { types: AssetType[]; onDone: (text: string, id?: string) => Promise<void> }) {
   const [typeId, setTypeId] = useState(types[0]?.id ?? '');
-  const [model, setModel] = useState('');
+  const catalog = useCatalog();
+  const [choice, setChoice] = useState<ModelChoice>(() => initialChoice());
   const [plate, setPlate] = useState('');
   const [color, setColor] = useState('');
   const [odometer, setOdometer] = useState('');
@@ -326,16 +331,18 @@ function AddAsset({ types, onDone }: { types: AssetType[]; onDone: (text: string
     try {
       const odo = odometer.trim() ? Number(odometer.replace(/[,\s]/g, '')) : undefined;
       if (odo !== undefined && (!Number.isInteger(odo) || odo < 0)) throw new Error('odometer');
+      const m = modelPayload(choice, false);
+      if (!m) throw new Error('model');
       const { data } = await api.post<{ id: string; code: string }>('/v1/assets', {
         assetTypeId: typeId,
-        ...(model.trim() ? { model: model.trim() } : {}),
+        ...m,
         ...(plate.trim() ? { plate: plate.trim() } : {}),
         ...(color.trim() ? { color: color.trim() } : {}),
         ...(odo !== undefined ? { odometer: odo } : {}),
       });
       await onDone(`เพิ่มแล้ว · รหัส ${data.code} · ถ่ายรูปและพิมพ์สติกเกอร์ QR ได้เลย`, data.id);
     } catch (err) {
-      setError(err instanceof Error && err.message === 'odometer' ? 'เลขไมล์ต้องเป็นตัวเลข' : messageFor(err));
+      setError(err instanceof Error && err.message === 'odometer' ? 'เลขไมล์ต้องเป็นตัวเลข' : err instanceof Error && err.message === 'model' ? 'เลือกรุ่นจากรายการ หรือกรอกชื่อรุ่นที่ขอเพิ่มให้ครบ' : messageFor(err));
     } finally {
       setBusy(false);
     }
@@ -354,21 +361,25 @@ function AddAsset({ types, onDone }: { types: AssetType[]; onDone: (text: string
             ))}
           </select>
         </label>
-        <label className="field">
-          รุ่น
-          <input className="input" maxLength={60} placeholder="เช่น Click 125" value={model} onChange={(e) => setModel(e.target.value)} />
-        </label>
+        <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} />
         <label className="field">
           ทะเบียน
           <input className="input" maxLength={20} value={plate} onChange={(e) => setPlate(e.target.value)} />
         </label>
         <label className="field">
           สี
-          <input className="input" maxLength={30} placeholder="เช่น ขาว" value={color} onChange={(e) => setColor(e.target.value)} />
+          <select className="input" value={color} onChange={(e) => setColor(e.target.value)}>
+            <option value="">ไม่ระบุ</option>
+            {COLOR_NAMES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="field">
           เลขไมล์เริ่มต้น
-          <input className="input" inputMode="numeric" value={odometer} onChange={(e) => setOdometer(e.target.value)} />
+          <input className="input" inputMode="numeric" value={odometer} onChange={(e) => setOdometer(onlyDigits(e.target.value))} />
         </label>
       </div>
       <p className="muted" style={{ fontSize: 13 }}>
@@ -392,7 +403,13 @@ function AddAsset({ types, onDone }: { types: AssetType[]; onDone: (text: string
  * เดิมพนักงานเห็นฟอร์มเต็มแล้วไปโดน forbidden_field ตอนบันทึก (FIX-SET-04b)
  */
 function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; type?: AssetType; limited?: boolean; onSaved: (text: string) => Promise<void>; onClose: () => void }) {
-  const [model, setModel] = useState(asset.model ?? '');
+  const catalog = useCatalog();
+  const [choice, setChoice] = useState<ModelChoice>(() => initialChoice(asset, catalog.data));
+  // รายการรุ่นโหลดเสร็จทีหลัง: เติมแบรนด์/รุ่นเดิมของคันนี้ (ถ้ายังไม่ได้แตะ)
+  useEffect(() => {
+    if (catalog.data) setChoice((c) => (c.modelTouched ? c : { ...initialChoice(asset, catalog.data), year: c.year, yearTouched: c.yearTouched }));
+  }, [catalog.data, asset]);
+  const inCatalog = !!catalog.data?.models?.some((m) => m.id === asset.modelId);
   const [plate, setPlate] = useState(asset.plate ?? '');
   const [color, setColor] = useState(asset.color ?? '');
   const [odometer, setOdometer] = useState(asset.odometer === null ? '' : String(asset.odometer));
@@ -408,15 +425,17 @@ function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; t
     try {
       const odo = odometer.trim() ? Number(odometer.replace(/[,\s]/g, '')) : undefined;
       if (odo !== undefined && (!Number.isInteger(odo) || odo < 0)) throw new Error('odometer');
+      const m = limited ? {} : modelPayload(choice, true);
+      if (!m) throw new Error('model');
       await api.patch(`/v1/assets/${asset.id}`, {
-        ...(limited ? {} : { model: model.trim(), plate: plate.trim(), color: color.trim(), marks: marks.trim() }),
+        ...(limited ? {} : { ...m, plate: plate.trim(), color: color.trim(), marks: marks.trim() }),
         notes: notes.trim(),
         ...(odo !== undefined ? { odometer: odo } : {}),
       });
       await onSaved(`บันทึก ${asset.code} แล้ว`);
       onClose();
     } catch (err) {
-      setError(err instanceof Error && err.message === 'odometer' ? 'เลขไมล์ต้องเป็นตัวเลข' : messageFor(err));
+      setError(err instanceof Error && err.message === 'odometer' ? 'เลขไมล์ต้องเป็นตัวเลข' : err instanceof Error && err.message === 'model' ? 'เลือกรุ่นจากรายการ หรือกรอกชื่อรุ่นที่ขอเพิ่มให้ครบ' : messageFor(err));
     } finally {
       setBusy(false);
     }
@@ -470,13 +489,22 @@ function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; t
         <div className={styles.formGrid}>
           {!limited && (
             <>
-          <label className="field">
-            รุ่น
-            <input className="input" maxLength={60} value={model} onChange={(e) => setModel(e.target.value)} />
-          </label>
+          <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} legacy={!asset.modelId || (catalog.data && !inCatalog) ? asset.model : null}
+            requestStatus={asset.modelRequestStatus}
+            retired={!!asset.modelId && !!catalog.data && !inCatalog}
+            typedBefore={asset.legacyModel}
+          />
           <label className="field">
             สี
-            <input className="input" maxLength={30} value={color} onChange={(e) => setColor(e.target.value)} />
+            <select className="input" value={color} onChange={(e) => setColor(e.target.value)}>
+              <option value="">ไม่ระบุ</option>
+              {color && !COLOR_NAMES.includes(color) && <option value={color}>ค่าเดิม: {color}</option>}
+              {COLOR_NAMES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="field">
             ทะเบียน
@@ -486,13 +514,13 @@ function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; t
           )}
           <label className="field">
             เลขไมล์
-            <input className="input" inputMode="numeric" value={odometer} onChange={(e) => setOdometer(e.target.value)} />
+            <input className="input" inputMode="numeric" value={odometer} onChange={(e) => setOdometer(onlyDigits(e.target.value))} />
           </label>
         </div>
         {!limited && (
           <label className="field">
             จุดสังเกต (ไว้แยกคันที่หน้าตาเหมือนกัน)
-            <input className="input" maxLength={200} value={marks} onChange={(e) => setMarks(e.target.value)} placeholder="เช่น สติกเกอร์ฉลามที่บังโคลนหลัง" />
+            <TextArea max={200} value={marks} onChange={(v) => setMarks(v)} placeholder="เช่น สติกเกอร์ฉลามที่บังโคลนหลัง" />
           </label>
         )}
         <label className="field">

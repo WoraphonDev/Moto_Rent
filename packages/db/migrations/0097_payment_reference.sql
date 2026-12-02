@@ -1,0 +1,3 @@
+ALTER TABLE "payments" ADD COLUMN "reference" text;--> statement-breakpoint
+CREATE INDEX "payments_reference_idx" ON "payments" USING btree ("org_id","method","reference") WHERE "payments"."reference" is not null;--> statement-breakpoint
+ALTER TABLE "payments" ADD CONSTRAINT "payments_reference_format" CHECK ("payments"."reference" is null or ("payments"."method" <> 'cash' and "payments"."reference" ~ '^[A-Z0-9]{4,40}$'));

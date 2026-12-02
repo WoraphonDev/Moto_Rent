@@ -14,6 +14,7 @@ import { Row } from '../form-row';
 import f from '../settings-form.module.css';
 import { useShopSettings, type Run } from '../use-settings';
 import styles from './shop.module.css';
+import { TextArea } from '@/components/fields';
 
 /** ช่องทางติดต่อที่ลูกค้าเห็นบนหน้า QR ติดรถ */
 const CONTACTS = [
@@ -237,7 +238,7 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
             <Row title="ที่อยู่ร้าน" hint="สั้น ๆ ให้ลูกค้าหาเจอ เช่น 12 หาดทรายรี ใกล้ 7-Eleven">
               <label className="field">
                 <span className="sr-only">ที่อยู่ร้าน</span>
-                <input className="input" aria-label="ที่อยู่ร้าน" maxLength={200} placeholder="12 Sairee Beach, Koh Tao" value={v.address} onChange={set('address')} />
+                <TextArea aria-label="ที่อยู่ร้าน" max={200} placeholder="12 Sairee Beach, Koh Tao" value={v.address} onChange={(address) => setV((x) => ({ ...x, address }))} />
               </label>
             </Row>
             <Row title="ลิงก์แผนที่" hint="เปิด Google Maps › ร้านของคุณ › แชร์ › คัดลอกลิงก์">

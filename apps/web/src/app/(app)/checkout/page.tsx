@@ -8,7 +8,7 @@ import { AssetImage, visualKind, type VisualKind } from '@/components/asset-visu
 import { CountUp, PageSkeleton, Segmented, Skeleton } from '@/components/motion';
 import { QrScanner } from '@/components/qr-scanner';
 import { useMe } from '@/components/shell';
-import { Empty, getCached, Notice, PageHeader, pageCacheOwner, putCached, Stepper, useLoad, useReady } from '@/components/ui';
+import { CloseIcon, Empty, getCached, Notice, PageHeader, pageCacheOwner, putCached, Stepper, useLoad, useReady } from '@/components/ui';
 import { useScanResolver } from '@/components/use-scan';
 import { ColorDot, VehicleTile } from '@/components/vehicle-chip';
 import {
@@ -35,6 +35,10 @@ import { Busy } from '@/components/busy';
 import { Fold } from '@/components/fold';
 import { customerFieldErrors, emptyCustomer } from '../customers/customer-form';
 import { DateInput } from '@/components/date-input';
+import { canonicalPhone, countryName, isCountryCode, formatThaiId, isValidPassportNo, moneyInput, normalizePassportNo, onlyDigits } from '@rental/core';
+import { PhoneField, SearchSelect, TextArea } from '@/components/fields';
+import { SlotGrid, useDrawerSlots } from '@/components/drawer-slots';
+import { COUNTRY_OPTIONS, DIAL_OPTIONS, PROVINCE_OPTIONS } from '@/lib/choices';
 
 interface Picked {
   id: string;
@@ -98,6 +102,13 @@ export default function CheckoutPage() {
   const [passportNo, setPassportNo] = useState('');
   const [passportName, setPassportName] = useState('');
   const [drawerSlot, setDrawerSlot] = useState('');
+  // ADR 0004 ขั้น 4: ร้านที่ตั้งช่องลิ้นชักแล้ว = เลือกจากตาราง (ช่องที่มีพาสปอร์ตอยู่เลือกไม่ได้)
+  const slots = useDrawerSlots();
+  const hasSlots = Array.isArray(slots.data?.slots) && slots.data.slots.some((x) => x.active);
+  // พิมพ์ช่องไว้ระหว่างตารางยังโหลด แล้วตารางมา = ล้างค่าที่ไม่อยู่ในตาราง (ไม่ส่งค่าที่ระบบจะปฏิเสธ)
+  useEffect(() => {
+    if (hasSlots && drawerSlot && !slots.data?.slots.some((x) => x.active && x.label === drawerSlot.trim().toUpperCase())) setDrawerSlot('');
+  }, [hasSlots, slots.data, drawerSlot]);
   const [cashDeposit, setCashDeposit] = useState('');
   // ที่พักของสัญญานี้ (ช่วง 2a) · เลือกจากรายการ (id) หรือพิมพ์ชื่อเอง (OTHER + name)
   const [stayPick, setStayPick] = useState<string>('');
@@ -250,7 +261,7 @@ export default function CheckoutPage() {
   const cashMinor = cashDeposit.trim() ? parseBaht(cashDeposit) : null;
   const depositOk =
     depositMethod === 'none' ||
-    (depositMethod === 'passport' && passportNo.trim().length >= 3 && passportName.trim().length > 0 && drawerSlot.trim().length > 0) ||
+    (depositMethod === 'passport' && isValidPassportNo(passportNo) && passportName.trim().length > 0 && drawerSlot.trim().length > 0) ||
     (depositMethod === 'cash' && !!cashMinor && cashMinor > 0);
   const reasonOk = paymentMode !== 'at_checkout' || (reasonPick === OTHER ? reasonText.trim().length > 0 : !!reasonPick);
   const stayOk = stayPick !== OTHER || stayName.trim().length > 0;
@@ -366,6 +377,11 @@ export default function CheckoutPage() {
       }
       setNotice({ kind: 'danger', text: messageFor(err) });
       void assets.reload();
+      // ช่องเพิ่งถูกใช้ไป/ปิด = โหลดตารางช่องใหม่ ให้เห็นสถานะจริง
+      if (err instanceof ApiError && (err.code === 'drawer_slot_taken' || err.code === 'drawer_slot_unknown')) {
+        setDrawerSlot('');
+        void slots.reload();
+      }
       void types.reload();
       setBusy(false);
     }
@@ -648,7 +664,7 @@ export default function CheckoutPage() {
                   {reasonPick === OTHER && (
                     <label className="field">
                       เหตุผล
-                      <input className="input" value={reasonText} onChange={(e) => setReasonText(e.target.value)} maxLength={200} />
+                      <TextArea value={reasonText} onChange={(v) => setReasonText(v)} max={200} />
                     </label>
                   )}
                 </>
@@ -714,16 +730,24 @@ export default function CheckoutPage() {
                 <div className={styles.fields}>
                   <label className="field">
                     เลขพาสปอร์ต
-                    <input className="input" value={passportNo} onChange={(e) => setPassportNo(e.target.value.toUpperCase())} maxLength={30} autoCapitalize="characters" placeholder="เช่น P1234567" />
+                    <input className="input" value={passportNo} onChange={(e) => setPassportNo(normalizePassportNo(e.target.value).slice(0, 20))} autoCapitalize="characters" placeholder="เช่น P1234567" />
                   </label>
-                  <label className="field">
-                    ช่องลิ้นชัก
-                    <input className="input" value={drawerSlot} onChange={(e) => setDrawerSlot(e.target.value.toUpperCase())} maxLength={12} placeholder="เช่น A-07" />
-                  </label>
-                  <label className="field" style={{ gridColumn: '1 / -1' }}>
+                  {!hasSlots && (
+                    <label className="field">
+                      ช่องลิ้นชัก
+                      <input className="input" value={drawerSlot} onChange={(e) => setDrawerSlot(e.target.value.toUpperCase())} maxLength={12} placeholder="เช่น A-07" />
+                    </label>
+                  )}
+                  <label className="field" style={{ gridColumn: hasSlots ? undefined : '1 / -1' }}>
                     ชื่อในพาสปอร์ต
                     <input className="input" value={passportName} onChange={(e) => setPassportName(e.target.value)} maxLength={120} />
                   </label>
+                  {hasSlots && slots.data && (
+                    <div className="field" style={{ gridColumn: '1 / -1' }}>
+                      <span>ช่องลิ้นชัก</span>
+                      <SlotGrid data={slots.data} value={drawerSlot} onChange={setDrawerSlot} />
+                    </div>
+                  )}
                   <span className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>
                     ช่องที่มีพาสปอร์ตเล่มอื่นอยู่จะใช้ซ้ำไม่ได้ · ตอนคืนรถต้องยืนยันคืนพาสปอร์ตก่อนรับคืน
                   </span>
@@ -732,7 +756,7 @@ export default function CheckoutPage() {
               {depositMethod === 'cash' && (
                 <label className="field" style={{ maxWidth: 240 }}>
                   ยอดมัดจำ (บาท)
-                  <input className="input" inputMode="decimal" value={cashDeposit} onChange={(e) => setCashDeposit(e.target.value)} placeholder="เช่น 2000" />
+                  <input className="input" inputMode="decimal" value={cashDeposit} onChange={(e) => setCashDeposit(moneyInput(e.target.value))} placeholder="เช่น 2000" />
                 </label>
               )}
               {risky && (
@@ -769,7 +793,7 @@ export default function CheckoutPage() {
                     </span>
                     <b>{baht(l.amount)}</b>
                     <button type="button" className={styles.remove} aria-label={`เอา ${l.label} ออก`} onClick={() => removeLine(l.key)}>
-                      ×
+                      <CloseIcon size={14} />
                     </button>
                   </li>
                 ))}
@@ -925,7 +949,7 @@ function CustomerSection({ customer, onPick }: { customer: Picked | null; onPick
                         {KIND_LABEL[c.kind ?? 'foreign']}
                         {c.kindConfirmed === false ? ' (ยังไม่ระบุ)' : ''}
                         {c.hotelRoom ? ` · ห้อง ${c.hotelRoom}` : ''}
-                        {c.nationality ? ` · ${c.nationality}` : ''}
+                        {c.nationality ? ` · ${countryName(c.nationality)}` : ''}
                         {c.balance > 0 ? ` · ค้าง ${baht(c.balance)}` : ''}
                       </span>
                     </span>
@@ -950,7 +974,6 @@ function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
   const [docNo, setDocNo] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [lineId, setLineId] = useState('');
   const [province, setProvince] = useState('');
   const [matches, setMatches] = useState<Array<CustomerSummary & { matchedBy: string }>>([]);
   const [error, setError] = useState<string | null>(null);
@@ -973,7 +996,7 @@ function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
       return;
     }
     // QA U5: บอกช่องที่ผิดก่อนส่ง (กติกาเดียวกับ API)
-    const fe = customerFieldErrors({ ...emptyCustomer, fullName, docNo, phone, email: kind === 'foreign' ? email : '' });
+    const fe = customerFieldErrors({ ...emptyCustomer, kind, fullName, docNo, phone, email });
     const firstErr = fe.phone ?? fe.docNo ?? fe.email;
     if (firstErr) {
       setError(firstErr);
@@ -985,12 +1008,11 @@ function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
       const body: Record<string, string> = { fullName: fullName.trim(), kind };
       if (docNo.trim()) body.docNo = docNo.trim();
       if (phone.trim()) body.phone = phone.trim();
+      if (email.trim()) body.email = email.trim();
       if (kind === 'foreign') {
         if (nationality.trim()) body.nationality = nationality.trim();
-        if (email.trim()) body.email = email.trim();
       } else {
-        body.nationality = 'Thai';
-        if (lineId.trim()) body.lineId = lineId.trim();
+        body.nationality = 'TH';
         if (province.trim()) body.province = province.trim();
       }
       const { data } = await api.post<Customer>('/v1/customers', body);
@@ -1006,7 +1028,11 @@ function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
     <div className={styles.newCustomer}>
       <div className="seg" role="radiogroup" aria-label="กลุ่มลูกค้า" style={{ gridColumn: '1 / -1' }}>
         {(['foreign', 'thai'] as const).map((k) => (
-          <button key={k} type="button" role="radio" aria-checked={kind === k} aria-pressed={kind === k} onClick={() => setKind(k)}>
+          <button key={k} type="button" role="radio" aria-checked={kind === k} aria-pressed={kind === k} onClick={() => {
+            setKind(k);
+            // สลับกลุ่มแล้วจัดเลขเอกสารให้เข้ากติกาของกลุ่มใหม่ (ไม่โชว์ค่าหนึ่งแต่ตรวจอีกค่า)
+            setDocNo((d) => (k === 'thai' ? onlyDigits(d).slice(0, 13) : normalizePassportNo(d).slice(0, 20)));
+          }}>
             {KIND_LABEL[k]}
           </button>
         ))}
@@ -1016,35 +1042,37 @@ function NewCustomerForm({ onCreated }: { onCreated: (c: Picked) => void }) {
         <input className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={100} />
       </label>
       {kind === 'foreign' && (
-        <label className="field">
-          สัญชาติ
-          <input className="input" value={nationality} onChange={(e) => setNationality(e.target.value)} maxLength={40} />
-        </label>
+        <SearchSelect label="สัญชาติ" placeholder="พิมพ์เพื่อค้นหา เช่น ger หรือ เยอ" value={nationality} onChange={setNationality} options={COUNTRY_OPTIONS} emptyText="ไม่พบ · เลือกได้เฉพาะประเทศในรายการ" />
       )}
       <label className="field">
         {kind === 'foreign' ? 'เลขพาสปอร์ต' : 'เลขบัตรประชาชน'}
-        <input className="input" value={docNo} onChange={(e) => setDocNo(e.target.value.toUpperCase())} onBlur={() => void lookup()} maxLength={30} />
+        {/* ADR 0004: ไทย = ตัวเลข 13 หลัก (ใส่ขีดให้) · ต่างชาติ = A–Z 0–9 */}
+        <input
+          className="input"
+          inputMode={kind === 'thai' ? 'numeric' : 'text'}
+          placeholder={kind === 'thai' ? '1-2345-67890-12-3' : 'เช่น C01X00T47'}
+          value={kind === 'thai' ? formatThaiId(docNo) : docNo}
+          onChange={(e) => setDocNo(kind === 'thai' ? onlyDigits(e.target.value).slice(0, 13) : normalizePassportNo(e.target.value).slice(0, 20))}
+          onBlur={() => void lookup()}
+        />
       </label>
+      {/* ADR 0004 ขั้น 3: รหัสประเทศ + เลข · ไม่มีช่อง LINE ID (เชื่อม LINE ที่หน้าลูกค้าหลังปล่อยเช่า) */}
+      <PhoneField
+        label={kind === 'foreign' ? 'WhatsApp / เบอร์' : 'เบอร์โทร'}
+        value={phone}
+        onChange={setPhone}
+        defaultIso={kind === 'thai' ? 'TH' : isCountryCode(nationality) ? nationality : ''}
+        options={DIAL_OPTIONS}
+        onBlur={() => void lookup()}
+      />
       <label className="field">
-        {kind === 'foreign' ? 'WhatsApp' : 'เบอร์โทร'}
-        <input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={() => void lookup()} placeholder={kind === 'foreign' ? '+4512345678' : '0812345678'} />
+        <span>
+          อีเมล <span className="muted" style={{ fontWeight: 400 }}>(ใช้ส่งใบเสร็จ)</span>
+        </span>
+        <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} />
       </label>
-      {kind === 'foreign' ? (
-        <label className="field">
-          อีเมล
-          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} />
-        </label>
-      ) : (
-        <>
-          <label className="field">
-            LINE
-            <input className="input" value={lineId} onChange={(e) => setLineId(e.target.value)} maxLength={60} />
-          </label>
-          <label className="field">
-            จังหวัด
-            <input className="input" value={province} onChange={(e) => setProvince(e.target.value)} maxLength={60} />
-          </label>
-        </>
+      {kind === 'thai' && (
+        <SearchSelect label="จังหวัด" placeholder="พิมพ์เพื่อค้นหา เช่น สุราษ" value={province} onChange={setProvince} options={PROVINCE_OPTIONS} emptyText="ไม่พบ · เลือกได้เฉพาะ 77 จังหวัด" />
       )}
       {matches.length > 0 && (
         <div className="alert alert-warn" role="status" style={{ gridColumn: '1 / -1', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>

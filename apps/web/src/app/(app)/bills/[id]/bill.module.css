@@ -86,7 +86,10 @@
   border-radius: var(--radius-card);
   background: var(--bg);
   color: var(--primary);
+  font: inherit;
   font-weight: var(--w-name);
+  border: 0;
+  cursor: pointer;
 }
 .nowBtn:hover {
   color: var(--primary-hover);
@@ -220,4 +223,15 @@
 .changeBox b {
   font-size: 22px;
   font-weight: var(--w-num);
+}
+
+/* ADR 0004 ขั้น 5 · เลขอ้างอิงการรับเงิน */
+.payRef {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--r-badge-sm, 6px);
+  background: var(--sunk, var(--field));
+  color: var(--ink-soft, var(--ink));
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
 }

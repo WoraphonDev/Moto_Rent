@@ -13,6 +13,7 @@ import { baht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import f from '../settings-form.module.css';
 import type { NoticeT } from '../use-settings';
+import { moneyInput } from '@rental/core';
 
 type Unit = 'baht' | 'count' | 'hours' | 'days' | 'km';
 type Rule = {
@@ -221,7 +222,7 @@ function RiskRow({ r, d, onEdit }: { r: Rule; d: Draft; onEdit: (patch: Partial<
               {r.paramDefs.map((p) => (
                 <label key={p.key} className="field">
                   {p.label} ({UNIT[p.unit]})
-                  <input className="input" inputMode="decimal" disabled={!d.enabled} value={d.params[p.key] ?? ''} onChange={(e) => onEdit({ params: { ...d.params, [p.key]: e.target.value } })} />
+                  <input className="input" inputMode="decimal" disabled={!d.enabled} value={d.params[p.key] ?? ''} onChange={(e) => onEdit({ params: { ...d.params, [p.key]: moneyInput(e.target.value) } })} />
                 </label>
               ))}
             </div>

@@ -31,6 +31,8 @@ export const chatConnections = pgTable(
     displayName: text(),
     /** LINE: bot user id (ตรงกับ destination) · Messenger: page id */
     externalId: text(),
+    /** LINE: basic ID ของ OA (@xxxx) · ใช้ทำลิงก์/QR เปิดแชตร้านพร้อมข้อความ (ADR 0004 ขั้น 3) */
+    basicId: text(),
     /** LINE channel secret / Meta app secret (ตรวจลายเซ็น) */
     secretEnc: text().notNull(),
     /** LINE channel access token / Page access token (ส่งข้อความ) */
@@ -53,6 +55,7 @@ export const chatConnections = pgTable(
     check('chat_connections_provider_check', sql`${t.provider} in ('line', 'messenger')`),
     check('chat_connections_status_check', sql`${t.status} in ('active', 'disabled')`),
     check('chat_connections_webhook_key_format', sql`${t.webhookKey} ~ '^[A-Za-z0-9_-]{40,64}$'`),
+    check('chat_connections_basic_id_format', sql`${t.basicId} is null or ${t.basicId} ~ '^@[A-Za-z0-9._-]{2,40}$'`),
   ],
 );
 

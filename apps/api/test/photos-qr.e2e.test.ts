@@ -274,7 +274,7 @@ describe('ป๊อปอัปรายละเอียดรถ', () => {
     // รูปตอนปล่อยไม่นับ
     await staff.post('/v1/media').set(xrw).field('kind', 'vehicle_photo').field('slot', 'left').field('stage', 'checkout').field('rentalId', ids.rental!).attach('file', JPEG, 'l.jpg');
     await releaseRental(staff, ids.rental);
-    const ret = await staff.post(`/v1/rentals/${ids.rental}/return`).set(json).send({ odometer: 1250, damage: { amount: 50_000, note: 'กระจกแตก' } });
+    const ret = await staff.post(`/v1/rentals/${ids.rental}/return`).set(json).send({ odometer: 1250, damage: { amount: 50_000, note: 'กระจกบังลมหน้าแตกร้าว' } });
     expect(ret.status).toBe(200);
     const r = await staff.get(`/v1/assets/${ids.c01}/detail`);
     expect(r.body.state).toBe('available');
@@ -290,7 +290,7 @@ describe('ป๊อปอัปรายละเอียดรถ', () => {
     expect(r.body.lastReturnPhotos[0].takenAt).toBeTruthy();
     expect(r.body.damage).toHaveLength(1);
     expect(r.body.damage[0]).toMatchObject({ amount: 50_000, rentalId: ids.rental });
-    expect(r.body.damage[0].description).toContain('กระจกแตก');
+    expect(r.body.damage[0].description).toContain('กระจกบังลมหน้าแตกร้าว');
     expect(r.body.history[0]).toMatchObject({ rentalId: ids.rental, customerName: 'Emma Larsen', status: 'returned', lateFee: 0 });
     expect(r.body.history[0].returnedAt).toBeTruthy();
     // รูปที่แสดงในป๊อปอัปเปิดดูได้
@@ -392,5 +392,20 @@ describe('สติกเกอร์ QR', () => {
     const audit = await owner.get('/v1/audit?action=asset.qr_rotated');
     expect(audit.body.items).toHaveLength(1);
     expect(JSON.stringify(audit.body.items[0])).not.toContain(r.body.qrToken);
+  });
+});
+
+// ADR 0004 (2 ธ.ค. 2569): สีรถเลือกจากรายการกลาง · ค่าเดิมนอกรายการยังส่งกลับมาได้ (แก้ช่องอื่นของคันได้)
+describe('สีรถจากรายการ (ADR 0004)', () => {
+  it('เพิ่มรถด้วยสีนอกรายการไม่ได้ · สีในรายการได้', async () => {
+    expect((await owner.post('/v1/assets').set(json).send({ assetTypeId: ids.click, color: 'ลายพราง' })).status).toBe(400);
+    const r = await owner.post('/v1/assets').set(json).send({ assetTypeId: ids.click, color: 'แดง' });
+    expect(r.status).toBe(201);
+    expect(r.body.color).toBe('แดง');
+  });
+  it('แก้รถ: เปลี่ยนเป็นสีนอกรายการไม่ได้ · ส่งค่าเดิมกลับมาพร้อมแก้ช่องอื่นได้', async () => {
+    const id = (await owner.post('/v1/assets').set(json).send({ assetTypeId: ids.click, color: 'ขาว' })).body.id as string;
+    expect((await owner.patch(`/v1/assets/${id}`).set(json).send({ color: 'ลายพราง' })).body).toMatchObject({ error: 'color_invalid' });
+    expect((await owner.patch(`/v1/assets/${id}`).set(json).send({ color: 'ขาว', plate: 'กข 9999' })).status).toBe(200);
   });
 });

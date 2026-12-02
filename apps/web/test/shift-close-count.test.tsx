@@ -26,7 +26,7 @@ describe('ปิดยอดแบบนับก่อน', () => {
     await u.click(await screen.findByRole('button', { name: 'เพิ่มแบงก์ 1000' }));
     expect((screen.getByLabelText('แบงก์ 1000 จำนวนใบ') as HTMLInputElement).value).toBe('1');
     expect(screen.getByRole('status').textContent).toContain('ขาด');
-    expect(screen.getByText(/ต้องกรอกเมื่อยอดไม่ตรง/)).toBeTruthy();
+    expect(screen.getByText(/ต้องเลือกเมื่อยอดไม่ตรง/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'ส่งปิดยอด' }) as HTMLButtonElement).disabled).toBe(true);
     await u.click(screen.getByRole('button', { name: 'เพิ่มแบงก์ 500' }));
     expect(screen.getByRole('status').textContent).toContain('ตรง');

@@ -1,0 +1,52 @@
+/* ADR 0004 ขั้น 5 · เงินเข้าบัญชี */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tools :global(.input) {
+  width: auto;
+  min-height: 38px;
+}
+.sum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.sum div {
+  padding: 10px 12px;
+  border-radius: var(--r-control, 12px);
+  background: var(--field);
+}
+.sum span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sum b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.table tr[data-noref] td {
+  background: var(--warn-soft);
+}
+.ref {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--sunk, var(--field));
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12.5px;
+}
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table tr[data-void] td {
+  color: var(--muted);
+}
+.table tr[data-void] td:last-child {
+  text-decoration: line-through;
+}

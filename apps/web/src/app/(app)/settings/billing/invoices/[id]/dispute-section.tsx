@@ -8,6 +8,7 @@ import { baht, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { STATUS_LABEL, type SupportStatus } from '@/lib/support';
 import { Busy } from '@/components/busy';
+import { moneyInput } from '@rental/core';
 
 interface CaseRow {
   id: string;
@@ -84,7 +85,7 @@ export function DisputeSection({ invoiceId, total, canDispute = true }: { invoic
           <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="field">
               <label htmlFor="dp-amount">ยอดที่โต้แย้ง (บาท)</label>
-              <input id="dp-amount" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={`ไม่เกิน ${baht(total)}`} />
+              <input id="dp-amount" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(moneyInput(e.target.value))} placeholder={`ไม่เกิน ${baht(total)}`} />
             </div>
             <div className="field">
               <label htmlFor="dp-body">เหตุผล</label>

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStaff, json, signupShop, startApp, suffix, type Agent } from './helpers.js';
+import { addStaff, json, signupShop, startApp, suffix, type Agent, payRef } from './helpers.js';
 
 let app: INestApplication;
 let owner: Agent;
@@ -30,7 +30,7 @@ describe('เงินเข้าวันนี้แยกช่องทา�
     const pay = async (methods: Array<[string, number]>) => {
       const c = (await staff.post('/v1/customers').set(json).send({ fullName: `I ${randomUUID().slice(0, 5)}` })).body.id;
       const r = (await staff.post('/v1/rentals').set(json).send({ id: randomUUID(), customerId: c, days: 1, items: [{ variantId: gearM, quantity: 1 }], paymentMode: 'pay_now' })).body;
-      const p = await staff.post(`/v1/bills/${r.billId}/payments`).set(json).send({ payments: methods.map(([method, amount]) => ({ method, amount, clientId: randomUUID() })) });
+      const p = await staff.post(`/v1/bills/${r.billId}/payments`).set(json).send({ payments: methods.map(([method, amount]) => ({ method, amount, clientId: randomUUID(), ...(method === 'cash' ? {} : { reference: payRef() }) })) });
       expect(p.body).not.toHaveProperty('error');
       return { rental: r.id as string, customer: c as string };
     };

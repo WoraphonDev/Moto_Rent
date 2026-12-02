@@ -17,6 +17,10 @@ import { useForgetWhenClosed } from '@/lib/use-forget-closed';
 import { ExtendCard } from './extend-card';
 import styles from './rental.module.css';
 import { Busy } from '@/components/busy';
+import { DAMAGE_NOTE_MIN, TEXT_MAX, moneyInput, onlyDigits } from '@rental/core';
+import { TextArea } from '@/components/fields';
+import { LineLinkDialog, SendToCustomer } from '@/components/contact';
+import { emptyReason, ReasonPicker, reasonPayload, reasonReady, type ReasonValue } from '@/components/reason-picker';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 
@@ -33,6 +37,9 @@ export default function RentalPage() {
   const rental = useLoad(() => api.get<RentalWithSign>(`/v1/rentals/${encodeURIComponent(id)}`).then((r) => r.data), [id]);
   const photos = useRentalPhotos(id);
   const [notice, setNotice] = useState<NoticeT>(null);
+  // ADR 0004 ขั้น 3: เตือนคืนรถทาง LINE / WhatsApp (mock "ContactLine")
+  const [remind, setRemind] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [tab, setTab] = useState<'contract' | 'photos' | 'bill'>('contract');
   const r = rental.data;
   // สัญญาจบแล้ว → ล้างคำขอต่อเวลาที่ค้างในเครื่อง (ต่อไม่ได้แล้ว · Codex รอบ 3 ข้อ 7)
@@ -141,11 +148,9 @@ export default function RentalPage() {
           </span>
           {(r.customer.phone || released) && (
             <span className={styles.whenActs}>
-              {r.customer.phone && (
-                <a className="btn btn-sm" href={`https://wa.me/${r.customer.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">
-                  ทัก WhatsApp
-                </a>
-              )}
+              <button type="button" className="btn btn-sm" onClick={() => setRemind(true)}>
+                ส่งเตือนคืนรถ
+              </button>
               {released && (
                 <a className="btn btn-sm btn-primary" href="#return">
                   รับคืน
@@ -155,6 +160,34 @@ export default function RentalPage() {
           )}
         </section>
       )}
+
+      {/* ADR 0004 ขั้น 3: หลังปล่อยรถ ชวนเชื่อม LINE ของลูกค้า (ส่งใบเสร็จ/เตือนคืนทาง LINE ได้) */}
+      {active && released && r.customer.lineLinked === false && (
+        <div className="alert alert-info" style={{ alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <span style={{ flex: '1 1 220px' }}>ลูกค้ายังไม่เชื่อม LINE · ให้ลูกค้าสแกน QR ครั้งเดียว แล้วส่งใบเสร็จและเตือนคืนรถทาง LINE ได้</span>
+          <button type="button" className="btn btn-sm btn-line" onClick={() => setLinking(true)}>
+            เชื่อม LINE
+          </button>
+        </div>
+      )}
+      <LineLinkDialog
+        open={linking}
+        customerId={r.customer.id}
+        onClose={() => setLinking(false)}
+        onLinked={(l) => {
+          setLinking(false);
+          setNotice({ kind: 'ok', text: `เชื่อม LINE แล้ว${l.displayName ? ` · ${l.displayName}` : ''}` });
+          void rental.reload();
+        }}
+      />
+      <SendToCustomer
+        open={remind}
+        onClose={() => setRemind(false)}
+        templateKey="return_reminder"
+        target={{ rentalId: r.id }}
+        title={`เตือนคืนรถ · ${r.customer.fullName}`}
+        onSent={(text) => setNotice({ kind: 'ok', text })}
+      />
 
       {active && !released && (
         <section className="now" aria-label="ยังไม่ได้ปล่อยรถ">
@@ -322,7 +355,7 @@ export default function RentalPage() {
               onDone={(next) => {
                 setRental(next);
                 setNotice({ kind: 'ok', text: 'รับคืนแล้ว · ของกลับเข้าร้าน ยอดเข้าบิลแล้ว' });
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                (document.querySelector('main') ?? window).scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onError={(t) => setNotice({ kind: 'danger', text: t })}
             />
@@ -409,7 +442,7 @@ function ReturnCard({
   const [damageNote, setDamageNote] = useState('');
   const [override, setOverride] = useState(false);
   const [lateAmount, setLateAmount] = useState('');
-  const [lateReason, setLateReason] = useState('');
+  const [lateReason, setLateReason] = useState<ReasonValue>(emptyReason);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const holdsDeposit = rental.depositMethod !== 'none' && !rental.depositReturnedAt;
@@ -425,8 +458,8 @@ function ReturnCard({
     e.preventDefault();
     setError(null);
     if (fuelMinor === null || damageMinor === null || (override && lateMinor === null)) return setError('จำนวนเงินไม่ถูกรูปแบบ (ใส่เป็นบาท เช่น 125)');
-    if ((damageMinor ?? 0) > 0 && damageNote.trim().length < 2) return setError('ใส่รายละเอียดความเสียหาย');
-    if (override && lateReason.trim().length < 2) return setError('แก้ค่าคืนช้าต้องใส่เหตุผล');
+    if ((damageMinor ?? 0) > 0 && damageNote.trim().length < DAMAGE_NOTE_MIN) return setError(`เขียนรายละเอียดความเสียหายอย่างน้อย ${DAMAGE_NOTE_MIN} ตัวอักษร ให้คนที่ไม่ได้อยู่ตรงนั้นอ่านแล้วเข้าใจ`);
+    if (override && !reasonReady(lateReason)) return setError('แก้ค่าคืนช้าต้องใส่เหตุผล');
     if (holdsDeposit && !depositBack) return setError(rental.depositMethod === 'passport' ? 'ยืนยันว่าคืนพาสปอร์ตให้ถูกคนแล้ว' : 'ยืนยันว่าคืนเงินมัดจำแล้ว');
     // เวลาที่กดรับคืนจริง · ถ้าเน็ตหลุดแล้วส่งทีหลัง ลูกค้าไม่โดนค่าคืนช้าเพิ่ม
     const body: Record<string, unknown> = { returnedAt: new Date().toISOString() };
@@ -437,7 +470,7 @@ function ReturnCard({
     }
     if (fuelMinor) body.fuel = fuelMinor;
     if (damageMinor) body.damage = { amount: damageMinor, note: damageNote.trim() };
-    if (override) body.lateFeeOverride = { amount: lateMinor, reason: lateReason.trim() };
+    if (override) body.lateFeeOverride = { amount: lateMinor, ...reasonPayload(lateReason) };
     if (holdsDeposit) body.depositReturned = true;
     setBusy(true);
     try {
@@ -478,36 +511,33 @@ function ReturnCard({
           แก้ค่าคืนช้า <span className="muted">(ต้องใส่เหตุผล · เจ้าของเห็นในประวัติ)</span>
         </label>
         {override && (
-          <div className={styles.grid2}>
+          <>
             <label className="field">
               ค่าคืนช้า (บาท)
-              <input className="input" inputMode="decimal" value={lateAmount} onChange={(e) => setLateAmount(e.target.value)} placeholder="0" />
+              <input className="input" inputMode="decimal" value={lateAmount} onChange={(e) => setLateAmount(moneyInput(e.target.value))} placeholder="0" />
             </label>
-            <label className="field">
-              เหตุผล
-              <input className="input" value={lateReason} onChange={(e) => setLateReason(e.target.value)} maxLength={300} placeholder="เช่น เรือเลื่อน" />
-            </label>
-          </div>
+            <ReasonPicker kind="late_fee" label="เหตุผลที่แก้ค่าคืนช้า" value={lateReason} onChange={setLateReason} />
+          </>
         )}
         <div className={styles.grid2}>
           {hasUnit && (
             <label className="field">
               เลขไมล์ <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ)</span>
-              <input className="input" inputMode="numeric" value={odometer} onChange={(e) => setOdometer(e.target.value)} />
+              <input className="input" inputMode="numeric" value={odometer} onChange={(e) => setOdometer(onlyDigits(e.target.value))} />
             </label>
           )}
           <label className="field">
             ค่าน้ำมัน (บาท) <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ)</span>
-            <input className="input" inputMode="decimal" value={fuel} onChange={(e) => setFuel(e.target.value)} placeholder="0" />
+            <input className="input" inputMode="decimal" value={fuel} onChange={(e) => setFuel(moneyInput(e.target.value))} placeholder="0" />
           </label>
           <label className="field">
             ค่าเสียหาย (บาท) <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ)</span>
-            <input className="input" inputMode="decimal" value={damage} onChange={(e) => setDamage(e.target.value)} placeholder="0" />
+            <input className="input" inputMode="decimal" value={damage} onChange={(e) => setDamage(moneyInput(e.target.value))} placeholder="0" />
           </label>
           {(damageMinor ?? 0) > 0 && (
             <label className="field">
               รายละเอียดความเสียหาย
-              <input className="input" value={damageNote} onChange={(e) => setDamageNote(e.target.value)} maxLength={300} placeholder="เช่น รอยขีดข่วนบังโคลนซ้าย" />
+              <TextArea value={damageNote} onChange={(v) => setDamageNote(v)} max={TEXT_MAX.damageNote} placeholder="เช่น รอยขีดข่วนบังโคลนหน้าซ้าย ยาวประมาณ 10 ซม. ลูกค้ายอมรับว่าล้มที่ทางลงหาด" />
             </label>
           )}
         </div>
@@ -567,7 +597,7 @@ function CancelCard({
   onDone: (r: Rental) => void;
   onError: (t: string) => void;
 }) {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState<ReasonValue>(emptyReason);
   return (
     <section className="card">
       <div className="card-head">
@@ -586,18 +616,15 @@ function CancelCard({
           </p>
         )}
         {deposit && <div className="alert alert-warn">คืน{deposit}ให้ลูกค้าก่อนกดยกเลิก</div>}
-        <label className="field">
-          เหตุผล
-          <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
-        </label>
+        <ReasonPicker kind="rental_cancel" value={reason} onChange={setReason} />
         <ConfirmButton
           label="ยกเลิกสัญญา"
           danger
           className="btn btn-danger btn-block"
           onConfirm={async () => {
-            if (reason.trim().length < 2) return onError('ใส่เหตุผลก่อนยกเลิก');
+            if (!reasonReady(reason)) return onError('เลือกหรือพิมพ์เหตุผลก่อนยกเลิก');
             try {
-              const { data } = await api.post<Rental>(`/v1/rentals/${id}/cancel`, { reason: reason.trim() });
+              const { data } = await api.post<Rental>(`/v1/rentals/${id}/cancel`, reasonPayload(reason));
               onDone(data);
             } catch (e) {
               onError(messageFor(e));

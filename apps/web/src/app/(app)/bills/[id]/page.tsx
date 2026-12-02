@@ -16,6 +16,10 @@ import { RefundCard } from './refund-card';
 import { ReleaseBanner } from './release-banner';
 import { Busy } from '@/components/busy';
 import { Fold } from '@/components/fold';
+import { moneyInput } from '@rental/core';
+import { TextArea } from '@/components/fields';
+import { SendToCustomer } from '@/components/contact';
+import { emptyReason, ReasonPicker, reasonPayload, reasonReady, type ReasonValue } from '@/components/reason-picker';
 
 type NoticeT = { kind: 'ok' | 'danger' | 'warn'; text: string } | null;
 type AddKind = 'discount' | 'fuel' | 'damage' | 'gear' | 'other';
@@ -131,6 +135,11 @@ export default function BillPage() {
                   <li key={p.id}>
                     <span>
                       <span className="badge badge-info">{METHOD_LABEL[p.method]}</span>
+                      {p.reference && (
+                        <span className={styles.payRef} title={p.method === 'card' ? 'รหัสอนุมัติ' : 'เลขอ้างอิงจากสลิป'}>
+                          {p.reference}
+                        </span>
+                      )}
                       <span className="muted" style={{ display: 'block', fontSize: 12 }}>
                         {p.by} · {dateTimeText(p.createdAt)}
                       </span>
@@ -208,7 +217,7 @@ export default function BillPage() {
                           ? `ปิดบิลแล้ว · ใบเสร็จ ${next.receiptNo}`
                           : `รับเงินแล้ว · คงค้าง ${baht(next.balance)}`,
                 });
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                (document.querySelector('main') ?? window).scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onError={(t) => setNotice({ kind: 'danger', text: t })}
             />
@@ -220,7 +229,7 @@ export default function BillPage() {
               onDone={(next, text) => {
                 bill.setData(next);
                 setNotice({ kind: 'ok', text });
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                (document.querySelector('main') ?? window).scrollTo({ top: 0, behavior: 'smooth' });
               }}
             />
           )}
@@ -246,17 +255,8 @@ export default function BillPage() {
 }
 
 function PaidCard({ bill }: { bill: Bill }) {
-  const { me } = useMe();
-  const digits = (bill.customer.phone ?? '').replace(/\D/g, '');
-  const text = [
-    `${me.org.name} · Receipt ${bill.receiptNo ?? ''}`,
-    bill.customer.fullName + (bill.customer.hotelRoom ? ` · Room ${bill.customer.hotelRoom}` : ''),
-    ...bill.lines.map((l) => `${l.description}: ${baht(l.amount)}`),
-    `Total: ${baht(bill.total)}`,
-    `Paid: ${bill.payments.map((p) => `${METHOD_LABEL[p.method]} ${baht(p.amount)}`).join(', ')}`,
-    'Thank you!',
-  ].join('\n');
-  const wa = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  // ADR 0004 ขั้น 3: ส่งใบเสร็จทาง LINE / อีเมล / WhatsApp (เดิมเปิด WhatsApp อย่างเดียว · mock "ContactLine")
+  const [sending, setSending] = useState(false);
   return (
     <section className="now" aria-label="ใบเสร็จ">
       <span className="now-label">จ่ายครบแล้ว</span>
@@ -265,9 +265,10 @@ function PaidCard({ bill }: { bill: Bill }) {
         รวม {baht(bill.total)}
         {bill.paidAt ? ` · ${dateTimeText(bill.paidAt)}` : ''}
       </span>
-      <a className={styles.nowBtn} href={wa} target="_blank" rel="noreferrer">
-        ส่งใบเสร็จทาง WhatsApp
-      </a>
+      <button type="button" className={styles.nowBtn} onClick={() => setSending(true)}>
+        ส่งใบเสร็จถึงลูกค้า
+      </button>
+      <SendToCustomer open={sending} onClose={() => setSending(false)} templateKey="receipt" target={{ billId: bill.id }} title={`ส่งใบเสร็จ ${bill.receiptNo ?? ''}`} />
     </section>
   );
 }
@@ -277,21 +278,26 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
   const [description, setDescription] = useState('ส่วนลด');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
+  // ADR 0004 ขั้น 4: ส่วนลด = เหตุผลจากรายการของร้าน · อื่น ๆ = พิมพ์เหมือนเดิม
+  const [discountWhy, setDiscountWhy] = useState<ReasonValue>(emptyReason);
   const [busy, setBusy] = useState(false);
-  const needsReason = kind === 'discount' || kind === 'other';
+  const needsReason = kind === 'other';
 
   async function submit(e: FormEvent, close: () => void) {
     e.preventDefault();
     const minor = parseBaht(amount);
     if (!minor) return onError('ใส่จำนวนเงินเป็นบาท เช่น 100');
     if (!description.trim()) return onError('ใส่รายละเอียด');
-    if (needsReason && reason.trim().length < 2) return onError('ส่วนลดและรายการอื่นๆ ต้องใส่เหตุผล');
+    if (kind === 'discount' && !reasonReady(discountWhy)) return onError('ส่วนลดต้องเลือกหรือพิมพ์เหตุผล');
+    if (needsReason && reason.trim().length < 2) return onError('รายการอื่นๆ ต้องใส่เหตุผล');
     setBusy(true);
     try {
-      await api.post(`/v1/bills/${billId}/lines`, { kind, description: description.trim(), amount: minor, ...(reason.trim() ? { reason: reason.trim() } : {}) });
+      const why = kind === 'discount' ? reasonPayload(discountWhy) : reason.trim() ? { reason: reason.trim() } : {};
+      await api.post(`/v1/bills/${billId}/lines`, { kind, description: description.trim(), amount: minor, ...why });
       onDone(`เพิ่ม${kind === 'discount' ? 'ส่วนลด' : 'รายการ'} ${baht(kind === 'discount' ? -minor : minor)} แล้ว`);
       setAmount('');
       setReason('');
+      setDiscountWhy(emptyReason);
       close();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'discount_over_limit') onError('ส่วนลดเกินเพดานของคุณ · ต้องให้เจ้าของร้านทำ');
@@ -331,13 +337,14 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
           </label>
           <label className="field">
             จำนวนเงิน (บาท)
-            <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
+            <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(moneyInput(e.target.value))} placeholder="0" />
           </label>
         </div>
+        {kind === 'discount' && <ReasonPicker kind="discount" label="เหตุผลที่ให้ส่วนลด (เจ้าของเห็นในประวัติ)" value={discountWhy} onChange={setDiscountWhy} />}
         {needsReason && (
           <label className="field">
             เหตุผล <span className="muted" style={{ fontWeight: 400 }}>(เจ้าของเห็นในประวัติ)</span>
-            <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="เช่น ลูกค้าประจำ" />
+            <TextArea value={reason} onChange={(v) => setReason(v)} max={300} placeholder="เช่น ลูกค้าประจำ" />
           </label>
         )}
         <button className="btn btn-block" disabled={busy}>
@@ -351,23 +358,20 @@ function AddLineCard({ billId, onDone, onError }: { billId: string; onDone: (tex
 }
 
 function VoidCard({ billId, onDone, onError }: { billId: string; onDone: (b: Bill) => void; onError: (t: string) => void }) {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState<ReasonValue>(emptyReason);
   return (
     <Fold title="ยกเลิกบิล" summary="ใช้เมื่อเปิดบิลผิด · ต้องใส่เหตุผล" status={<span className="badge badge-owner">เจ้าของเท่านั้น</span>}>
       {(close) => (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <label className="field">
-          เหตุผล
-          <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
-        </label>
+        <ReasonPicker kind="bill_void" value={reason} onChange={setReason} />
         <ConfirmButton
           label="ยกเลิกบิล"
           danger
           className="btn btn-danger btn-block"
           onConfirm={async () => {
-            if (reason.trim().length < 2) return onError('ใส่เหตุผลก่อนยกเลิกบิล');
+            if (!reasonReady(reason)) return onError('เลือกหรือพิมพ์เหตุผลก่อนยกเลิกบิล');
             try {
-              const { data } = await api.post<Bill>(`/v1/bills/${billId}/void`, { reason: reason.trim() });
+              const { data } = await api.post<Bill>(`/v1/bills/${billId}/void`, reasonPayload(reason));
               close();
               onDone(data);
             } catch (e) {

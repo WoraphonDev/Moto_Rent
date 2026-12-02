@@ -15,6 +15,7 @@ export const OPS_ICON = {
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
   down: 'M12 4v12M7 11l5 5 5-5M5 20h14',
   plus: 'M12 5v14M5 12h14',
+  layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5',
   shield: 'M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6zM9 12l2 2 4-4',
 };
 export const opsIcon = (d: string) => (

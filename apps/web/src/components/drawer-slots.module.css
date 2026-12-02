@@ -1,0 +1,53 @@
+/* ADR 0004 ขั้น 4 · ตารางช่องลิ้นชัก */
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: var(--r-tile, 10px);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 200ms,
+    background-color 200ms,
+    translate 220ms var(--spring, ease);
+}
+.slot:hover:not([aria-disabled='true']) {
+  translate: 0 -1px;
+}
+.slot small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slot[aria-checked='true'] {
+  border-color: var(--primary);
+  background: var(--card, #fff);
+  color: var(--primary-hover, var(--primary));
+}
+.slot[data-held] {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  cursor: not-allowed;
+}

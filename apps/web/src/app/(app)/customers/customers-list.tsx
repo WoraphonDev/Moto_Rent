@@ -9,6 +9,7 @@ import { Empty, Notice, useLoad } from '@/components/ui';
 import { api, onDataChanged, type CustomerSummary } from '@/lib/api';
 import { baht } from '@/lib/format';
 import styles from './customers.module.css';
+import { countryName } from '@rental/core';
 
 type Filter = 'all' | 'active' | 'owing' | 'checkout_today' | 'blocked';
 const FILTERS: Array<{ value: Filter; label: string }> = [
@@ -88,7 +89,7 @@ export function CustomersList() {
                 </span>
                 <span className={styles.main}>
                   <b>{c.fullName}</b>
-                  <span className="muted">{[c.lastStay, c.kind === 'thai' ? 'ไทย' : c.nationality, c.phone].filter(Boolean).join(' · ') || '—'}</span>
+                  <span className="muted">{[c.lastStay, c.kind === 'thai' ? 'ไทย' : countryName(c.nationality), c.phone].filter(Boolean).join(' · ') || '—'}</span>
                 </span>
                 <span className={styles.badges}>
                   {c.doNotRent && <span className="badge badge-danger">ไม่ให้เช่า</span>}

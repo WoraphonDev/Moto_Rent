@@ -19,13 +19,51 @@ const monthQ = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
  * หน้าจอเจ้าของร้าน (ADR 0002 ขั้น 6–7 · canvas "ภาพรวมร้าน" และ "ค่าบริการระบบ")
  * เจ้าของ/ผู้จัดการเท่านั้น
  */
+/** วันที่ต้องมีจริงในปฏิทิน (2026-02-30 = 400 ไม่ใช่ 500) */
+const realDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d, 'invalid_date');
+const bankQuery = z.object({ date: realDate.optional(), q: z.string().trim().max(60).optional() });
+
 @Controller('v1/owner')
 @UseGuards(SessionGuard)
 @Roles('owner', 'manager')
 export class OwnerController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** การ์ด "ตอนนี้": รถออก · พาสปอร์ตในลิ้นชัก · เงินที่ควรมี · ยอดไม่ตรง · ยกเลิก · นับรถ · สัญญาที่ยังไม่กดปล่อย */
+  /**
+   * เงินเข้าบัญชี (ADR 0004 ขั้น 5 · mock "PaymentRefs"): รับเงินโอน/PromptPay/บัตรของวันนั้น (เวลาร้าน) + เลขอ้างอิง
+   * ให้เจ้าของเทียบกับแอปธนาคาร · ค้นด้วยเลขอ้างอิงหรือยอด (บาท เช่น 1,500.00)
+   * บิลที่ยกเลิก: ยังแสดง (เงินเข้าธนาคารจริง) แต่ไม่รวมในยอด · เวลาเป็นเวลาร้าน
+   */
+  @Get('bank-payments')
+  async bankPayments(@Auth() a: AuthCtx, @Query() query: unknown) {
+    const { date, q } = parse(bankQuery, query);
+    return withTenant(this.db, a, async (tx) => {
+      const tz = await tzOf(tx, a.orgId);
+      const day = date ?? (await tx.execute<{ d: string }>(sql`select (now() at time zone ${tz})::date::text as d`)).rows[0]!.d;
+      // ยอด: ตัดแค่ , เว้นวรรค ฿ (เก็บจุดทศนิยม) · เลขอ้างอิง: กติกาเดียวกับตอนรับเงิน
+      const rawAmount = (q ?? '').replace(/[\s,฿]/g, '');
+      const amountMinor = /^\d+(\.\d{1,2})?$/.test(rawAmount) ? Math.round(Number(rawAmount) * 100) : null;
+      const term = (q ?? '').toUpperCase().replace(/[\s\-./,฿]/g, '');
+      const rows = (
+        await tx.execute<{ id: string; at: string; time: string; method: string; reference: string | null; amount: number; bill_id: string; receipt_no: string | null; customer: string; voided: boolean }>(sql`
+          select p.id, p.created_at as at, to_char(p.created_at at time zone ${tz}, 'HH24:MI') as time, p.method, p.reference, p.amount::bigint as amount,
+                 p.bill_id, b.receipt_no, c.full_name as customer, b.status = 'void' as voided
+            from payments p join bills b on b.id = p.bill_id join customers c on c.id = b.customer_id
+           where p.method <> 'cash'
+             and (p.created_at at time zone ${tz})::date = ${day}::date
+           order by p.created_at`)
+      ).rows.map((r) => ({ id: r.id, at: r.at, time: r.time, method: r.method, reference: r.reference, amount: Number(r.amount), billId: r.bill_id, receiptNo: r.receipt_no, customer: r.customer, voided: r.voided }));
+      // ยอดรวม/จำนวนที่ไม่มีเลข = ทั้งวันเสมอ · คำค้นกรองแค่รายการที่แสดง
+      const totals = { promptpay: 0, transfer: 0, card: 0 } as Record<string, number>;
+      for (const r of rows) if (!r.voided) totals[r.method] = (totals[r.method] ?? 0) + r.amount;
+      const shown = term ? rows.filter((r) => (r.reference ?? '').includes(term) || (amountMinor !== null && r.amount === amountMinor)) : rows;
+      return { date: day, rows: shown, totals, count: rows.length, missingRef: rows.filter((r) => !r.reference).length };
+    });
+  }
+
   @Get('now')
   async now(@Auth() a: AuthCtx) {
     return withTenant(this.db, a, async (tx) => {

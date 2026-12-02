@@ -13,6 +13,9 @@ import { baht, dateTimeText, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './assets.module.css';
 import { Busy } from '@/components/busy';
+import { moneyInput, onlyDigits } from '@rental/core';
+import { TextArea } from '@/components/fields';
+import { emptyReason, ReasonPicker, reasonPayload, reasonReady, useReasons, type ReasonValue } from '@/components/reason-picker';
 
 type NoticeT = { kind: 'ok' | 'danger'; text: string } | null;
 
@@ -261,7 +264,7 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
         )}
         <label className="field">
           ราคาต่อวัน (บาท)
-          <input className="input" required inputMode="decimal" placeholder="250" value={price} onChange={(e) => setPrice(e.target.value)} />
+          <input className="input" required inputMode="decimal" placeholder="250" value={price} onChange={(e) => setPrice(moneyInput(e.target.value))} />
         </label>
       </div>
       {error && (
@@ -341,11 +344,11 @@ function EditType({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
         <div className={styles.formGrid}>
           <label className="field">
             ราคาต่อวัน (บาท)
-            <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+            <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(moneyInput(e.target.value))} />
           </label>
           <label className="field">
             มัดจำ (บาท) <span className="muted" style={{ fontWeight: 'var(--w-body)' }}>ว่าง = ไม่เก็บ</span>
-            <input className="input" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+            <input className="input" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(moneyInput(e.target.value))} />
           </label>
         </div>
         {error && (
@@ -494,7 +497,7 @@ function Variants({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
             aria-invalid={fe.qty ? true : undefined}
             aria-describedby={fe.qty ? `vqty-${type.id}-err` : undefined}
             onChange={(e) => {
-              setQty(e.target.value);
+              setQty(onlyDigits(e.target.value));
               setFe((f) => ({ ...f, qty: undefined }));
             }}
           />
@@ -571,19 +574,39 @@ function VariantRow({ v, active, onAdjust, run }: { v: AssetVariant; active: boo
   );
 }
 
-const REASONS = ['ซื้อเพิ่ม', 'ชำรุด', 'หาย', 'นับใหม่'] as const;
+/** ทิศของการปรับ (เหตุผลเลือกแยกจากรายการของร้าน · ADR 0004 ขั้น 4) */
+const MODES = [
+  ['add', 'เพิ่ม'],
+  ['remove', 'ตัดออก'],
+  ['count', 'นับใหม่'],
+] as const;
+type Mode = (typeof MODES)[number][0];
+/** เหตุผลตั้งต้นที่บอกทิศอยู่แล้ว: แตะเหตุผล = ตั้งทิศให้ (แตะครั้งเดียว) · เปลี่ยนทิศจนขัดกัน = ล้างเหตุผล */
+const REASON_MODE: Record<string, Mode> = { ซื้อเพิ่ม: 'add', ของหาย: 'remove', ของชำรุด: 'remove', ตรวจนับใหม่: 'count' };
 
 /** ปรับสต็อก (mock 2.01 / 2.W3) · ทุกครั้งต้องมีเหตุผลและเข้าประวัติ · ลดต่ำกว่าของที่ออกไปไม่ได้ */
 function StockAdjust({ v, run }: { v: AssetVariant; run: (a: () => Promise<unknown>, ok: string) => Promise<void> }) {
-  const [reason, setReason] = useState<(typeof REASONS)[number]>('ซื้อเพิ่ม');
+  const [mode, setMode] = useState<Mode>('add');
   const [amount, setAmount] = useState('1');
-  const [note, setNote] = useState('');
+  const [why, setWhy] = useState<ReasonValue>(emptyReason);
+  const reasons = useReasons();
+  const labelOf = (id: string) => (Array.isArray(reasons.data) ? reasons.data.find((r) => r.id === id)?.label : undefined);
+  const pickWhy = (v: ReasonValue) => {
+    setWhy(v);
+    const m = REASON_MODE[labelOf(v.reasonId) ?? ''];
+    if (m) setMode(m);
+  };
+  const pickMode = (m: Mode) => {
+    setMode(m);
+    const want = REASON_MODE[labelOf(why.reasonId) ?? ''];
+    if (want && want !== m) setWhy(emptyReason);
+  };
   const history = useLoad(() => api.get<StockAdjustment[]>(`/v1/asset-variants/${v.id}/adjustments`).then((r) => r.data), [v.id, v.quantity]);
   const n = Number(amount);
   // นับใหม่ = ใส่จำนวนจริงที่นับได้ · อื่นๆ = ใส่จำนวนที่เพิ่ม/ลด
-  const delta = reason === 'นับใหม่' ? n - v.quantity : reason === 'ซื้อเพิ่ม' ? n : -n;
+  const delta = mode === 'count' ? n - v.quantity : mode === 'add' ? n : -n;
   const next = v.quantity + delta;
-  const valid = Number.isInteger(n) && n >= 0 && delta !== 0 && next >= v.out;
+  const valid = Number.isInteger(n) && n >= 0 && delta !== 0 && next >= v.out && reasonReady(why);
 
   return (
     <form
@@ -591,31 +614,27 @@ function StockAdjust({ v, run }: { v: AssetVariant; run: (a: () => Promise<unkno
       onSubmit={(e) => {
         e.preventDefault();
         if (!valid) return;
-        const fullReason = note.trim() ? `${reason}: ${note.trim()}` : reason;
         void run(async () => {
-          await api.post(`/v1/asset-variants/${v.id}/adjust`, { delta, reason: fullReason });
-          setAmount(reason === 'นับใหม่' ? String(next) : '1');
-          setNote('');
+          await api.post(`/v1/asset-variants/${v.id}/adjust`, { delta, ...reasonPayload(why) });
+          setAmount(mode === 'count' ? String(next) : '1');
+          setWhy(emptyReason);
         }, `ปรับไซส์ ${v.label}: ${v.quantity} → ${next} ชิ้น`);
       }}
     >
       <h3>ปรับสต็อกไซส์ {v.label}</h3>
-      <div className={styles.reasons} role="radiogroup" aria-label="เหตุผล">
-        {REASONS.map((r) => (
-          <label key={r} className={styles.reason} data-on={reason === r}>
-            <input type="radio" name={`reason-${v.id}`} checked={reason === r} onChange={() => setReason(r)} />
-            {r}
+      <div className={styles.reasons} role="radiogroup" aria-label="ทำอะไร">
+        {MODES.map(([m, label]) => (
+          <label key={m} className={styles.reason} data-on={mode === m}>
+            <input type="radio" name={`mode-${v.id}`} checked={mode === m} onChange={() => pickMode(m)} />
+            {label}
           </label>
         ))}
       </div>
       <label className="field">
-        {reason === 'นับใหม่' ? 'จำนวนที่นับได้จริง' : reason === 'ซื้อเพิ่ม' ? 'เพิ่มกี่ชิ้น' : 'ตัดออกกี่ชิ้น'}
+        {mode === 'count' ? 'จำนวนที่นับได้จริง' : mode === 'add' ? 'เพิ่มกี่ชิ้น' : 'ตัดออกกี่ชิ้น'}
         <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
       </label>
-      <label className="field">
-        หมายเหตุ <span className="muted" style={{ fontWeight: 'var(--w-body)' }}>(ไม่บังคับ)</span>
-        <input className="input" maxLength={200} placeholder="เช่น ห้อง 204 ทำหาย" value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <ReasonPicker kind="stock_adjust" value={why} onChange={pickWhy} max={200} />
       <p className={next < v.out ? 'alert alert-danger' : 'muted'} style={{ fontSize: 13 }} aria-live="polite">
         {Number.isInteger(n) && delta !== 0
           ? next < v.out

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { CloseIcon } from './ui';
 
 /**
  * พื้น/เส้นใต้ที่เลื่อนตามรายการที่เลือก (mock 8.W2 ข้อ 3)
@@ -36,7 +37,9 @@ export function useSlidingIndicator(ref: RefObject<HTMLElement | null>, selector
     ro.observe(box);
     void document.fonts?.ready.then(measure);
     return () => ro.disconnect();
-  }, [ref, measure]);
+    // deps: ผูกใหม่เมื่อกล่องเพิ่งโผล่ (ครั้งแรกอาจยังเป็นโครงหน้า ref ว่าง) หรือรายการเปลี่ยน
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ref, measure, ...deps]);
 }
 
 /** ตัวกรองแบบปุ่มกลุ่ม (พื้นขาวเลื่อนตาม) */
@@ -188,7 +191,7 @@ export function Modal({
         setMounted(false);
         setClosing(false);
         (opener.current as HTMLElement | null)?.focus?.();
-      }, reducedMotion() ? 0 : window.matchMedia?.('(max-width: 760px)').matches ? 200 : 120);
+      }, reducedMotion() ? 0 : 200); // ท่าปิด popup 200ms ทั้งคอมและมือถือ (แบบผสม · v28)
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -231,7 +234,7 @@ export function Modal({
           <h2 id={labelledBy}>{title}</h2>
           {headExtra}
           <button type="button" className="icon-btn" aria-label="ปิด" onClick={onClose}>
-            ×
+            <CloseIcon />
           </button>
         </div>
         {children}

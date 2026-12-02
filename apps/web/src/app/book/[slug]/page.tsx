@@ -10,6 +10,7 @@ import { publicMessage } from '@/lib/messages-p3';
 import { detailIssues, type DetailField } from '../details-check';
 import { PublicFrame } from '../public-frame';
 import styles from '../public.module.css';
+import { TextArea } from '@/components/fields';
 
 interface CalendarDay {
   date: string;
@@ -285,7 +286,7 @@ export default function BookPage() {
             )}
             <label className={styles.field}>
               Anything we should know? <small>optional</small>
-              <input className={styles.input} maxLength={500} value={form.notes} onChange={set('notes')} />
+              <TextArea className={styles.input} max={500} value={form.notes} onChange={(notes) => setForm((f) => ({ ...f, notes }))} />
             </label>
             <label className={styles.check}>
               <input type="checkbox" checked={form.hasLicense} onChange={(e) => setForm((f) => ({ ...f, hasLicense: e.target.checked }))} onBlur={touch('hasLicense')} {...errProps('hasLicense')} />

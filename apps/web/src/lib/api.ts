@@ -161,6 +161,13 @@ export interface Asset {
   id: string;
   code: string;
   model: string | null;
+  /** รุ่นจากข้อมูลหลัก (ADR 0004) · null = รถเก่าที่พิมพ์รุ่นไว้ / คำขอรอตรวจ */
+  modelId?: string | null;
+  modelYear?: number | null;
+  /** คำขอเพิ่มรุ่นที่ผูกอยู่: pending = รอทีมงานตรวจ · rejected = ทีมงานไม่เพิ่ม */
+  modelRequestStatus?: string | null;
+  /** ชื่อรุ่นที่ร้านพิมพ์ไว้ก่อนมีรายการ (ระบบย้ายแล้ว) */
+  legacyModel?: string | null;
   plate: string | null;
   color: string | null;
   odometer: number | null;
@@ -244,7 +251,10 @@ export interface Customer {
   kind?: CustomerKind;
   kindConfirmed?: boolean;
   docNoMasked?: string | null;
+  /** LINE ID ที่พิมพ์ไว้เดิม (ADR 0004: เก็บไว้ดูเท่านั้น · ส่งข้อความไม่ได้) */
   lineId?: string | null;
+  /** แชต LINE ที่ผูกกับลูกค้า (เชื่อมด้วยรหัส / ผูกในหน้าแชต) · ADR 0004 ขั้น 3 */
+  line?: { conversationId: string; displayName: string | null } | null;
   province?: string | null;
   rentals: Array<{
     id: string;
@@ -329,7 +339,7 @@ export interface Rental {
   /** กดปล่อยรถออกจริง (รูปครบแล้ว) · null = รถยังไม่ออก */
   releasedAt: string | null;
   overdue: boolean;
-  customer: { id: string; fullName: string; hotelRoom: string | null; phone: string | null; checkoutDate: string | null; kind?: CustomerKind; kindConfirmed?: boolean };
+  customer: { id: string; fullName: string; hotelRoom: string | null; phone: string | null; checkoutDate: string | null; kind?: CustomerKind; kindConfirmed?: boolean; lineLinked?: boolean };
   /** ที่พักของสัญญา (ช่วง 2a) · เหตุผลจ่ายภายหลัง (ช่วง 2b) */
   stayName?: string | null;
   stayRoom?: string | null;
@@ -374,7 +384,8 @@ export interface Bill {
   customer: { id: string; fullName: string; hotelRoom: string | null; phone: string | null; checkoutDate: string | null };
   lines: Array<{ id: string; rentalId: string | null; kind: LineKind; description: string; amount: number; reason: string | null; createdAt: string; by: string }>;
   /** clientId = รหัสรายการจากเครื่องที่กด (ใช้ตรวจว่าการรับเงินที่ไม่แน่ใจผลถึงระบบแล้วหรือยัง) */
-  payments: Array<{ id: string; method: PaymentMethod; amount: number; clientId?: string | null; createdAt: string; by: string }>;
+  /** reference = เลขอ้างอิงสลิป/รหัสอนุมัติ (ADR 0004 ขั้น 5 · เงินสดและรายการเก่า = null) */
+  payments: Array<{ id: string; method: PaymentMethod; amount: number; clientId?: string | null; reference?: string | null; createdAt: string; by: string }>;
   total: number;
   paid: number;
   balance: number;

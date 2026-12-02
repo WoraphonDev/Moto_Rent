@@ -224,3 +224,44 @@
     max-height: calc(100dvh - 160px);
   }
 }
+
+/* แบบผสม: ช่องค้นหาบนแถบบนกรมท่า (ตอนเปิดเต็มจอบนมือถือยังเป็นพื้นสว่างเหมือนเดิม) */
+.wrap:not([data-mobile-open]) .input {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+  transition: background-color var(--m-dur-s), box-shadow var(--m-dur-s);
+}
+.wrap:not([data-mobile-open]) .input::placeholder {
+  color: rgb(255 255 255 / 0.85);
+}
+.wrap:not([data-mobile-open]) .input:hover {
+  background: rgb(255 255 255 / 0.26);
+}
+.wrap:not([data-mobile-open]) .input:focus {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.28);
+  box-shadow: 0 0 0 2px #fff;
+  animation: none;
+}
+.wrap:not([data-mobile-open]) .icon {
+  color: #fff;
+}
+.wrap:not([data-mobile-open]) .kbd {
+  border-color: rgb(255 255 255 / 0.45);
+  color: #fff;
+}
+@media (max-width: 900px) {
+  .mobileBtn {
+    border-color: transparent;
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+  }
+}
+.panel,
+.wrap[data-mobile-open] .field {
+  color: var(--ink);
+}
+.mobileBtn:focus-visible {
+  outline-color: #fff;
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import styles from './qr-scanner.module.css';
+import { CloseIcon } from './ui';
 
 /** แยกผลสแกน: ลิงก์ /q/<token> ของร้าน หรือรหัสรถที่พิมพ์/ยิงเครื่องสแกน (เช่น C-03) */
 export function parseScan(text: string): { token: string } | { code: string } | null {
@@ -139,7 +140,7 @@ export function QrScanner({ open, onClose, onResult, footer }: { open: boolean; 
       </div>
       <header className={styles.head}>
         <button type="button" className={styles.round} aria-label="ปิด" onClick={onClose}>
-          ×
+          <CloseIcon size={20} />
         </button>
         <b>สแกน QR ที่รถ</b>
         {torch !== null ? (

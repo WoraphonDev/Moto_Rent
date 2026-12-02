@@ -557,11 +557,11 @@ input[type='radio'] {
 }
 
 /* =====================================================================
- * กรอบหน้า + แม่แบบ (mock 8.W1) · ทุกหน้ากว้างเท่ากัน สูงสุด 1280 จัดกลาง
+ * กรอบหน้า + แม่แบบ (mock 8.W1) · ทุกหน้ากว้างเท่ากัน สูงสุด 1600 จัดกลาง
  * A รายการ · B หลัก+แผงข้าง (.split) · C แดชบอร์ด (.kpis/.grid-2) · D ตั้งค่า (.grid-2)
  * ===================================================================== */
 :root {
-  --page-max: 1280px;
+  --page-max: 1600px; /* เดิม 1280 · ขยาย 2 ธ.ค. 2569: จอโน้ตบุ๊กทั่วไปเนื้อหาเต็มกล่อง (ที่ว่างข้างละ 24) · จอใหญ่มากยังจำกัดไว้ */
   /* การเคลื่อนไหว · ปิดเองเมื่อเครื่องตั้ง "ลดการเคลื่อนไหว"
      ลื่น (27 พ.ย. 2569 · เจ้าของ: "แข็ง ไม่สมูท") → รอบ 2 (เจ้าของ: "ให้สมูทกว่านี้ · การเชื่อมต่อระหว่างขั้นช้าลงหน่อย")
      หน้าเดิมจางลงตอนกดไป → หน้าใหม่จางเข้า+ลอยขึ้นเล็กน้อย · ข้อมูลที่โหลดเสร็จจางเข้าแทนโครง · แถวไล่เบา ๆ ไม่เกิน 6 แถว */
@@ -1136,4 +1136,269 @@ input[type='checkbox']:checked:active {
 .date-input[data-typing] > input,
 .date-input[data-typing] > input::-webkit-datetime-edit {
   color: inherit;
+}
+
+/* =====================================================================
+ * แบบผสม (เจ้าของเลือก 2 ธ.ค. 2569 · mock "CustomersShell" บน canvas motion)
+ * เนื้อหา/สี = soft v2 เดิม · แถบบน + เมนูซ้าย = แบบ v28 สีกรมท่า (shell.module.css) · ท่าเคลื่อนไหว = v28
+ * วางท้ายไฟล์เพื่อทับกฎ motion ด้านบน (ความเจาะจงเท่ากัน ตัวหลังชนะ)
+ * ===================================================================== */
+:root {
+  --sticky-top: 16px; /* ของที่ติดหัวในหน้า วัดจากขอบบนของกล่องเนื้อหา (shell .main เลื่อนเอง) */
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* เด้งนิด: ปุ่ม popup */
+  --spring-soft: cubic-bezier(0.25, 1.2, 0.4, 1); /* เด้งนุ่ม: ตัวชี้ที่เลื่อน การ์ด */
+  --m-stagger: 40ms;
+  --shadow-row: 0 10px 20px -14px rgb(16 40 90 / 0.45);
+  --shadow-pop: 0 4px 10px rgb(16 40 90 / 0.07), 0 18px 36px -14px rgb(16 40 90 / 0.28);
+}
+@keyframes m-row-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes m-dialog-in { from { opacity: 0; translate: 0 20px; scale: 0.95; } }
+@keyframes m-dialog-out { to { opacity: 0; translate: 0 10px; scale: 0.97; } }
+/* หัวข้อขึ้นจากเบลอ (เบลอที่หัวข้อหน้าอย่างเดียว · แถวไม่เบลอ ตามที่เจ้าของเลือก) */
+@keyframes m-word-in { from { opacity: 0; translate: 0 60%; filter: blur(6px); } }
+@keyframes m-card-in { from { opacity: 0; translate: 0 16px; scale: 0.985; } }
+@keyframes m-swap-in { from { opacity: 0; translate: 10px 0; } }
+@keyframes m-ring-in { from { box-shadow: 0 0 0 7px rgb(0 108 228 / 0); } }
+/* popup: ของที่เลื่อนเข้าในกล่องไม่ทำให้แถบเลื่อนแนวนอนกะพริบ · เลื่อนสุดแล้วไม่ไหลไปเลื่อนหน้าด้านหลัง */
+.dialog {
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+/* เปิดหมวดใหม่บนคอม: หัวข้อขึ้นจากเบลอ · การ์ดลอยเข้า
+   มือถือ/แท็บเล็ตแนวตั้งยังจางอย่างเดียว: translate ทำให้ของ position: fixed ข้างใน (แถบ "ถัดไป" ของปล่อยเช่า) หลุดระหว่างเล่นท่า */
+/* :where = น้ำหนักต่ำ · การ์ดที่อยู่ใน .motion-list ยังได้จังหวะไล่ (animation-delay) ของรายการ */
+@media (min-width: 901px) {
+  :where(.page-enter) h1:where(:not(.motion-swap h1, .dialog h1)) {
+    animation: m-word-in 700ms var(--m-ease) backwards;
+  }
+  :where(.page-enter) .card:where(:not(.card .card, .motion-swap .card, .dialog .card)) {
+    animation: m-card-in 620ms var(--spring-soft) backwards;
+  }
+}
+/* แถวไล่เข้าทีละแถว 8px · 380ms · ห่างกัน 40ms (ไม่เกิน 6 แถว) */
+:where(.motion-list) > * {
+  animation: m-row-in 380ms var(--m-ease) backwards;
+}
+/* รายละเอียดฝั่งขวาที่สลับ (คอม): จาง + เลื่อนเข้าจากขวา 10px · มือถือจางอย่างเดียวตามเดิม (ของ fixed ข้างในไม่หลุด) */
+@media (min-width: 901px) {
+  .motion-swap {
+    animation: m-swap-in 400ms var(--m-ease) backwards;
+  }
+}
+/* ตัวชี้ที่เลื่อนตาม (ตัวกรอง แท็บ): เด้งนุ่ม 360ms */
+:is(.seg, .tabbar)[data-indicator='on']::before,
+:is(.seg, .tabbar)[data-indicator='on']::after {
+  transition: translate 360ms var(--spring-soft), width 360ms var(--spring-soft), height 360ms var(--spring-soft);
+}
+/* ปุ่ม: ชี้ = ยก 1px + เงา · กด = ยุบ */
+.btn {
+  transition: background-color var(--m-dur-s), border-color var(--m-dur-s), color var(--m-dur-s), box-shadow var(--m-dur-s), translate 220ms var(--spring), scale 80ms ease;
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled, .btn-ghost) {
+    translate: 0 -1px;
+    box-shadow: var(--shadow-pop);
+  }
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 8px 18px -8px rgb(0 108 228 / 0.55);
+  }
+}
+.btn:active:not(:disabled) {
+  translate: 0 1px;
+}
+.avatar {
+  transition: scale 260ms var(--spring);
+}
+/* ช่องกรอก: วงแสงหุบเข้าตอนกด */
+.input:focus {
+  animation: m-ring-in 240ms ease-out;
+}
+/* popup: พื้นหลังมืด 250ms · กล่องลอยขึ้นเด้งนิด 500ms · ปิด 200ms */
+.overlay {
+  animation: m-fade 250ms ease;
+}
+.overlay[data-closing] {
+  animation: m-fade-out 200ms ease both;
+}
+.dialog {
+  animation: m-dialog-in 500ms var(--spring);
+}
+.overlay[data-closing] .dialog {
+  animation: m-dialog-out 200ms ease both;
+}
+@media (max-width: 760px) {
+  .dialog {
+    animation: m-sheet-in 420ms var(--m-ease);
+  }
+  .overlay[data-closing] .dialog {
+    animation: m-sheet-out 200ms ease-in both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* =====================================================================
+ * หน้าตาส่วนประกอบแบบ v28 (เจ้าของ 2 ธ.ค. 2569: "เอาแค่การจัดและการแสดงข้อมูลของ soft v2 ที่เหลือใช้ของ v28")
+ * คงจาก soft v2: การจัดหน้า ข้อมูล ขนาด/ความสูง (ความกระชับ) และสีชุดน้ำเงิน
+ * ใช้ของ v28: มุมโค้ง พื้นผิว (การ์ด/ปุ่มไม่มีเส้นขอบ ใช้เงา) น้ำหนักตัวอักษร ป้ายทรงแคปซูล ตัวกรอง popup ปุ่มปิด
+ * ===================================================================== */
+:root {
+  --radius-card: 20px;
+  --radius-inner: 16px;
+  --radius-control: 12px;
+  --radius-tile: 10px;
+  --radius-badge: 999px;
+  --radius-btn: 14px;
+  --radius-dialog: 24px;
+  --shadow-card: 0 1px 2px rgb(16 40 90 / 0.04), 0 14px 34px -16px rgb(16 40 90 / 0.18);
+  --card-edge: transparent;
+  --shadow-dialog: 0 4px 10px rgb(16 40 90 / 0.07), 0 22px 44px -14px rgb(16 40 90 / 0.28);
+}
+h1,
+h2,
+h3 {
+  font-weight: var(--w-num);
+  letter-spacing: -0.01em;
+}
+.card {
+  border-color: transparent;
+}
+.card-head h2 {
+  font-weight: var(--w-num);
+}
+/* ปุ่ม: พื้นขาว ไม่มีเส้นขอบ ลอยด้วยเงา มุม 14 ตัวหนา 600 */
+.btn {
+  border-color: transparent;
+  border-radius: var(--radius-btn);
+  font-weight: var(--w-head);
+  box-shadow: var(--shadow-card);
+}
+.btn-primary {
+  border-color: transparent;
+}
+.btn-danger {
+  border-color: transparent;
+  color: var(--danger-text);
+}
+.btn-ghost {
+  background: var(--field);
+  color: var(--ink);
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--sunk);
+    box-shadow: none;
+  }
+}
+.btn-sm {
+  border-radius: var(--radius-control);
+}
+.btn:disabled {
+  box-shadow: none;
+}
+/* ช่องกรอก: พื้นเทาอ่อน มุม 12 · กด = พื้นขาว ขอบน้ำเงิน วงแสงอ่อน */
+.input,
+select.input,
+textarea.input {
+  border-radius: var(--radius-control);
+  background: var(--field);
+}
+.input:focus {
+  background: var(--card);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgb(0 108 228 / 0.2);
+}
+.field {
+  font-weight: var(--w-head);
+}
+/* ป้าย: ทรงแคปซูล พื้นสีอ่อน ไม่มีเส้นขอบ */
+.badge {
+  padding: 3px 10px;
+  font-weight: var(--w-head);
+  box-shadow: none;
+}
+.badge-neutral {
+  background: var(--sunk);
+}
+/* ตัวกรอง (ปุ่มกลุ่ม): ราง 12 · ปุ่มและตัวชี้ 10 · ตัวหนา 600 */
+.seg {
+  border-radius: var(--radius-control);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line-subtle);
+}
+.seg > button {
+  border-radius: 10px;
+  font-weight: var(--w-head);
+}
+.seg::before {
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgb(16 40 90 / 0.14);
+}
+.tabbar > button {
+  font-weight: var(--w-head);
+}
+/* แถบแจ้ง: ไม่มีเส้นขอบเข้ม มุม 12 */
+.alert {
+  border-radius: var(--radius-control);
+  border-color: transparent;
+}
+/* popup: มุม 24 · หัวไม่มีเส้นคั่น · ปุ่มปิดเป็นกล่องเทาอ่อน กากบาทหมุนเมื่อชี้ */
+.overlay {
+  background: rgb(16 24 40 / 0.45);
+}
+.dialog {
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-dialog);
+}
+.dialog-head {
+  padding: 18px 20px 8px;
+  border-bottom: 0;
+}
+.dialog-head h2 {
+  font-weight: var(--w-num);
+}
+.dialog-body {
+  padding: 8px 20px 16px;
+}
+.dialog-foot {
+  padding: 12px 20px 20px;
+  border-top: 0;
+}
+.icon-btn {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--ink-soft);
+  transition: background-color var(--m-dur-s), rotate 300ms var(--spring);
+}
+@media (hover: hover) {
+  .icon-btn:hover:not(:disabled) {
+    background: var(--sunk);
+  }
+  .dialog-head .icon-btn:hover:not(:disabled) {
+    rotate: 90deg;
+  }
+}
+@media (max-width: 760px) {
+  .dialog {
+    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+  }
+}
+
+/* ADR 0004 ขั้น 3 · ปุ่มเชื่อม LINE (สีเขียว LINE ทึบ) */
+.btn-line {
+  background: #06c755;
+  color: #fff;
+}
+.btn-line:hover:not(:disabled) {
+  background: #05a648;
+  color: #fff;
 }

@@ -4,6 +4,8 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
+import { reasonFields, resolveReason } from '../common/reasons.js';
+import { isValidPaymentRef, normalizePaymentRef } from '@rental/core';
 import { AppError, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { ensureShift } from '../owner/cash.js';
@@ -17,7 +19,8 @@ const lineBody = z.object({
   description: z.string().trim().min(1).max(120),
   /** จำนวนเงินเป็นบวกเสมอ (หน่วยย่อย) · ส่วนลดระบบแปลงเป็นยอดลบเอง */
   amount: z.number().int().min(1).max(100_000_000),
-  reason: z.string().trim().min(2).max(300).optional(),
+  /** ส่วนลด: เหตุผลจากรายการ (reasonId) หรือพิมพ์เอง · อื่น ๆ: พิมพ์ (ADR 0004 ขั้น 4) */
+  ...reasonFields,
 });
 const payBody = z.object({
   payments: z
@@ -27,19 +30,22 @@ const payBody = z.object({
         amount: z.number().int().min(1).max(100_000_000),
         /** id จากเครื่อง · ส่งซ้ำ (โหมดออฟไลน์) แล้วไม่รับเงินซ้ำ */
         clientId: z.string().uuid().optional(),
+        /** ADR 0004 ขั้น 5: โอน/PromptPay = เลขอ้างอิงจากสลิป · บัตร = รหัสอนุมัติ (บังคับ) · เงินสด = ไม่ต้องมี */
+        reference: z.string().trim().max(60).optional(),
       }),
     )
     .min(1)
     .max(4),
 });
-const voidBody = z.object({ reason: z.string().trim().min(2).max(300) });
+const voidBody = z.object(reasonFields);
 /** ปิดรหัสรายการรับเงินที่เครื่องไม่รู้ผล (B1 หลัง Codex review · mock V1B1PayFix) */
 const voidPaymentBody = z.object({ clientIds: z.array(z.string().uuid()).min(1).max(4) });
 /** Q9 คืนเงินลูกค้า · clientId จากเครื่อง (ส่งซ้ำได้ผลเดิม) · เหตุผลบังคับ */
 const refundBody = z.object({
   method: z.enum(['cash', 'promptpay', 'transfer']),
   amount: z.number().int().positive().max(100_000_000),
-  reason: z.string().trim().min(1).max(500),
+  reasonId: z.string().uuid().optional(),
+  reason: z.string().trim().max(500).optional(),
   clientId: z.string().uuid(),
 });
 
@@ -83,7 +89,8 @@ export class BillsController {
   @Post(':id/lines')
   async addLine(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     const input = parse(lineBody, body);
-    if ((input.kind === 'discount' || input.kind === 'other') && !input.reason) throw new AppError(HttpStatus.BAD_REQUEST, 'reason_required');
+    if (input.kind === 'other' && (input.reason ?? '').length < 2) throw new AppError(HttpStatus.BAD_REQUEST, 'reason_required');
+    if (input.kind !== 'discount' && input.reasonId) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         // ล็อกบิลก่อน: สองเครื่องลดราคา/รับเงินพร้อมกันต้องเห็นยอดล่าสุดของกันและกัน
@@ -95,14 +102,15 @@ export class BillsController {
           if (input.amount > balance) throw new AppError(HttpStatus.CONFLICT, 'discount_exceeds_balance', { balance });
         }
         const amount = input.kind === 'discount' ? -input.amount : input.amount;
-        const line = await addLine(tx, a, { billId: id, kind: input.kind, description: input.description, amount, reason: input.reason ?? null });
+        const why = input.kind === 'discount' ? await resolveReason(tx, 'discount', input) : { text: input.reason || null, reasonId: null };
+        const line = await addLine(tx, a, { billId: id, kind: input.kind, description: input.description, amount, reason: why.text });
         const cap = (await settingsOf(tx, a.orgId)).staffDiscountCap;
         await audit(tx, a, {
           action: input.kind === 'discount' ? 'bill.discount' : 'bill.line_added',
           entityType: 'bill',
           entityId: id,
-          after: { kind: input.kind, description: input.description, amount },
-          reason: input.reason ?? null,
+          after: { kind: input.kind, description: input.description, amount, ...(why.reasonId ? { reasonId: why.reasonId } : {}) },
+          reason: why.text,
           risk: input.kind === 'discount' && input.amount > cap ? 'risky' : 'normal',
         });
         // ลดจนยอดค้างเป็น 0 = ปิดบิลพร้อมใบเสร็จ
@@ -146,12 +154,13 @@ export class BillsController {
         const { balance } = await billTotals(tx, id);
         const paying = input.payments.reduce((s, p) => s + p.amount, 0);
         if (paying > balance) throw new AppError(HttpStatus.BAD_REQUEST, 'overpayment', { balance });
-        await tx.insert(payments).values(input.payments.map((p) => ({ orgId: a.orgId, billId: id, method: p.method, amount: p.amount, receivedBy: a.userId, clientId: p.clientId ?? null })));
+        const refs = await checkReferences(tx, a.orgId, input.payments);
+        await tx.insert(payments).values(input.payments.map((p, i) => ({ orgId: a.orgId, billId: id, method: p.method, amount: p.amount, receivedBy: a.userId, clientId: p.clientId ?? null, reference: refs[i] ?? null })));
         // เงินสดเข้าลิ้นชัก = เข้ากะของคนที่รับ (ไม่มีกะเปิดอยู่ก็เปิดให้)
         if (input.payments.some((p) => p.method === 'cash')) await ensureShift(tx, a);
         const remaining = balance - paying;
         const receiptNo = remaining === 0 ? await settleIfZero(tx, a, id, bill.customerId) : null;
-        await audit(tx, a, { action: 'bill.payment', entityType: 'bill', entityId: id, after: { payments: input.payments, remaining, receiptNo } });
+        await audit(tx, a, { action: 'bill.payment', entityType: 'bill', entityId: id, after: { payments: input.payments.map((p, i) => ({ ...p, reference: refs[i] ?? undefined })), remaining, receiptNo } });
         return this.detailIn(tx, id);
       }),
     );
@@ -216,9 +225,10 @@ export class BillsController {
         const { balance } = await billTotals(tx, id);
         const due = balance < 0 ? -balance : 0;
         if (input.amount > due) throw new AppError(HttpStatus.CONFLICT, 'refund_over_due', { refundDue: due });
+        const why = await resolveReason(tx, 'refund', input, { required: true, min: 1, max: 500 });
         const [row] = await tx
           .insert(refunds)
-          .values({ orgId: a.orgId, billId: id, method: input.method, amount: input.amount, reason: input.reason, refundedBy: a.userId, clientId: input.clientId })
+          .values({ orgId: a.orgId, billId: id, method: input.method, amount: input.amount, reason: why.text!, refundedBy: a.userId, clientId: input.clientId })
           .returning({ id: refunds.id });
         // เงินสดออกจากลิ้นชัก = ออกจากกะของคนที่คืน (ไม่มีกะเปิดอยู่ก็เปิดให้)
         if (input.method === 'cash') await ensureShift(tx, a);
@@ -227,8 +237,8 @@ export class BillsController {
           action: 'bill.refund',
           entityType: 'bill',
           entityId: id,
-          after: { refundId: row!.id, method: input.method, amount: input.amount, remainingDue: due - input.amount, receiptNo },
-          reason: input.reason,
+          after: { refundId: row!.id, method: input.method, amount: input.amount, remainingDue: due - input.amount, receiptNo, ...(why.reasonId ? { reasonId: why.reasonId } : {}) },
+          reason: why.text,
           risk: 'risky',
         });
         return this.detailIn(tx, id);
@@ -240,13 +250,14 @@ export class BillsController {
   @HttpCode(200)
   @Roles('owner')
   async void(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const { reason } = parse(voidBody, body);
+    const input = parse(voidBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
         const [b] = await tx.select({ status: bills.status }).from(bills).where(eq(bills.id, id));
         if (!b) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        const { text: reason, reasonId } = await resolveReason(tx, 'bill_void', input);
         await tx.update(bills).set({ status: 'void', voidedAt: new Date(), voidReason: reason }).where(eq(bills.id, id));
-        await audit(tx, a, { action: 'bill.voided', entityType: 'bill', entityId: id, before: { status: b.status }, reason, risk: 'risky' });
+        await audit(tx, a, { action: 'bill.voided', entityType: 'bill', entityId: id, before: { status: b.status }, ...(reasonId ? { after: { reasonId } } : {}), reason, risk: 'risky' });
         return this.detailIn(tx, id);
       }),
     );
@@ -276,7 +287,7 @@ export class BillsController {
       .where(eq(billLines.billId, id))
       .orderBy(asc(billLines.createdAt));
     const paid = await tx
-      .select({ id: payments.id, method: payments.method, amount: payments.amount, clientId: payments.clientId, createdAt: payments.createdAt, by: users.displayName })
+      .select({ id: payments.id, method: payments.method, amount: payments.amount, clientId: payments.clientId, reference: payments.reference, createdAt: payments.createdAt, by: users.displayName })
       .from(payments)
       .innerJoin(users, eq(users.id, payments.receivedBy))
       .where(eq(payments.billId, id))
@@ -308,4 +319,45 @@ export class BillsController {
       staffMayRefund: refundDue > 0 ? await staffMayRefund(tx, id) : false,
     };
   }
+}
+
+/**
+ * เลขอ้างอิงการรับเงิน (ADR 0004 ขั้น 5 · mock "PaymentRefs") · คืนเลขที่จัดรูปแล้วตามลำดับรายการ (เงินสด = null)
+ * - ไม่ใช่เงินสด = บังคับ · รูปแบบตาม packages/core
+ * - เลขซ้ำกับรายการรับเงินในบิลที่ยังไม่ยกเลิก = ไม่รับ + บอกบิลเดิม
+ *   PromptPay/โอน ตรวจรวมกัน (สลิปแบบเดียวกัน) · บัตร = รหัสอนุมัติ + ยอดเดียวกัน ใน 30 วัน (รหัส 6 ตัววนซ้ำได้)
+ * - ล็อกต่อเลข (เรียงลำดับ) กันสองเครื่องรับสลิปเดียวกันพร้อมกัน
+ */
+async function checkReferences(tx: Tx, orgId: string, list: Array<{ method: string; amount: number; reference?: string | undefined }>): Promise<Array<string | null>> {
+  const refs = list.map((p, i) => {
+    if (p.method === 'cash') {
+      if (p.reference?.trim()) throw new AppError(HttpStatus.BAD_REQUEST, 'payment_reference_unexpected', { index: i });
+      return null;
+    }
+    const ref = normalizePaymentRef(p.reference ?? '');
+    if (!ref) throw new AppError(HttpStatus.BAD_REQUEST, 'payment_reference_required', { index: i, method: p.method });
+    if (!isValidPaymentRef(ref)) throw new AppError(HttpStatus.BAD_REQUEST, 'payment_reference_format', { index: i });
+    return ref;
+  });
+  // PromptPay กับโอน = สลิปโอนเงินแบบเดียวกัน (พนักงานเลือกช่องไหนก็ได้) → ตรวจซ้ำเป็นกลุ่มเดียว · บัตรแยก
+  const group = (m: string) => (m === 'card' ? 'card' : 'bank');
+  const keys = list.map((p, i) => (refs[i] ? `${group(p.method)}:${refs[i]}` : null)).filter((k): k is string => !!k);
+  if (new Set(keys).size !== keys.length) throw new AppError(HttpStatus.BAD_REQUEST, 'payment_reference_repeated');
+  for (const k of [...keys].sort()) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`payref:${orgId}:${k}`}, 0))`);
+  for (let i = 0; i < list.length; i++) {
+    const ref = refs[i];
+    if (!ref) continue;
+    const p = list[i]! as { method: string; amount?: number };
+    // บัตร: รหัสอนุมัติ 6 ตัววนซ้ำได้จริง → ซ้ำ = รหัสเดียวกัน + ยอดเดียวกัน ภายใน 30 วัน (บังเอิญทั้งคู่แทบเป็นไปไม่ได้)
+    const hit = (
+      await tx.execute<{ bill_id: string; receipt_no: string | null; customer: string; at: string }>(sql`
+        select p.bill_id, b.receipt_no, c.full_name as customer, p.created_at as at
+          from payments p join bills b on b.id = p.bill_id join customers c on c.id = b.customer_id
+         where p.reference = ${ref} and b.status <> 'void'
+           ${p.method === 'card' ? sql`and p.method = 'card' and p.amount = ${p.amount ?? -1} and p.created_at > now() - interval '30 days'` : sql`and p.method in ('promptpay', 'transfer')`}
+         limit 1`)
+    ).rows[0];
+    if (hit) throw new AppError(HttpStatus.CONFLICT, 'payment_reference_used', { index: i, billId: hit.bill_id, receiptNo: hit.receipt_no, customer: hit.customer, at: hit.at });
+  }
+  return refs;
 }

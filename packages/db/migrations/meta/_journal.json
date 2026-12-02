@@ -575,6 +575,118 @@
       "when": 1795727042917,
       "tag": "0081_chat_outbound_image",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796208204194,
+      "tag": "0082_normalize_field_values",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796209388517,
+      "tag": "0083_vehicle_master",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796209485035,
+      "tag": "0084_vehicle_master_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796209538231,
+      "tag": "0085_vehicle_master_search_path",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796209584582,
+      "tag": "0086_model_request_resolve_org",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796209695677,
+      "tag": "0087_vehicle_model_renamed",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796210865629,
+      "tag": "0088_legacy_model_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796210866552,
+      "tag": "0089_legacy_models_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796218553619,
+      "tag": "0090_asset_legacy_model",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1796218554569,
+      "tag": "0091_legacy_models_import_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1796220758402,
+      "tag": "0092_contact_channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1796220759275,
+      "tag": "0093_contact_channels_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796222130065,
+      "tag": "0094_line_basic_id_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796223305165,
+      "tag": "0095_reasons_drawer_slots",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796223306047,
+      "tag": "0096_reasons_drawer_slots_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796225794861,
+      "tag": "0097_payment_reference",
+      "breakpoints": true
     }
   ]
 }

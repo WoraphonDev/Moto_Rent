@@ -15,6 +15,8 @@ import { Fold } from '@/components/fold';
 import styles from './maintenance.module.css';
 import { Busy } from '@/components/busy';
 import { DateInput } from '@/components/date-input';
+import { TEXT_MAX, moneyInput } from '@rental/core';
+import { TextArea } from '@/components/fields';
 
 type NoticeT = { kind: 'ok' | 'danger'; text: string } | null;
 
@@ -532,12 +534,12 @@ function RecordForm({ assets, assetId, setAssetId, initialKind, today, run }: { 
       </label>
       <label className="field">
         รายละเอียด
-        <input className="input" maxLength={300} placeholder={KIND_LABEL[kind]} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <TextArea max={TEXT_MAX.maintenanceDescription} placeholder={KIND_LABEL[kind]} value={description} onChange={(v) => setDescription(v)} />
       </label>
       <div className={styles.twoCol}>
         <label className="field">
           ค่าใช้จ่าย (บาท)
-          <input className="input" inputMode="decimal" placeholder="0" value={cost} onChange={(e) => setCost(e.target.value)} />
+          <input className="input" inputMode="decimal" placeholder="0" value={cost} onChange={(e) => setCost(moneyInput(e.target.value))} />
         </label>
         <label className="field">
           ไมล์ตอนทำ

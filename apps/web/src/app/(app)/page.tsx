@@ -8,6 +8,7 @@ import { ShopSetupCard } from '@/components/shop-setup';
 import { Skeleton } from '@/components/motion';
 import { VehicleRow, VehicleTile } from '@/components/vehicle-chip';
 import { Empty, Notice, useLoad } from '@/components/ui';
+import { SendToCustomer } from '@/components/contact';
 import { api, type Asset, type AssetState, type PaymentMethod, type RentalSummary, type Today } from '@/lib/api';
 import { baht, dueText, METHOD_LABEL, overdueText, STATE_LABEL } from '@/lib/format';
 import { rentalProgress } from '@/lib/rental-progress';
@@ -22,10 +23,6 @@ function greeting(hour: number) {
   return 'สวัสดีตอนเย็น';
 }
 
-const waLink = (phone: string | null) => {
-  const digits = (phone ?? '').replace(/\D/g, '');
-  return digits.length >= 8 ? `https://wa.me/${digits}` : null;
-};
 
 const CHANNEL_ORDER: PaymentMethod[] = ['cash', 'promptpay', 'transfer', 'card'];
 const CHANNEL_COLOR: Record<PaymentMethod, string> = { cash: 'var(--ch-cash)', promptpay: 'var(--ch-promptpay)', transfer: 'var(--ch-transfer)', card: 'var(--ch-card)' };
@@ -271,6 +268,8 @@ function QueueList({
   byCode: Map<string, Asset>;
   onOpen: (id: string) => void;
 }) {
+  // ADR 0004 ขั้น 3: เตือนคืนรถทาง LINE / WhatsApp (เดิมปุ่ม "ทัก" เปิด WhatsApp อย่างเดียว)
+  const [remind, setRemind] = useState<{ id: string; name: string } | null>(null);
   if (!today)
     return (
       <div className="card-body" style={{ gap: 10, display: 'flex', flexDirection: 'column' }}>
@@ -313,6 +312,7 @@ function QueueList({
         : (active ?? []).map((r) => ({ id: r.id, dueAt: r.dueAt, releasedAt: r.releasedAt, customerId: r.customerId, customerName: r.customerName, hotelRoom: r.hotelRoom, phone: r.phone, items: r.items }));
   if (!list.length) return <Empty>{TAB[focus].empty}</Empty>;
   return (
+    <>
     <ul className={`${styles.rows} motion-list`}>
       {list.slice(0, LIMIT).map((r) => {
         const late = new Date(r.dueAt).getTime() < now;
@@ -320,7 +320,6 @@ function QueueList({
         const labels = (r.items as Array<string | RentalSummary['items'][number]>).map((i) => (typeof i === 'string' ? i : (i.code ?? i.label)));
         const vehicle = labels.map((l) => byCode.get(l)).find((x): x is Asset => !!x);
         const others = labels.filter((l) => l !== vehicle?.code);
-        const wa = focus === 'overdue' ? waLink(r.phone) : null;
         const title = (
           <Link href={`/rentals/${r.id}`} className={styles.titleLink}>
             {r.customerName}
@@ -343,16 +342,16 @@ function QueueList({
             </Link>
           </span>
         ) :
-          focus === 'overdue' ? (
+          focus === 'overdue' || focus === 'due' ? (
             <span className={styles.acts}>
-              {wa && (
-                <a className="btn btn-sm btn-ghost" href={wa} target="_blank" rel="noreferrer" aria-label="ทัก WhatsApp">
-                  ทัก
-                </a>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRemind({ id: r.id, name: r.customerName })} aria-label={`ส่งเตือนคืนรถ ${r.customerName}`}>
+                เตือน
+              </button>
+              {focus === 'overdue' && (
+                <Link className="btn btn-sm btn-primary" href={`/rentals/${r.id}#return`}>
+                  รับคืน
+                </Link>
               )}
-              <Link className="btn btn-sm btn-primary" href={`/rentals/${r.id}#return`}>
-                รับคืน
-              </Link>
             </span>
           ) : null;
         const end = (
@@ -386,6 +385,10 @@ function QueueList({
       })}
       {list.length > LIMIT && <MoreLink href="/rentals" n={list.length} />}
     </ul>
+    {remind && (
+      <SendToCustomer open onClose={() => setRemind(null)} templateKey="return_reminder" target={{ rentalId: remind.id }} title={`เตือนคืนรถ · ${remind.name}`} />
+    )}
+    </>
   );
 }
 

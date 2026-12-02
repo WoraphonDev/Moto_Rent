@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { lateFee } from '@rental/core';
-import { assets, assetTypes, assetVariants, bookingItems, bookings, customers, media, rentalItems, rentals, users, withTenant, type Db, type Tx } from '@rental/db';
+import { isVehicleColor, lateFee } from '@rental/core';
+import { assets, assetTypes, assetVariants, bookingItems, bookings, customers, media, rentalItems, rentals, users, vehicleModelRequests, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
@@ -39,13 +39,35 @@ const typePatch = z.object({
   /** เอารูปหน้าปกออกได้อย่างเดียว · ตั้งรูปใหม่ผ่าน POST /v1/media (kind = cover) */
   coverMediaId: z.null().optional(),
 });
+/**
+ * รุ่นรถจากข้อมูลหลัก (ADR 0004 ขั้น 2) · ไม่มีช่องพิมพ์รุ่นอิสระ
+ * - modelId: รุ่นในข้อมูลหลัก (ชื่อรุ่นที่แสดงมาจากข้อมูลหลัก)
+ * - newModel: ไม่เจอรุ่น → ขอเพิ่ม · บันทึกรถได้ทันที รุ่นขึ้น "รอทีมงานตรวจ" จนทีมงานอนุมัติ/จับคู่
+ * - modelYear: ปีรุ่นของคันนี้ (ชื่อรุ่นที่เปลี่ยนตามปีเก็บเป็นรุ่นเดียว)
+ */
+const modelYear = z
+  .number()
+  .int()
+  .min(1980)
+  .refine((y) => y <= new Date().getFullYear() + 1, 'model_year_invalid');
+const newModel = z
+  .object({
+    brandId: z.string().uuid().optional(),
+    brandName: z.string().trim().min(1).max(40).optional(),
+    name: z.string().trim().min(1).max(60),
+    note: z.string().trim().max(300).optional(),
+  })
+  .refine((v) => !!v.brandId !== !!v.brandName, 'brand_required');
 const variantBody = z.object({ label: z.string().trim().min(1).max(20), quantity: z.number().int().min(0).max(100_000) });
 const assetBody = z.object({
   assetTypeId: z.string().uuid(),
   code: z.string().trim().toUpperCase().max(12).optional(),
-  model: z.string().trim().max(60).optional(),
+  modelId: z.string().uuid().optional(),
+  newModel: newModel.optional(),
+  modelYear: modelYear.optional(),
   plate: z.string().trim().max(20).optional(),
-  color: z.string().trim().max(30).optional(),
+  /** สีจากรายการกลาง (ADR 0004 · packages/core VEHICLE_COLORS) */
+  color: z.string().trim().refine(isVehicleColor, 'color_invalid').optional(),
   odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
   pricePerDay: money.nullable().optional(),
   /** จุดสังเกตของคัน (ช่วง 2c) */
@@ -54,7 +76,10 @@ const assetBody = z.object({
 const assetPatch = z.object({
   status: z.enum(['available', 'maintenance', 'retired']).optional(),
   odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
-  model: z.string().trim().max(60).optional(),
+  /** null = ล้างรุ่น */
+  modelId: z.string().uuid().nullable().optional(),
+  newModel: newModel.optional(),
+  modelYear: modelYear.nullable().optional(),
   plate: z.string().trim().max(20).optional(),
   color: z.string().trim().max(30).optional(),
   pricePerDay: money.nullable().optional(),
@@ -79,6 +104,30 @@ export class AssetsController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   /** ?archived=1 = ประเภทที่เก็บเข้ากรุ (เจ้าของ/ผู้จัดการ · ไว้นำกลับมาใช้) · บทบาทอื่นได้รายการปกติ */
+  /** ข้อมูลหลักแบรนด์/รุ่น (ADR 0004) · ทุกคนในร้านอ่านได้ · ร้านแก้ไม่ได้ */
+  @Get('vehicle-catalog')
+  async catalog(@Auth() a: AuthCtx) {
+    return withTenant(this.db, a, async (tx) => {
+      const brands = (await tx.execute<{ brand_id: string; brand: string }>(sql`select * from app.vehicle_brands()`)).rows;
+      const models = (
+        await tx.execute<{ model_id: string; brand_id: string; model: string; category: string; cc_class: number | null; discontinued: boolean }>(
+          sql`select * from app.vehicle_catalog()`,
+        )
+      ).rows;
+      const requests = await tx
+        .select({ id: vehicleModelRequests.id, brandId: vehicleModelRequests.brandId, brandName: vehicleModelRequests.brandName, modelName: vehicleModelRequests.modelName, status: vehicleModelRequests.status })
+        .from(vehicleModelRequests)
+        .where(eq(vehicleModelRequests.status, 'pending'))
+        .orderBy(desc(vehicleModelRequests.createdAt))
+        .limit(200);
+      return {
+        brands: brands.map((b) => ({ id: b.brand_id, name: b.brand })),
+        models: models.map((m) => ({ id: m.model_id, brandId: m.brand_id, name: m.model, category: m.category, ccClass: m.cc_class, discontinued: m.discontinued })),
+        pendingRequests: requests,
+      };
+    });
+  }
+
   @Get('asset-types')
   async types(@Auth() a: AuthCtx, @Query('archived') archivedQ?: string) {
     const archived = archivedQ === '1' && (a.role === 'owner' || a.role === 'manager');
@@ -223,6 +272,12 @@ export class AssetsController {
           notes: assets.notes,
           marks: assets.marks,
           rentalId: rentals.id,
+          modelId: assets.modelId,
+          modelYear: assets.modelYear,
+          /** ชื่อรุ่นที่ร้านพิมพ์ไว้ก่อนมีรายการ (ระบบย้ายแล้ว · ดูย้อนหลัง) */
+          legacyModel: assets.legacyModel,
+          // คำขอเพิ่มรุ่นที่ผูกอยู่ (pending = รอทีมงานตรวจ · rejected = ทีมงานไม่เพิ่ม ให้เลือกรุ่นใหม่)
+          modelRequestStatus: sql<string | null>`(select r.status from vehicle_model_requests r where r.id = ${assets.modelRequestId})`,
           // แถบเวลาเช่าบนกระดานรถ (mock home-soft) · ใช้คู่กับ dueAt
           startAt: rentals.startAt,
           dueAt: rentals.dueAt,
@@ -244,9 +299,11 @@ export class AssetsController {
   @Post('assets')
   @Roles('owner', 'manager')
   async create(@Auth() a: AuthCtx, @Body() body: unknown) {
-    const input = parse(assetBody, body);
+    const { modelId, newModel: nm, ...input } = parse(assetBody, body);
+    if (modelId && nm) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
+        const model = await resolveModel(tx, a, modelId, nm);
         const [t] = await tx.select().from(assetTypes).where(eq(assetTypes.id, input.assetTypeId));
         if (!t) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         if (t.tracking !== 'unit') throw new AppError(HttpStatus.BAD_REQUEST, 'type_not_unit');
@@ -255,9 +312,9 @@ export class AssetsController {
         const code = input.code ?? (await nextCode(tx, t.id, t.codePrefix ?? ''));
         const [row] = await tx
           .insert(assets)
-          .values({ orgId: a.orgId, assetTypeId: t.id, code, model: input.model, plate: input.plate, color: input.color, odometer: input.odometer, pricePerDay: input.pricePerDay ?? null, marks: input.marks || null })
+          .values({ orgId: a.orgId, assetTypeId: t.id, code, ...(model ?? {}), modelYear: input.modelYear, plate: input.plate, color: input.color, odometer: input.odometer, pricePerDay: input.pricePerDay ?? null, marks: input.marks || null })
           .returning();
-        await audit(tx, a, { action: 'asset.created', entityType: 'asset', entityId: row!.id, after: { ...input, code } });
+        await audit(tx, a, { action: 'asset.created', entityType: 'asset', entityId: row!.id, after: { ...input, code, ...(model ?? {}) } });
         return row;
       }),
     );
@@ -265,8 +322,9 @@ export class AssetsController {
 
   @Patch('assets/:id')
   async patch(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const input = parse(assetPatch, body);
-    if (!Object.keys(input).length) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
+    const { modelId, newModel: nm, ...input } = parse(assetPatch, body);
+    if (!Object.keys(input).length && modelId === undefined && !nm) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
+    if (modelId && nm) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
     if (input.coverMediaId !== undefined && a.role !== 'owner' && a.role !== 'manager') throw new AppError(HttpStatus.FORBIDDEN, 'forbidden');
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
@@ -274,6 +332,9 @@ export class AssetsController {
         await lockAssets(tx, [id]);
         const [before] = await tx.select().from(assets).where(eq(assets.id, id));
         if (!before) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        // สี: เลือกจากรายการกลาง · ส่งค่าเดิมนอกรายการกลับมา (พิมพ์ไว้ก่อนมีรายการ) ได้ · ว่าง = ล้าง (ADR 0004)
+        if (input.color && input.color !== before.color && !isVehicleColor(input.color))
+          throw new AppError(HttpStatus.BAD_REQUEST, 'color_invalid', { fields: [{ path: 'color', message: 'color_invalid' }] });
         // เปิดรถที่ปลดระวางกลับมา ต้องเป็นประเภทที่ยังไม่เก็บเข้ากรุ
         if (before.status === 'retired' && input.status && input.status !== 'retired') await assertTypesActive(tx, [before.assetTypeId]);
         if (input.status && input.status !== 'available' && input.status !== before.status) {
@@ -291,12 +352,19 @@ export class AssetsController {
             if (bk) throw new AppError(HttpStatus.CONFLICT, 'asset_booked', { bookingCode: bk.code });
           }
         }
-        const { coverMediaId, ...rest } = input;
-        const [row] = await tx
-          .update(assets)
-          .set({ ...rest, ...(coverMediaId === null ? { coverMediaId: null } : {}) })
-          .where(eq(assets.id, id))
-          .returning();
+        // รุ่น: ส่งรุ่นเดิมกลับมา = ไม่เปลี่ยน · null = ล้าง · ขอเพิ่มรุ่น = ผูกคำขอ
+        const model =
+          modelId === null
+            ? { modelId: null, model: null, modelRequestId: null }
+            : modelId === before.modelId && !nm
+              ? undefined
+              : await resolveModel(tx, a, modelId ?? undefined, nm);
+        const { coverMediaId, ...fields } = input;
+        const rest = { ...fields, ...(model ?? {}) };
+        const set = { ...rest, ...(coverMediaId === null ? { coverMediaId: null } : {}) };
+        // ส่งแต่รุ่นเดิมกลับมา = ไม่มีอะไรเปลี่ยน
+        if (!Object.keys(set).length) return before;
+        const [row] = await tx.update(assets).set(set).where(eq(assets.id, id)).returning();
         if (coverMediaId === null && before.coverMediaId) {
           await retireCover(tx, before.coverMediaId);
           await audit(tx, a, { action: 'asset.cover_removed', entityType: 'asset', entityId: id, before: { coverMediaId: before.coverMediaId } });
@@ -546,4 +614,56 @@ async function nextCode(tx: Parameters<Parameters<typeof withTenant>[2]>[0], typ
   const nums = rows.map((r) => Number(r.code.slice(prefix.length))).filter((n) => Number.isInteger(n));
   const next = (nums.length ? Math.max(...nums) : 0) + 1;
   return `${prefix}${String(next).padStart(2, '0')}`;
+}
+
+/**
+ * รุ่นของรถจากข้อมูลหลัก หรือคำขอเพิ่มรุ่น (ADR 0004 ขั้น 2)
+ * คืนค่าที่จะเขียนลง assets: model (ชื่อที่แสดง) · modelId · modelRequestId
+ */
+async function resolveModel(
+  tx: Tx,
+  a: AuthCtx,
+  modelId: string | undefined,
+  nm: z.infer<typeof newModel> | undefined,
+): Promise<{ model: string | null; modelId: string | null; modelRequestId: string | null } | undefined> {
+  if (modelId) {
+    const m = (await tx.execute<{ model: string }>(sql`select model from app.vehicle_catalog() where model_id = ${modelId}`)).rows[0];
+    if (!m) throw new AppError(HttpStatus.BAD_REQUEST, 'model_not_found', { fields: [{ path: 'modelId', message: 'model_not_found' }] });
+    return { model: m.model, modelId, modelRequestId: null };
+  }
+  if (!nm) return undefined;
+  if (nm.brandId) {
+    const b = (await tx.execute<{ brand_id: string }>(sql`select brand_id from app.vehicle_brands() where brand_id = ${nm.brandId}`)).rows[0];
+    if (!b) throw new AppError(HttpStatus.BAD_REQUEST, 'brand_not_found', { fields: [{ path: 'newModel.brandId', message: 'brand_not_found' }] });
+  }
+  // ร้านเดียวกันขอรุ่นเดิมซ้ำ (ยังรอตรวจ) = ใช้คำขอเดิม · ทีมงานไม่ต้องตัดสินซ้ำหลายรายการ
+  // unique index vehicle_model_requests_pending_uniq กันกดพร้อมกัน 2 เครื่อง (คีย์เดียวกับที่ค้นตรงนี้)
+  const findDup = async () =>
+    (
+      await tx
+        .select({ id: vehicleModelRequests.id })
+        .from(vehicleModelRequests)
+        .where(
+          and(
+            eq(vehicleModelRequests.status, 'pending'),
+            sql`coalesce(${vehicleModelRequests.brandId}::text, lower(btrim(${vehicleModelRequests.brandName})), '') = ${nm.brandId ?? nm.brandName!.trim().toLowerCase()}`,
+            sql`lower(btrim(${vehicleModelRequests.modelName})) = ${nm.name.trim().toLowerCase()}`,
+          ),
+        )
+        .limit(1)
+    )[0]?.id;
+  const dup = await findDup();
+  if (dup) return { model: nm.name, modelId: null, modelRequestId: dup };
+  const [ins] = await tx
+    .insert(vehicleModelRequests)
+    .values({ orgId: a.orgId, brandId: nm.brandId ?? null, brandName: nm.brandId ? null : nm.brandName!, modelName: nm.name, note: nm.note ?? null, requestedBy: a.userId })
+    .onConflictDoNothing()
+    .returning({ id: vehicleModelRequests.id });
+  if (!ins) {
+    const raced = await findDup();
+    if (!raced) throw new AppError(HttpStatus.CONFLICT, 'conflict');
+    return { model: nm.name, modelId: null, modelRequestId: raced };
+  }
+  await audit(tx, a, { action: 'vehicle_model.requested', entityType: 'vehicle_model_request', entityId: ins.id, after: nm });
+  return { model: nm.name, modelId: null, modelRequestId: ins.id };
 }

@@ -7,17 +7,20 @@ import { messageFor, OUTBOX_UNREADABLE_BLOCKED, UNRESOLVED_STORAGE_BLOCKED } fro
 import { clearUnresolved, getUnresolved, listQueuedStrict, OUTBOX_EVENT, outboxOwner, removeQueued, saveUnresolved, type OutboxOwner, type QueuedRequest, type Unresolved } from '@/lib/offline';
 import styles from './bill.module.css';
 import { Busy } from '@/components/busy';
+import { isValidPaymentRef, moneyInput, normalizePaymentRef } from '@rental/core';
 
 const METHODS: PaymentMethod[] = ['cash', 'promptpay', 'transfer', 'card'];
 
 interface PayRow {
   method: PaymentMethod;
   amount: string;
+  /** ADR 0004 ขั้น 5: เลขอ้างอิงจากสลิป (โอน/PromptPay) · รหัสอนุมัติ (บัตร) · เงินสดไม่ใช้ */
+  reference: string;
 }
 
 /** การกดรับเงินหนึ่งรอบ · clientId สร้างครั้งเดียว ใช้ซ้ำจนกว่าจะรู้ผลแน่นอน (ส่งซ้ำแล้วระบบไม่รับเงินซ้ำ) */
 interface Attempt {
-  payments: Array<{ method: PaymentMethod; amount: number; clientId: string }>;
+  payments: Array<{ method: PaymentMethod; amount: number; clientId: string; reference?: string }>;
   createdAt: number;
   byName?: string | null;
 }
@@ -64,7 +67,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
       return { rec: null, broken: true };
     }
   });
-  const [rows, setRows] = useState<PayRow[]>([{ method: 'cash', amount: String(bill.balance / 100) }]);
+  const [rows, setRows] = useState<PayRow[]>([{ method: 'cash', amount: String(bill.balance / 100), reference: '' }]);
   const [received, setReceived] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttemptState] = useState<Attempt | null>(() => (initial.rec ? fromRecord(initial.rec) : null));
@@ -258,12 +261,20 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
 
   // ยอดค้างเปลี่ยน (เพิ่มรายการ/รับเงินบางส่วน) → เริ่มใหม่จากยอดใหม่
   useEffect(() => {
-    setRows([{ method: 'cash', amount: String(bill.balance / 100) }]);
+    setRows([{ method: 'cash', amount: String(bill.balance / 100), reference: '' }]);
     setReceived('');
   }, [bill.balance]);
 
   const parsed = rows.map((r) => parseBaht(r.amount));
-  const valid = parsed.every((v) => v !== null && v > 0);
+  // ไม่ใช่เงินสด = ต้องมีเลขอ้างอิงที่ถูกรูปแบบ (กติกาเดียวกับ API)
+  const refIssue = (i: number) => {
+    const r = rows[i]!;
+    if (r.method === 'cash') return null;
+    const ref = normalizePaymentRef(r.reference);
+    if (!ref) return r.method === 'card' ? 'ใส่รหัสอนุมัติจากสลิปเครื่องรูด' : 'ใส่เลขอ้างอิงจากสลิป';
+    return isValidPaymentRef(ref) ? null : 'ใช้ตัวอังกฤษและตัวเลข 4–40 ตัว';
+  };
+  const valid = parsed.every((v) => v !== null && v > 0) && rows.every((_, i) => !refIssue(i));
   // F03 · บอกทีละแถวว่าทำไมยังรับเงินไม่ได้ (กฎเดิม: ทุกแถว > 0 และไม่เกินยอดค้าง)
   const rowIssue = (i: number) => (rows[i]!.amount.trim() === '' ? `ใส่จำนวนเงินของรายการนี้${rows.length > 1 ? ' หรือกด “ลบ”' : ''}` : parsed[i] === null ? 'จำนวนเงินไม่ถูกรูปแบบ (ตัวเลข ทศนิยมไม่เกิน 2 ตำแหน่ง)' : parsed[i]! <= 0 ? `จำนวนเงินต้องมากกว่า 0${rows.length > 1 ? ' หรือกด “ลบ”' : ''}` : null);
   const paying = parsed.reduce<number>((s, v) => s + (v ?? 0), 0);
@@ -309,7 +320,12 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
         // ถูกปฏิเสธแน่นอน (รวมถึงรหัสถูกปิดไปแล้ว) → ไม่มีเงินเข้าจากรายการนี้ · เริ่มใหม่ได้
         forget(a);
         if (!attemptRef.current) setPhase('entry');
-        onError(messageFor(err));
+        // สลิปเดียวใช้ 2 บิลไม่ได้: บอกบิล/ลูกค้าเดิม ให้ตรวจสลิป
+        if (err instanceof ApiError && err.code === 'payment_reference_used') {
+          const who = String(err.data.customer ?? '');
+          const no = err.data.receiptNo ? ` ใบเสร็จ ${String(err.data.receiptNo)}` : '';
+          onError(`เลขอ้างอิงนี้ใช้รับเงินบิลของ ${who}${no} ไปแล้ว · สลิปเดียวใช้ปิด 2 บิลไม่ได้ ตรวจสลิปอีกครั้ง`);
+        } else onError(messageFor(err));
       }
     } finally {
       setBusy(false);
@@ -356,7 +372,11 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
         return setPhase('remembered');
       }
       ownerRef.current = outboxOwner();
-      const a: Attempt = { payments: rows.map((r, i) => ({ method: r.method, amount: parsed[i]!, clientId: crypto.randomUUID() })), createdAt: Date.now(), byName: byName ?? null };
+      const a: Attempt = {
+        payments: rows.map((r, i) => ({ method: r.method, amount: parsed[i]!, clientId: crypto.randomUUID(), ...(r.method === 'cash' ? {} : { reference: normalizePaymentRef(r.reference) }) })),
+        createdAt: Date.now(),
+        byName: byName ?? null,
+      };
       // จำไว้ในเครื่องก่อนส่ง (แบบทันที) · ถ้าแอปปิด/รีเฟรชกลางทาง เปิดใหม่ยังรู้ว่ามีรายการค้าง · จำไม่ได้ = ไม่ส่ง
       try {
         remember(a);
@@ -598,7 +618,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
                   className="input"
                   inputMode="decimal"
                   value={r.amount}
-                  onChange={(e) => update(i, { amount: e.target.value })}
+                  onChange={(e) => update(i, { amount: moneyInput(e.target.value) })}
                   aria-invalid={rowIssue(i) ? true : undefined}
                   aria-describedby={rowIssue(i) ? `pay-row-${i}-err` : undefined}
                 />
@@ -614,6 +634,26 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
                 </button>
               )}
             </div>
+            {r.method !== 'cash' && (
+              <label className="field" >
+                <span className="sr-only">{r.method === 'card' ? 'รหัสอนุมัติ' : 'เลขอ้างอิงจากสลิป'}</span>
+                <input
+                  className="input"
+                  style={{ fontFamily: 'ui-monospace, Menlo, monospace', letterSpacing: '0.03em' }}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  maxLength={60}
+                  placeholder={r.method === 'card' ? 'รหัสอนุมัติ (APPR CODE)' : 'เลขอ้างอิงจากสลิป'}
+                  value={r.reference}
+                  onChange={(e) => update(i, { reference: e.target.value })}
+                  aria-invalid={r.reference.trim() && refIssue(i) ? true : undefined}
+                  aria-describedby={`pay-ref-${i}-hint`}
+                />
+                <small id={`pay-ref-${i}-hint`} className={r.reference.trim() && refIssue(i) ? styles.over : 'muted'} style={{ fontWeight: 400 }}>
+                  {r.reference.trim() && refIssue(i) ? refIssue(i) : r.method === 'card' ? 'จากสลิปเครื่องรูด · ตัวอังกฤษ/ตัวเลข' : 'Ref/เลขที่รายการบนสลิป · เว้นวรรค/ขีดใส่มาได้'}
+                </small>
+              </label>
+            )}
           </div>
         ))}
         {rows.length < 4 && (
@@ -621,7 +661,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
             type="button"
             className="btn btn-sm"
             style={{ alignSelf: 'flex-start' }}
-            onClick={() => setRows((rs) => [...rs, { method: 'promptpay', amount: remaining > 0 ? String(remaining / 100) : '' }])}
+            onClick={() => setRows((rs) => [...rs, { method: 'promptpay', amount: remaining > 0 ? String(remaining / 100) : '', reference: '' }])}
           >
             + แยกจ่ายอีกวิธี
           </button>
@@ -636,7 +676,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
           <div className={styles.changeBox}>
             <label className="field">
               รับเงินสดมา (บาท) <span className="muted" style={{ fontWeight: 400 }}>(ไว้คิดเงินทอน)</span>
-              <input className="input" inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={String(cash / 100)} />
+              <input className="input" inputMode="decimal" value={received} onChange={(e) => setReceived(moneyInput(e.target.value))} placeholder={String(cash / 100)} />
             </label>
             {/* ปุ่มเงินสดด่วน (mock bills): พอดี · แบงก์ที่มักได้รับ */}
             <div className={styles.quickCash} role="group" aria-label="รับเงินสดด่วน">
@@ -662,7 +702,7 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
         )}
         {!busy && (remaining < 0 || paying <= 0 || !valid) && (
           <span id="pay-why" className="muted" role="status" style={{ fontSize: 13 }}>
-            {!valid ? 'ยังรับเงินไม่ได้: แก้จำนวนเงินในรายการที่มีข้อความด้านบน' : remaining < 0 ? `ยังรับเงินไม่ได้: รวมเกินยอดค้าง ${baht(-remaining)} · ลดจำนวนในรายการใดรายการหนึ่ง` : 'ยังรับเงินไม่ได้: ใส่จำนวนเงิน'}
+            {!valid ? (rows.some((_, i) => refIssue(i)) && parsed.every((v) => v !== null && v > 0) ? 'ยังรับเงินไม่ได้: ใส่เลขอ้างอิงของรายการที่ไม่ใช่เงินสด' : 'ยังรับเงินไม่ได้: แก้จำนวนเงินในรายการที่มีข้อความด้านบน') : remaining < 0 ? `ยังรับเงินไม่ได้: รวมเกินยอดค้าง ${baht(-remaining)} · ลดจำนวนในรายการใดรายการหนึ่ง` : 'ยังรับเงินไม่ได้: ใส่จำนวนเงิน'}
           </span>
         )}
         <button className="btn btn-primary btn-block" aria-describedby={!busy && (remaining < 0 || paying <= 0 || !valid) ? 'pay-why' : undefined} disabled={busy || !valid || remaining < 0 || paying <= 0}>

@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Logger, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { USAGE_FEE_PER_RELEASE, allowedDepositMethods, cancelCharge, dueAt as computeDue, isHotelGuest, isRiskyTermsForStay, lateFee, missingSlots, rentalDaysCharge, type PartnerStay } from '@rental/core';
+import { DAMAGE_NOTE_MIN, TEXT_MAX, USAGE_FEE_PER_RELEASE, allowedDepositMethods, cancelCharge, dueAt as computeDue, isHotelGuest, isRiskyTermsForStay, isValidPassportNo, lateFee, missingSlots, normalizePassportNo, rentalDaysCharge, type PartnerStay } from '@rental/core';
 import { accommodations, assets, assetTypes, assetVariants, billLines, bills, bookingItems, bookings, customers, media, payLaterReasons, rentalExtensions, rentalItems, rentals, requestVoids, usageEvents, users, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../common/audit.js';
 import { dbCall } from '../common/db-errors.js';
+import { reasonFields, resolveReason } from '../common/reasons.js';
 import { AppError, ODOMETER_MAX, parse } from '../common/http.js';
 import { DB } from '../infra.js';
 import { Auth, type AuthCtx } from '../auth/context.js';
@@ -30,7 +31,8 @@ const checkoutBody = z.object({
   depositMethod: z.enum(['passport', 'cash', 'none']).default('none'),
   passport: z
     .object({
-      no: z.string().trim().min(3).max(30),
+      /** เลขพาสปอร์ตที่ยึดไว้: กติกาเดียวกับเลขพาสปอร์ตลูกค้า (ADR 0004) · เก็บแบบตัวใหญ่ไม่มีช่องว่าง */
+      no: z.string().trim().max(30).refine(isValidPassportNo, 'doc_no_format').transform(normalizePassportNo),
       name: z.string().trim().min(1).max(120),
       drawerSlot: z.string().trim().min(1).max(12),
     })
@@ -77,13 +79,14 @@ const returnBody = z.object({
   returnedAt: z.string().datetime({ offset: true }).optional(),
   odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
   /** แก้ค่าคืนช้าที่ระบบเสนอ ต้องใส่เหตุผล */
-  lateFeeOverride: z.object({ amount: money, reason: z.string().trim().min(2).max(300) }).optional(),
+  lateFeeOverride: z.object({ amount: money, ...reasonFields }).optional(),
   fuel: money.optional(),
-  damage: z.object({ amount: money, note: z.string().trim().min(2).max(300) }).optional(),
+  damage: z.object({ amount: money, note: z.string().trim().min(DAMAGE_NOTE_MIN).max(TEXT_MAX.damageNote) }).optional(),
   /** ยืนยันว่าคืนพาสปอร์ต/มัดจำให้ลูกค้าคนนี้แล้ว (บังคับเมื่อสัญญามีมัดจำ) */
   depositReturned: z.boolean().optional(),
 });
-const cancelBody = z.object({ reason: z.string().trim().min(2).max(300) });
+/** ADR 0004 ขั้น 4: เหตุผลจากรายการ (reasonId) หรือพิมพ์เอง */
+const cancelBody = z.object(reasonFields);
 
 type Item = z.infer<typeof checkoutBody>['items'][number];
 
@@ -123,6 +126,16 @@ export class RentalsController {
           throw new AppError(HttpStatus.BAD_REQUEST, 'too_many_days', { maxDays: settings.maxRentalDays });
         }
         if (input.depositMethod === 'passport' && !input.passport) throw new AppError(HttpStatus.BAD_REQUEST, 'passport_required');
+        // ADR 0004 ขั้น 4: ร้านที่ตั้งช่องลิ้นชักแล้ว = ต้องเป็นช่องที่เปิดใช้ (ร้านที่ยังไม่ตั้ง = พิมพ์ได้เหมือนเดิม)
+        if (input.depositMethod === 'passport' && input.passport) {
+          const slot = input.passport.drawerSlot.toUpperCase();
+          // นับเฉพาะช่องที่เปิดใช้ (ปิดหมดทุกช่อง = กลับไปพิมพ์เหมือนร้านที่ยังไม่ตั้ง)
+          // ล็อกต่อช่อง (ล็อกเดียวกับตอนเจ้าของปิดช่อง) กันปิดช่องพร้อมกับใส่พาสปอร์ต · FOR SHARE ใช้ไม่ได้ (RLS ต้องผ่านนโยบายแก้ = เจ้าของเท่านั้น)
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`drawer-slot:${a.orgId}:${slot}`}, 0))`);
+          const any = (await tx.execute(sql`select 1 from drawer_slots where active limit 1`)).rows.length > 0;
+          const ok = any && (await tx.execute(sql`select 1 from drawer_slots where label = ${slot} and active`)).rows.length > 0;
+          if (any && !ok) throw new AppError(HttpStatus.BAD_REQUEST, 'drawer_slot_unknown', { fields: [{ path: 'passport.drawerSlot', message: 'drawer_slot_unknown' }] });
+        }
         if (input.depositMethod === 'cash' && !input.deposit) throw new AppError(HttpStatus.BAD_REQUEST, 'deposit_amount_required');
         const [customer] = await tx.select().from(customers).where(eq(customers.id, input.customerId));
         if (!customer) throw new AppError(HttpStatus.NOT_FOUND, 'customer_not_found');
@@ -514,6 +527,8 @@ export class RentalsController {
         }
 
         const billId = await openBillFor(tx, a, r.customerId);
+        // ADR 0004 ขั้น 4: เหตุผลแก้ค่าคืนช้า (รายการของร้าน / พิมพ์เอง)
+        const lateReason = input.lateFeeOverride ? await resolveReason(tx, 'late_fee', input.lateFeeOverride) : { text: null, reasonId: null };
         if (charged > 0) {
           const late = Math.max(0, Math.floor((returnedAt.getTime() - r.dueAt.getTime()) / 60_000));
           await addLine(tx, a, {
@@ -522,12 +537,12 @@ export class RentalsController {
             kind: 'late_fee',
             description: `คืนช้า ${Math.floor(late / 60)}:${String(late % 60).padStart(2, '0')} ชม.`,
             amount: charged,
-            reason: input.lateFeeOverride?.reason ?? null,
+            reason: lateReason.text,
           });
         }
         if (input.fuel) await addLine(tx, a, { billId, rentalId: id, kind: 'fuel', description: 'ค่าน้ำมัน', amount: input.fuel });
         if (input.damage && input.damage.amount > 0) {
-          await addLine(tx, a, { billId, rentalId: id, kind: 'damage', description: `ค่าเสียหาย: ${input.damage.note}`, amount: input.damage.amount, reason: input.damage.note });
+          await addLine(tx, a, { billId, rentalId: id, kind: 'damage', description: `ค่าเสียหาย: ${oneLine(input.damage.note, 80)}`, amount: input.damage.amount, reason: input.damage.note });
         }
         await audit(tx, a, {
           action: 'rental.returned',
@@ -540,8 +555,9 @@ export class RentalsController {
             fuel: input.fuel ?? 0,
             damage: input.damage?.amount ?? 0,
             depositReturned: holdsDeposit ? { method: r.depositMethod, amount: r.deposit, drawerSlot: r.drawerSlot } : null,
+            ...(lateReason.reasonId ? { reasonId: lateReason.reasonId } : {}),
           },
-          reason: input.lateFeeOverride?.reason ?? null,
+          reason: lateReason.text,
           // ลดค่าคืนช้าต่ำกว่าที่ระบบคิด = รายการเสี่ยง (เจ้าของเห็นในประวัติ)
           // หรือเวลาคืนต่างจากเวลาเซิร์ฟเวอร์มาก (ลงย้อนหลังเลี่ยงค่าคืนช้าได้)
           risk: (input.lateFeeOverride && input.lateFeeOverride.amount < suggested) || timeSkew ? 'risky' : 'normal',
@@ -562,9 +578,10 @@ export class RentalsController {
   @Post(':id/cancel')
   @HttpCode(200)
   async cancel(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const { reason } = parse(cancelBody, body);
+    const input = parse(cancelBody, body);
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
+        const { text: reason, reasonId } = await resolveReason(tx, 'rental_cancel', input);
         const r = await this.activeRental(tx, id, true);
         const [{ now }] = (await tx.execute<{ now: Date }>(sql`select now() as now`)).rows as [{ now: Date }];
         const charge = cancelCharge(r.releasedAt, new Date(now));
@@ -638,7 +655,7 @@ export class RentalsController {
           reason,
           risk: 'risky',
           before: { status: r.status, releasedAt: r.releasedAt },
-          after: { usage: charge, depositReturned: holdsDeposit ? { method: r.depositMethod, amount: r.deposit, drawerSlot: r.drawerSlot } : null },
+          after: { usage: charge, depositReturned: holdsDeposit ? { method: r.depositMethod, amount: r.deposit, drawerSlot: r.drawerSlot } : null, ...(reasonId ? { reasonId } : {}) },
         });
         await emit(tx, a, 'rental.cancelled', { rentalId: id, usage: charge });
         // ยกเลิกหลังรถออกแล้ว = เจ้าของต้องรู้ทุกครั้ง (งานส่งแจ้งเตือนอ่านจาก outbox)
@@ -809,7 +826,10 @@ export class RentalsController {
       .select({
         rental: rentals,
         // ห้อง/วันเช็คเอาท์ของสัญญานี้ (ช่วง 2a) · ชื่อเดิม hotelRoom/checkoutDate ให้หน้าเว็บเดิมใช้ต่อได้
-        customer: { id: customers.id, fullName: customers.fullName, hotelRoom: stayRoomSql, phone: customers.phone, checkoutDate: stayCheckoutSql, kind: customers.kind, kindConfirmed: customers.kindConfirmed },
+        customer: { id: customers.id, fullName: customers.fullName, hotelRoom: stayRoomSql, phone: customers.phone, checkoutDate: stayCheckoutSql, kind: customers.kind, kindConfirmed: customers.kindConfirmed,
+          // ADR 0004 ขั้น 3: ลูกค้าเชื่อม LINE แล้วไหม (ปุ่ม "เชื่อม LINE" ในหน้าสัญญา)
+          lineLinked: sql<boolean>`exists (select 1 from chat_conversations cv where cv.customer_id = ${customers.id} and cv.provider = 'line')`,
+        },
         payLaterReason: payLaterReasons.label,
       })
       .from(rentals)
@@ -844,4 +864,11 @@ export class RentalsController {
       serverNow: new Date().toISOString(),
     };
   }
+}
+
+/** ข้อความบรรทัดเดียวสำหรับรายการบิล: รวมบรรทัด · ตัดตามตัวอักษรที่เห็น (ไม่ตัดกลางสระ/วรรณยุกต์ไทย) */
+function oneLine(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  const chars = [...new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(flat)].map((x) => x.segment);
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : flat;
 }

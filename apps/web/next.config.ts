@@ -6,6 +6,8 @@ const config: NextConfig = {
   // monorepo: ให้ standalone เก็บไฟล์จากรากของ repo (lockfile/node_modules อยู่ที่ราก)
   outputFileTracingRoot: resolve(process.cwd(), '../..'),
   poweredByHeader: false,
+  // กติกาช่องกรอก/รายการตัวเลือกกลาง (ADR 0004) ใช้ร่วมกับ API · แพ็กเกจเป็น TypeScript ล้วน
+  transpilePackages: ['@rental/core'],
   // ตอนพัฒนา: /api/* → API (production ใช้ Caddy ส่งตรงไป API ไม่ผ่าน Next)
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${process.env.API_ORIGIN ?? 'http://127.0.0.1:4100'}/:path*` }];

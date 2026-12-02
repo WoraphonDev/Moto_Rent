@@ -130,11 +130,16 @@ export const messageTemplates = pgTable(
   {
     orgId: orgId(),
     key: text().notNull(),
+    /** ภาษาอังกฤษ (ลูกค้าต่างชาติ) */
     body: text().notNull(),
+    /** ภาษาไทย (ลูกค้าไทย) · null = ใช้ข้อความเริ่มต้นภาษาไทย (ADR 0004 ขั้น 3) */
+    bodyTh: text(),
     updatedBy: uuid().references(() => users.id),
     updatedAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.orgId, t.key] }), check('message_templates_key_check', sql`${t.key} in ('booking_confirmed', 'booking_rejected', 'return_reminder', 'receipt', 'thank_you')`)],
+  (t) => [primaryKey({ columns: [t.orgId, t.key] }), check('message_templates_key_check', sql`${t.key} in ('booking_confirmed', 'booking_rejected', 'return_reminder', 'receipt', 'thank_you')`),
+    check('message_templates_body_th_len', sql`${t.bodyTh} is null or char_length(${t.bodyTh}) between 5 and 1000`),
+  ],
 );
 
 /**

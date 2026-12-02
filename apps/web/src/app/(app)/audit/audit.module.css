@@ -36,7 +36,7 @@
 }
 .listCol {
   position: sticky;
-  top: 76px; /* แถบบน 60 + 16 */
+  top: var(--sticky-top); /* 16 จากขอบบนของกล่องเนื้อหาที่เลื่อน */
   max-height: calc(100dvh - 92px);
   overflow-y: auto;
   min-width: 0;

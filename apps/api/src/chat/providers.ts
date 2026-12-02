@@ -160,14 +160,15 @@ export class LineClient {
   }
 
   /** ตรวจ token + ได้ bot userId (= destination ใน webhook) และชื่อ OA */
-  async botInfo(token: string): Promise<{ userId: string; displayName: string | null }> {
+  async botInfo(token: string): Promise<{ userId: string; displayName: string | null; basicId: string | null }> {
     const res = await call(`${this.apiBase}/v2/bot/info`, { headers: this.headers(token) });
     if (res.status === 401 || res.status === 403) throw new ProviderError('channel_token_invalid', res.status);
     if (!res.ok) throw new ProviderError('provider_error', res.status);
     const j = await jsonOf(res);
     const userId = str(j.userId, 100);
     if (!userId) throw new ProviderError('provider_error', res.status);
-    return { userId, displayName: str(j.displayName, 80) };
+    const basicId = str(j.basicId, 41);
+    return { userId, displayName: str(j.displayName, 80), basicId: basicId && /^@[A-Za-z0-9._-]{2,40}$/.test(basicId) ? basicId : null };
   }
 
   /** ตั้ง webhook URL ให้อัตโนมัติ (ต้องเป็น https) */

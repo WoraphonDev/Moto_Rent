@@ -1,0 +1,4 @@
+ALTER TABLE "vehicle_model_requests" DROP CONSTRAINT "vehicle_model_requests_brand_check";--> statement-breakpoint
+ALTER TABLE "vehicle_model_requests" ADD COLUMN "from_legacy" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "vehicle_model_requests_pending_uniq" ON "vehicle_model_requests" USING btree ("org_id",coalesce("brand_id"::text, lower(btrim("brand_name")), ''),lower(btrim("model_name"))) WHERE "vehicle_model_requests"."status" = 'pending';--> statement-breakpoint
+ALTER TABLE "vehicle_model_requests" ADD CONSTRAINT "vehicle_model_requests_brand_check" CHECK ("vehicle_model_requests"."brand_id" is not null or ("vehicle_model_requests"."from_legacy" and "vehicle_model_requests"."brand_name" is null) or char_length(btrim(coalesce("vehicle_model_requests"."brand_name", ''))) between 1 and 40);

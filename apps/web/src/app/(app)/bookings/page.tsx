@@ -11,6 +11,7 @@ import { BOOKING_STATUS_BADGE, BOOKING_STATUS_TH, type RenderedMessage, type Sta
 import { baht, dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './bookings.module.css';
+import { TextArea } from '@/components/fields';
 
 type Tab = 'requested' | 'confirmed' | 'all';
 const TABS: Array<{ value: Tab; label: string }> = [
@@ -393,7 +394,7 @@ function BookingCard({ booking: b, onChanged, onError }: { booking: StaffBooking
           </div>
           <label className="field">
             เหตุผล (ลูกค้าเห็นในลิงก์ของเขา)
-            <input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+            <TextArea value={reason} max={300} onChange={(v) => setReason(v)} />
           </label>
           <div className={styles.actions}>
             <button
