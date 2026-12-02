@@ -298,7 +298,7 @@ input[type='radio'] {
   border-radius: var(--radius-control);
   background: var(--field);
   font-size: 16px; /* กัน iOS ซูมเมื่อแตะช่องกรอก */
-  font-weight: 400;
+  font-weight: var(--w-body);
   transition: border-color var(--m-dur-s), box-shadow var(--m-dur-s), background-color var(--m-dur-s);
 }
 /* กดช่องไหน ช่องนั้นมีวงแสงสีหลักจาง ๆ (mock login-soft) */
@@ -1129,11 +1129,11 @@ input[type='checkbox']:checked:active {
 .date-input:has(> input:disabled)::after {
   color: var(--muted);
 }
-/* กำลังกรอก: ซ่อนข้อความไทย เห็นช่องจริงของเบราว์เซอร์ (พิมพ์ด้วยแป้นพิมพ์ได้) */
-.date-input:focus-within::after {
+/* กำลังพิมพ์ด้วยแป้นพิมพ์: ซ่อนข้อความไทย เห็นช่องจริงของเบราว์เซอร์ (เลือกจากปฏิทินยังเห็นวันที่ไทย) */
+.date-input[data-typing]::after {
   display: none;
 }
-.date-input:focus-within > input,
-.date-input:focus-within > input::-webkit-datetime-edit {
+.date-input[data-typing] > input,
+.date-input[data-typing] > input::-webkit-datetime-edit {
   color: inherit;
 }

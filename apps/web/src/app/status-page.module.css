@@ -19,13 +19,13 @@
 }
 .code {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--w-head);
   color: var(--muted);
 }
 .box h1 {
   margin: 0;
   font-size: 22px;
-  font-weight: 600;
+  font-weight: var(--w-head);
 }
 .box p {
   margin: 0;

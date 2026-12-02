@@ -86,6 +86,17 @@ describe('ช่องวันที่แบบไทย', () => {
     fireEvent.change(input, { target: { value: '2026-12-02' } });
     expect(onChange).toHaveBeenCalledWith('2026-12-02');
   });
+  it('พิมพ์ด้วยแป้นพิมพ์ = ซ่อนข้อความไทยให้เห็นช่องจริง · ออกจากช่อง = กลับเป็นวันที่ไทย · เลือกจากปฏิทินไม่ซ่อน', () => {
+    render(<DateInput aria-label="วันเช็คเอาท์" value="2026-11-26" onChange={() => {}} />);
+    const input = screen.getByLabelText('วันเช็คเอาท์');
+    const box = input.parentElement!;
+    fireEvent.change(input, { target: { value: '2026-11-27' } });
+    expect(box.hasAttribute('data-typing')).toBe(false);
+    fireEvent.keyDown(input, { key: '2' });
+    expect(box.hasAttribute('data-typing')).toBe(true);
+    fireEvent.blur(input);
+    expect(box.hasAttribute('data-typing')).toBe(false);
+  });
 });
 
 describe('ไทล์รถ', () => {
