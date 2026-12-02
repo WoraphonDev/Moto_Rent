@@ -7,7 +7,7 @@
  * - รหัสผ่านไม่ถูกส่งกลับมาหน้าเว็บ · ไม่พิมพ์ใหม่ = ใช้รหัสเดิม (ได้เฉพาะเซิร์ฟเวอร์และชื่อผู้ใช้เดิม)
  */
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Busy } from '@/components/busy';
 import { useOpsFail, useOpsLoad, useOpsMe } from '@/components/ops-me';
 import { OpsHead } from '@/components/ops-ui';
@@ -71,15 +71,17 @@ function MailSettings() {
   const [toggleErr, setToggleErr] = useState('');
 
   // โหลดครั้งแรก/หลังบันทึก = ฟอร์มตามค่าที่ใช้อยู่
+  // ปรับ state ระหว่าง render (ไม่ใช่ useEffect): ฟอร์มได้ค่าก่อนแสดงผล · พิมพ์ทันทีที่หน้าโหลดเสร็จไม่ถูกเขียนทับ
+  // ส่งทดสอบ/โหลดสถิติใหม่ไม่เปลี่ยน key = ไม่ล้างฟอร์มที่กำลังแก้
   const loadedKey = data ? JSON.stringify([data.account, data.updatedAt]) : '';
-  useEffect(() => {
-    if (!data) return;
+  const [formFor, setFormFor] = useState('');
+  if (data && loadedKey !== formFor) {
+    setFormFor(loadedKey);
     setF(formOf(data));
     setPwEditing(!data.account?.hasPassword);
     setTestedKey(null);
     setTo((t) => t || data.account?.fromEmail || '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadedKey]);
+  }
 
   const base = useMemo(() => formOf(data), [data]);
   const acc = data?.account ?? null;
