@@ -7,16 +7,16 @@ import { useEffect, useSyncExternalStore } from 'react';
 export const WIDE_MD = '(min-width: 1001px)';
 
 /** จอกว้างพอเห็นรายการ + รายละเอียดพร้อมกันหรือไม่ (ฝั่งเซิร์ฟเวอร์/jsdom ที่ไม่มี matchMedia = ไม่กว้าง) */
+function subscribeWide(cb: () => void) {
+  const m = typeof window !== 'undefined' ? window.matchMedia?.(WIDE_MD) : undefined;
+  m?.addEventListener?.('change', cb);
+  return () => m?.removeEventListener?.('change', cb);
+}
+const wideNow = () => !!window.matchMedia?.(WIDE_MD).matches;
+const wideOnServer = () => false;
+
 export function useWideMd(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      const m = typeof window !== 'undefined' ? window.matchMedia?.(WIDE_MD) : undefined;
-      m?.addEventListener?.('change', cb);
-      return () => m?.removeEventListener?.('change', cb);
-    },
-    () => !!window.matchMedia?.(WIDE_MD).matches,
-    () => false,
-  );
+  return useSyncExternalStore(subscribeWide, wideNow, wideOnServer);
 }
 
 /**

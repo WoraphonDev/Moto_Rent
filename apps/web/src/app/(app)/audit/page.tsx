@@ -422,7 +422,7 @@ export default function AuditPage() {
                 <ul className={styles.rows}>
                   {d.rows.map((i) => (
                     <li key={i.id}>
-                      <button type="button" className={styles.row} data-risky={i.risk === 'risky' || undefined} aria-current={shownSel?.id === i.id || undefined} data-first={!sel && shownSel?.id === i.id ? '' : undefined} onClick={() => setSel(i)}>
+                      <button type="button" className={styles.row} data-risky={i.risk === 'risky' || undefined} aria-current={shownSel?.id === i.id || undefined} onClick={() => setSel(i)}>
                         <span className={styles.time}>{new Date(i.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}</span>
                         <span className={styles.sentence}>
                           <b>{i.actorName ?? 'ระบบ'}</b> <span>{label(i)}</span>
