@@ -141,8 +141,13 @@ function StaffAdmin() {
       {dialog}
 
       {pending.length > 0 && (
-        <section className="now" aria-label="เครื่องรออนุมัติ">
-          <span className="now-label">ตอนนี้ · เครื่องรออนุมัติ {pending.length}</span>
+        // นุ่ม v2: การ์ดขาว (เดิมการ์ดฟ้าทึบทั้งกล่อง) · ปุ่มอนุมัติเป็นจุดเด่น
+        <section className="card" aria-label="เครื่องรออนุมัติ">
+          <div className="card-head">
+            <h2>เครื่องรออนุมัติ</h2>
+            <span className="badge badge-warn">{pending.length} เครื่อง</span>
+          </div>
+          <div className={styles.approveList}>
           {pending.map((d) => (
             <ApproveDevice
               key={d.id}
@@ -161,6 +166,7 @@ function StaffAdmin() {
               }}
             />
           ))}
+          </div>
         </section>
       )}
 
@@ -360,8 +366,10 @@ function ApproveDevice({ device, canApprove, onApprove, onLocked }: { device: De
   return (
     <form className={styles.approve} onSubmit={(e) => void submit(e)}>
       <div style={{ minWidth: 0 }}>
-        <h2 style={{ fontSize: 18 }}>{device.name}</h2>
-        <span className="now-sub">ขอโดย {device.requestedBy} · {dateTimeOf(device.createdAt)}</span>
+        <h3 className={styles.approveName}>{device.name}</h3>
+        <span className="muted" style={{ fontSize: 13 }}>
+          ขอโดย {device.requestedBy} · {dateTimeOf(device.createdAt)}
+        </span>
       </div>
       {canApprove ? (
         <span className={styles.approveRow}>
@@ -377,15 +385,15 @@ function ApproveDevice({ device, canApprove, onApprove, onLocked }: { device: De
             aria-describedby={error ? errId : undefined}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
           />
-          <button className="btn" disabled={code.length !== 4 || busy} style={{ background: 'var(--bg)', color: 'var(--primary)', borderColor: 'var(--bg)' }}>
+          <button className="btn btn-primary" disabled={code.length !== 4 || busy}>
             อนุมัติ
           </button>
         </span>
       ) : (
-        <span className="now-sub">รอเจ้าของร้านอนุมัติ</span>
+        <span className="badge badge-neutral">รอเจ้าของร้านอนุมัติ</span>
       )}
       {error && (
-        <span id={errId} role="alert" className="now-sub" style={{ flexBasis: '100%', fontWeight: 'var(--w-name)' }}>
+        <span id={errId} role="alert" className="field-error" style={{ flexBasis: '100%', fontSize: 13 }}>
           {error}
         </span>
       )}

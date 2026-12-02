@@ -50,14 +50,31 @@
 .closed td {
   color: var(--muted);
 }
+.approveList {
+  display: flex;
+  flex-direction: column;
+}
 .approve {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 8px;
-  border-top: 1px solid rgb(255 255 255 / 0.15);
+  min-height: 64px;
+  padding: var(--s3) 20px;
+  border-top: 1px solid var(--line-subtle);
+}
+.approveList > .approve:first-child {
+  border-top: 0;
+}
+.approveName {
+  font-size: 15px;
+  font-weight: var(--w-name);
+}
+@media (max-width: 760px) {
+  .approve {
+    padding: var(--s3) var(--s4);
+  }
 }
 .approveRow {
   display: flex;
@@ -108,8 +125,9 @@
   font-size: 14px;
 }
 .roleOption[data-on='true'] {
-  border: 2px solid var(--primary);
-  background: var(--primary-soft);
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
   font-weight: var(--w-name);
 }
 .roleOption input {
