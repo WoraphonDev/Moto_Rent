@@ -59,7 +59,7 @@ fi
 
 echo "== 3. ส่งไฟล์ตั้งค่า (ของ Moto เท่านั้น)"
 "${SSH[@]}" "mkdir -p $APP_DIR/backups && chmod 700 $APP_DIR $APP_DIR/backups"
-scp -i "$VPS_KEY" -o IdentitiesOnly=yes -q infra/vps/compose.yml infra/prod/postgres-init.sh infra/vps/backup.sh infra/vps/set-r2.sh infra/vps/set-turnstile.sh "$VPS_HOST:$APP_DIR/"
+scp -i "$VPS_KEY" -o IdentitiesOnly=yes -q infra/vps/compose.yml infra/prod/postgres-init.sh infra/vps/backup.sh infra/vps/set-r2.sh infra/vps/set-turnstile.sh infra/vps/set-smtp.sh "$VPS_HOST:$APP_DIR/"
 # site ของเราส่งไปพักไว้ที่ /opt/moto ก่อน · ค่อยวางให้ Caddy ของ Friday ในขั้น 4 (เฉพาะเมื่อเปลี่ยน + ผ่าน validate)
 sed "s/__APP_HOST__/$APP_HOST/" infra/vps/moto.caddy | "${SSH[@]}" "cat > $APP_DIR/moto.caddy.new"
 # config ที่ตรวจผ่านในขั้น 2 (ไบต์เดิม · ไม่แทนค่า env · ไม่มี secret) = config ที่จะใช้จริง
@@ -84,7 +84,7 @@ CADDY_NETS="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{
 tr ' ' '\n' <<<"$CADDY_NETS" | grep -x moto_edge >/dev/null \
   || { echo "friday-caddy-1 ยังไม่ได้ต่อ moto_edge · ตรวจ $FRIDAY_DIR/compose.override.yml · หยุด" >&2; exit 1; }
 
-chmod 700 backup.sh set-r2.sh set-turnstile.sh
+chmod 700 backup.sh set-r2.sh set-turnstile.sh set-smtp.sh
 # postgres (ใน container ไม่ใช่ root) ต้องอ่านได้ตอนสร้างฐานข้อมูลครั้งแรก · ไฟล์นี้ไม่มีรหัส (รหัสมาจาก env)
 chmod 644 postgres-init.sh
 touch .env && chmod 600 .env
