@@ -34,6 +34,7 @@ const NAV: Array<{ group: string | null; items: NavItem[] }> = [
     items: [
       { href: '/ops/master', label: 'ข้อมูลหลัก', icon: P.layers, roles: ['admin', 'support'] },
       { href: '/ops/team', label: 'ทีมงาน', icon: P.users, roles: ['admin'] },
+      { href: '/ops/settings', label: 'ตั้งค่า', icon: P.gear, roles: ['admin'] },
       { href: '/ops/audit', label: 'ประวัติการกระทำ', icon: P.log },
     ],
   },

@@ -687,6 +687,20 @@
       "when": 1796225794861,
       "tag": "0097_payment_reference",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796237658056,
+      "tag": "0098_ops_mail_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796237658921,
+      "tag": "0099_ops_mail_settings_security",
+      "breakpoints": true
     }
   ]
 }

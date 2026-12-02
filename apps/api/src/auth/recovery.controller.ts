@@ -66,7 +66,7 @@ export class RecoveryController {
       verified: !!r?.verified,
       changedAt: r?.changed_at ?? null,
       pendingChange: r?.pending_change ? maskEmail(r.pending_change) : null,
-      mailEnabled: this.mailer.enabled,
+      mailEnabled: await this.mailer.isEnabled(),
     };
   }
 
