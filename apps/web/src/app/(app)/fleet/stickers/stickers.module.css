@@ -64,7 +64,7 @@
 .code {
   font-family: var(--font-head);
   font-size: 22pt;
-  font-weight: 700;
+  font-weight: var(--w-num);
 }
 .sheet[data-size='s'] .code {
   font-size: 15pt;

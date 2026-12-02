@@ -138,7 +138,7 @@
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--w-body);
   color: var(--ink-soft);
 }
 /* ทะเบียน · สี · รุ่น ตัวโต */

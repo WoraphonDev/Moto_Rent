@@ -25,7 +25,7 @@
 }
 .group h3 span {
   color: var(--muted);
-  font-weight: 400;
+  font-weight: var(--w-body);
 }
 .tiles {
   display: grid;

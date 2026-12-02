@@ -73,7 +73,7 @@
 .dayHead small {
   font-size: 12px;
   color: var(--muted);
-  font-weight: 400;
+  font-weight: var(--w-body);
 }
 .weekend {
   background: var(--sunk);
