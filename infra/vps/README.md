@@ -48,6 +48,13 @@
 commit แล้ว `infra/vps/deploy.sh` (ตรวจ config บนเครื่อง → build linux/amd64 บน Mac → `docker save | ssh docker load` → migrate → up → ตรวจ network → Caddy)
 ใส่ `FRIDAY_URL=https://<friday>/login` เพื่อให้ตรวจหน้า Friday จากภายนอกด้วย
 
+## ส่งอีเมล (ใบเสร็จลูกค้า · ยืนยันอีเมล · กู้บัญชี)
+ไม่ตั้ง = production ส่งอีเมลไม่ได้ (ปุ่มส่งใบเสร็จทางอีเมลแจ้ง `mail_unavailable`)
+1. Gmail (ไม่ต้องมีโดเมน): ใช้บัญชีแยกของร้าน/ระบบ (ไม่ใช่อีเมลส่วนตัว) · เปิดยืนยัน 2 ขั้น · myaccount.google.com/apppasswords สร้าง App password
+2. `ssh -t -i ~/.ssh/friday_vps root@45.141.26.85 /opt/moto/set-smtp.sh` (พิมพ์บนเครื่อง ไม่ผ่านแชต · รหัสผ่านไม่แสดงบนจอ · สำรอง `.env` เดิมก่อนเขียน)
+   Gmail: host `smtp.gmail.com` · พอร์ต 465 · ผู้ใช้/ผู้ส่ง = อีเมล Gmail นั้น · รหัสผ่าน = App password
+3. `infra/vps/deploy.sh` อีกครั้ง · ปิดด้วย `set-smtp.sh --off` แล้ว deploy
+
 ## สำรองข้อมูล (`backup.sh` · cron 03:30 ทุกวัน → `/opt/moto/backups`)
 - ฐานข้อมูล: `rental-*.sql.gz` เก็บ 14 ชุดล่าสุด
 - รูป: ถ้า `ALLOW_LOCAL_STORAGE=true` (ยังไม่มี R2) สำรอง `moto_uploads` เป็น `uploads-*.tar.gz` เก็บ 7 ชุดล่าสุด · ถ้าใช้ R2 รูปอยู่ที่ R2 (ไม่สำรองที่นี่)
