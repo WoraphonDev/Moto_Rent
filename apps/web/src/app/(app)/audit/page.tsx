@@ -334,6 +334,8 @@ export default function AuditPage() {
   // ค้นในรายการที่โหลดแล้ว (ชื่อ เหตุการณ์ เหตุผล ค่า)
   const needle = q.trim().toLowerCase();
   const visible = (needle ? items.filter((i) => [i.actorName, label(i), i.reason, JSON.stringify(i.before ?? {}), JSON.stringify(i.after ?? {}), i.entityId].some((x) => x?.toLowerCase().includes(needle))) : items).slice(0, shown);
+  // นุ่ม v2: คอมยังไม่เลือก = ฝั่งขวาแสดงรายการแรกแทนการ์ดว่าง (มือถือ CSS ซ่อนฝั่งขวาจนกว่าจะเลือกเอง)
+  const shownSel = sel ?? visible[0] ?? null;
   const days: Array<{ day: string; rows: AuditItem[] }> = [];
   for (const i of visible) {
     const d = ymd(new Date(i.createdAt));
@@ -418,7 +420,7 @@ export default function AuditPage() {
                 <ul className={styles.rows}>
                   {d.rows.map((i) => (
                     <li key={i.id}>
-                      <button type="button" className={styles.row} data-risky={i.risk === 'risky' || undefined} aria-current={sel?.id === i.id || undefined} onClick={() => setSel(i)}>
+                      <button type="button" className={styles.row} data-risky={i.risk === 'risky' || undefined} aria-current={sel?.id === i.id || undefined} data-first={!sel && shownSel?.id === i.id ? '' : undefined} onClick={() => setSel(i)}>
                         <span className={styles.time}>{new Date(i.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}</span>
                         <span className={styles.sentence}>
                           <b>{i.actorName ?? 'ระบบ'}</b> <span>{label(i)}</span>
@@ -450,8 +452,8 @@ export default function AuditPage() {
         </section>
 
         <div className={styles.detailCol}>
-          {sel ? (
-            <AuditDetail item={sel} onBack={() => setSel(null)} onShift={setShiftId} onPick={setSel} />
+          {shownSel ? (
+            <AuditDetail key={shownSel.id} item={shownSel} onBack={() => setSel(null)} onShift={setShiftId} onPick={setSel} />
           ) : (
             <section className="card">
               <Empty>เลือกรายการทางซ้ายเพื่อดูรายละเอียด · ค่าเดิม→ค่าใหม่ · เรื่องเดียวกันก่อน–หลัง</Empty>
