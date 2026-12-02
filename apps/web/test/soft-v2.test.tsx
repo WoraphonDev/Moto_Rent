@@ -7,7 +7,7 @@ let pathname = '/rentals';
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push: vi.fn(), replace }) }));
 vi.mock('@/lib/api', async (orig) => ({ ...(await orig<object>()), api: { get: () => new Promise(() => {}), post: vi.fn(), patch: vi.fn() } }));
-const { useAutoSelectFirst } = await import('../src/components/auto-select');
+const { useAutoSelectFirst, useWideMd } = await import('../src/components/auto-select');
 const { AccountBanners } = await import('../src/components/account-banners');
 const { DateInput, thaiDateLabel } = await import('../src/components/date-input');
 const { VehicleTile } = await import('../src/components/vehicle-chip');
@@ -45,6 +45,16 @@ describe('เปิดรายการแรกให้เอง (คอม)'
     pathname = '/rentals';
     renderHook(() => useAutoSelectFirst('/rentals', null));
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('จอกว้าง (หน้าประวัติแสดงรายการแรกเฉพาะคอม)', () => {
+  it('ไม่มี matchMedia / จอแคบ = ไม่กว้าง · จอกว้าง = กว้าง', () => {
+    expect(renderHook(() => useWideMd()).result.current).toBe(false);
+    setWide(false);
+    expect(renderHook(() => useWideMd()).result.current).toBe(false);
+    setWide(true);
+    expect(renderHook(() => useWideMd()).result.current).toBe(true);
   });
 });
 

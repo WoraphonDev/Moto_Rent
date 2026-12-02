@@ -220,8 +220,3 @@
 }
 
 /* คอม: รายการแรกที่แสดงอยู่ฝั่งขวา (ยังไม่ได้เลือกเอง) ไฮไลต์เหมือนเลือกอยู่ */
-@media (min-width: 1001px) {
-  .md:not([data-sel]) .row[data-first] {
-    background: var(--primary-soft);
-  }
-}

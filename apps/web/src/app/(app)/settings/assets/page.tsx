@@ -92,7 +92,7 @@ export default function AssetTypesPage() {
         <section className={`card ${styles.listCard}`}>
           <div className="card-head">
             <h2>
-              ประเภททั้งหมด <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>· {list.length}</span>
+              ประเภททั้งหมด <span className="muted" style={{ fontWeight: 'var(--w-body)', fontSize: 13 }}>· {list.length}</span>
             </h2>
             <span className="muted" style={{ fontSize: 12 }}>เลือกเพื่อแก้ไข</span>
           </div>
@@ -253,7 +253,7 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
                 {prefixErr}
               </span>
             ) : (
-              <span id="new-type-prefix-hint" className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+              <span id="new-type-prefix-hint" className="muted" style={{ fontSize: 12, fontWeight: 'var(--w-body)' }}>
                 A–Z หรือตัวเลข 1–4 ตัว ตามด้วย - ได้
               </span>
             )}
@@ -324,7 +324,7 @@ function EditType({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
         <label className="field">
           ชื่อที่ลูกค้าเห็น (อังกฤษ)
           <input className="input" maxLength={60} placeholder="เช่น Wetsuit" value={publicName} onChange={(e) => setPublicName(e.target.value)} />
-          <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>
+          <span className="muted" style={{ fontWeight: 'var(--w-body)', fontSize: 12 }}>
             ใช้บนหน้าจองออนไลน์ หน้าเซ็นสัญญา และ Marketplace · ว่างไว้ = ใช้ชื่อในร้าน
           </span>
         </label>
@@ -344,7 +344,7 @@ function EditType({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
             <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
           </label>
           <label className="field">
-            มัดจำ (บาท) <span className="muted" style={{ fontWeight: 400 }}>ว่าง = ไม่เก็บ</span>
+            มัดจำ (บาท) <span className="muted" style={{ fontWeight: 'var(--w-body)' }}>ว่าง = ไม่เก็บ</span>
             <input className="input" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
           </label>
         </div>
@@ -613,7 +613,7 @@ function StockAdjust({ v, run }: { v: AssetVariant; run: (a: () => Promise<unkno
         <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
       </label>
       <label className="field">
-        หมายเหตุ <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ)</span>
+        หมายเหตุ <span className="muted" style={{ fontWeight: 'var(--w-body)' }}>(ไม่บังคับ)</span>
         <input className="input" maxLength={200} placeholder="เช่น ห้อง 204 ทำหาย" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <p className={next < v.out ? 'alert alert-danger' : 'muted'} style={{ fontSize: 13 }} aria-live="polite">
@@ -661,7 +661,7 @@ function ServiceInterval({ type, run }: { type: AssetType; run: (a: () => Promis
     >
       <h3>รอบเปลี่ยนน้ำมันเครื่อง</h3>
       <label className="field">
-        ทุกกี่ กม. <span className="muted" style={{ fontWeight: 400 }}>(ว่าง = ไม่ติดตาม · ใช้แจ้งเตือนในหน้าซ่อมบำรุง)</span>
+        ทุกกี่ กม. <span className="muted" style={{ fontWeight: 'var(--w-body)' }}>(ว่าง = ไม่ติดตาม · ใช้แจ้งเตือนในหน้าซ่อมบำรุง)</span>
         <input className="input" inputMode="numeric" placeholder="เช่น 1000" value={km} onChange={(e) => setKm(e.target.value.replace(/\D/g, ''))} aria-invalid={!valid || undefined} />
       </label>
       <button className="btn" disabled={!valid || n === current}>

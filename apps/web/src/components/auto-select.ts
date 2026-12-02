@@ -1,10 +1,23 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 /** จอกว้างพอเห็นรายการซ้าย + รายละเอียดขวาพร้อมกัน (ตรงกับจุดตัดใน rentals/bills/customers.module.css) */
 export const WIDE_MD = '(min-width: 1001px)';
+
+/** จอกว้างพอเห็นรายการ + รายละเอียดพร้อมกันหรือไม่ (ฝั่งเซิร์ฟเวอร์/jsdom ที่ไม่มี matchMedia = ไม่กว้าง) */
+export function useWideMd(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = typeof window !== 'undefined' ? window.matchMedia?.(WIDE_MD) : undefined;
+      m?.addEventListener?.('change', cb);
+      return () => m?.removeEventListener?.('change', cb);
+    },
+    () => !!window.matchMedia?.(WIDE_MD).matches,
+    () => false,
+  );
+}
 
 /**
  * นุ่ม v2 ข้อ 2.5: หน้ารายการ-รายละเอียด (สัญญา · บิล · ลูกค้า) บนคอม เปิดเมนูแล้วฝั่งขวาไม่ปล่อยโล่ง

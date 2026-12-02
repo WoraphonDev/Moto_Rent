@@ -473,7 +473,7 @@ function InviteForm({ onCreated, guard }: { onCreated: (l: InviteLink) => void; 
         </label>
       </div>
       <label className="field">
-        WhatsApp / เบอร์โทร <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ)</span>
+        WhatsApp / เบอร์โทร <span className="muted" style={{ fontWeight: 'var(--w-body)' }}>(ไม่บังคับ)</span>
         <input
           id="invite-phone"
           className="input"

@@ -84,7 +84,7 @@ function SecurityForm({ s, run }: { s: OrgSettings; run: Run }) {
                 {fe.retention}
               </span>
             ) : (
-              <span id="sec-retention-hint" className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+              <span id="sec-retention-hint" className="muted" style={{ fontSize: 12, fontWeight: 'var(--w-body)' }}>
                 ใส่ 1–3650 วัน · รูปพาสปอร์ตลบภายใน 30 วันหลังคืนรถเสมอ แม้ตั้งนานกว่านี้
               </span>
             )}
