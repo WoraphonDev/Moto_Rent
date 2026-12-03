@@ -290,11 +290,18 @@ function FleetPage() {
         <BulkAdd
           types={unitTypes}
           assets={list}
-          onCancel={() => setBulk(false)}
-          onDone={async (r) => {
+          onCancel={(added) => {
             setBulk(false);
-            const q = new URLSearchParams({ ids: r.created.map((x) => x.id).join(','), added: String(r.created.length) });
-            if (r.skipped.length) q.set('skipped', String(r.skipped.length));
+            if (added) setNotice({ kind: 'ok', text: `เพิ่มรถแล้ว ${added} คัน` });
+          }}
+          // แต่ละรอบ: โหลดรถ/ประเภทใหม่ (ทะเบียนซ้ำ · ประเภทที่ยังไม่มีรถ ตรงกับของจริง) · หน้าต่างยังเปิดที่หน้าสำเร็จ
+          onDone={async () => {
+            await Promise.all([assets.reload(), types.reload()]);
+          }}
+          onStickers={(ids, added, skipped) => {
+            setBulk(false);
+            const q = new URLSearchParams({ ids: ids.join(','), added: String(added) });
+            if (skipped) q.set('skipped', String(skipped));
             router.push(`/fleet/stickers?${q}`);
           }}
         />
