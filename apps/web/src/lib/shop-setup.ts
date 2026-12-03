@@ -38,7 +38,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
     {
       key: 'types',
       title: 'ตั้งประเภทรถและราคา',
-      detail: 'เช่น Honda Click 125 · ราคาต่อวัน · มัดจำ',
+      detail: 'เลือกรุ่นรถจากรายการ · ใส่ราคาต่อวัน',
       minutes: '3 นาที',
       done: types,
       ready: true,

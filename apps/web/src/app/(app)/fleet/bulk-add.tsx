@@ -1,7 +1,7 @@
 'use client';
 
 import { BULK_ADD_MAX, nextCodes, parsePlateList, type PlateItem } from '@rental/core';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Busy } from '@/components/busy';
 import { Segmented } from '@/components/motion';
 import { useLoad } from '@/components/ui';
@@ -33,6 +33,12 @@ export function BulkAdd({ types, assets, onDone, onCancel }: { types: AssetType[
   const [typeId, setTypeId] = useState(types[0]?.id ?? '');
   const catalog = useCatalog();
   const [choice, setChoice] = useState<ModelChoice>(() => initialChoice());
+  const typeOf = types.find((t) => t.id === typeId);
+  // รุ่นตามประเภท (ยังไม่แตะ = ไม่ส่ง · API ใช้รุ่นของประเภทเอง)
+  useEffect(() => {
+    setChoice((c) => (c.modelTouched ? c : { ...initialChoice({ modelId: typeOf?.modelId }, catalog.data), year: c.year, yearTouched: c.yearTouched }));
+  }, [typeOf?.modelId, catalog.data]);
+  const typeRequest = !choice.modelTouched && typeOf?.modelRequestStatus === 'pending' ? typeOf.modelRequestName : null;
   const [color, setColor] = useState('');
   const [mode, setMode] = useState<Mode>('plates');
   const [text, setText] = useState('');
@@ -68,7 +74,7 @@ export function BulkAdd({ types, assets, onDone, onCancel }: { types: AssetType[
   }, [mode, items, codes]);
   const modelName = (() => {
     const m = catalog.data?.models.find((x) => x.id === choice.modelId);
-    return m ? m.name : choice.newName.trim() || '–';
+    return m ? m.name : choice.newName.trim() || typeRequest || '–';
   })();
 
   async function submit(e: FormEvent) {
@@ -107,7 +113,7 @@ export function BulkAdd({ types, assets, onDone, onCancel }: { types: AssetType[
               ))}
             </select>
           </label>
-          <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} />
+          <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} fromType={!!typeOf?.modelId} legacy={typeRequest} requestStatus={typeRequest ? 'pending' : null} />
           <label className="field">
             สี (ใช้กับทุกคัน ไม่บังคับ)
             <select className="input" value={color} onChange={(e) => setColor(e.target.value)}>

@@ -34,12 +34,20 @@ export const assetTypes = pgTable(
     serviceIntervalKm: integer(),
     /** รูปหน้าปกของประเภท (ใช้กับทุกคันที่ไม่มีรูปของตัวเอง + หน้าจอง) · FK → media เพิ่มใน migration 0013 (media อยู่ใน ops.ts) */
     coverMediaId: uuid(),
+    /**
+     * รุ่นรถของประเภทนี้ (ข้อมูลหลัก ADR 0004) · null = ตั้งชื่อเอง (หลายรุ่นราคาเดียว / ไม่ใช่รถ) หรือประเภทเดิมที่ยังไม่เลือก
+     * ใช้เติมรุ่นตอนเพิ่มรถของประเภทนี้ · ชื่อประเภท (name) ร้านตั้งเอง ไม่เปลี่ยนตามชื่อรุ่น · เปลี่ยนรุ่นของประเภทไม่แตะรถที่มีอยู่
+     */
+    modelId: uuid().references(() => vehicleModels.id),
+    /** ไม่เจอรุ่น → ขอเพิ่มรุ่น (แบบเดียวกับ assets) · ทีมงานอนุมัติ/จับคู่แล้ว ระบบตั้ง model_id ให้และล้างค่านี้ */
+    modelRequestId: uuid().references((): AnyPgColumn => vehicleModelRequests.id, { onDelete: 'set null' }),
     sortOrder: integer().notNull().default(0),
     archivedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
     index('asset_types_org_idx').on(t.orgId),
+    check('asset_types_model_unit_check', sql`${t.tracking} = 'unit' or (${t.modelId} is null and ${t.modelRequestId} is null)`),
     check('asset_types_tracking_check', sql`${t.tracking} in ('unit', 'quantity')`),
     check('asset_types_public_name_check', sql`${t.publicName} is null or char_length(${t.publicName}) between 1 and 60`),
     check('asset_types_price_check', sql`${t.pricePerDay} >= 0 and coalesce(${t.deposit}, 0) >= 0`),
