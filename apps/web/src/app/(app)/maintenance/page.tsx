@@ -17,6 +17,7 @@ import { Busy } from '@/components/busy';
 import { DateInput } from '@/components/date-input';
 import { TEXT_MAX, moneyInput } from '@rental/core';
 import { TextArea } from '@/components/fields';
+import { Picker } from '@/components/picker';
 
 type NoticeT = { kind: 'ok' | 'danger'; text: string } | null;
 
@@ -335,14 +336,7 @@ function MaintenancePage() {
                   <h2>ประวัติงานซ่อม</h2>
                   <label className={styles.inlineField}>
                     <span className="muted">รถ</span>
-                    <select className="input" aria-label="ประวัติของรถ" value={historyAsset} onChange={(e) => setHistoryAsset(e.target.value)}>
-                      <option value="">ทุกคัน</option>
-                      {assets.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.code}
-                        </option>
-                      ))}
-                    </select>
+                    <Picker label="ประวัติของรถ" title="ประวัติของรถ" value={historyAsset} onChange={setHistoryAsset} options={[{ value: '', label: 'ทุกคัน' }, ...assets.map((a) => ({ value: a.id, label: a.code, hint: a.typeName }))]} />
                   </label>
                 </div>
                 {history.length === 0 ? (
@@ -513,24 +507,19 @@ function RecordForm({ assets, assetId, setAssetId, initialKind, today, run }: { 
       <h2>บันทึกงานซ่อม</h2>
       <label className="field">
         รถ
-        <select id="record-asset" className="input" value={assetId} onChange={(e) => setAssetId(e.target.value)} required>
-          <option value="">เลือกรถ</option>
-          {assets.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.code} · {a.typeName}
-            </option>
-          ))}
-        </select>
+        <Picker
+          id="record-asset"
+          title="เลือกรถ"
+          placeholder="เลือกรถ"
+          required
+          value={assetId}
+          onChange={setAssetId}
+          options={assets.map((a) => ({ value: a.id, label: a.code, hint: a.typeName }))}
+        />
       </label>
       <label className="field">
         งาน
-        <select className="input" value={kind} onChange={(e) => setKind(e.target.value as MaintenanceKind)}>
-          {(Object.keys(KIND_LABEL) as MaintenanceKind[]).map((k) => (
-            <option key={k} value={k}>
-              {KIND_LABEL[k]}
-            </option>
-          ))}
-        </select>
+        <Picker<MaintenanceKind> title="งาน" value={kind} onChange={setKind} options={(Object.keys(KIND_LABEL) as MaintenanceKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
       </label>
       <label className="field">
         รายละเอียด

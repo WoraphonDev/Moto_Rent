@@ -11,6 +11,7 @@ import { detailIssues, type DetailField } from '../details-check';
 import { PublicFrame } from '../public-frame';
 import styles from '../public.module.css';
 import { TextArea } from '@/components/fields';
+import { Picker } from '@/components/picker';
 
 interface CalendarDay {
   date: string;
@@ -207,11 +208,15 @@ export default function BookPage() {
             <div className={styles.row2}>
               <label className={styles.field}>
                 Pickup time
-                <select className={styles.input} value={hour} onChange={(e) => setHour(Number(e.target.value))}>
-                  {HOURS.map((h) => (
-                    <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>
-                  ))}
-                </select>
+                <Picker
+                  className={styles.input}
+                  title="Pickup time"
+                  closeLabel="Close"
+                  searchable={false}
+                  value={String(hour)}
+                  onChange={(h) => setHour(Number(h))}
+                  options={HOURS.map((h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00` }))}
+                />
               </label>
               <div className={styles.field}>
                 Number of days

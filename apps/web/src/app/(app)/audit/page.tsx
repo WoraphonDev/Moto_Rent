@@ -14,6 +14,7 @@ import styles from './audit.module.css';
 import { Busy } from '@/components/busy';
 import { DateInput } from '@/components/date-input';
 import { useWideMd } from '@/components/auto-select';
+import { Picker } from '@/components/picker';
 
 /** ชื่อเหตุการณ์เป็นภาษาไทย · ไม่รู้จัก = แสดงรหัสเดิม */
 const ACTION_LABEL: Record<string, string> = {
@@ -359,43 +360,30 @@ export default function AuditPage() {
       />
 
       <form className={styles.filters} onSubmit={(e) => e.preventDefault()} aria-label="ตัวกรอง">
-        <select
-          className="input"
-          aria-label="ช่วงเวลา"
+        <Picker<Period>
+          label="ช่วงเวลา"
+          title="ช่วงเวลา"
           value={period}
-          onChange={(e) => {
-            const p = e.target.value as Period;
+          onChange={(p) => {
             setPeriod(p);
             if (p !== 'custom') setRange(periodRange(p));
           }}
-        >
-          <option value="all">ทุกช่วงเวลา</option>
-          <option value="today">วันนี้</option>
-          <option value="7d">7 วัน</option>
-          <option value="month">เดือนนี้</option>
-          <option value="custom">กำหนดเอง</option>
-        </select>
+          options={[
+            { value: 'all', label: 'ทุกช่วงเวลา' },
+            { value: 'today', label: 'วันนี้' },
+            { value: '7d', label: '7 วัน' },
+            { value: 'month', label: 'เดือนนี้' },
+            { value: 'custom', label: 'กำหนดเอง' },
+          ]}
+        />
         {period === 'custom' && (
           <>
             <DateInput className="input" aria-label="ตั้งแต่" value={from} onChange={(e) => setRange([e.target.value, to])} />
             <DateInput className="input" aria-label="ถึง" value={to} onChange={(e) => setRange([from, e.target.value])} />
           </>
         )}
-        <select className="input" aria-label="ใครทำ" value={actor} onChange={(e) => setActor(e.target.value)}>
-          <option value="">ทุกคน</option>
-          {actors.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.displayName}
-            </option>
-          ))}
-        </select>
-        <select className="input" aria-label="เรื่อง" value={action} onChange={(e) => setAction(e.target.value)}>
-          {ACTION_GROUPS.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
+        <Picker label="ใครทำ" title="ใครทำ" value={actor} onChange={setActor} options={[{ value: '', label: 'ทุกคน' }, ...actors.map((a) => ({ value: a.id, label: a.displayName }))]} />
+        <Picker label="เรื่อง" title="เรื่อง" value={action} onChange={setAction} options={ACTION_GROUPS.map(([v, l]) => ({ value: v, label: l }))} />
         <input className={`input ${styles.search}`} type="search" aria-label="ค้นในรายการ" placeholder="ค้นชื่อ เหตุผล ค่า" value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" className={`btn ${styles.riskBtn}`} aria-pressed={risky} onClick={() => setRisky((v) => !v)}>
           เฉพาะรายการเสี่ยง{riskyCount !== null ? ` ${riskyCount}` : ''}

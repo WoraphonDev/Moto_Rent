@@ -1,6 +1,7 @@
 // B1 · FIX-DAY-13 บันทึกซ่อม: ระหว่างส่ง ปุ่มกดซ้ำไม่ได้ (เดิมกดสองครั้ง = สองรายการ) · ล้มแล้วไม่ล้างช่องที่กรอก
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pick } from './pick';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -18,7 +19,7 @@ describe('FIX-DAY-13', () => {
     post.mockImplementation(() => new Promise((_, rej) => (fail = rej)));
     render(<MaintenancePage />);
     await screen.findByRole('button', { name: /^ปกติ \d+ คัน/ });
-    fireEvent.change(document.getElementById('record-asset')!, { target: { value: 'a1' } });
+    await pick(document.getElementById('record-asset')!, 'QA-01');
     const desc = screen.getByLabelText('รายละเอียด') as HTMLInputElement;
     fireEvent.change(desc, { target: { value: 'เปลี่ยนยาง' } });
     const form = document.getElementById('record') as HTMLFormElement;

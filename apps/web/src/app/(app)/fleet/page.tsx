@@ -21,7 +21,8 @@ import { useFleetQuery } from './use-fleet-query';
 import { Busy } from '@/components/busy';
 import { onlyDigits } from '@rental/core';
 import { TextArea } from '@/components/fields';
-import { COLOR_NAMES } from '@/lib/choices';
+import { typeOptions } from '@/lib/choices';
+import { ColorPicker, Picker } from '@/components/picker';
 import { initialChoice, ModelPicker, modelPayload, useCatalog, type ModelChoice } from './model-picker';
 import { BulkAdd } from './bulk-add';
 
@@ -399,31 +400,18 @@ function AddAsset({ types, initialTypeId, onDone }: { types: AssetType[]; initia
   return (
     <form className="dialog-body" onSubmit={submit}>
       <div className={styles.formGrid}>
-        <label className="field">
+        <label className="field" style={{ gridColumn: '1 / -1' }}>
           ประเภท
-          <select className="input" value={typeId} onChange={(e) => setTypeId(e.target.value)} data-autofocus>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({t.codePrefix}…)
-              </option>
-            ))}
-          </select>
+          <Picker value={typeId} onChange={setTypeId} options={typeOptions(types)} title="เลือกประเภท" autoFocus />
         </label>
-        <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} fromType={!!typeOf?.modelId} legacy={typeRequest} requestStatus={typeRequest ? 'pending' : null} />
+        <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} fromType={!!typeOf?.modelId} legacy={typeRequest} requestStatus={typeRequest ? 'pending' : null} shopModels={types.map((t) => t.modelId)} />
         <label className="field">
           ทะเบียน
           <input className="input" maxLength={20} value={plate} onChange={(e) => setPlate(e.target.value)} />
         </label>
         <label className="field">
           สี
-          <select className="input" value={color} onChange={(e) => setColor(e.target.value)}>
-            <option value="">ไม่ระบุ</option>
-            {COLOR_NAMES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+          <ColorPicker value={color} onChange={setColor} />
         </label>
         <label className="field">
           เลขไมล์เริ่มต้น
@@ -544,15 +532,7 @@ function EditAsset({ asset, type, limited, onSaved, onClose }: { asset: Asset; t
           />
           <label className="field">
             สี
-            <select className="input" value={color} onChange={(e) => setColor(e.target.value)}>
-              <option value="">ไม่ระบุ</option>
-              {color && !COLOR_NAMES.includes(color) && <option value={color}>ค่าเดิม: {color}</option>}
-              {COLOR_NAMES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            <ColorPicker value={color} onChange={setColor} />
           </label>
           <label className="field">
             ทะเบียน

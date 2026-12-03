@@ -1,6 +1,7 @@
 // ซ่อมบำรุง แบบ 1 (หน้าตาใหม่ช่วง 4): คิวงานเรียงความด่วน ปกติพับไว้ · กดงาน = ฟอร์มเลือกรถ+งานให้ · แท็บค่าซ่อมรายเดือน
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pick, valueOf } from './pick';
 
 const get = vi.fn();
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(''), useRouter: () => ({ replace: vi.fn() }) }));
@@ -46,9 +47,9 @@ describe('คิวงาน', () => {
     expect(within(q).getByRole('button', { name: /^ปกติ 1 คัน/ }).getAttribute('aria-haspopup')).toBe('dialog');
     expect(within(q).getByRole('button', { name: /^C03/ }).textContent).toContain('เลยรอบมา 120 กม.');
     fireEvent.click(within(q).getByRole('button', { name: /^C05/ }));
-    expect((document.getElementById('record-asset') as HTMLSelectElement).value).toBe('a3');
-    expect((screen.getByLabelText('งาน') as HTMLSelectElement).value).toBe('tax');
-    expect((screen.getByLabelText('ประวัติของรถ') as HTMLSelectElement).value).toBe('a3');
+    expect(valueOf(document.getElementById('record-asset'))).toBe('a3');
+    expect(valueOf(screen.getByLabelText('งาน'))).toBe('tax');
+    expect(valueOf(screen.getByLabelText('ประวัติของรถ'))).toBe('a3');
   });
 });
 
@@ -56,10 +57,10 @@ describe('ฟอร์มบันทึกงานซ่อม (ผู้ต�
   it('กรอกก่อนแล้วค่อยเลือกรถ = ช่องที่กรอกไม่หาย', async () => {
     render(<MaintenancePage />);
     await screen.findByRole('region', { name: 'คิวงานซ่อม' });
-    fireEvent.change(screen.getByLabelText('งาน'), { target: { value: 'tire' } });
+    await pick(screen.getByLabelText('งาน'), 'ยาง');
     fireEvent.change(screen.getByLabelText('รายละเอียด'), { target: { value: 'ยางหลัง' } });
-    fireEvent.change(document.getElementById('record-asset')!, { target: { value: 'a4' } });
-    expect((screen.getByLabelText('งาน') as HTMLSelectElement).value).toBe('tire');
+    await pick(document.getElementById('record-asset')!, 'C06');
+    expect(valueOf(screen.getByLabelText('งาน'))).toBe('tire');
     expect((screen.getByLabelText('รายละเอียด') as HTMLInputElement).value).toBe('ยางหลัง');
   });
 });

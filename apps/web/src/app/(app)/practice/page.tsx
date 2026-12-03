@@ -13,6 +13,7 @@ import { baht, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import type { PracticeProgress } from '@/lib/practice';
 import styles from './practice.module.css';
+import { Picker } from '@/components/picker';
 
 /** รถฝึก: ใช้ได้เสมอแม้ร้านยังไม่มีรถ (พิมพ์รหัสในหน้าสแกน) */
 const PRACTICE_BIKE = 'F01';
@@ -446,15 +447,13 @@ function ShiftStep({ deposit, paid, onDone }: { deposit: Deposit; paid: number; 
         <div className={styles.fields}>
           <label className="field">
             เหตุผล (ต้องเลือกเมื่อยอดไม่ตรง)
-            <select className="input" value={reason} onChange={(e) => setReason(e.target.value)}>
-              <option value="">เลือกเหตุผล</option>
-              {MISMATCH_REASONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-              <option value="other">อื่นๆ (เขียนเอง)</option>
-            </select>
+            <Picker
+              title="เหตุผลที่ยอดไม่ตรง"
+              placeholder="เลือกเหตุผล"
+              value={reason}
+              onChange={setReason}
+              options={[{ value: '', label: 'ยังไม่เลือก' }, ...MISMATCH_REASONS.map((r) => ({ value: r, label: r })), { value: 'other', label: 'อื่นๆ (เขียนเอง)' }]}
+            />
           </label>
           {reason === 'other' && (
             <label className="field">

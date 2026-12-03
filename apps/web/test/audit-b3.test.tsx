@@ -1,6 +1,7 @@
 // B3 · FIX-DAY-16 ประวัติการใช้งาน: คำไทยของ rental.released / shift.* / fleet.counted / customer_mode · ลิงก์ไปต้นทาง · กลุ่มตัวกรองใหม่
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { closed } from './pick';
 
 const get = vi.fn();
 vi.mock('@/components/shell', () => ({ useMe: () => ({ me: { role: 'owner' } }) }));
@@ -36,8 +37,11 @@ describe('FIX-DAY-16', () => {
     fireEvent.click(within(list).getByRole('button', { name: /ส่งปิดยอดกะ/ }));
     fireEvent.click(within(detail()).getByRole('button', { name: 'ดูกะ' }));
     expect(await screen.findByText(/รวม = เงินที่ควรมี/)).toBeTruthy();
-    const groups = Array.from(document.querySelectorAll('option')).map((o) => o.textContent);
+    fireEvent.click(screen.getByRole('combobox', { name: 'เรื่อง' }));
+    const groups = (await screen.findAllByRole('option')).map((o) => o.textContent);
     expect(groups).toContain('กะเงินสด');
     expect(groups).toContain('นับรถ');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await closed();
   });
 });

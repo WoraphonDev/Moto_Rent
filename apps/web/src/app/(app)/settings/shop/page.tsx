@@ -15,6 +15,7 @@ import f from '../settings-form.module.css';
 import { useShopSettings, type Run } from '../use-settings';
 import styles from './shop.module.css';
 import { TextArea } from '@/components/fields';
+import { Picker } from '@/components/picker';
 
 /** ช่องทางติดต่อที่ลูกค้าเห็นบนหน้า QR ติดรถ */
 const CONTACTS = [
@@ -183,21 +184,16 @@ function ShopForm({ org, settings, run, refresh }: { org: SettingsResponse['org'
         <Row title="เขตเวลา" hint="ใช้นับ “วันนี้” ในรายงานและการปิดยอด">
           <label className="field">
             <span className="sr-only">เขตเวลา</span>
-            <select
-              className="input"
-              aria-label="เขตเวลา"
+            <Picker
+              label="เขตเวลา"
+              title="เลือกเขตเวลา"
               value={v.tz}
-              onChange={(e) => {
-                setV((x) => ({ ...x, tz: e.target.value }));
+              onChange={(tz) => {
+                setV((x) => ({ ...x, tz }));
                 setConfirmTz(false);
               }}
-            >
-              {[...new Set([v.tz, org.timezone, ...TIMEZONES])].map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
+              options={[...new Set([v.tz, org.timezone, ...TIMEZONES])].map((z) => ({ value: z, label: z }))}
+            />
           </label>
         </Row>
         {confirmTz && (

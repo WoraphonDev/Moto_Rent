@@ -12,6 +12,7 @@ import { baht, dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './bookings.module.css';
 import { TextArea } from '@/components/fields';
+import { Picker } from '@/components/picker';
 
 type Tab = 'requested' | 'confirmed' | 'all';
 const TABS: Array<{ value: Tab; label: string }> = [
@@ -322,14 +323,14 @@ function BookingCard({ booking: b, onChanged, onError }: { booking: StaffBooking
             {b.status === 'requested' && it.tracking === 'unit' ? (
               <label className={styles.assign}>
                 <span className="sr-only">เลือกคันให้ {it.label}</span>
-                <select className="input" value={assign[it.id] ?? ''} onChange={(e) => setAssign((a) => ({ ...a, [it.id]: e.target.value }))}>
-                  <option value="">— เลือกคัน —</option>
-                  {(b.suggestions[it.assetTypeId] ?? []).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.code}
-                    </option>
-                  ))}
-                </select>
+                <Picker
+                  label={`เลือกคันให้ ${it.label}`}
+                  title={`เลือกคันให้ ${it.label}`}
+                  placeholder="เลือกคัน"
+                  value={assign[it.id] ?? ''}
+                  onChange={(id) => setAssign((a) => ({ ...a, [it.id]: id }))}
+                  options={[{ value: '', label: 'ยังไม่เลือกคัน' }, ...(b.suggestions[it.assetTypeId] ?? []).map((s) => ({ value: s.id, label: s.code }))]}
+                />
               </label>
             ) : (
               it.assetCode && <span className="badge badge-info">{it.assetCode}</span>

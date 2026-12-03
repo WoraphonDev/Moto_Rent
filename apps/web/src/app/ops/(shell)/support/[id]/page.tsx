@@ -11,6 +11,7 @@ import { RESOLUTION_LABEL, STATUS_BADGE, STATUS_LABEL, TOPIC_LABEL, type Support
 import { OpsHead } from '@/components/ops-ui';
 import styles from '../../../ops.module.css';
 import { Busy } from '@/components/busy';
+import { Picker } from '@/components/picker';
 
 interface Detail {
   id: string;
@@ -164,23 +165,22 @@ export default function OpsSupportCasePage() {
             </div>
             <div className="field">
               <label htmlFor="ops-status">เปลี่ยนสถานะ</label>
-              <select id="ops-status" className="input" value={status} onChange={(e) => setStatus(e.target.value as SupportStatus | '')}>
-                <option value="">ไม่เปลี่ยน</option>
-                {NEXT.map(([k, l]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-              </select>
+              <Picker<SupportStatus | ''> id="ops-status" title="เปลี่ยนสถานะ" value={status} onChange={setStatus} options={[{ value: '', label: 'ไม่เปลี่ยน' }, ...NEXT.map(([k, l]) => ({ value: k, label: l }))]} />
             </div>
             {d.topic === 'billing_dispute' && !d.resolution && canBill && (
               <div className="field">
                 <label htmlFor="ops-res">ตัดสินข้อโต้แย้ง</label>
-                <select id="ops-res" className="input" value={resolution} onChange={(e) => setResolution(e.target.value as '' | 'accepted' | 'rejected')}>
-                  <option value="">ยังไม่ตัดสิน</option>
-                  <option value="accepted">ยอมรับ (แล้วไปปรับยอดที่หน้าบิล เป็นบรรทัดแยก)</option>
-                  <option value="rejected">ไม่ยอมรับ</option>
-                </select>
+                <Picker<'' | 'accepted' | 'rejected'>
+                  id="ops-res"
+                  title="ตัดสินข้อโต้แย้ง"
+                  value={resolution}
+                  onChange={setResolution}
+                  options={[
+                    { value: '', label: 'ยังไม่ตัดสิน' },
+                    { value: 'accepted', label: 'ยอมรับ', hint: 'แล้วไปปรับยอดที่หน้าบิล เป็นบรรทัดแยก' },
+                    { value: 'rejected', label: 'ไม่ยอมรับ' },
+                  ]}
+                />
                 <span className="muted" style={{ fontSize: 12 }}>
                   ต้องใส่เหตุผลในช่องตอบร้าน · การตัดสินไม่แก้ยอดบิลเอง
                 </span>

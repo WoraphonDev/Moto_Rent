@@ -1,0 +1,447 @@
+/* ช่องรุ่นรถ + แผ่นแบรนด์ → รุ่น (mock ก–ง · 3 ธ.ค. 2569) */
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fromType {
+  animation: m-rise var(--m-dur-swap) var(--m-ease) backwards;
+}
+
+/* ช่องที่ปิดอยู่ */
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(16 40 90 / 0.05);
+  transition:
+    border-color var(--m-dur-s),
+    box-shadow var(--m-dur-s),
+    background-color var(--m-dur-s);
+}
+.field:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+.field:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+.field[data-empty] {
+  border-style: dashed;
+  background: var(--field);
+  color: var(--muted);
+  box-shadow: none;
+}
+.field:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-tile);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.field[data-empty] .icon {
+  background: var(--sunk);
+  color: var(--muted);
+}
+.fieldText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  animation: m-rise var(--m-dur) var(--m-ease);
+}
+.fieldText b {
+  font-size: 15.5px;
+  font-weight: var(--w-name);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field[data-empty] .fieldText b {
+  font-size: 14.5px;
+  font-weight: var(--w-body);
+}
+.fieldText small {
+  font-size: 12.5px;
+  font-weight: var(--w-body);
+  color: var(--muted);
+}
+.change {
+  flex: none;
+  font-size: 13px;
+  font-weight: var(--w-name);
+  color: var(--primary-hover);
+}
+
+/* ปีรุ่น */
+.years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.year {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tile);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: var(--w-body);
+  cursor: pointer;
+  transition:
+    background-color var(--m-dur-s),
+    border-color var(--m-dur-s),
+    scale 80ms ease;
+}
+.year:active {
+  scale: 0.96;
+}
+.year:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.year[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
+  font-weight: var(--w-name);
+  animation: m-pop 220ms var(--m-ease);
+}
+
+/* แผ่นเลือก: แต่ละขั้นเลื่อนเข้า (แบรนด์ → รุ่น จากขวา · ย้อนกลับจากซ้าย) */
+.step {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.step[data-dir='in'] {
+  animation: mp-in var(--m-dur) var(--m-ease);
+}
+.step[data-dir='back'] {
+  animation: mp-back var(--m-dur) var(--m-ease);
+}
+@keyframes mp-in {
+  from {
+    opacity: 0;
+    translate: 28px 0;
+  }
+}
+@keyframes mp-back {
+  from {
+    opacity: 0;
+    translate: -28px 0;
+  }
+}
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin: -4px 0 6px -6px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: none;
+  color: var(--primary-hover);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: var(--w-name);
+  cursor: pointer;
+}
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--muted);
+  transition:
+    border-color var(--m-dur-s),
+    box-shadow var(--m-dur-s);
+}
+.search:focus-within {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sub {
+  margin: 0;
+  font-size: 12px;
+  font-weight: var(--w-head);
+  color: var(--muted);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: var(--w-name);
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
+}
+.brands {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--m-dur-s),
+    border-color var(--m-dur-s),
+    scale 80ms ease;
+  animation: m-row-in var(--m-dur-load) var(--m-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+.brand:hover {
+  background: var(--hover);
+}
+.brand:active,
+.chip:active {
+  scale: 0.97;
+}
+.brand:focus-visible,
+.chip:focus-visible,
+.clear:focus-visible,
+.ask:focus-visible,
+.back:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.brand b {
+  font-size: 15px;
+  font-weight: var(--w-name);
+}
+.brand small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.brand[data-other] {
+  border-style: dashed;
+  background: transparent;
+}
+.clear {
+  flex: none;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--w-name);
+  cursor: pointer;
+}
+
+/* รายการรุ่น */
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+}
+.group {
+  display: flex;
+  flex-direction: column;
+}
+.group + .group {
+  border-top: 1px solid var(--line-subtle);
+}
+.groupName {
+  padding: 10px 14px 4px;
+  font-size: 12px;
+  font-weight: var(--w-head);
+  color: var(--muted);
+}
+.row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--m-dur-s);
+  animation: m-row-in var(--m-dur-load) var(--m-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+.row + .row {
+  border-top: 1px solid var(--line-subtle);
+}
+.row:hover {
+  background: var(--hover);
+}
+.row:focus-visible {
+  outline: none;
+  background: var(--hover);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.row[aria-selected='true'] {
+  background: var(--peach-soft);
+  box-shadow: inset 3px 0 0 var(--accent-line);
+}
+.row b {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: var(--w-name);
+}
+.rowBrand {
+  color: var(--muted);
+  font-weight: var(--w-body);
+}
+.cc {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.check {
+  flex: none;
+  color: var(--accent-line);
+  visibility: hidden;
+}
+.row[aria-selected='true'] .check {
+  visibility: visible;
+  animation: m-pop 240ms var(--m-ease);
+}
+.none {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  color: var(--muted);
+}
+.foot {
+  flex: none;
+  padding-top: 10px;
+}
+.ask {
+  width: 100%;
+  min-height: 44px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--primary-hover);
+  font: inherit;
+  font-weight: var(--w-name);
+  cursor: pointer;
+}
+.miss {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+  animation: m-rise var(--m-dur) var(--m-ease);
+}
+
+@media (min-width: 761px) {
+  .brands {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .brand {
+    min-height: 52px;
+    padding: 8px 10px;
+  }
+  .row {
+    min-height: 40px;
+  }
+  .search {
+    min-height: 38px;
+  }
+  .search input {
+    font-size: 14px;
+  }
+}

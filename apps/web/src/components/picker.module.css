@@ -1,0 +1,394 @@
+/* ตัวเลือกกลาง (mock ก/จ/ฉ · 3 ธ.ค. 2569) · ช่องปิด พื้นขาว ลูกศรของแอป · มือถือ = แผ่นล่าง · คอม = ลอยใต้ช่อง */
+
+/* ช่องที่ปิดอยู่ (button.field ชนะ .input ของทั้งแอปที่เป็นพื้นเทา) */
+button.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  font-family: inherit;
+  box-shadow: 0 1px 2px rgb(16 40 90 / 0.05);
+}
+button.field:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+button.field:disabled {
+  background: var(--field);
+  color: var(--faint);
+  cursor: default;
+  box-shadow: none;
+}
+.value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: pick-in var(--m-dur) var(--m-ease);
+}
+.value small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.value[data-empty] {
+  color: var(--faint);
+}
+.chev {
+  flex: none;
+  color: var(--muted);
+  transition: rotate var(--m-dur) var(--m-ease);
+}
+[aria-expanded='true'] > .chev {
+  rotate: 180deg;
+}
+.dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+.dot[data-none] {
+  box-shadow: none;
+  border: 1.5px dashed var(--line-strong);
+}
+
+@keyframes pick-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@keyframes pick-pop {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+    scale: 0.98;
+  }
+}
+
+/* ชั้นที่เปิดอยู่ (portal ใต้ body) */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+.layer[data-closing] {
+  pointer-events: none;
+}
+.panel {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+  box-shadow: var(--shadow-pop, 0 10px 24px rgb(26 26 26 / 0.2));
+  overflow: hidden;
+  transform-origin: top center;
+  animation: pick-pop 160ms var(--m-ease);
+}
+.layer[data-closing] .panel {
+  animation: m-fade-out var(--m-dur-s) ease both;
+}
+
+/* มือถือ: แผ่นเลื่อนขึ้นจากล่าง */
+.layer[data-sheet] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: rgb(26 26 26 / 0.45);
+  animation: m-fade var(--m-dur-s) ease;
+}
+.layer[data-sheet][data-closing] {
+  animation: m-fade-out 200ms ease both;
+}
+.layer[data-sheet] .panel {
+  position: relative;
+  max-height: 88dvh;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--field);
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  box-shadow: none;
+  animation: m-sheet-in 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+.layer[data-sheet] .panel[data-tall] {
+  height: 88dvh;
+}
+.layer[data-sheet][data-closing] .panel {
+  animation: m-sheet-out 200ms ease-in both;
+}
+.grip {
+  flex: none;
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 8px;
+}
+.head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
+  font-weight: var(--w-head);
+}
+.layer:not([data-sheet]) .head {
+  display: none;
+}
+.close {
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: var(--radius-control);
+}
+
+/* ช่องค้น */
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--muted);
+  transition: border-color var(--m-dur-s), box-shadow var(--m-dur-s);
+}
+.search:focus-within {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+.layer:not([data-sheet]) .search {
+  min-height: 38px;
+  margin-bottom: 6px;
+}
+.layer:not([data-sheet]) .search input {
+  font-size: 14px;
+}
+
+/* รายการ */
+.list,
+.gridWrap {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+.layer[data-sheet] .list {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+}
+.opt {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--m-dur-s);
+}
+.layer[data-sheet] .opt {
+  min-height: 56px;
+  padding: 6px 14px;
+  border-radius: 0;
+  animation: m-row-in var(--m-dur-load) var(--m-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+.layer[data-sheet] .opt + .opt {
+  border-top: 1px solid var(--line-subtle);
+}
+.opt:hover:not(:disabled) {
+  background: var(--hover);
+}
+.opt:focus-visible {
+  outline: none;
+  background: var(--hover);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.opt[aria-selected='true'] {
+  background: var(--peach-soft);
+  box-shadow: inset 3px 0 0 var(--accent-line);
+}
+.opt[aria-selected='true']:focus-visible {
+  box-shadow:
+    inset 3px 0 0 var(--accent-line),
+    inset 0 0 0 2px var(--primary);
+}
+.opt:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.text b {
+  font-weight: var(--w-name);
+  font-size: 14px;
+}
+.layer[data-sheet] .text b {
+  font-size: 15px;
+}
+.text small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.aside {
+  flex: none;
+  font-weight: var(--w-num);
+  white-space: nowrap;
+}
+.check {
+  flex: none;
+  color: var(--accent-line);
+  visibility: hidden;
+}
+.opt[aria-selected='true'] .check {
+  visibility: visible;
+  animation: m-pop 240ms var(--m-ease);
+}
+.groupBox {
+  display: flex;
+  flex-direction: column;
+}
+.group {
+  padding: 10px 12px 4px;
+  font-size: 12px;
+  font-weight: var(--w-head);
+  color: var(--muted);
+}
+.layer[data-sheet] .groupBox + .groupBox,
+.layer[data-sheet] .opt + .groupBox,
+.layer[data-sheet] .groupBox + .opt {
+  border-top: 1px solid var(--line-subtle);
+}
+.none {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ตารางจุดสี */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.sw {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color var(--m-dur-s),
+    border-color var(--m-dur-s),
+    scale 80ms ease;
+}
+.sw:active {
+  scale: 0.96;
+}
+.sw i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.sw i[data-none] {
+  box-shadow: none;
+  border: 1.5px dashed var(--line-strong);
+}
+.sw:hover {
+  background: var(--hover);
+}
+.sw:focus-visible,
+.wide:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.sw[aria-selected='true'],
+.wide[aria-selected='true'] {
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
+  font-weight: var(--w-name);
+}
+.sw[aria-selected='true'] i {
+  animation: m-pop 240ms var(--m-ease);
+}
+.wide {
+  flex: none;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--w-name);
+  cursor: pointer;
+}
+.layer:not([data-sheet]) .sw {
+  padding: 8px 4px;
+}
+.layer:not([data-sheet]) .sw i {
+  width: 28px;
+  height: 28px;
+}
