@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import { opsMessage, thaiDateTime } from '@/lib/api-ops';
 import { onlyDigits } from '@rental/core';
 import styles from '../../ops.module.css';
+import { Picker } from '@/components/picker';
 
 type Category = 'scooter' | 'moped' | 'big_scooter' | 'motorcycle' | 'atv' | 'electric';
 const CATEGORY_LABEL: Record<Category, string> = {
@@ -180,16 +181,13 @@ function RequestCard({ r, brands, models, onDone, onError }: { r: Req; brands: B
         >
           <label className="field">
             แบรนด์
-            <select className="input" required={!newBrand} value={brandId} onChange={(e) => setBrandId(e.target.value)}>
-              {newBrand ? <option value="">แบรนด์ใหม่: {r.brand} (สร้างให้)</option> : <option value="">เลือกแบรนด์</option>}
-              {brands
-                .filter((b) => b.active)
-                .map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-            </select>
+            <Picker
+              title="แบรนด์"
+              required={!newBrand}
+              value={brandId}
+              onChange={setBrandId}
+              options={[{ value: '', label: newBrand ? `แบรนด์ใหม่: ${r.brand} (สร้างให้)` : 'เลือกแบรนด์' }, ...brands.filter((b) => b.active).map((b) => ({ value: b.id, label: b.name }))]}
+            />
           </label>
           <label className="field">
             ชื่อรุ่นในรายการ
@@ -197,13 +195,7 @@ function RequestCard({ r, brands, models, onDone, onError }: { r: Req; brands: B
           </label>
           <label className="field">
             ประเภท
-            <select className="input" value={cat} onChange={(e) => setCat(e.target.value as Category)}>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {CATEGORY_LABEL[c]}
-                </option>
-              ))}
-            </select>
+            <Picker<Category> title="ประเภทรถ" value={cat} onChange={setCat} options={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} />
           </label>
           <label className="field">
             รุ่นซีซี
@@ -223,20 +215,18 @@ function RequestCard({ r, brands, models, onDone, onError }: { r: Req; brands: B
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
           <label className="field" style={{ flex: '1 1 220px' }}>
             รุ่นที่มีอยู่
-            <select className="input" value={matchId} onChange={(e) => setMatchId(e.target.value)}>
-              <option value="">เลือกรุ่น</option>
-              {matchGroups.map((g) => (
-                <optgroup key={g.brand.id} label={g.brand.name}>
-                  {g.models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                      {m.ccClass ? ` · ${m.ccClass} cc` : ''}
-                      {m.discontinued ? ' · เลิกขาย' : ''}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <Picker
+              title="รุ่นที่มีอยู่"
+              placeholder="เลือกรุ่น"
+              value={matchId}
+              onChange={setMatchId}
+              options={[
+                { value: '', label: 'เลือกรุ่น' },
+                ...matchGroups.flatMap((g) =>
+                  g.models.map((m) => ({ value: m.id, label: m.name, group: g.brand.name, hint: [m.ccClass ? `${m.ccClass} cc` : '', m.discontinued ? 'เลิกขาย' : ''].filter(Boolean).join(' · ') || undefined, keywords: g.brand.name })),
+                ),
+              ]}
+            />
           </label>
           <button
             type="button"
@@ -388,13 +378,7 @@ function AddModel({ brands, onDone, onError }: { brands: Brand[]; onDone: (t: st
     <form onSubmit={submit} className="card" style={{ padding: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, alignItems: 'end', boxShadow: 'none', background: 'var(--field)' }}>
       <label className="field">
         แบรนด์
-        <select className="input" value={brandId} onChange={(e) => setBrandId(e.target.value)}>
-          {brands.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
+        <Picker title="แบรนด์" value={brandId} onChange={setBrandId} options={brands.map((b) => ({ value: b.id, label: b.name }))} />
       </label>
       <label className="field">
         ชื่อรุ่น
@@ -402,13 +386,7 @@ function AddModel({ brands, onDone, onError }: { brands: Brand[]; onDone: (t: st
       </label>
       <label className="field">
         ประเภท
-        <select className="input" value={cat} onChange={(e) => setCat(e.target.value as Category)}>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {CATEGORY_LABEL[c]}
-            </option>
-          ))}
-        </select>
+        <Picker<Category> title="ประเภทรถ" value={cat} onChange={setCat} options={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} />
       </label>
       <label className="field">
         รุ่นซีซี

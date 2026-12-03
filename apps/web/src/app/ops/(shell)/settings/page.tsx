@@ -17,6 +17,7 @@ import { hasOpsRole, thaiDateTime, type OpsMailSettings } from '@/lib/api-ops';
 import { messageFor } from '@/lib/messages';
 import opsStyles from '../../ops.module.css';
 import styles from './settings.module.css';
+import { Picker } from '@/components/picker';
 
 export default function OpsSettingsPage() {
   const me = useOpsMe();
@@ -229,13 +230,12 @@ function MailSettings() {
               </label>
               <label className="field">
                 พอร์ต / การเข้ารหัส
-                <select className="input" value={f.port} onChange={(e) => set({ port: Number(e.target.value) })}>
-                  {(PORTS.some((p) => p.port === f.port) ? PORTS : [...PORTS, { port: f.port, label: `${f.port}` }]).map((p) => (
-                    <option key={p.port} value={p.port}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+                <Picker
+                  title="พอร์ต / การเข้ารหัส"
+                  value={String(f.port)}
+                  onChange={(p) => set({ port: Number(p) })}
+                  options={(PORTS.some((p) => p.port === f.port) ? PORTS : [...PORTS, { port: f.port, label: `${f.port}` }]).map((p) => ({ value: String(p.port), label: p.label }))}
+                />
               </label>
             </div>
             <label className="field">

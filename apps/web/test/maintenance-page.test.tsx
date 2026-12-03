@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pick, valueOf } from './pick';
 
 let params = new URLSearchParams('');
 const replace = vi.fn();
@@ -29,14 +30,15 @@ function setup(fleet: Array<{ id: string; state: string }> | Error) {
   });
 }
 
-const select = () => document.getElementById('record-asset') as HTMLSelectElement;
+const select = () => document.getElementById('record-asset');
 /** หน้าตาใหม่ช่วง 4: รายละเอียดคันขึ้นเมื่อกดงานในคิว (ไม่ใช่การ์ดทุกคันเรียงกัน) */
 // รถที่ยังไม่ถึงกำหนดอยู่ในแถว "ปกติ N คัน" → กดแล้วเปิด popup ก่อน (เจ้าของ 27 พ.ย.: ดูรายละเอียด = popup)
 const openNormal = async () => fireEvent.click(await screen.findByRole('button', { name: /^ปกติ \d+ คัน/ }));
 const open = async (code: string) => {
   await openNormal();
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${code}`) }));
-  return screen.getByText(code, { selector: 'span' }).closest('article')!;
+  // ช่องเลือกรถ (ตัวเลือกกลาง) ก็แสดงรหัสเดียวกัน → เอาเฉพาะที่อยู่ในการ์ด
+  return screen.getAllByText(code, { selector: 'span' }).map((s) => s.closest('article')).find(Boolean)!;
 };
 
 beforeEach(() => {
@@ -77,13 +79,13 @@ describe('F06 ?asset=<id> จากหน้ารถ', () => {
     params = new URLSearchParams('asset=a2');
     setup([]);
     render(<MaintenancePage />);
-    await waitFor(() => expect(select().value).toBe('a2'));
+    await waitFor(() => expect(valueOf(select())).toBe('a2'));
     expect(screen.getByRole('status').textContent).toContain('QA-02');
     expect(replace).toHaveBeenCalledWith('/maintenance', { scroll: false });
     expect(patch).not.toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
     // ประวัติยังแสดงทุกคัน (ไม่กรองเงียบ ๆ)
-    expect((screen.getByLabelText('ประวัติของรถ') as HTMLSelectElement).value).toBe('');
+    expect(valueOf(screen.getByLabelText('ประวัติของรถ'))).toBe('');
   });
 
   it('id ไม่รู้จัก/ไม่มีสิทธิ์ → ไม่เลือกอะไร · บอกให้เลือกเอง', async () => {
@@ -91,25 +93,25 @@ describe('F06 ?asset=<id> จากหน้ารถ', () => {
     setup([]);
     render(<MaintenancePage />);
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('ไม่พบรถจากลิงก์'));
-    expect(select().value).toBe('');
+    expect(valueOf(select())).toBe('');
   });
 
   it('query เปลี่ยนบนหน้าเดิม (ไม่ mount ใหม่) → เลือกคันใหม่ · ปิดข้อความได้', async () => {
     setup([]);
     const { rerender } = render(<MaintenancePage />);
     await screen.findByRole('button', { name: /^ปกติ \d+ คัน/ });
-    expect(select().value).toBe('');
+    expect(valueOf(select())).toBe('');
     params = new URLSearchParams('asset=a1');
     rerender(<MaintenancePage />);
-    await waitFor(() => expect(select().value).toBe('a1'));
+    await waitFor(() => expect(valueOf(select())).toBe('a1'));
     await act(async () => screen.getByRole('button', { name: 'ปิดข้อความ' }).click());
     expect(screen.queryByRole('status')).toBeNull();
-    expect(select().value).toBe('a1');
+    expect(valueOf(select())).toBe('a1');
   });
 });
 
 describe('review P2-1: สถานะเช่าต้อง refresh และไม่ค้าง', () => {
-  const card = (code: string) => screen.getByText(code, { selector: 'span' }).closest('article')!;
+  const card = (code: string) => screen.getAllByText(code, { selector: 'span' }).map((s) => s.closest('article')).find(Boolean)!;
   function deferred<T>() {
     let resolve!: (v: T) => void;
     let reject!: (e: unknown) => void;
@@ -184,16 +186,16 @@ describe('review P2-2: ?asset เปลี่ยนจากคันที่�
     params = new URLSearchParams('asset=a1');
     setup([]);
     const { rerender } = render(<MaintenancePage />);
-    await waitFor(() => expect(select().value).toBe('a1'));
+    await waitFor(() => expect(valueOf(select())).toBe('a1'));
     params = new URLSearchParams('asset=zzz');
     rerender(<MaintenancePage />);
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('ไม่พบรถจากลิงก์'));
-    expect(select().value).toBe('');
+    expect(valueOf(select())).toBe('');
     expect(post).not.toHaveBeenCalled();
     expect(patch).not.toHaveBeenCalled();
     params = new URLSearchParams('asset=a2');
     rerender(<MaintenancePage />);
-    await waitFor(() => expect(select().value).toBe('a2'));
+    await waitFor(() => expect(valueOf(select())).toBe('a2'));
     expect(screen.getByRole('status').textContent).toContain('QA-02');
   });
 });

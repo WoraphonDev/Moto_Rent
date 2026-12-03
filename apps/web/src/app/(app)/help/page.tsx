@@ -14,6 +14,7 @@ import { HELP_ARTICLES } from '@/lib/help/articles';
 import { hasQuery, searchHelp } from '@/lib/help/search';
 import { HELP_GROUPS } from '@/lib/help/types';
 import styles from './help.module.css';
+import { Picker } from '@/components/picker';
 
 interface CaseRow {
   id: string;
@@ -144,13 +145,7 @@ export default function HelpPage() {
         <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="field">
             <label htmlFor="sup-topic">เรื่อง</label>
-            <select id="sup-topic" className="input" value={topic} onChange={(e) => setTopic(e.target.value as SupportTopic)}>
-              {TOPICS.map((t) => (
-                <option key={t} value={t}>
-                  {TOPIC_LABEL[t]}
-                </option>
-              ))}
-            </select>
+            <Picker<SupportTopic> id="sup-topic" title="เรื่อง" value={topic} onChange={setTopic} options={TOPICS.map((t) => ({ value: t, label: TOPIC_LABEL[t] }))} />
           </div>
           <div className="field">
             <label htmlFor="sup-body">เล่าปัญหา</label>

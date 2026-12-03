@@ -6,8 +6,8 @@ import { Busy } from '@/components/busy';
 import { Segmented } from '@/components/motion';
 import { useLoad } from '@/components/ui';
 import { api, type Asset, type AssetType } from '@/lib/api';
-import { COLOR_NAMES } from '@/lib/choices';
-import { baht } from '@/lib/format';
+import { typeOptions } from '@/lib/choices';
+import { ColorPicker, Picker } from '@/components/picker';
 import { messageFor } from '@/lib/messages';
 import { initialChoice, ModelPicker, modelPayload, useCatalog, type ModelChoice } from './model-picker';
 import styles from './bulk-add.module.css';
@@ -105,25 +105,12 @@ export function BulkAdd({ types, assets, onDone, onCancel }: { types: AssetType[
         <div className={styles.form}>
           <label className="field">
             ประเภทและราคา
-            <select className="input" value={typeId} onChange={(e) => setTypeId(e.target.value)} data-autofocus>
-              {types.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} · {baht(t.pricePerDay)}/วัน
-                </option>
-              ))}
-            </select>
+            <Picker value={typeId} onChange={setTypeId} options={typeOptions(types)} title="เลือกประเภท" autoFocus />
           </label>
-          <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} fromType={!!typeOf?.modelId} legacy={typeRequest} requestStatus={typeRequest ? 'pending' : null} />
+          <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} fromType={!!typeOf?.modelId} legacy={typeRequest} requestStatus={typeRequest ? 'pending' : null} shopModels={types.map((t) => t.modelId)} />
           <label className="field">
             สี (ใช้กับทุกคัน ไม่บังคับ)
-            <select className="input" value={color} onChange={(e) => setColor(e.target.value)}>
-              <option value="">ไม่ระบุ</option>
-              {COLOR_NAMES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            <ColorPicker value={color} onChange={setColor} />
           </label>
           <Segmented
             label="วิธีเพิ่ม"

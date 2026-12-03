@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/lib/api';
 import { OpsMeContext } from '../src/components/ops-me';
 import type { OpsMe } from '../src/lib/api-ops';
+import { pick } from './pick';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -114,7 +115,7 @@ describe('SUP-01 ขอความช่วยเหลือ', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ส่งเรื่อง' }));
     await screen.findByText('เล่าปัญหาอย่างน้อย 10 ตัวอักษร');
     expect(post).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('เรื่อง'), { target: { value: 'account' } });
+    await pick(screen.getByLabelText('เรื่อง'), 'บัญชี / เข้าระบบ');
     fireEvent.change(screen.getByLabelText('เล่าปัญหา'), { target: { value: 'พนักงานเข้าระบบไม่ได้ตั้งแต่เช้า' } });
     fireEvent.click(screen.getByRole('button', { name: 'ส่งเรื่อง' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/help/c9'));
@@ -164,7 +165,7 @@ describe('PLT-05 เรื่องช่วยเหลือ (ทีมงา�
       </OpsMeContext.Provider>,
     );
     await screen.findByText('SUP-0002');
-    fireEvent.change(screen.getByLabelText('ตัดสินข้อโต้แย้ง'), { target: { value: 'accepted' } });
+    await pick(screen.getByLabelText('ตัดสินข้อโต้แย้ง'), 'ยอมรับ');
     fireEvent.click(screen.getByRole('button', { name: 'บันทึก' }));
     await screen.findByText('ใส่เหตุผลที่ร้านจะเห็นก่อนตัดสิน');
     expect(post).not.toHaveBeenCalled();

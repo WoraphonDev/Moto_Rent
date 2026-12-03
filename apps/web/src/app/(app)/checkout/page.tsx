@@ -40,6 +40,7 @@ import { canonicalPhone, countryName, isCountryCode, formatThaiId, isValidPasspo
 import { PhoneField, SearchSelect, TextArea } from '@/components/fields';
 import { SlotGrid, useDrawerSlots } from '@/components/drawer-slots';
 import { COUNTRY_OPTIONS, DIAL_OPTIONS, PROVINCE_OPTIONS } from '@/lib/choices';
+import { Picker } from '@/components/picker';
 
 interface Picked {
   id: string;
@@ -575,16 +576,16 @@ export default function CheckoutPage() {
             <div className={styles.fields}>
               <label className="field" style={{ gridColumn: '1 / -1' }}>
                 ที่พัก
-                <select className="input" value={stayPick} onChange={(e) => setStayPick(e.target.value)}>
-                  <option value="">ไม่ระบุ</option>
-                  {(stays.data ?? []).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                      {s.payLater || s.noDeposit ? ' ★' : ''}
-                    </option>
-                  ))}
-                  <option value={OTHER}>ที่อื่น (พิมพ์เอง)</option>
-                </select>
+                <Picker
+                  title="เลือกที่พัก"
+                  value={stayPick}
+                  onChange={setStayPick}
+                  options={[
+                    { value: '', label: 'ไม่ระบุ' },
+                    ...(stays.data ?? []).map((s) => ({ value: s.id, label: s.name, hint: [s.payLater ? 'จ่ายทีหลังได้' : '', s.noDeposit ? 'ไม่ต้องมัดจำ' : ''].filter(Boolean).join(' · ') || undefined })),
+                    { value: OTHER, label: 'ที่อื่น (พิมพ์เอง)' },
+                  ]}
+                />
               </label>
               {stayPick === OTHER && (
                 <label className="field" style={{ gridColumn: '1 / -1' }}>
@@ -655,15 +656,13 @@ export default function CheckoutPage() {
                 <>
                   <label className="field">
                     เหตุผลจ่ายภายหลัง
-                    <select className="input" value={reasonPick} onChange={(e) => setReasonPick(e.target.value)}>
-                      <option value="">— เลือกเหตุผล —</option>
-                      {(reasons.data ?? []).map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.label}
-                        </option>
-                      ))}
-                      <option value={OTHER}>อื่นๆ (กรอกเอง)</option>
-                    </select>
+                    <Picker
+                      title="เหตุผลจ่ายภายหลัง"
+                      placeholder="เลือกเหตุผล"
+                      value={reasonPick}
+                      onChange={setReasonPick}
+                      options={[{ value: '', label: 'ยังไม่เลือก' }, ...(reasons.data ?? []).map((r) => ({ value: r.id, label: r.label })), { value: OTHER, label: 'อื่นๆ (กรอกเอง)' }]}
+                    />
                   </label>
                   {reasonPick === OTHER && (
                     <label className="field">

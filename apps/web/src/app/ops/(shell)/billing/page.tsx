@@ -10,6 +10,7 @@ import { baht, hasOpsRole, INVOICE_STATUS_LABEL, thaiDateTime, type OpsPeriodPre
 import { OpsHead } from '@/components/ops-ui';
 import styles from '../../ops.module.css';
 import { Busy } from '@/components/busy';
+import { Picker } from '@/components/picker';
 
 /** PLT-07 · รอบบิลค่าระบบ: ตรวจก่อนออก → ออกบิล (พิมพ์ชื่อเดือนยืนยัน) · ยอดตรึง แก้ไม่ได้ */
 function Billing() {
@@ -38,18 +39,18 @@ function Billing() {
         sub="คันละ 6 บาท · ออกได้หลังสิ้นเดือน 48 ชม. · ยอดคิดในเขตเวลาของแต่ละร้าน"
         actions={
         periods.data && (
-          <select className="input" style={{ width: 'auto' }} value={period ?? ''} onChange={(e) => pick(e.target.value)} aria-label="เดือน">
-            {options.map((p) => {
+          <Picker
+            label="เดือน"
+            title="เลือกเดือน"
+            style={{ width: 'auto', minWidth: 220 }}
+            value={period ?? ''}
+            onChange={pick}
+            options={options.map((p) => {
               const row = periods.data!.rows.find((r) => r.period === p);
               const label = row?.label ?? (p === periods.data!.current.period ? periods.data!.current.label : periods.data!.previous.label);
-              return (
-                <option key={p} value={p}>
-                  {label}
-                  {row ? ` · ออกแล้ว ${row.invoices} บิล` : p === periods.data!.current.period ? ' · กำลังนับ' : ''}
-                </option>
-              );
+              return { value: p, label, hint: row ? `ออกแล้ว ${row.invoices} บิล` : p === periods.data!.current.period ? 'กำลังนับ' : undefined };
             })}
-          </select>
+          />
         )
         }
       />

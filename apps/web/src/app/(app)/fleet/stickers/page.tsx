@@ -11,6 +11,7 @@ import { api, type Asset, type AssetType } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import { qrLink } from '@/lib/api-assets';
 import styles from './stickers.module.css';
+import { Picker } from '@/components/picker';
 
 type Size = 'm' | 's';
 
@@ -223,10 +224,15 @@ function StickersPage() {
               </div>
               <label className="field">
                 ขนาด
-                <select className="input" value={size} onChange={(e) => setSize(e.target.value as Size)}>
-                  <option value="m">กลาง 6 × 3 ซม.</option>
-                  <option value="s">เล็ก 4.5 × 2.2 ซม.</option>
-                </select>
+                <Picker<Size>
+                  title="ขนาดสติกเกอร์"
+                  value={size}
+                  onChange={setSize}
+                  options={[
+                    { value: 'm', label: 'กลาง 6 × 3 ซม.' },
+                    { value: 's', label: 'เล็ก 4.5 × 2.2 ซม.' },
+                  ]}
+                />
               </label>
             </div>
           </section>

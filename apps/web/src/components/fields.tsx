@@ -8,6 +8,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import styles from './fields.module.css';
+import { Picker } from './picker';
 import { joinPhone, onlyDigits, splitPhone } from '@rental/core';
 
 export function TextArea({
@@ -228,7 +229,7 @@ export function PhoneField({
   onChange: (v: string) => void;
   /** ประเทศเริ่มต้นเมื่อยังไม่มีเบอร์ (ลูกค้าไทย = TH · ต่างชาติ = สัญชาติ) */
   defaultIso: string;
-  options: Array<{ iso: string; dial: string; label: string }>;
+  options: Array<{ iso: string; dial: string; label: string; keywords?: string | undefined }>;
   error?: string | undefined;
   hint?: ReactNode;
   onBlur?: () => void;
@@ -251,22 +252,17 @@ export function PhoneField({
     <div className="field">
       <label htmlFor={`${id}-n`}>{label}</label>
       <div className={styles.phone}>
-        <select
-          className="input"
-          aria-label="รหัสประเทศ"
+        <Picker
+          label="รหัสประเทศ"
+          title="เลือกรหัสประเทศ"
+          placeholder="เลือกประเทศ"
           value={iso}
-          onChange={(e) => {
-            setIso(e.target.value);
-            emit(options.find((o) => o.iso === e.target.value)?.dial ?? '', rest);
+          onChange={(next) => {
+            setIso(next);
+            emit(options.find((o) => o.iso === next)?.dial ?? '', rest);
           }}
-        >
-          {!iso && <option value="">เลือกประเทศ</option>}
-          {options.map((o) => (
-            <option key={o.iso} value={o.iso}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          options={options.map((o) => ({ value: o.iso, label: o.label, keywords: o.keywords }))}
+        />
         <input
           id={`${id}-n`}
           className="input"

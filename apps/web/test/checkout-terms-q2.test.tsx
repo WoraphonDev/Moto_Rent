@@ -2,6 +2,7 @@
 // จ่ายภายหลังต้องเลือกเหตุผล (ช่วง 2b) · ที่พักและเหตุผลส่งไปกับสัญญา
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { closed, pick, valueOf } from './pick';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -38,19 +39,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const radio = (name: RegExp) => screen.getByRole('radio', { name }) as HTMLInputElement;
-const select = (label: RegExp) => screen.getByRole('combobox', { name: label }) as HTMLSelectElement;
+const select = (label: RegExp) => screen.getByLabelText(label);
 
 describe('Q2-A · ค่าเริ่มต้นจากที่พักคู่ค้า', () => {
   it('พักที่พักคู่ค้า (จ่ายภายหลัง + ไม่มัดจำ): ค่าเริ่มต้นจ่ายภายหลัง + ไม่มัดจำ + เหตุผล "แขกที่พักคู่ค้า" · ไม่ใช่รายการเสี่ยง', async () => {
     post.mockResolvedValue({ data: { id: 'r1', billId: 'b1', items: [] } });
     render(<CheckoutPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Ken Tanaka/ }, { timeout: 5_000 }));
-    await waitFor(() => expect(select(/^ที่พัก$/).options.length).toBeGreaterThan(2));
-    fireEvent.change(select(/^ที่พัก$/), { target: { value: 's1' } });
+    fireEvent.click(await screen.findByRole('combobox', { name: /^ที่พัก/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Sairee Cottage/ }));
+    await closed();
     await waitFor(() => expect(radio(/จ่ายภายหลัง/).checked).toBe(true));
     expect(radio(/ไม่มีมัดจำ/).checked).toBe(true);
     expect(screen.getByText('ค่าเริ่มต้น · ที่พักคู่ค้า ไม่ต้องมัดจำ')).toBeTruthy();
-    expect(select(/เหตุผลจ่ายภายหลัง/).value).toBe('r1');
+    expect(valueOf(select(/เหตุผลจ่ายภายหลัง/))).toBe('r1');
     expect(screen.queryByText(/ไม่ใช่ที่พักคู่ค้า<\/b>/)).toBeNull();
     expect(screen.queryByText('จ่ายภายหลัง · ไม่มัดจำ · ไม่ใช่ที่พักคู่ค้า')).toBeNull();
     // ห้องเดิมของลูกค้าเติมให้ (แก้ได้)
@@ -76,7 +78,7 @@ describe('Q2-A · ค่าเริ่มต้นจากที่พัก�
     const next = screen.getAllByRole('button', { name: 'ต่อไป: ถ่ายรูปรถ' })[0] as HTMLButtonElement;
     expect(next.disabled).toBe(true);
     expect(document.getElementById(next.getAttribute('aria-describedby')!)!.textContent).toContain('เหตุผลจ่ายภายหลัง');
-    fireEvent.change(select(/เหตุผลจ่ายภายหลัง/), { target: { value: 'other' } });
+    await pick(select(/เหตุผลจ่ายภายหลัง/), 'อื่นๆ (กรอกเอง)');
     fireEvent.change(screen.getByLabelText(/^เหตุผล$/), { target: { value: 'รอโอนพรุ่งนี้' } });
     fireEvent.click(next);
     await waitFor(() => expect(post).toHaveBeenCalled());

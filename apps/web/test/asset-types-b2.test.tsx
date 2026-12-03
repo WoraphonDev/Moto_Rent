@@ -1,8 +1,9 @@
 // B2 · SET-03 ประเภทของให้เช่า: รหัสนำหน้ากฎเดียวกับ server (03a) · เก็บเข้ากรุ/นำกลับ + แก้ชื่อไซส์ (03b)
 // เพิ่มไซส์ผิดแจ้งตรงช่อง (03c) · ไม่มีป้าย "เร็วๆ นี้" และสวิตช์ Marketplace เฉพาะที่เปิดอยู่แล้ว (03d)
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/lib/api';
+import { closed } from './pick';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -37,10 +38,14 @@ describe('เพิ่มประเภทแบบเลือกรุ่น�
     render(<AssetTypesPage />);
     fireEvent.click(await screen.findByRole('button', { name: '+ เพิ่มประเภท' }));
     const form = screen.getByRole('heading', { name: 'เพิ่มประเภทของให้เช่า' }).closest('form')!;
-    const selects = form.querySelectorAll('select');
-    await waitFor(() => expect(selects[0]!.disabled).toBe(false));
-    fireEvent.change(selects[0]!, { target: { value: 'h' } });
-    fireEvent.change(form.querySelectorAll('select')[1]!, { target: { value: 'm1' } });
+    // ช่องรุ่นรถ → แผ่นแบรนด์ → Honda → Click 125 (mock ก–ง 3 ธ.ค. 2569)
+    const field = within(form).getByRole('button', { name: /^รุ่นรถ/ }) as HTMLButtonElement;
+    await waitFor(() => expect(field.disabled).toBe(false));
+    fireEvent.click(field);
+    fireEvent.click(await screen.findByRole('button', { name: /^Honda/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Click 125/ }));
+    await closed();
+    expect(field.textContent).toContain('Honda · Click 125');
     expect((screen.getByLabelText(/^ชื่อประเภท/) as HTMLInputElement).value).toBe('Honda Click 125');
     expect((form.querySelector('#new-type-prefix') as HTMLInputElement).value).toBe('C-');
     fireEvent.change(screen.getByLabelText('ราคาต่อวัน (บาท)', { selector: 'form input[placeholder="250"]' }), { target: { value: '250' } });

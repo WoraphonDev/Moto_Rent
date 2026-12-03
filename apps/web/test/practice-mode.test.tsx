@@ -2,6 +2,7 @@
 // ทุกขั้นอยู่ในเครื่อง · คำขอเดียวที่ส่งคือ "ฝึกขั้นนี้เสร็จ" · กล้องโหมดฝึกไม่อัปโหลดรูป
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pick } from './pick';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -86,7 +87,7 @@ describe('โหมดฝึก', () => {
     const close = screen.getByRole('button', { name: 'ส่งปิดยอด (ฝึก)' });
     fireEvent.click(close);
     expect(screen.getByRole('alert').textContent).toBe('ยอดไม่ตรง ต้องเลือกหรือเขียนเหตุผล');
-    fireEvent.change(screen.getByLabelText(/เหตุผล \(ต้องเลือก/), { target: { value: 'ทอนเงินผิด' } });
+    await pick(screen.getByLabelText(/เหตุผล \(ต้องเลือก/), 'ทอนเงินผิด');
     expect((screen.getByLabelText(/เงินทอนที่เหลือ/) as HTMLInputElement).value).toBe('1000');
     fireEvent.click(close);
     fireEvent.click(await screen.findByRole('button', { name: 'จบการฝึก' }));

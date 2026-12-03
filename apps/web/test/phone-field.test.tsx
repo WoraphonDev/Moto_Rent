@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PhoneField } from '../src/components/fields';
 import { DIAL_OPTIONS } from '../src/lib/choices';
+import { pick, valueOf } from './pick';
 
 afterEach(cleanup);
 
@@ -27,16 +28,16 @@ describe('PhoneField', () => {
   it('เบอร์เก่า 0812345678 = ไทย +66 · เลข 812345678 · แก้แล้วเก็บ +66', () => {
     const spy = vi.fn();
     render(<Harness initial="0812345678" iso="TH" spy={spy} />);
-    expect((screen.getByLabelText('รหัสประเทศ') as HTMLSelectElement).value).toBe('TH');
+    expect(valueOf(screen.getByLabelText('รหัสประเทศ'))).toBe('TH');
     const num = screen.getByLabelText('เบอร์') as HTMLInputElement;
     expect(num.value).toBe('812345678');
     fireEvent.change(num, { target: { value: '0899999999' } });
     expect(spy).toHaveBeenLastCalledWith('+66899999999');
   });
-  it('เปลี่ยนประเทศ = รหัสเปลี่ยน เลขคงเดิม', () => {
+  it('เปลี่ยนประเทศ = รหัสเปลี่ยน เลขคงเดิม', async () => {
     const spy = vi.fn();
     render(<Harness initial="+66812345678" iso="TH" spy={spy} />);
-    fireEvent.change(screen.getByLabelText('รหัสประเทศ'), { target: { value: 'DE' } });
+    await pick(screen.getByLabelText('รหัสประเทศ'), '+49 เยอรมนี');
     expect(spy).toHaveBeenLastCalledWith('+49812345678');
   });
   it('ลูกค้าต่างชาติยังไม่เลือกประเทศ = ส่งเลขดิบ (กติกาบอกให้เลือก)', () => {
@@ -53,7 +54,7 @@ describe('PhoneField · วางเบอร์สากล', () => {
     render(<Harness initial="" iso="TH" spy={spy} />);
     fireEvent.change(screen.getByLabelText('เบอร์'), { target: { value: '+44 7700 900123' } });
     expect(spy).toHaveBeenLastCalledWith('+447700900123');
-    expect(DIAL_OPTIONS.find((o) => o.iso === (screen.getByLabelText('รหัสประเทศ') as HTMLSelectElement).value)?.dial).toBe('44');
+    expect(DIAL_OPTIONS.find((o) => o.iso === valueOf(screen.getByLabelText('รหัสประเทศ')))?.dial).toBe('44');
   });
   it('วาง 0049 151… = +49', () => {
     const spy = vi.fn();

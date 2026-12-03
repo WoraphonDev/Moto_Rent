@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/lib/api';
+import { pick } from './pick';
 
 const get = vi.fn();
 const patch = vi.fn();
@@ -101,8 +102,8 @@ describe('SET-02', () => {
 
   it('02e เปลี่ยนเขตเวลา → ต้องยืนยันก่อน · ยกเลิกแล้วไม่บันทึก · ยืนยันแล้วบันทึก', async () => {
     render(<ShopSettingsPage />);
-    const tz = (await screen.findByLabelText(/เขตเวลา/)) as HTMLSelectElement;
-    fireEvent.change(tz, { target: { value: 'Asia/Yangon' } });
+    const tz = await screen.findByRole('combobox', { name: 'เขตเวลา' });
+    await pick(tz, 'Asia/Yangon');
     fireEvent.submit(tz.closest('form')!);
     expect(await screen.findByText(/เปลี่ยนเขตเวลาจะย้ายขอบ “วันนี้”/)).toBeTruthy();
     expect(patch).not.toHaveBeenCalled();

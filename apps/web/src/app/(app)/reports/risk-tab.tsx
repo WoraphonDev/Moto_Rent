@@ -10,6 +10,7 @@ import { baht, dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './reports.module.css';
 import { Busy } from '@/components/busy';
+import { Picker } from '@/components/picker';
 
 const LEVEL: Record<RiskLevel, { label: string; cls: string; rank: number }> = {
   high: { label: 'สูง', cls: 'badge-danger', rank: 0 },
@@ -63,13 +64,13 @@ export function RiskTab({ report, onChanged, month, months, onMonth }: { report:
         />
         <label className={styles.inline}>
           <span className="muted">เดือน</span>
-          <select className="input" value={month} onChange={(e) => onMonth(e.target.value)} aria-label="เดือนของรายงานความเสี่ยง">
-            {months.map((m) => (
-              <option key={m} value={m}>
-                {new Date(`${m}-01T00:00:00`).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })}
-              </option>
-            ))}
-          </select>
+          <Picker
+            label="เดือนของรายงานความเสี่ยง"
+            title="เลือกเดือน"
+            value={month}
+            onChange={onMonth}
+            options={months.map((m) => ({ value: m, label: new Date(`${m}-01T00:00:00`).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) }))}
+          />
         </label>
         <Link className="btn btn-sm" href="/settings/risk">
           ตั้งเกณฑ์
