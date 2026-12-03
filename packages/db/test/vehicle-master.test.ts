@@ -149,6 +149,29 @@ describe('คำขอเพิ่มรุ่น (org_id + RLS)', () => {
       /row-level security/,
     );
   });
+  it('ประเภท: ผูกคำขอของร้านอื่นไม่ได้ · ของนับจำนวนผูกรุ่นไม่ได้ · ทีมงานอนุมัติแล้วประเภทชี้รุ่นจริง (ชื่อประเภทไม่เปลี่ยน)', async () => {
+    const req = (
+      await withTenant(app, as(a), (tx) =>
+        tx.execute<{ id: string }>(sql`insert into vehicle_model_requests (org_id, brand_id, model_name, requested_by) values (${a.orgId}, ${honda}, ${`Type Req ${s}`}, ${a.userId}) returning id`),
+      )
+    ).rows[0]!.id;
+    await rejects(
+      withTenant(app, as(b), (tx) => tx.execute(sql`insert into asset_types (org_id, name, tracking, price_per_day, model_request_id) values (${b.orgId}, 'X', 'unit', 1, ${req})`)),
+      /cross_org_reference|violates foreign key/,
+    );
+    await rejects(
+      withTenant(app, as(a), (tx) => tx.execute(sql`insert into asset_types (org_id, name, tracking, price_per_day, model_id) values (${a.orgId}, 'Fins', 'quantity', 1, ${click})`)),
+      /asset_types_model_unit_check/,
+    );
+    const t = (
+      await withTenant(app, as(a), (tx) =>
+        tx.execute<{ id: string }>(sql`insert into asset_types (org_id, name, tracking, code_prefix, price_per_day, model_request_id) values (${a.orgId}, 'ร้านตั้งเอง', 'unit', 'TR-', 1, ${req}) returning id`),
+      )
+    ).rows[0]!.id;
+    expect((await platform.execute<{ n: number }>(sql`select platform.model_request_resolve(${req}, null, 'matched', ${click}) as n`)).rows[0]!.n).toBe(0);
+    const row = (await withTenant(app, as(a), (tx) => tx.execute(sql`select name, model_id, model_request_id from asset_types where id = ${t}`))).rows[0];
+    expect(row).toEqual({ name: 'ร้านตั้งเอง', model_id: click, model_request_id: null });
+  });
   it('ทีมงานเปิดตารางคำขอตรง ๆ ไม่ได้ (ผ่านฟังก์ชันเท่านั้น)', async () => {
     await rejects(platform.execute(sql`select * from public.vehicle_model_requests limit 1`), /permission denied/);
   });

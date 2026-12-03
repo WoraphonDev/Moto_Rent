@@ -151,6 +151,14 @@ export interface AssetType {
   deposit: number | null;
   listedOnMarketplace: boolean;
   serviceIntervalKm: number | null;
+  /** รุ่นรถของประเภท (ข้อมูลหลัก) · null = ตั้งชื่อเอง / ประเภทเดิมที่ยังไม่เลือก */
+  modelId?: string | null;
+  /** ขอเพิ่มรุ่นไว้ · status pending = รอทีมงานตรวจ · rejected = ทีมงานไม่เพิ่ม */
+  modelRequestId?: string | null;
+  modelRequestStatus?: string | null;
+  modelRequestName?: string | null;
+  /** ประเภทเดิม: รถทุกคันเป็นรุ่นเดียวกัน → ระบบเสนอรุ่นนี้ (เจ้าของกดยืนยัน) */
+  suggestedModelId?: string | null;
   unitCount: number;
   variants: AssetVariant[];
 }
@@ -187,6 +195,8 @@ export interface Asset {
   ownCover?: boolean;
   /** รหัสใน QR ที่ติดรถ */
   qrToken?: string;
+  /** สั่งพิมพ์สติกเกอร์ของ QR ปัจจุบันแล้วเมื่อไร · null = ยังไม่เคยพิมพ์ */
+  qrPrintedAt?: string | null;
   notes?: string | null;
   /** จุดสังเกต (รอย/สติกเกอร์) ไว้แยกคันที่หน้าตาเหมือนกัน */
   marks?: string | null;

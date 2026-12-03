@@ -151,6 +151,7 @@ const MESSAGES: Record<string, string> = {
   code_prefix_required: 'ของรายชิ้นต้องมีรหัสนำหน้า เช่น C-',
   type_not_quantity: 'ประเภทนี้ไม่ได้นับจำนวน',
   type_not_unit: 'ประเภทนี้ไม่ได้เป็นรายชิ้น',
+  nothing_to_add: 'ไม่มีคันที่เพิ่มได้ · ทุกทะเบียนซ้ำกับรถในร้านหรือซ้ำกันเอง',
   ...MESSAGES_P1,
   ...MESSAGES_P2,
   ...MESSAGES_P3,

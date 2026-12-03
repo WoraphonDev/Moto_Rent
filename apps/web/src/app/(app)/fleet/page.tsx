@@ -23,6 +23,7 @@ import { onlyDigits } from '@rental/core';
 import { TextArea } from '@/components/fields';
 import { COLOR_NAMES } from '@/lib/choices';
 import { initialChoice, ModelPicker, modelPayload, useCatalog, type ModelChoice } from './model-picker';
+import { BulkAdd } from './bulk-add';
 
 type Filter = 'all' | AssetState;
 const FILTERS: Array<[Filter, string]> = [
@@ -52,6 +53,10 @@ function FleetPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  // ประเภทที่เลือกไว้ให้ตอนเปิดเพิ่มรถ (หน้าประเภทลิงก์มาที่ /fleet?add=one&type=… หลังเพิ่มประเภท)
+  const [addType, setAddType] = useState<string | null>(null);
+  // เพิ่มหลายคัน (การ์ดเตรียมร้านลิงก์มาที่ /fleet?add=bulk)
+  const [bulk, setBulk] = useState(params.get('add') === 'bulk');
   const [openId, setOpenId] = useState<string | null>(params.get('asset'));
   const [fromScan, setFromScan] = useState(params.get('scan') === '1');
   const [gearId, setGearId] = useState<string | null>(null);
@@ -99,6 +104,19 @@ function FleetPage() {
     () => router.replace('/fleet', { scroll: false }),
   );
 
+  // ?add=bulk เปิดหน้าต่างเพิ่มหลายคัน (กดจากหน้าเดิมก็เปิด) แล้วล้าง query
+  const addParam = params.get('add');
+  // ?add=one&type=… เปิดหน้าต่างเพิ่มรถทีละคัน เลือกประเภท (และรุ่นตามประเภท) ไว้ให้
+  const typeParam = params.get('type');
+  useEffect(() => {
+    if (addParam === 'bulk') setBulk(true);
+    else if (addParam === 'one') {
+      setAddType(typeParam);
+      setAdding(true);
+    } else return;
+    router.replace('/fleet', { scroll: false });
+  }, [addParam, typeParam, router]);
+
   // โหลดรายการรถหรือประเภทไม่ได้ → บอก + ลองใหม่ (เดิมประเภทล้มแล้ว skeleton ค้างตลอด · FIX-SET-04a)
   if (!assets.data || !types.data) {
     const err = assets.error ?? types.error;
@@ -132,9 +150,17 @@ function FleetPage() {
               </Link>
             )}
             {canEdit && unitTypes.length > 0 && (
-              <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-                + เพิ่มรถ/ของ
-              </button>
+              <>
+                <button type="button" className="btn" onClick={() => {
+                  setAddType(null);
+                  setAdding(true);
+                }}>
+                  + เพิ่มรายชิ้น
+                </button>
+                <button type="button" className="btn btn-primary" onClick={() => setBulk(true)}>
+                  + เพิ่มหลายคัน
+                </button>
+              </>
             )}
           </>
         }
@@ -245,14 +271,30 @@ function FleetPage() {
       )}
       <GearPopup typeId={gearId} onClose={() => setGearId(null)} />
 
-      <Modal open={adding} onClose={() => setAdding(false)} title="เพิ่มรถ/ของรายชิ้น" width={640} labelledBy="add-asset-title">
+      <Modal open={adding && canEdit && unitTypes.length > 0} onClose={() => setAdding(false)} title="เพิ่มรถ/ของรายชิ้น" width={640} labelledBy="add-asset-title">
         <AddAsset
+          key={addType ?? ''}
           types={unitTypes}
+          initialTypeId={addType}
           onDone={async (text, id) => {
             setNotice({ kind: 'ok', text });
             setAdding(false);
             await Promise.all([assets.reload(), types.reload()]);
             if (id) setEditId(id);
+          }}
+        />
+      </Modal>
+
+      <Modal open={bulk && canEdit && unitTypes.length > 0} onClose={() => setBulk(false)} title="เพิ่มรถหลายคัน" width={900} labelledBy="bulk-add-title">
+        <BulkAdd
+          types={unitTypes}
+          assets={list}
+          onCancel={() => setBulk(false)}
+          onDone={async (r) => {
+            setBulk(false);
+            const q = new URLSearchParams({ ids: r.created.map((x) => x.id).join(','), added: String(r.created.length) });
+            if (r.skipped.length) q.set('skipped', String(r.skipped.length));
+            router.push(`/fleet/stickers?${q}`);
           }}
         />
       </Modal>
@@ -313,10 +355,16 @@ function useWide() {
   return wide;
 }
 
-function AddAsset({ types, onDone }: { types: AssetType[]; onDone: (text: string, id?: string) => Promise<void> }) {
-  const [typeId, setTypeId] = useState(types[0]?.id ?? '');
+function AddAsset({ types, initialTypeId, onDone }: { types: AssetType[]; initialTypeId?: string | null; onDone: (text: string, id?: string) => Promise<void> }) {
+  const [typeId, setTypeId] = useState((types.find((t) => t.id === initialTypeId) ?? types[0])?.id ?? '');
   const catalog = useCatalog();
   const [choice, setChoice] = useState<ModelChoice>(() => initialChoice());
+  const typeOf = types.find((t) => t.id === typeId);
+  // รุ่นตามประเภท: เลือกไว้ให้ (ยังไม่แตะ = ไม่ส่ง · API ใช้รุ่นของประเภทเอง) · เปลี่ยนประเภทแล้วตามประเภทใหม่
+  useEffect(() => {
+    setChoice((c) => (c.modelTouched ? c : { ...initialChoice({ modelId: typeOf?.modelId }, catalog.data), year: c.year, yearTouched: c.yearTouched }));
+  }, [typeOf?.modelId, catalog.data]);
+  const typeRequest = !choice.modelTouched && typeOf?.modelRequestStatus === 'pending' ? typeOf.modelRequestName : null;
   const [plate, setPlate] = useState('');
   const [color, setColor] = useState('');
   const [odometer, setOdometer] = useState('');
@@ -361,7 +409,7 @@ function AddAsset({ types, onDone }: { types: AssetType[]; onDone: (text: string
             ))}
           </select>
         </label>
-        <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} />
+        <ModelPicker value={choice} onChange={setChoice} catalog={catalog.data} fromType={!!typeOf?.modelId} legacy={typeRequest} requestStatus={typeRequest ? 'pending' : null} />
         <label className="field">
           ทะเบียน
           <input className="input" maxLength={20} value={plate} onChange={(e) => setPlate(e.target.value)} />

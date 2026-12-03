@@ -15,6 +15,7 @@ export function ShopSetupCard({ orgId }: { orgId: string }) {
   const [facts, setFacts] = useState<SetupFacts | null>(null);
   const [hidden, setHidden] = useState(false);
   const [done, setDone] = useState(true);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     setDone(readLocal(setupDoneKey(orgId)) === '1');
@@ -69,7 +70,7 @@ export function ShopSetupCard({ orgId }: { orgId: string }) {
     );
   }
 
-  // แบบ B (mock แถบเตรียมร้าน): บอกแค่ขั้นถัดไป + วงความคืบหน้า · ขั้นอื่นยุบเป็นป้ายเล็กแถวล่าง
+  // แบบ B (mock แถบเตรียมร้าน): บอกแค่ขั้นถัดไป + วงความคืบหน้า + แถบขั้น · "ดูทุกขั้น" กางรายการพร้อมเวลา (mock ร้านเปิดใช้เอง ส่วนที่ 1)
   const next = steps.find((s) => !s.done && s.ready) ?? steps.find((s) => !s.done)!;
   const pct = doneCount / steps.length;
   const R = 22;
@@ -91,43 +92,62 @@ export function ShopSetupCard({ orgId }: { orgId: string }) {
             เตรียมร้านให้พร้อมปล่อยรถ · ขั้นต่อไป
           </span>
           <b>{next.title}</b>
-          <span>{next.detail}</span>
+          <span>
+            {next.detail}
+            {next.minutes && ` · ประมาณ ${next.minutes}`}
+          </span>
+          <span className={styles.bars} aria-hidden="true">
+            {steps.map((s) => (
+              <i key={s.key} data-state={s.done ? 'done' : s.key === next.key ? 'next' : 'todo'} />
+            ))}
+          </span>
         </span>
-        {next.ready && next.href ? (
-          <Link className="btn btn-primary" href={next.href}>
-            {next.cta}
-          </Link>
-        ) : (
-          <span className="badge badge-neutral">{next.waitFor}</span>
-        )}
-        <button type="button" className={`btn btn-ghost btn-sm ${styles.hide}`} onClick={() => hide(true)}>
-          ซ่อนไว้ก่อน
-        </button>
+        <span className={styles.actions}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => hide(true)}>
+            ซ่อนไว้ก่อน
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" aria-expanded={open} aria-controls="shop-setup-steps" onClick={() => setOpen(!open)}>
+            {open ? 'ย่อ' : 'ดูทุกขั้น'}
+          </button>
+          {next.ready && next.href ? (
+            <Link className="btn btn-primary" href={next.href}>
+              {next.cta}
+            </Link>
+          ) : (
+            <span className="badge badge-neutral">{next.waitFor}</span>
+          )}
+        </span>
       </div>
-      <ol className={styles.chips} aria-label="ขั้นทั้งหมด">
-        {steps
-          .filter((s) => s.key !== next.key)
-          .map((s) => {
-            const state = s.done ? 'done' : s.ready ? 'todo' : 'wait';
-            const label = (
-              <>
-                <span aria-hidden="true">{s.done ? '✓' : '○'}</span> {s.title}
-              </>
-            );
-            return (
-              <li key={s.key} className={styles.chip} data-state={state}>
-                {/* กดป้ายเพื่อกลับไปแก้ขั้นนั้น · ขั้นที่ยังทำไม่ได้กดไม่ได้ */}
-                {s.href && s.ready ? (
-                  <Link href={s.href} aria-label={`${s.title}${s.done ? ' (เสร็จแล้ว)' : ''}`}>
-                    {label}
-                  </Link>
-                ) : (
-                  <span>{label}</span>
-                )}
-                {state === 'wait' && <small>{s.waitFor}</small>}
-              </li>
-            );
-          })}
+      {/* ซ่อนด้วย hidden (ไม่ถอดออก) · aria-controls ชี้ได้เสมอ */}
+      <ol className={styles.steps} id="shop-setup-steps" aria-label="ขั้นทั้งหมด" hidden={!open}>
+        {steps.map((s) => {
+          const state = s.done ? 'done' : s.key === next.key ? 'next' : s.ready ? 'todo' : 'wait';
+          const label = (
+            <>
+              <span className={styles.check} aria-hidden="true">
+                {s.done ? '✓' : ''}
+              </span>
+              <span className={styles.stepTitle}>{s.title}</span>
+            </>
+          );
+          return (
+            <li key={s.key} className={styles.step} data-state={state}>
+              {/* กดขั้นเพื่อไปทำ/แก้ขั้นนั้น · ขั้นที่ยังทำไม่ได้กดไม่ได้ */}
+              {s.href && s.ready && !s.done ? (
+                <Link href={s.href} className={styles.stepLink}>
+                  {label}
+                </Link>
+              ) : s.href && s.done ? (
+                <Link href={s.href} className={styles.stepLink} aria-label={`${s.title} (เสร็จแล้ว)`}>
+                  {label}
+                </Link>
+              ) : (
+                <span className={styles.stepLink}>{label}</span>
+              )}
+              <small>{state === 'wait' ? s.waitFor : s.done ? 'เสร็จแล้ว' : s.minutes ? `~${s.minutes}` : ''}</small>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );

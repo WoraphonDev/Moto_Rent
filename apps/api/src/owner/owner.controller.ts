@@ -190,10 +190,11 @@ export class OwnerController {
   async setup(@Auth() a: AuthCtx) {
     return withTenant(this.db, a, async (tx) => {
       const [r] = (
-        await tx.execute<{ released: boolean; types: string; assets: string; staff: string; invites: string }>(sql`
+        await tx.execute<{ released: boolean; types: string; assets: string; unprinted: string; staff: string; invites: string }>(sql`
           select exists (select 1 from rentals where released_at is not null) as released,
                  (select count(*) from asset_types where archived_at is null) as types,
                  (select count(*) from assets where status <> 'retired') as assets,
+                 (select count(*) from assets where status <> 'retired' and qr_printed_at is null) as unprinted,
                  (select count(*) from memberships where user_id <> ${a.userId} and status = 'active') as staff,
                  (select count(*) from invitations
                    where kind = 'invite' and accepted_at is null and revoked_at is null and expires_at > now()) as invites`)
@@ -203,6 +204,8 @@ export class OwnerController {
         released: !!r!.released,
         typesCount: Number(r!.types),
         assetsCount: Number(r!.assets),
+        /** รถที่ยังไม่เคยสั่งพิมพ์สติกเกอร์ QR (ของ token ปัจจุบัน) */
+        stickersPending: Number(r!.unprinted),
         totpEnabled: !!totp?.enabled,
         staffCount: Number(r!.staff) + Number(r!.invites),
       };

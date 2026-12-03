@@ -1,0 +1,419 @@
+<title>ร้านเปิดใช้เอง</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: story doc column; each part = story → desktop mock (1440×900 scaled) + phone mock → rules. Tokens = apps/web globals.css (soft v2). Single light look: the app is light-only. */
+:root{
+  --bg:#eef1f6; --card:#ffffff; --sunk:#e8ecf3; --field:#f6f7fa; --hover:#f2f6fc;
+  --line:#e2e6ee; --line-subtle:#edf0f5; --line-strong:#c6cdd9;
+  --ink:#1a1a1a; --ink-soft:#333333; --muted:#595959; --faint:#8c8c8c;
+  --primary:#006ce4; --primary-soft:#ebf3ff; --primary-on:#ffffff;
+  --accent:#ffb700; --accent-text:#7a5200; --accent-line:#9a6c00; --peach:#ffe7a3; --peach-soft:#fff8e1;
+  --navy:#003b95;
+  --ok-text:#007a33; --ok-soft:#e5f5ea; --ok-dot:#1f9d55;
+  --warn-text:#6a4b0c; --warn-soft:#f6e7c1; --warn-line:#e6cf8e;
+  --danger:#b83a26; --danger-soft:#fde4df;
+  --info-text:#0057b8; --info-soft:#ebf3ff;
+  --r-card:14px; --r-inner:12px; --r-ctl:10px; --r-tile:8px; --r-chip:6px;
+  --shadow:0 1px 2px rgb(16 24 40 / .05),0 6px 20px rgb(16 24 40 / .06);
+  --font:"Prompt",system-ui,"Noto Sans Thai",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.55}
+.doc{max-width:1180px;margin:0 auto;padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+h1{font-size:24px;font-weight:600;margin:0;text-wrap:balance}
+h2{font-size:19px;font-weight:600;margin:0;text-wrap:balance}
+h3{font-size:14.5px;font-weight:600;margin:0}
+p{margin:0}
+.lead{color:var(--ink-soft);max-width:72ch}
+.sheet{background:var(--card);border-radius:var(--r-card);box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.why .t{background:var(--field);border-radius:var(--r-ctl);padding:10px 12px}
+.why .k{font-size:12px;color:var(--muted)}
+.why .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.why .v s{color:var(--faint);font-weight:500;font-size:14px;margin-right:6px}
+.why .h{font-size:12px;color:var(--muted)}
+.story{background:var(--peach-soft);border-radius:var(--r-ctl);padding:12px 14px;display:flex;flex-direction:column;gap:6px;max-width:80ch}
+.story b{font-weight:600}
+.part-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.part-h .n{font-size:12px;font-weight:600;color:var(--accent-text);background:var(--peach);border-radius:var(--r-chip);padding:1px 8px}
+.rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;color:var(--ink-soft);max-width:90ch}
+.ask{border:1px dashed var(--warn-line);background:var(--warn-soft);color:var(--warn-text);border-radius:var(--r-ctl);padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.ask b{font-weight:600}
+.row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.row>.dk{flex:1 1 560px;min-width:0}
+.row>.ph{flex:0 0 auto}
+.cap{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* desktop frame 1440×900 scaled to fit */
+.dk .fit{position:relative;width:100%;border-radius:var(--r-inner);overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.dk .scr{position:absolute;left:0;top:0;width:1440px;height:900px;transform-origin:0 0}
+/* phone frame */
+.phone{width:300px;height:620px;border-radius:30px;background:#111;padding:8px;box-shadow:var(--shadow)}
+.phone .in{width:390px;height:844px;transform:scale(.73);transform-origin:0 0;border-radius:28px;overflow:hidden;background:var(--bg);position:relative}
+
+/* ---------- app UI inside mocks ---------- */
+.app{width:100%;height:100%;display:grid;grid-template-columns:76px 1fr;background:var(--bg);font-size:14px}
+.rail{background:var(--card);border-right:1px solid var(--line-subtle);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0}
+.rail .logo{width:40px;height:40px;border-radius:var(--r-ctl);background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;margin-bottom:10px}
+.rail a{width:60px;padding:8px 0;border-radius:var(--r-ctl);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);text-decoration:none}
+.rail a i{width:22px;height:22px;border-radius:6px;border:2px solid currentColor;opacity:.75}
+.rail a.on{background:var(--primary-soft);color:var(--navy);font-weight:500}
+.main{display:flex;flex-direction:column;min-width:0}
+.top{height:60px;display:flex;align-items:center;gap:12px;padding:0 24px;background:var(--card);border-bottom:1px solid var(--line-subtle)}
+.top .search{flex:0 1 420px;height:38px;border-radius:var(--r-ctl);background:var(--field);color:var(--faint);display:flex;align-items:center;padding:0 14px}
+.top .sp{flex:1}
+.chip{height:36px;border-radius:var(--r-ctl);background:var(--field);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;color:var(--ink-soft)}
+.chip .av{width:24px;height:24px;border-radius:6px;background:var(--navy);color:#fff;font-size:11px;display:grid;place-items:center}
+.body{padding:20px 24px;display:flex;flex-direction:column;gap:16px;overflow:hidden;flex:1}
+.ptitle{font-size:21px;font-weight:600;margin:0}
+.card{background:var(--card);border-radius:var(--r-card);box-shadow:var(--shadow);padding:16px}
+.btn{height:38px;border-radius:var(--r-ctl);border:0;padding:0 16px;font:inherit;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.p{background:var(--primary);color:#fff}
+.btn.s{background:var(--field);color:var(--ink-soft);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.g{background:transparent;color:var(--primary)}
+.badge{font-size:11.5px;font-weight:500;border-radius:var(--r-chip);padding:1px 7px;display:inline-block}
+.b-ok{background:var(--ok-soft);color:var(--ok-text)}
+.b-warn{background:var(--warn-soft);color:var(--warn-text)}
+.b-info{background:var(--info-soft);color:var(--info-text)}
+.b-mute{background:var(--sunk);color:var(--muted)}
+.b-acc{background:var(--peach);color:var(--accent-text)}
+.muted{color:var(--muted)}
+.greet{background:var(--navy);color:#fff;border-radius:var(--r-card);padding:18px 20px;display:flex;justify-content:space-between;align-items:center}
+.greet h4{margin:0;font-size:19px;font-weight:600}
+.greet p{color:rgb(255 255 255 / .82);font-size:13px}
+.greet .btn.p{background:#fff;color:var(--navy)}
+.setup{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center}
+.ring{width:54px;height:54px;display:grid;place-items:center;font-weight:700;font-size:13px;position:relative}
+.ring svg{position:absolute;inset:0}
+.ring span{position:relative}
+.dots{display:flex;gap:4px;margin-top:6px}
+.dots i{width:26px;height:4px;border-radius:2px;background:var(--sunk)}
+.dots i.d{background:var(--ok-dot)} .dots i.c{background:var(--accent)}
+.steps{display:flex;flex-direction:column;gap:2px;margin-top:10px;border-top:1px solid var(--line-subtle);padding-top:10px}
+.step{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:6px 4px;font-size:13.5px}
+.step .ck{width:20px;height:20px;border-radius:5px;border:1.5px solid var(--line-strong);display:grid;place-items:center;font-size:12px}
+.step.done .ck{background:var(--ok-dot);border-color:var(--ok-dot);color:#fff}
+.step.done .tx{color:var(--muted);text-decoration:line-through}
+.step.cur{background:var(--peach-soft);border-radius:var(--r-tile);box-shadow:inset 0 0 0 2px var(--accent-line)}
+.step.cur .ck{border-color:var(--accent-line)}
+.step .new{margin-left:6px}
+.queue .qr{display:grid;grid-template-columns:1fr auto;padding:10px 12px;border-radius:var(--r-tile);box-shadow:inset 3px 0 0 var(--line-strong);background:var(--field);margin-top:8px;color:var(--faint)}
+
+/* modal */
+.scrim{position:absolute;inset:0;background:rgb(16 24 40 / .38);display:grid;place-items:center}
+.modal{width:860px;background:var(--card);border-radius:var(--r-card);box-shadow:0 20px 60px rgb(0 0 0 / .25);display:flex;flex-direction:column;max-height:820px}
+.modal .mh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line-subtle)}
+.modal .mh h4{margin:0;font-size:17px;font-weight:600}
+.modal .mb{padding:16px 20px;display:grid;grid-template-columns:340px 1fr;gap:20px}
+.modal .mf{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-top:1px solid var(--line-subtle);background:var(--field);border-radius:0 0 var(--r-card) var(--r-card)}
+.fld{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.fld label{font-size:12.5px;color:var(--muted)}
+.inp{height:38px;border-radius:var(--r-ctl);background:var(--field);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;padding:0 12px;justify-content:space-between}
+.ta{border-radius:var(--r-ctl);background:var(--field);box-shadow:inset 0 0 0 1px var(--line);padding:8px 12px;font-variant-numeric:tabular-nums;line-height:1.7;height:206px;overflow:hidden;font-size:13.5px}
+.seg2{display:flex;background:var(--sunk);padding:3px;border-radius:var(--r-ctl);gap:3px;margin-bottom:12px}
+.seg2 span{flex:1;text-align:center;padding:6px 0;border-radius:8px;font-size:13px}
+.seg2 span.on{background:var(--card);box-shadow:var(--shadow);font-weight:500}
+.prev{border-radius:var(--r-inner);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.prev table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.prev th{font-weight:500;color:var(--muted);font-size:12px;text-align:left;padding:7px 10px;background:var(--field)}
+.prev td{padding:6px 10px;border-top:1px solid var(--line-subtle)}
+.prev tr.err td{background:var(--danger-soft)}
+.prev tr.err td:last-child{color:var(--danger);font-weight:500}
+
+/* phone app */
+.pa{height:100%;display:flex;flex-direction:column}
+.pa .pt{height:54px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--card);font-weight:600;font-size:16px;border-bottom:1px solid var(--line-subtle)}
+.pa .pt .x{color:var(--muted);font-weight:400}
+.practice{background:var(--accent);color:var(--accent-on, #1a1a1a);padding:8px 16px;font-size:13px;font-weight:500;display:flex;justify-content:space-between;align-items:center}
+.practice u{text-decoration:none;font-weight:600;background:rgb(255 255 255 / .5);border-radius:6px;padding:1px 8px}
+.pb{padding:14px 16px;display:flex;flex-direction:column;gap:12px;flex:1;overflow:hidden}
+.cam{height:300px;border-radius:var(--r-inner);background:#24303d;position:relative;display:grid;place-items:center;color:rgb(255 255 255 / .8);font-size:13px}
+.cam .bike{width:180px;height:110px;border-radius:40px 40px 18px 18px;background:#3a4a5a;box-shadow:0 0 0 2px rgb(255 255 255 / .35) inset}
+.cam .tag{position:absolute;left:12px;top:12px;background:var(--accent);color:#1a1a1a;font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px}
+.angles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.angles span{height:54px;border-radius:var(--r-tile);background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:11.5px;display:grid;place-items:center;text-align:center;color:var(--muted)}
+.angles span.ok{background:var(--ok-soft);color:var(--ok-text);box-shadow:none}
+.angles span.cur{box-shadow:inset 0 0 0 2px var(--accent-line);background:var(--peach-soft);color:var(--accent-text);font-weight:500}
+.coach{background:var(--card);border-radius:var(--r-inner);box-shadow:var(--shadow);padding:12px 14px;font-size:13.5px;display:flex;flex-direction:column;gap:6px}
+.coach .k{font-size:12px;color:var(--accent-text);font-weight:600}
+.pf{padding:12px 16px 24px;background:var(--card);border-top:1px solid var(--line-subtle)}
+.pf .btn{width:100%;height:46px;justify-content:center;font-size:15px}
+
+/* staff table */
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{font-weight:500;color:var(--muted);font-size:12px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:10px;border-bottom:1px solid var(--line-subtle);vertical-align:middle}
+.mini{display:flex;gap:3px}
+.mini i{width:18px;height:6px;border-radius:2px;background:var(--sunk)}
+.mini i.d{background:var(--ok-dot)}
+
+/* help */
+.hs{height:44px;border-radius:var(--r-ctl);background:var(--card);box-shadow:inset 0 0 0 1.5px var(--primary);display:flex;align-items:center;padding:0 14px;font-size:14.5px}
+.arts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.art{background:var(--card);border-radius:var(--r-inner);box-shadow:var(--shadow);padding:14px;display:flex;flex-direction:column;gap:6px}
+.art h5{margin:0;font-size:14px;font-weight:600}
+.art .l{font-size:13px;color:var(--ink-soft);display:flex;flex-direction:column;gap:3px}
+.art .l span::before{content:"› ";color:var(--primary)}
+.contact{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:var(--r-inner);padding:14px 16px;box-shadow:inset 0 0 0 1px var(--line)}
+.sheetm{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgb(0 0 0 / .2);padding:10px 16px 26px;display:flex;flex-direction:column;gap:10px}
+.sheetm .grab{width:40px;height:4px;border-radius:2px;background:var(--line-strong);margin:0 auto 4px}
+.howto{display:flex;flex-direction:column;gap:8px}
+.howto div{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:start;font-size:13.5px}
+.howto b{width:24px;height:24px;border-radius:6px;background:var(--primary-soft);color:var(--navy);display:grid;place-items:center;font-size:12px}
+.vid{height:120px;border-radius:var(--r-inner);background:var(--sunk);display:grid;place-items:center;color:var(--muted);font-size:13px}
+@media (max-width:640px){.sheet{padding:16px}}
+</style>
+
+<div class="doc">
+  <section class="sheet">
+    <h1>ร้านเปิดใช้เองได้ · ลดเวลาดูแลต่อร้าน</h1>
+    <p class="lead">ตอนนี้ร้านสมัครเองได้แล้ว แต่ยังมีงาน 4 อย่างที่ต้องให้คุณไปช่วยที่ร้าน: กรอกรถทีละคัน สอนพนักงานปล่อยรถ ตอบคำถามที่ถามซ้ำ และบอกร้านว่าขั้นต่อไปต้องทำอะไร mock นี้ทำให้ทั้ง 4 อย่างอยู่ในแอป เจ้าของร้านและพนักงานทำเองได้ คุณไปที่ร้านแค่ตอนขาย</p>
+    <div class="why">
+      <div class="t"><div class="k">เวลาคุณต่อร้านใหม่</div><div class="v"><s>10 ชม.</s>3 ชม.</div><div class="h">เหลือแค่ไปขายและเปิดบัญชีให้ดูครั้งเดียว</div></div>
+      <div class="t"><div class="k">เวลาคุณดูแลต่อร้าน/เดือน</div><div class="v"><s>1.5 ชม.</s>0.5 ชม.</div><div class="h">คำถามที่ถามซ้ำมีคำตอบในแอป</div></div>
+      <div class="t"><div class="k">ค่าแรงคุณ ปีที่ 3 (จากหน้าจำลอง)</div><div class="v"><s>215</s>388 บาท/ชม.</div><div class="h">หลังหักค่าเวลา ปี 3: −60,102 → +34,698</div></div>
+    </div>
+    <p class="cap">ตัวเลขเวลาเป็นค่าเดา ต้องวัดจริงตอนเปิดร้านนอกร้านแรก · หน้าจอใช้สไตล์ นุ่ม v2 ตาม main</p>
+  </section>
+
+  <!-- ===== PART 1 ===== -->
+  <section class="sheet">
+    <div class="part-h"><span class="n">ส่วนที่ 1</span><h2>การ์ด "เตรียมร้าน" บอกขั้นต่อไปทีละขั้น (แก้ของเดิม)</h2></div>
+    <div class="story">
+      <p><b>เจ้าของร้าน</b> สมัครเสร็จ เปิดหน้าหลักแล้วเห็นการ์ดเดียวบอก <b>ขั้นต่อไปที่ต้องทำ</b> พร้อมเวลาโดยประมาณ กดปุ่มแล้วไปหน้าที่ต้องทำทันที ทำเสร็จระบบติ๊กให้เอง</p>
+      <p>เพื่อให้เจ้าของไม่ต้องโทรถามคุณว่า "ต่อไปทำอะไร" และรู้ว่าเหลืออีกกี่ขั้นถึงวันที่ปล่อยรถจริงได้</p>
+    </div>
+    <div class="row">
+      <div class="dk"><div class="fit" data-w="1440" data-h="900"><div class="scr">
+        <div class="app">
+          <nav class="rail"><div class="logo">R</div><a class="on"><i></i>หน้าหลัก</a><a><i></i>ปล่อยเช่า</a><a><i></i>รถ</a><a><i></i>สัญญา</a><a><i></i>ภาพรวม</a><a><i></i>ตั้งค่า</a></nav>
+          <div class="main">
+            <div class="top"><div class="search">ค้นทะเบียน ลูกค้า สัญญา</div><div class="sp"></div><div class="chip">? ช่วยเหลือ</div><div class="chip"><span class="av">นภ</span>นภา · เจ้าของ</div></div>
+            <div class="body">
+              <div class="greet"><div><h4>สวัสดีคุณนภา · Sairee Bikes</h4><p>พฤหัสที่ 3 ธ.ค. 2569 · ยังไม่มีรถในร้าน</p></div><span class="btn p">+ ปล่อยเช่า</span></div>
+              <div class="card">
+                <div class="setup">
+                  <div class="ring"><svg viewBox="0 0 54 54" width="54" height="54" aria-hidden="true"><circle cx="27" cy="27" r="23" fill="none" stroke="var(--sunk)" stroke-width="6"/><circle cx="27" cy="27" r="23" fill="none" stroke="var(--primary)" stroke-width="6" stroke-dasharray="41.3 144.5" transform="rotate(-90 27 27)"/></svg><span>2/7</span></div>
+                  <div>
+                    <div class="muted" style="font-size:12.5px">เตรียมร้านให้พร้อมปล่อยรถ · ขั้นต่อไป</div>
+                    <div style="font-size:16px;font-weight:600">เพิ่มรถทั้งร้านในครั้งเดียว</div>
+                    <div class="muted" style="font-size:13px">วางทะเบียนทีละบรรทัด ระบบตั้งรหัสและทำสติกเกอร์ QR ให้ · ประมาณ 5 นาที</div>
+                    <div class="dots"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i><i></i></div>
+                  </div>
+                  <div style="display:flex;gap:8px"><span class="btn g">ดูทุกขั้น</span><span class="btn p">เพิ่มรถ</span></div>
+                </div>
+                <div class="steps">
+                  <div class="step done"><span class="ck">✓</span><span class="tx">สร้างร้านและบัญชีเจ้าของ</span><span></span></div>
+                  <div class="step done"><span class="ck">✓</span><span class="tx">ตั้งประเภทรถและราคา</span><span></span></div>
+                  <div class="step cur"><span class="ck"></span><span>เพิ่มรถหลายคันในครั้งเดียว <span class="badge b-acc new">ใหม่</span></span><span class="muted">~5 นาที</span></div>
+                  <div class="step"><span class="ck"></span><span>พิมพ์สติกเกอร์ QR แล้วติดรถ</span><span class="muted">~15 นาที</span></div>
+                  <div class="step"><span class="ck"></span><span>เปิดยืนยันตัวตน 2 ชั้น</span><span class="muted">~3 นาที</span></div>
+                  <div class="step"><span class="ck"></span><span>เชิญพนักงาน แล้วให้ฝึกปล่อยรถในโหมดฝึก <span class="badge b-acc new">ใหม่</span></span><span class="muted">~10 นาที/คน</span></div>
+                  <div class="step"><span class="ck"></span><span>ปล่อยรถคันแรกจริง</span><span class="muted">การ์ดหายไปเอง</span></div>
+                </div>
+              </div>
+              <div class="card queue"><h3>คิววันนี้</h3><div class="qr"><span>ยังไม่มีรายการ · เพิ่มรถก่อนแล้วปล่อยเช่าได้</span><span></span></div></div>
+            </div>
+          </div>
+        </div>
+      </div></div><p class="cap">เดสก์ท็อป 1440×900 · กด "ดูทุกขั้น" แล้วรายการขั้นจะกางออกตามภาพ ปกติเห็นแค่ขั้นต่อไป (แบบ B ที่อนุมัติไว้)</p></div>
+    </div>
+    <ul class="rules">
+      <li>เพิ่มจาก 5 ขั้นเป็น 7 ขั้น: แยกขั้น "พิมพ์สติกเกอร์" ออกมา (ติ๊กเมื่อพิมพ์สติกเกอร์ครบทุกคัน) เพิ่ม "ฝึกปล่อยรถ" และ "ปล่อยรถคันแรก"</li>
+      <li>ขั้นที่ทำไม่ได้เพราะต้องรอขั้นก่อนหน้า บอกเหตุผลเหมือนเดิม เช่น "ทำหลังเปิด 2 ชั้น"</li>
+      <li>เวลาโดยประมาณเป็นข้อความคงที่ ไม่จับเวลาจริง</li>
+      <li>ปล่อยรถคันแรกจริงแล้วการ์ดหายไปเอง (เหมือนเดิม)</li>
+    </ul>
+  </section>
+
+  <!-- ===== PART 2 ===== -->
+  <section class="sheet">
+    <div class="part-h"><span class="n">ส่วนที่ 2</span><h2>เพิ่มรถหลายคันในครั้งเดียว (ใหม่)</h2></div>
+    <div class="story">
+      <p><b>เจ้าของร้าน</b> มีรถ Click 125 อยู่ 12 คัน เลือกรุ่นและราคาครั้งเดียว วางทะเบียนที่จดไว้ในสมุดหรือใน LINE ทีละบรรทัด แล้วระบบแสดงรายการรถ 12 คันพร้อมรหัสให้ตรวจก่อน ถ้าทะเบียนซ้ำ ระบบบอกเป็นรายบรรทัด กดปุ่มเดียวก็เพิ่มครบ แล้วไปหน้าพิมพ์สติกเกอร์ต่อได้เลย</p>
+      <p>เพื่อไม่ต้องให้คุณนั่งกรอกรถทีละคัน (ร้านที่มี 30 คัน ใช้เวลาเกือบชั่วโมง)</p>
+    </div>
+    <div class="row">
+      <div class="dk"><div class="fit" data-w="1440" data-h="900"><div class="scr">
+        <div class="app">
+          <nav class="rail"><div class="logo">R</div><a><i></i>หน้าหลัก</a><a><i></i>ปล่อยเช่า</a><a class="on"><i></i>รถ</a><a><i></i>สัญญา</a><a><i></i>ภาพรวม</a><a><i></i>ตั้งค่า</a></nav>
+          <div class="main">
+            <div class="top"><div class="search">ค้นทะเบียน ลูกค้า สัญญา</div><div class="sp"></div><div class="chip">? ช่วยเหลือ</div><div class="chip"><span class="av">นภ</span>นภา · เจ้าของ</div></div>
+            <div class="body"><div style="display:flex;justify-content:space-between;align-items:center"><p class="ptitle">รถและของเช่า</p><div style="display:flex;gap:8px"><span class="btn s">+ เพิ่มรายชิ้น</span><span class="btn p">+ เพิ่มหลายคัน</span></div></div><div class="card" style="height:600px"></div></div>
+          </div>
+        </div>
+        <div class="scrim">
+          <div class="modal">
+            <div class="mh"><h4>เพิ่มรถหลายคัน</h4><span class="muted">✕</span></div>
+            <div class="mb">
+              <div>
+                <div class="fld"><label>ประเภทและราคา</label><div class="inp"><span>Honda Click 125 · 250 บาท/วัน</span><span class="muted">▾</span></div></div>
+                <div class="fld"><label>รุ่น (จากรายการกลาง)</label><div class="inp"><span>Honda Click 125i (2023)</span><span class="muted">▾</span></div></div>
+                <div class="fld"><label>สี (ไม่บังคับ ใช้กับทุกคัน)</label><div class="inp"><span>ดำ</span><span class="muted">▾</span></div></div>
+                <div class="seg2"><span class="on">วางทะเบียน</span><span>ยังไม่มีทะเบียน · ใส่จำนวนคัน</span></div>
+                <div class="fld" style="margin:0"><label>ทะเบียน ทีละบรรทัด (วางจากสมุดหรือ LINE ได้)</label>
+                  <div class="ta">1กข 1234 สุราษฎร์<br>1กข 1235<br>1กข 1236<br>1กค 5501<br>1กค 5502<br>1กข 1234<br>1กค 5503<br>…</div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><h3>ตรวจก่อนเพิ่ม</h3><span class="muted" style="font-size:12.5px">พร้อมเพิ่ม 11 คัน · มีปัญหา 1 บรรทัด</span></div>
+                <div class="prev"><table>
+                  <thead><tr><th>รหัส</th><th>ทะเบียน</th><th>รุ่น</th><th>สถานะ</th></tr></thead>
+                  <tbody>
+                    <tr><td>C01</td><td>1กข 1234 สุราษฎร์ธานี</td><td>Click 125i</td><td><span class="badge b-ok">พร้อม</span></td></tr>
+                    <tr><td>C02</td><td>1กข 1235 สุราษฎร์ธานี</td><td>Click 125i</td><td><span class="badge b-ok">พร้อม</span></td></tr>
+                    <tr><td>C03</td><td>1กข 1236 สุราษฎร์ธานี</td><td>Click 125i</td><td><span class="badge b-ok">พร้อม</span></td></tr>
+                    <tr><td>C04</td><td>1กค 5501 สุราษฎร์ธานี</td><td>Click 125i</td><td><span class="badge b-ok">พร้อม</span></td></tr>
+                    <tr><td>C05</td><td>1กค 5502 สุราษฎร์ธานี</td><td>Click 125i</td><td><span class="badge b-ok">พร้อม</span></td></tr>
+                    <tr class="err"><td>–</td><td>1กข 1234</td><td>–</td><td>ซ้ำกับบรรทัด 1 · ข้าม</td></tr>
+                    <tr><td>C06</td><td>1กค 5503 สุราษฎร์ธานี</td><td>Click 125i</td><td><span class="badge b-ok">พร้อม</span></td></tr>
+                    <tr><td colspan="4" class="muted">… อีก 5 คัน (C07–C11)</td></tr>
+                  </tbody></table></div>
+                <p class="muted" style="font-size:12.5px;margin-top:8px">จังหวัดเติมให้จากตั้งค่าร้าน · รหัสรันต่อจากรถที่มีอยู่ · รูปรถถ่ายตอนปล่อยครั้งแรกได้ ไม่ต้องถ่ายตอนนี้</p>
+              </div>
+            </div>
+            <div class="mf"><span class="muted">แก้ทะเบียนทีละคันได้ภายหลังในหน้ารถ</span><div style="display:flex;gap:8px"><span class="btn s">ยกเลิก</span><span class="btn p">เพิ่ม 11 คัน แล้วพิมพ์สติกเกอร์</span></div></div>
+          </div>
+        </div>
+      </div></div><p class="cap">เดสก์ท็อป · บนมือถือเป็นหน้าเต็มจอ ช่องกรอกอยู่บน รายการตรวจอยู่ล่าง ปุ่มยืนยันติดขอบล่าง</p></div>
+    </div>
+    <ul class="rules">
+      <li>เพิ่มได้ครั้งละไม่เกิน 100 คัน · เพิ่มได้เฉพาะเจ้าของและผู้จัดการ (เหมือนเพิ่มรายชิ้น)</li>
+      <li>บรรทัดที่ซ้ำกันเองหรือซ้ำกับรถที่มีในร้าน จะถูกข้ามและแสดงเหตุผล ส่วนบรรทัดที่ถูกต้องเพิ่มได้ตามปกติ</li>
+      <li>รถที่ยังไม่มีทะเบียน: ใส่จำนวนคัน ระบบตั้งรหัสให้ ส่วนทะเบียนเว้นว่างไว้เติมภายหลัง</li>
+      <li>เพิ่มทั้งชุดในธุรกรรมเดียว · บันทึกประวัติ (audit) 1 รายการ เช่น "เพิ่มรถ 11 คัน C01–C11"</li>
+      <li>เพิ่มรถไม่ทำให้เกิดค่าบริการ (ร้านจ่ายเฉพาะตอนปล่อยรถ)</li>
+    </ul>
+  </section>
+
+  <!-- ===== PART 3 ===== -->
+  <section class="sheet">
+    <div class="part-h"><span class="n">ส่วนที่ 3</span><h2>โหมดฝึกปล่อยรถ (ใหม่)</h2></div>
+    <div class="story">
+      <p><b>พนักงานใหม่</b> เปิดลิงก์เชิญ ตั้งรหัสผ่าน แล้วระบบชวนให้ "ฝึกปล่อยรถ 1 รอบ" แอปพาทำตามขั้นจริงด้วยรถฝึกและลูกค้าตัวอย่าง ได้แก่ สแกน QR · ถ่ายรูป 5 มุม · รับมัดจำ · รับรถคืน · ปิดกะ ทุกหน้าจอมีแถบสีเหลือง "โหมดฝึก" และคำแนะนำสั้นๆ ว่าขั้นนี้ทำอะไร</p>
+      <p><b>เจ้าของร้าน</b> เห็นในหน้าพนักงานว่าใครฝึกครบแล้ว เพื่อให้พนักงานเรียนรู้กันเองได้โดยไม่ต้องให้คุณไปสอนที่ร้าน</p>
+    </div>
+    <div class="row">
+      <div class="ph"><div class="phone"><div class="in">
+        <div class="pa">
+          <div class="practice"><span>โหมดฝึก · ไม่คิดเงิน ไม่เข้าบัญชีร้าน</span><u>ออก</u></div>
+          <div class="pt"><span class="x">‹</span>ปล่อยรถ · ถ่ายรูปสภาพรถ</div>
+          <div class="pb">
+            <div class="coach"><span class="k">ขั้น 2 จาก 5 · ถ่ายรูป</span><span>ถ่ายให้ครบ 5 มุมก่อนปล่อยรถ แตะ 1 ครั้งได้ 1 รูป กดค้างไว้ได้ 2 รูป/วินาที รูปพวกนี้ใช้ตอนลูกค้าคืนรถ ถ้ามีรอยใหม่</span></div>
+            <div class="cam"><span class="tag">รถฝึก · F01</span><div class="bike"></div></div>
+            <div class="angles"><span class="ok">หน้า ✓</span><span class="ok">ขวา ✓</span><span class="cur">ซ้าย</span><span>หลัง</span><span>ไมล์</span></div>
+          </div>
+          <div class="pf"><span class="btn p" style="opacity:.45">ปล่อยรถ (ถ่ายอีก 3 มุม)</span></div>
+        </div>
+      </div></div><p class="cap">มือถือพนักงาน · ระหว่างฝึก</p></div>
+      <div class="dk"><div class="fit" data-w="1440" data-h="900"><div class="scr">
+        <div class="app">
+          <nav class="rail"><div class="logo">R</div><a><i></i>หน้าหลัก</a><a><i></i>ปล่อยเช่า</a><a><i></i>รถ</a><a><i></i>สัญญา</a><a><i></i>ภาพรวม</a><a class="on"><i></i>ตั้งค่า</a></nav>
+          <div class="main">
+            <div class="top"><div class="search">ค้นทะเบียน ลูกค้า สัญญา</div><div class="sp"></div><div class="chip">? ช่วยเหลือ</div><div class="chip"><span class="av">นภ</span>นภา · เจ้าของ</div></div>
+            <div class="body">
+              <div style="display:flex;justify-content:space-between;align-items:center"><p class="ptitle">พนักงาน</p><span class="btn p">+ เชิญพนักงาน</span></div>
+              <div class="card">
+                <table class="tbl">
+                  <thead><tr><th>ชื่อ</th><th>บทบาท</th><th>ฝึกปล่อยรถ</th><th>เครื่อง</th><th>ใช้ล่าสุด</th><th></th></tr></thead>
+                  <tbody>
+                    <tr><td>นภา (คุณ)</td><td>เจ้าของ</td><td><span class="badge b-mute">ไม่ต้องฝึก</span></td><td>2 เครื่อง</td><td>ตอนนี้</td><td></td></tr>
+                    <tr><td>สมชาย</td><td>พนักงาน</td><td><div style="display:flex;gap:8px;align-items:center"><div class="mini"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div><span class="badge b-ok">ฝึกครบ 3 ธ.ค.</span></div></td><td>1 เครื่อง</td><td>10 นาทีก่อน</td><td class="muted">⋯</td></tr>
+                    <tr><td>Mai</td><td>พนักงาน</td><td><div style="display:flex;gap:8px;align-items:center"><div class="mini"><i class="d"></i><i class="d"></i><i></i><i></i><i></i></div><span class="badge b-warn">ฝึกถึงขั้น 2/5</span></div></td><td>1 เครื่อง</td><td>เมื่อวาน</td><td class="muted">⋯</td></tr>
+                    <tr><td>ต้น</td><td>ผู้จัดการ</td><td><span class="badge b-mute">ยังไม่เริ่ม</span></td><td>รออนุมัติ</td><td>–</td><td class="muted">⋯</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="card" style="display:flex;justify-content:space-between;align-items:center"><div><h3>อยากลองเองด้วย?</h3><p class="muted" style="font-size:13px">เจ้าของเปิดโหมดฝึกได้จากเมนูผู้ใช้ เพื่อดูว่าพนักงานเห็นอะไร</p></div><span class="btn s">เปิดโหมดฝึก</span></div>
+            </div>
+          </div>
+        </div>
+      </div></div><p class="cap">เดสก์ท็อปเจ้าของ · หน้าตั้งค่า › พนักงาน เพิ่มคอลัมน์ "ฝึกปล่อยรถ"</p></div>
+    </div>
+    <ul class="rules">
+      <li>5 ขั้นฝึก: สแกน QR รถฝึก → ถ่ายรูป 5 มุม → รับมัดจำ (ยึดพาสปอร์ต/เงินสด) → รับรถคืนและออกบิล → ปิดกะ</li>
+      <li><b>ไม่สร้างสัญญาจริง:</b> ไม่คิดค่าบริการ 6 บาท ไม่เข้าเงินสด รายงาน ภาพรวมร้าน หรือประวัติลูกค้า รูปที่ถ่ายตอนฝึกไม่อัปโหลดขึ้นระบบ</li>
+      <li>ระบบเก็บแค่ว่า "ใครฝึกถึงขั้นไหน เมื่อไร" (ตารางใหม่ มี org_id + RLS)</li>
+      <li>ฝึกซ้ำได้ไม่จำกัด · ออกจากโหมดฝึกได้ทุกเมื่อ</li>
+    </ul>
+    <div class="ask"><b>ต้องตัดสิน 1 · บังคับฝึกก่อนปล่อยรถจริงไหม</b><span>ข้อเสนอ: ไม่บังคับ แค่แสดงสถานะให้เจ้าของเห็น เหตุผลคือถ้าบังคับ ร้านที่รีบเปิดวันแรกจะปล่อยรถไม่ได้ และจะโทรหาคุณแทน</span></div>
+  </section>
+
+  <!-- ===== PART 4 ===== -->
+  <section class="sheet">
+    <div class="part-h"><span class="n">ส่วนที่ 4</span><h2>คำตอบในแอปก่อนส่งเรื่อง (แก้หน้าช่วยเหลือ + ปุ่ม ? ในหน้าหลัก)</h2></div>
+    <div class="story">
+      <p><b>พนักงาน</b> ไม่แน่ใจว่าลูกค้าขอต่อเวลาต้องทำยังไง กด "?" ที่มุมหน้าจอ แล้วเห็นวิธีทำ 3–5 ขั้นของหน้านั้น <b>เจ้าของ</b> เปิดหน้าช่วยเหลือแล้วเจอช่องค้นและคำถามที่พบบ่อยก่อน ถ้ายังไม่เจอคำตอบค่อยส่งเรื่องหาทีมงาน</p>
+      <p>เพื่อให้คำถามที่ถามซ้ำได้คำตอบในแอป ไม่ต้องทักมาหาคุณ</p>
+    </div>
+    <div class="row">
+      <div class="dk"><div class="fit" data-w="1440" data-h="900"><div class="scr">
+        <div class="app">
+          <nav class="rail"><div class="logo">R</div><a><i></i>หน้าหลัก</a><a><i></i>ปล่อยเช่า</a><a><i></i>รถ</a><a><i></i>สัญญา</a><a><i></i>ภาพรวม</a><a><i></i>ตั้งค่า</a></nav>
+          <div class="main">
+            <div class="top"><div class="search">ค้นทะเบียน ลูกค้า สัญญา</div><div class="sp"></div><div class="chip" style="background:var(--primary-soft);color:var(--navy)">? ช่วยเหลือ</div><div class="chip"><span class="av">นภ</span>นภา · เจ้าของ</div></div>
+            <div class="body">
+              <p class="ptitle">ช่วยเหลือ</p>
+              <div class="hs">ต่อเวลา<span class="muted" style="margin-left:auto;font-size:13px">พบ 3 เรื่อง</span></div>
+              <div class="card" style="padding:12px 16px"><div style="display:flex;flex-direction:column;gap:8px;font-size:14px"><span><b style="font-weight:600">ลูกค้าขอต่อเวลา ทำยังไง</b> <span class="muted">· ไม่คิดค่าระบบเพิ่ม</span></span><span><b style="font-weight:600">ต่อเวลาแล้วเก็บเงินเพิ่มตอนไหน</b></span><span><b style="font-weight:600">ยกเลิกการต่อเวลา</b></span></div></div>
+              <div class="arts">
+                <div class="art"><h5>เริ่มใช้ร้าน</h5><div class="l"><span>เพิ่มรถหลายคัน</span><span>พิมพ์สติกเกอร์ QR</span><span>เชิญพนักงานและอนุมัติเครื่อง</span></div></div>
+                <div class="art"><h5>ปล่อยรถและรับคืน</h5><div class="l"><span>ถ่ายรูปไม่ครบ ปล่อยไม่ได้</span><span>ยึดพาสปอร์ต / มัดจำเงินสด</span><span>ยกเลิกภายใน 15 นาที</span></div></div>
+                <div class="art"><h5>เงินและกะ</h5><div class="l"><span>ปิดกะแล้วยอดไม่ตรง</span><span>เปิดกะใหม่</span><span>เงินที่ควรมีคิดยังไง</span></div></div>
+                <div class="art"><h5>ค่าบริการระบบ</h5><div class="l"><span>คิด 6 บาทต่อคันเมื่อไร</span><span>อะไรไม่คิดเงิน</span><span>จ่ายบิลด้วย PromptPay</span></div></div>
+                <div class="art"><h5>บัญชีและความปลอดภัย</h5><div class="l"><span>ลืมรหัสผ่าน</span><span>เปลี่ยนมือถือ (2 ชั้น)</span><span>พนักงานลาออก</span></div></div>
+                <div class="art"><h5>นับรถและภาพรวม</h5><div class="l"><span>นับรถเช้า/เย็น</span><span>รถหายจากลาน</span><span>อ่านหน้าภาพรวมร้าน</span></div></div>
+              </div>
+              <div class="contact"><div><h3>ยังไม่เจอคำตอบ?</h3><p class="muted" style="font-size:13px">ส่งเรื่องหาทีมงาน ตอบใน LINE เวลาทำการ · เรื่องที่ส่งแล้วดูได้ที่นี่</p></div><span class="btn s">ส่งเรื่อง</span></div>
+            </div>
+          </div>
+        </div>
+      </div></div><p class="cap">เดสก์ท็อป · หน้าช่วยเหลือ: เอาช่องค้นและหัวข้อขึ้นก่อน ส่วนส่งเรื่องย้ายไปไว้ล่างสุด</p></div>
+      <div class="ph"><div class="phone"><div class="in">
+        <div class="pa">
+          <div class="pt"><span class="x">‹</span>สัญญา R-0142<span style="margin-left:auto;width:30px;height:30px;border-radius:8px;background:var(--primary-soft);color:var(--navy);display:grid;place-items:center;font-size:14px">?</span></div>
+          <div class="pb" style="opacity:.35"><div class="coach">Mr. Lukas B. · C04 · ครบ 5 ธ.ค. 10:00</div><div class="cam" style="height:160px"></div></div>
+          <div class="sheetm">
+            <div class="grab"></div>
+            <h3 style="font-size:15.5px">ลูกค้าขอต่อเวลา</h3>
+            <div class="howto">
+              <div><b>1</b><span>ในหน้าสัญญานี้ กด "ต่อเวลา"</span></div>
+              <div><b>2</b><span>เลือกวันคืนใหม่ ระบบคิดค่าเช่าเพิ่มให้</span></div>
+              <div><b>3</b><span>เก็บเงินเพิ่มตอนนี้ หรือรวมตอนคืนรถก็ได้</span></div>
+              <div><b>4</b><span>ต่อเวลาไม่คิดค่าระบบเพิ่ม</span></div>
+            </div>
+            <div style="display:flex;gap:8px"><span class="btn s" style="flex:1;justify-content:center">อ่านทั้งเรื่อง</span><span class="btn p" style="flex:1;justify-content:center">ปิด</span></div>
+          </div>
+        </div>
+      </div></div><p class="cap">มือถือ · ปุ่ม ? เปิดวิธีทำของหน้านั้น</p></div>
+    </div>
+    <ul class="rules">
+      <li>เนื้อหาเป็นบทความสั้นที่เก็บไว้ในโค้ด (ภาษาไทย) ทีมงานยังไม่ต้องมีหน้าแก้บทความ</li>
+      <li>ปุ่ม ? ใส่ 6 หน้าก่อน: ปล่อยเช่า · ถ่ายรูปตอนปล่อย · สัญญา (ต่อเวลา/คืนรถ) · กะ · นับรถ · ค่าบริการ</li>
+      <li>ช่องค้นหาเทียบจากหัวข้อและคำในบทความ ไม่ส่งคำค้นออกนอกระบบ</li>
+      <li>ร้านยังส่งเรื่องหาทีมงานได้เหมือนเดิม ส่วนที่เปลี่ยนคือลำดับบนหน้าเท่านั้น</li>
+    </ul>
+    <div class="ask"><b>ต้องตัดสิน 2 · ใครเขียนบทความช่วยเหลือ</b><span>ข้อเสนอ: Claude ร่าง 18 เรื่องจากกติกาที่มีในระบบ ติดป้าย "ร่าง" ไว้จนกว่าคุณจะอ่านผ่าน เรื่องค่าบริการต้องตรงกับ ADR 0002 ทุกคำ</span></div>
+  </section>
+
+  <section class="sheet">
+    <h2>ลำดับที่แนะนำ</h2>
+    <ul class="rules">
+      <li><b>1. เพิ่มรถหลายคัน + การ์ด 7 ขั้น:</b> งานเล็กที่สุด และประหยัดเวลาตอนเปิดร้านมากที่สุด</li>
+      <li><b>2. โหมดฝึก:</b> งานใหญ่ที่สุด เพราะต้องใช้หน้าจอปล่อยรถจริงแต่ห้ามเขียนข้อมูลจริง ต้องมีเทสต์ยืนยันว่าไม่เกิดค่าบริการ</li>
+      <li><b>3. คำตอบในแอป:</b> ทำได้หลังจากคุณอ่านบทความร่างแล้ว</li>
+    </ul>
+    <p class="cap">ทุกส่วนทำบน branch ใหม่จาก main · ไม่แตะ VPS และไม่ deploy จนกว่าคุณสั่ง</p>
+  </section>
+</div>
+
+<script>
+(function(){
+  function fit(){document.querySelectorAll('.fit').forEach(f=>{const w=+f.dataset.w,h=+f.dataset.h,s=f.clientWidth/w;f.style.height=(h*s)+'px';f.firstElementChild.style.transform='scale('+s+')'})}
+  fit(); window.addEventListener('resize',fit);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+})();
+</script>

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { isVehicleColor, lateFee } from '@rental/core';
+import { BULK_ADD_MAX, cleanPlate, isVehicleColor, lateFee, nextCodes, PLATE_MAX, plateKey } from '@rental/core';
 import { assets, assetTypes, assetVariants, bookingItems, bookings, customers, media, rentalItems, rentals, users, vehicleModelRequests, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -29,7 +29,7 @@ const typeBody = z.object({
   pricePerDay: money,
   deposit: money.nullable().optional(),
 });
-const typePatch = z.object({
+const typePatchBase = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   publicName: z.string().trim().max(60).nullable().optional().transform((v) => (v ? v : v === undefined ? undefined : null)),
   pricePerDay: money.optional(),
@@ -58,14 +58,22 @@ const newModel = z
     note: z.string().trim().max(300).optional(),
   })
   .refine((v) => !!v.brandId !== !!v.brandName, 'brand_required');
+/**
+ * รุ่นรถของประเภท (mock "เพิ่มประเภท: เลือกรุ่นจากรายการ" 3 ธ.ค. 2569) · รถรายคันเท่านั้น
+ * modelId = รุ่นในข้อมูลหลัก · newModel = ขอเพิ่มรุ่น (บันทึกได้ทันที รอทีมงานตรวจ) · ไม่ส่ง = ตั้งชื่อเอง
+ * แก้ประเภท: modelId null = เลิกผูกรุ่น · เปลี่ยนรุ่นของประเภทไม่แตะรถที่มีอยู่
+ */
+const typeCreate = typeBody.extend({ modelId: z.string().uuid().optional(), newModel: newModel.optional() });
+const typePatch = typePatchBase.extend({ modelId: z.string().uuid().nullable().optional(), newModel: newModel.optional() });
 const variantBody = z.object({ label: z.string().trim().min(1).max(20), quantity: z.number().int().min(0).max(100_000) });
 const assetBody = z.object({
   assetTypeId: z.string().uuid(),
   code: z.string().trim().toUpperCase().max(12).optional(),
-  modelId: z.string().uuid().optional(),
+  /** null = ไม่มีรุ่น (ไม่ใช้รุ่นตามประเภท) · ไม่ส่ง = ใช้รุ่นของประเภท */
+  modelId: z.string().uuid().nullable().optional(),
   newModel: newModel.optional(),
   modelYear: modelYear.optional(),
-  plate: z.string().trim().max(20).optional(),
+  plate: z.string().trim().max(PLATE_MAX).optional(),
   /** สีจากรายการกลาง (ADR 0004 · packages/core VEHICLE_COLORS) */
   color: z.string().trim().refine(isVehicleColor, 'color_invalid').optional(),
   odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
@@ -90,6 +98,31 @@ const assetPatch = z.object({
   coverMediaId: z.null().optional(),
 });
 const qrToken = z.string().regex(/^[0-9a-f]{32}$/);
+/**
+ * เพิ่มรถหลายคันในครั้งเดียว (mock "ร้านเปิดใช้เอง" ส่วนที่ 2)
+ * plates = ทะเบียนทีละคัน · count = ยังไม่มีทะเบียน ใส่จำนวนคัน (อย่างใดอย่างหนึ่ง)
+ * รุ่น/ปีรุ่น/สี ใช้กับทุกคันในชุด
+ */
+const bulkBody = z
+  .object({
+    assetTypeId: z.string().uuid(),
+    /** null = ไม่มีรุ่น (ไม่ใช้รุ่นตามประเภท) · ไม่ส่ง = ใช้รุ่นของประเภท */
+    modelId: z.string().uuid().nullable().optional(),
+    newModel: newModel.optional(),
+    modelYear: modelYear.optional(),
+    color: z.string().trim().refine(isVehicleColor, 'color_invalid').optional(),
+    plates: z.array(z.string().max(200)).min(1).max(BULK_ADD_MAX).optional(),
+    count: z.number().int().min(1).max(BULK_ADD_MAX).optional(),
+  })
+  .refine((v) => (v.plates ? !v.count : !!v.count), 'plates_or_count')
+  .refine((v) => !(v.modelId && v.newModel), 'model_or_new_model');
+/** สติกเกอร์ที่สั่งพิมพ์: ส่ง token ที่อยู่บนแผ่นมาด้วย · ถ้ามีคนออก QR ใหม่ระหว่างนั้น คันนั้นไม่ถูกจด (สติกเกอร์ที่พิมพ์ใช้ไม่ได้แล้ว) */
+const printedBody = z.object({ items: z.array(z.object({ id: z.string().uuid(), qrToken: qrToken })).min(1).max(1000) });
+
+/** เพิ่มรถของร้านทีละชุด (เพิ่มรายคัน/หลายคัน) · กันรหัสถัดไปชนกันและตรวจทะเบียนซ้ำแบบเห็นของล่าสุด */
+async function lockAssetAdd(tx: Tx, orgId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`assets_add:${orgId}`}, 0))`);
+}
 
 /** สถานะที่กระดานรถแสดง · "ถูกเช่า/เลยกำหนด" ดูจากสัญญาที่ยังไม่คืน */
 function boardState(status: string, rentalDue: Date | null | undefined, now = Date.now()) {
@@ -151,8 +184,26 @@ export class AssetsController {
         .where(sql`${assets.status} <> 'retired'`)
         .groupBy(assets.assetTypeId);
       const countBy = new Map(unitCounts.map((u) => [u.typeId, u.n]));
+      // คำขอเพิ่มรุ่นที่ประเภทผูกอยู่ (pending = รอทีมงานตรวจ · rejected = ทีมงานไม่เพิ่ม ให้เลือกรุ่นใหม่)
+      const reqIds = types.flatMap((t) => (t.modelRequestId ? [t.modelRequestId] : []));
+      const reqs = reqIds.length
+        ? await tx.select({ id: vehicleModelRequests.id, status: vehicleModelRequests.status, modelName: vehicleModelRequests.modelName }).from(vehicleModelRequests).where(inArray(vehicleModelRequests.id, reqIds))
+        : [];
+      const reqBy = new Map(reqs.map((r) => [r.id, r]));
+      // ประเภทเดิมที่ยังไม่ผูกรุ่น: รถทุกคัน (ที่ยังใช้งาน) เป็นรุ่นเดียวกัน → เสนอรุ่นนั้น (เจ้าของกดยืนยันเอง)
+      const same = (
+        await tx.execute<{ type_id: string; model_id: string }>(sql`
+          select asset_type_id as type_id, (array_agg(distinct model_id))[1] as model_id
+            from assets where status <> 'retired'
+           group by asset_type_id
+          having count(*) filter (where model_id is null) = 0 and count(distinct model_id) = 1`)
+      ).rows;
+      const sameBy = new Map(same.map((r) => [r.type_id, r.model_id]));
       return types.map((t) => ({
         ...t,
+        modelRequestStatus: t.modelRequestId ? (reqBy.get(t.modelRequestId)?.status ?? null) : null,
+        modelRequestName: t.modelRequestId ? (reqBy.get(t.modelRequestId)?.modelName ?? null) : null,
+        suggestedModelId: t.tracking === 'unit' && !t.modelId && !t.modelRequestId ? (sameBy.get(t.id) ?? null) : null,
         unitCount: countBy.get(t.id) ?? 0,
         variants: variants
           .filter((v) => v.assetTypeId === t.id)
@@ -164,15 +215,20 @@ export class AssetsController {
   @Post('asset-types')
   @Roles('owner', 'manager')
   async createType(@Auth() a: AuthCtx, @Body() body: unknown) {
-    const input = parse(typeBody, body);
+    const { modelId, newModel: nm, ...input } = parse(typeCreate, body);
     if (input.tracking === 'unit' && !input.codePrefix) throw new AppError(HttpStatus.BAD_REQUEST, 'code_prefix_required');
+    if ((modelId || nm) && input.tracking !== 'unit') throw new AppError(HttpStatus.BAD_REQUEST, 'type_not_unit');
+    if (modelId && nm) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
+        const model = await resolveModel(tx, a, modelId, nm);
+        const link = model ? { modelId: model.modelId, modelRequestId: model.modelRequestId } : {};
         const [row] = await tx
           .insert(assetTypes)
-          .values({ orgId: a.orgId, name: input.name, publicName: input.publicName ?? null, tracking: input.tracking, codePrefix: input.codePrefix ?? null, pricePerDay: input.pricePerDay, deposit: input.deposit ?? null })
+          .values({ orgId: a.orgId, name: input.name, publicName: input.publicName ?? null, tracking: input.tracking, codePrefix: input.codePrefix ?? null, pricePerDay: input.pricePerDay, deposit: input.deposit ?? null, ...link })
           .returning();
-        await audit(tx, a, { action: 'asset_type.created', entityType: 'asset_type', entityId: row!.id, after: input });
+        await audit(tx, a, { action: 'asset_type.created', entityType: 'asset_type', entityId: row!.id, after: { ...input, ...link } });
+        if (await settleRequest(tx, 'asset_types', [row!.id], model?.modelRequestId)) return (await tx.select().from(assetTypes).where(eq(assetTypes.id, row!.id)))[0];
         return row;
       }),
     );
@@ -181,16 +237,30 @@ export class AssetsController {
   @Patch('asset-types/:id')
   @Roles('owner', 'manager')
   async patchType(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const input = parse(typePatch, body);
-    if (!Object.keys(input).length) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
+    const { modelId, newModel: nm, ...input } = parse(typePatch, body);
+    if (!Object.keys(input).length && modelId === undefined && !nm) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
+    if (modelId && nm) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
-        const { archived, coverMediaId, ...rest } = input;
+        const { archived, coverMediaId, ...fields } = input;
         // เก็บเข้ากรุ/นำกลับ: ล็อก exclusive ต่อประเภท "ก่อน" อ่านสถานะ · เก็บ/นำกลับ/เพิ่มรถ/ปล่อยเช่า ของประเภทเดียวกันทำทีละคำขอ
         // (Codex B2/B3 รอบ 2 ข้อ 1: คำขอเก็บที่ส่งซ้ำเคยข้ามการล็อกและการนับ เพราะอ่านเห็นว่าเก็บแล้ว)
         if (archived !== undefined) await lockTypeExclusive(tx, id);
         const [before] = await tx.select().from(assetTypes).where(eq(assetTypes.id, id));
         if (!before) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        // รุ่นของประเภท (รถรายคันเท่านั้น) · null = เลิกผูก · ส่งรุ่นเดิมซ้ำ = ไม่เปลี่ยน
+        let link: { modelId: string | null; modelRequestId: string | null } | undefined;
+        if (modelId !== undefined || nm) {
+          if (before.tracking !== 'unit') throw new AppError(HttpStatus.BAD_REQUEST, 'type_not_unit');
+          if (modelId === null) link = { modelId: null, modelRequestId: null };
+          else if (!(modelId && modelId === before.modelId && !before.modelRequestId)) {
+            const m = await resolveModel(tx, a, modelId ?? undefined, nm);
+            link = { modelId: m!.modelId, modelRequestId: m!.modelRequestId };
+          }
+        }
+        const rest = { ...fields, ...(link ?? {}) };
+        // ส่งแค่รุ่นเดิมซ้ำ = ไม่มีอะไรเปลี่ยน
+        if (!Object.keys(rest).length && coverMediaId === undefined && archived === undefined) return before;
         // เก็บเข้ากรุ = ไม่แสดงตอนปล่อยเช่า · รถรายคันที่ยังใช้งานจะยังขึ้นในรายการรถ จึงต้องปลดระวางก่อน (FIX-SET-03b)
         // นับทุกครั้งที่สั่งเก็บ แม้ประเภทจะเก็บอยู่แล้ว
         if (archived) {
@@ -210,9 +280,10 @@ export class AssetsController {
           action: input.pricePerDay !== undefined && input.pricePerDay !== before.pricePerDay ? 'asset_type.price_changed' : 'asset_type.updated',
           entityType: 'asset_type',
           entityId: id,
-          before: { name: before.name, publicName: before.publicName, pricePerDay: before.pricePerDay, deposit: before.deposit, listedOnMarketplace: before.listedOnMarketplace },
+          before: { name: before.name, publicName: before.publicName, pricePerDay: before.pricePerDay, deposit: before.deposit, listedOnMarketplace: before.listedOnMarketplace, ...(link ? { modelId: before.modelId, modelRequestId: before.modelRequestId } : {}) },
           after: { ...rest, archived },
         });
+        if (await settleRequest(tx, 'asset_types', [id], link?.modelRequestId)) return (await tx.select().from(assetTypes).where(eq(assetTypes.id, id)))[0];
         return row;
       }),
     );
@@ -269,6 +340,7 @@ export class AssetsController {
           coverMediaId: sql<string | null>`coalesce(${assets.coverMediaId}, ${assetTypes.coverMediaId})`,
           ownCover: sql<boolean>`${assets.coverMediaId} is not null`,
           qrToken: assets.qrToken,
+          qrPrintedAt: assets.qrPrintedAt,
           notes: assets.notes,
           marks: assets.marks,
           rentalId: rentals.id,
@@ -303,21 +375,134 @@ export class AssetsController {
     if (modelId && nm) throw new AppError(HttpStatus.BAD_REQUEST, 'invalid_input');
     return dbCall(() =>
       withTenant(this.db, a, async (tx) => {
-        const model = await resolveModel(tx, a, modelId, nm);
+        const picked = await resolveModel(tx, a, modelId ?? undefined, nm);
         const [t] = await tx.select().from(assetTypes).where(eq(assetTypes.id, input.assetTypeId));
         if (!t) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
         if (t.tracking !== 'unit') throw new AppError(HttpStatus.BAD_REQUEST, 'type_not_unit');
+        // ไม่ได้เลือกรุ่นมา = ใช้รุ่นของประเภท · เลือก "ไม่มีรุ่น" เอง (null) = ไม่ใช้
+        const model = picked ?? (modelId === null ? undefined : await typeModel(tx, t));
         // ประเภทที่เก็บเข้ากรุแล้ว เพิ่มรถไม่ได้ (ล็อก shared กันจังหวะเดียวกับการเก็บเข้ากรุ)
         await assertTypesActive(tx, [t.id]);
-        const code = input.code ?? (await nextCode(tx, t.id, t.codePrefix ?? ''));
+        await lockAssetAdd(tx, a.orgId);
+        const code = input.code ?? (await nextCode(tx, t.codePrefix ?? ''));
         const [row] = await tx
           .insert(assets)
           .values({ orgId: a.orgId, assetTypeId: t.id, code, ...(model ?? {}), modelYear: input.modelYear, plate: input.plate, color: input.color, odometer: input.odometer, pricePerDay: input.pricePerDay ?? null, marks: input.marks || null })
           .returning();
         await audit(tx, a, { action: 'asset.created', entityType: 'asset', entityId: row!.id, after: { ...input, code, ...(model ?? {}) } });
+        if (await settleRequest(tx, 'assets', [row!.id], model?.modelRequestId)) return (await tx.select().from(assets).where(eq(assets.id, row!.id)))[0];
         return row;
       }),
     );
+  }
+
+  /**
+   * เพิ่มรถหลายคันในครั้งเดียว · ทะเบียนที่ซ้ำกันเองหรือซ้ำกับรถในร้าน (ที่ยังไม่ปลดระวาง) ข้ามและบอกกลับ
+   * ทั้งชุดอยู่ในธุรกรรมเดียว · บันทึกประวัติ 1 รายการ · ไม่เกิดค่าบริการ (คิดตอนปล่อยรถเท่านั้น)
+   */
+  @Post('assets/bulk')
+  @Roles('owner', 'manager')
+  async bulkCreate(@Auth() a: AuthCtx, @Body() body: unknown) {
+    const { modelId, newModel: nm, plates, count, ...input } = parse(bulkBody, body);
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        // ลำดับล็อกเดียวกับเพิ่มรายคัน (รุ่น → ประเภท → ล็อกเพิ่มรถ) กัน deadlock เมื่อขอรุ่นใหม่ชื่อเดียวกันพร้อมกัน
+        const picked = await resolveModel(tx, a, modelId ?? undefined, nm);
+        const [t] = await tx.select().from(assetTypes).where(eq(assetTypes.id, input.assetTypeId));
+        if (!t) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        if (t.tracking !== 'unit') throw new AppError(HttpStatus.BAD_REQUEST, 'type_not_unit');
+        // ไม่ได้เลือกรุ่นมา = ใช้รุ่นของประเภท · เลือก "ไม่มีรุ่น" เอง (null) = ไม่ใช้
+        const model = picked ?? (modelId === null ? undefined : await typeModel(tx, t));
+        await assertTypesActive(tx, [t.id]);
+        await lockAssetAdd(tx, a.orgId);
+
+        // ทะเบียน: ตรวจซ้ำกับรถที่ยังใช้งาน (ปลดระวางแล้วไม่นับ) และซ้ำกันเองในชุด
+        const skipped: Array<{ plate: string; issue: 'too_long' | 'dup_line' | 'dup_existing' }> = [];
+        let wanted: Array<string | null>;
+        if (plates) {
+          const have = new Set(
+            (await tx.select({ plate: assets.plate }).from(assets).where(sql`${assets.status} <> 'retired' and ${assets.plate} is not null`)).map((r) => plateKey(r.plate)),
+          );
+          const seen = new Set<string>();
+          wanted = [];
+          for (const raw of plates) {
+            const plate = cleanPlate(raw);
+            if (!plate) continue;
+            const k = plateKey(plate);
+            if (plate.length > PLATE_MAX) skipped.push({ plate, issue: 'too_long' });
+            else if (have.has(k)) skipped.push({ plate, issue: 'dup_existing' });
+            else if (seen.has(k)) skipped.push({ plate, issue: 'dup_line' });
+            else {
+              seen.add(k);
+              wanted.push(plate);
+            }
+          }
+        } else wanted = Array.from({ length: count! }, () => null);
+        if (!wanted.length) throw new AppError(HttpStatus.BAD_REQUEST, 'nothing_to_add', { skipped });
+
+        const prefix = t.codePrefix ?? '';
+        const codes = nextCodes(await codesWithPrefix(tx, prefix), prefix, wanted.length);
+        const rows = await tx
+          .insert(assets)
+          .values(wanted.map((plate, i) => ({ orgId: a.orgId, assetTypeId: t.id, code: codes[i]!, ...(model ?? {}), modelYear: input.modelYear, plate, color: input.color })))
+          .returning({ id: assets.id, code: assets.code, plate: assets.plate });
+        await settleRequest(
+          tx,
+          'assets',
+          rows.map((r) => r.id),
+          model?.modelRequestId,
+        );
+        await audit(tx, a, {
+          action: 'asset.bulk_created',
+          entityType: 'asset_type',
+          entityId: t.id,
+          after: { count: rows.length, codes: rows.map((r) => r.code), skipped: skipped.length, ...(model ?? {}), modelYear: input.modelYear ?? null, color: input.color ?? null },
+        });
+        return { created: rows, skipped };
+      }),
+    );
+  }
+
+  /**
+   * สั่งพิมพ์สติกเกอร์ QR แล้ว (หน้าสติกเกอร์เรียกตอนกดพิมพ์) · ใช้ติ๊กขั้นเตรียมร้าน
+   * รถร้านอื่นมองไม่เห็นใต้ RLS → ไม่ถูกนับ · ออก QR ใหม่แล้วฐานข้อมูลล้างเวลาพิมพ์เอง
+   */
+  @Post('assets/qr-printed')
+  @HttpCode(200)
+  @Roles('owner', 'manager')
+  async qrPrinted(@Auth() a: AuthCtx, @Body() body: unknown) {
+    const { items } = parse(printedBody, body);
+    const pairs = sql.join(
+      items.map((i) => sql`(${i.id}::uuid, ${i.qrToken}::text)`),
+      sql`, `,
+    );
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        const rows = (
+          await tx.execute<{ code: string }>(sql`
+            update assets set qr_printed_at = now()
+            from (values ${pairs}) as v(id, token)
+            where assets.id = v.id and assets.qr_token = v.token and assets.status <> 'retired'
+            returning assets.code`)
+        ).rows;
+        if (rows.length) await audit(tx, a, { action: 'asset.qr_printed', entityType: 'asset', entityId: null, after: { count: rows.length, codes: rows.map((r) => r.code) } });
+        return { marked: rows.length };
+      }),
+    );
+  }
+
+  /**
+   * รหัสที่ใช้ไปแล้วของรหัสนำหน้าของประเภทนี้ (ทั้งร้าน รวมรถที่ปลดระวาง)
+   * หน้าเพิ่มหลายคันใช้คำนวณรหัสตัวอย่างให้ตรงกับที่ระบบจะตั้งจริง
+   */
+  @Get('asset-types/:id/codes')
+  async typeCodes(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string) {
+    return withTenant(this.db, a, async (tx) => {
+      const [t] = await tx.select({ prefix: assetTypes.codePrefix }).from(assetTypes).where(eq(assetTypes.id, id));
+      if (!t) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+      const prefix = t.prefix ?? '';
+      return { prefix, codes: await codesWithPrefix(tx, prefix) };
+    });
   }
 
   @Patch('assets/:id')
@@ -379,6 +564,7 @@ export class AssetsController {
             after: rest,
           });
         }
+        if (await settleRequest(tx, 'assets', [id], model?.modelRequestId)) return (await tx.select().from(assets).where(eq(assets.id, id)))[0];
         return row;
       }),
     );
@@ -609,11 +795,57 @@ async function bookedPeak(tx: Tx, variantIds: string[], days: number): Promise<M
 }
 
 /** รหัสถัดไปของประเภท เช่น มี C-01..C-12 → C-13 */
-async function nextCode(tx: Parameters<Parameters<typeof withTenant>[2]>[0], typeId: string, prefix: string): Promise<string> {
-  const rows = await tx.select({ code: assets.code }).from(assets).where(eq(assets.assetTypeId, typeId));
-  const nums = rows.map((r) => Number(r.code.slice(prefix.length))).filter((n) => Number.isInteger(n));
-  const next = (nums.length ? Math.max(...nums) : 0) + 1;
-  return `${prefix}${String(next).padStart(2, '0')}`;
+async function nextCode(tx: Tx, prefix: string): Promise<string> {
+  return nextCodes(await codesWithPrefix(tx, prefix), prefix, 1)[0]!;
+}
+
+/** รหัสของรถทั้งร้าน (รวมปลดระวาง) ที่ขึ้นต้นด้วยรหัสนำหน้า · รหัสไม่ซ้ำทั้งร้าน (assets_org_code_key) แม้คนละประเภท */
+async function codesWithPrefix(tx: Tx, prefix: string): Promise<string[]> {
+  const rows = await tx.select({ code: assets.code }).from(assets).where(sql`upper(${assets.code}) like ${prefix.toUpperCase().replace(/[\\%_]/g, '\\$&') + '%'}`);
+  return rows.map((r) => r.code);
+}
+
+/**
+ * ผูกคำขอเพิ่มรุ่นที่ "รอตรวจ" ตอนอ่าน แต่ทีมงานตัดสินเสร็จก่อนแถวนี้ถูกบันทึก (platform.model_request_resolve แก้เฉพาะแถวที่มีอยู่ตอนนั้น)
+ * → แก้แถวที่เพิ่งเพิ่มให้ชี้รุ่นจริงเอง · ล็อกของ FK (key share) กันลำดับอีกทาง: ถ้าเราบันทึกก่อน ทีมงานรอจนเรา commit แล้วแก้ให้เอง
+ * คืน true = มีการแก้
+ */
+async function settleRequest(tx: Tx, table: 'assets' | 'asset_types', ids: string[], requestId: string | null | undefined): Promise<boolean> {
+  if (!requestId || !ids.length) return false;
+  const [r] = await tx
+    .select({ status: vehicleModelRequests.status, modelId: vehicleModelRequests.resolvedModelId })
+    .from(vehicleModelRequests)
+    .where(eq(vehicleModelRequests.id, requestId));
+  if (!r || (r.status !== 'approved' && r.status !== 'matched') || !r.modelId) return false;
+  if (table === 'asset_types') {
+    await tx.update(assetTypes).set({ modelId: r.modelId, modelRequestId: null }).where(and(inArray(assetTypes.id, ids), eq(assetTypes.modelRequestId, requestId)));
+    return true;
+  }
+  const m = (await tx.execute<{ model: string }>(sql`select model from app.vehicle_catalog() where model_id = ${r.modelId}`)).rows[0];
+  await tx
+    .update(assets)
+    .set({ modelId: r.modelId, ...(m ? { model: m.model } : {}), modelRequestId: null })
+    .where(and(inArray(assets.id, ids), eq(assets.modelRequestId, requestId)));
+  return true;
+}
+
+/**
+ * ไม่ได้เลือกรุ่นมา → ใช้รุ่นของประเภท (ประเภทที่เลือกรุ่นไว้ / ขอเพิ่มรุ่นไว้) · ประเภทตั้งชื่อเอง = ไม่มีรุ่น
+ */
+async function typeModel(tx: Tx, t: { modelId: string | null; modelRequestId: string | null }): Promise<{ model: string | null; modelId: string | null; modelRequestId: string | null } | undefined> {
+  if (t.modelId) {
+    const m = (await tx.execute<{ model: string }>(sql`select model from app.vehicle_catalog() where model_id = ${t.modelId}`)).rows[0];
+    // รุ่นถูกทีมงานปิดใช้ = ไม่เติม (ร้านเลือกรุ่นเองได้)
+    return m ? { model: m.model, modelId: t.modelId, modelRequestId: null } : undefined;
+  }
+  if (t.modelRequestId) {
+    const [r] = await tx
+      .select({ modelName: vehicleModelRequests.modelName })
+      .from(vehicleModelRequests)
+      .where(and(eq(vehicleModelRequests.id, t.modelRequestId), eq(vehicleModelRequests.status, 'pending')));
+    return r ? { model: r.modelName, modelId: null, modelRequestId: t.modelRequestId } : undefined;
+  }
+  return undefined;
 }
 
 /**

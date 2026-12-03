@@ -49,7 +49,8 @@ export function modelPayload(c: ModelChoice, forEdit: boolean): Record<string, u
     return { newModel: { ...brand, name, ...(c.note.trim() ? { note: c.note.trim() } : {}) }, ...year };
   }
   if (c.modelId) return { modelId: c.modelId, ...year };
-  if (!c.brandId) return forEdit ? { modelId: null, ...year } : year;
+  // เลือก "เลือกแบรนด์" เอง = ไม่มีรุ่น (เพิ่มรถ: ไม่ใช้รุ่นตามประเภท · แก้รถ: ล้างรุ่น)
+  if (!c.brandId) return { modelId: null, ...year };
   return null;
 }
 
@@ -70,6 +71,8 @@ export function ModelPicker({
   requestStatus,
   retired,
   typedBefore,
+  withYear = true,
+  fromType,
 }: {
   value: ModelChoice;
   onChange: (c: ModelChoice) => void;
@@ -81,6 +84,10 @@ export function ModelPicker({
   retired?: boolean;
   /** ข้อความรุ่นที่ร้านพิมพ์ไว้ก่อนมีรายการ (ระบบย้ายแล้ว) */
   typedBefore?: string | null;
+  /** ประเภทไม่มีปีรุ่น (ปีเป็นของรถแต่ละคัน) */
+  withYear?: boolean;
+  /** รุ่นที่เติมให้ตามประเภท (ยังไม่ได้แตะ) → ป้าย "ตามประเภท" */
+  fromType?: boolean;
 }) {
   const set = (p: Partial<ModelChoice>) => onChange({ ...value, ...p, modelTouched: true });
   const models = (catalog?.models ?? []).filter((m) => m.brandId === value.brandId);
@@ -107,6 +114,11 @@ export function ModelPicker({
       {typedBefore && typedBefore !== legacy && (
         <p className="muted" style={{ gridColumn: '1 / -1', fontSize: 12.5 }}>
           เดิมพิมพ์ไว้ว่า “{typedBefore}”
+        </p>
+      )}
+      {fromType && !value.modelTouched && value.modelId && (
+        <p className="muted" style={{ gridColumn: '1 / -1', fontSize: 12.5, margin: 0, display: 'flex', alignItems: 'center', gap: 8, animation: 'm-rise var(--m-dur-swap) var(--m-ease) backwards' }}>
+          <span className="badge badge-info">ตามประเภท</span> คันนี้ต่างจากประเภทก็เปลี่ยนได้
         </p>
       )}
       <label className="field">
@@ -144,6 +156,7 @@ export function ModelPicker({
           </select>
         </label>
       )}
+      {withYear && (
       <label className="field">
         <span>
           ปีรุ่น <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ)</span>
@@ -157,6 +170,7 @@ export function ModelPicker({
           ))}
         </select>
       </label>
+      )}
       {asking && (
         <div className="alert alert-info" style={{ gridColumn: '1 / -1', flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
           {value.brandId === OTHER_BRAND && (

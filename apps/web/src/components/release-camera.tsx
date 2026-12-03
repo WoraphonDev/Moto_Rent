@@ -52,8 +52,25 @@ export interface CameraProgress {
  * - กดค้าง = 2 รูป/วินาที เป็นรูปเพิ่ม (รอย รายละเอียด) ไม่จำกัด
  * - ส่งขึ้นทันทีเบื้องหลัง · เน็ตหลุด = เก็บรูปไว้ในเครื่องแล้วส่งเองทีหลัง
  * - เปิดกล้องไม่ได้ = ใช้ปุ่มถ่ายด้วยแอปกล้องของเครื่องแทน
+ * - localOnly (โหมดฝึก): รูปอยู่ในเครื่องเท่านั้น ไม่ส่งขึ้นระบบ ไม่เข้าคิวออฟไลน์
  */
-export function ReleaseCamera({ rentalId, units, existing, onProgress, full }: { rentalId: string; units: Unit[]; existing: Media[]; onProgress: (p: CameraProgress) => void; /** มือถือ: กล้องเต็มจอ (mock ปล่อยรถ แบบ 1) */ full?: boolean }) {
+export function ReleaseCamera({
+  rentalId,
+  units,
+  existing,
+  onProgress,
+  full,
+  localOnly,
+}: {
+  rentalId: string;
+  units: Unit[];
+  existing: Media[];
+  onProgress: (p: CameraProgress) => void;
+  /** มือถือ: กล้องเต็มจอ (mock ปล่อยรถ แบบ 1) */
+  full?: boolean;
+  /** โหมดฝึก: ไม่อัปโหลดรูป */
+  localOnly?: boolean;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -143,7 +160,10 @@ export function ReleaseCamera({ rentalId, units, existing, onProgress, full }: {
     };
   }, []);
 
-  useEffect(() => () => shots.forEach((s) => URL.revokeObjectURL(s.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // ปิดหน้า = คืนหน่วยความจำของรูปทุกใบ (ref เพราะ closure ตอน mount เห็นแค่รายการว่าง)
+  const shotsRef = useRef<Shot[]>([]);
+  shotsRef.current = shots;
+  useEffect(() => () => shotsRef.current.forEach((s) => URL.revokeObjectURL(s.url)), []);
 
   const upload = useCallback(
     async (shot: Shot) => {
@@ -174,11 +194,11 @@ export function ReleaseCamera({ rentalId, units, existing, onProgress, full }: {
   const addShot = useCallback(
     (blob: Blob, slot: string) => {
       if (!unit) return;
-      const shot: Shot = { key: crypto.randomUUID(), assetId: unit.assetId, slot, url: URL.createObjectURL(blob), blob, status: 'uploading' };
+      const shot: Shot = { key: crypto.randomUUID(), assetId: unit.assetId, slot, url: URL.createObjectURL(blob), blob, status: localOnly ? 'done' : 'uploading' };
       setShots((xs) => [...xs, shot]);
-      void upload(shot);
+      if (!localOnly) void upload(shot);
     },
-    [unit, upload],
+    [unit, upload, localOnly],
   );
 
   /** จับภาพจากวิดีโอ (ย่อด้านยาวไม่เกิน 1600) */

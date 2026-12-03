@@ -25,7 +25,7 @@ describe('GET /v1/owner/setup', () => {
   it('ร้านเพิ่งสมัคร → ยังไม่มีอะไร ยังไม่เคยปล่อยรถ', async () => {
     const r = await owner.get('/v1/owner/setup');
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ released: false, typesCount: 0, assetsCount: 0, totpEnabled: false, staffCount: 0 });
+    expect(r.body).toEqual({ released: false, typesCount: 0, assetsCount: 0, stickersPending: 0, totpEnabled: false, staffCount: 0 });
   });
 
   it('ตั้งราคา เพิ่มรถ เปิด 2 ชั้น เชิญพนักงาน → นับตามจริง · ปล่อยรถแล้ว released = true', async () => {
@@ -35,7 +35,7 @@ describe('GET /v1/owner/setup', () => {
     // ลิงก์เชิญที่ยังไม่ตอบรับก็นับ (เชิญแล้ว)
     await owner.post('/v1/invitations').set(json).send({ username: `wait.${s}`, displayName: 'Wait', role: 'staff' });
     let r = await owner.get('/v1/owner/setup');
-    expect(r.body).toEqual({ released: false, typesCount: 1, assetsCount: 1, totpEnabled: true, staffCount: 1 });
+    expect(r.body).toEqual({ released: false, typesCount: 1, assetsCount: 1, stickersPending: 1, totpEnabled: true, staffCount: 1 });
 
     const staff = await addStaff(app, owner, `staff.${s}`);
     const c = await staff.post('/v1/customers').set(json).send({ fullName: 'Emma Larsen', hotelRoom: '204' });
@@ -54,6 +54,6 @@ describe('GET /v1/owner/setup', () => {
     expect((await staff.get('/v1/owner/setup')).status).toBe(403);
     const other = await signupShop(app, `o${s}`);
     const r = await other.get('/v1/owner/setup');
-    expect(r.body).toEqual({ released: false, typesCount: 0, assetsCount: 0, totpEnabled: true, staffCount: 0 });
+    expect(r.body).toEqual({ released: false, typesCount: 0, assetsCount: 0, stickersPending: 0, totpEnabled: true, staffCount: 0 });
   });
 });

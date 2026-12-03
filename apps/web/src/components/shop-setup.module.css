@@ -45,47 +45,90 @@
   font-size: 13px;
   color: var(--ink-soft);
 }
-.hide {
-  margin-left: auto;
-}
-.chips {
-  list-style: none;
-  margin: 0;
-  padding: 10px 16px;
+.bars {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  border-top: 1px solid var(--line-subtle);
+  gap: 4px;
+  margin-top: 6px;
+}
+.bars i {
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
   background: var(--sunk);
 }
-.chip {
-  display: inline-flex;
+.bars i[data-state='done'] {
+  background: var(--ok-dot);
+}
+.bars i[data-state='next'] {
+  background: var(--accent);
+}
+.actions {
+  margin-left: auto;
+  display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
-  padding: 2px 8px;
-  border-radius: var(--radius-badge);
-  background: var(--card);
-  border: 1px solid var(--line);
-  font-size: 12.5px;
+  flex-wrap: wrap;
 }
-.chip a,
-.chip > span {
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 6px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--line-subtle);
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 6px;
+  border-radius: var(--radius-tile);
+  font-size: 13.5px;
+}
+.step small {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.stepLink {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   color: inherit;
   text-decoration: none;
 }
-.chip[data-state='done'] {
-  color: var(--ok-text);
-  border-color: var(--ok-line);
+.check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1.5px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
 }
-.chip[data-state='todo'] {
-  color: var(--primary);
+.step[data-state='done'] .check {
+  background: var(--ok-dot);
+  border-color: var(--ok-dot);
+  color: #fff;
 }
-.chip[data-state='wait'] {
+.step[data-state='done'] .stepTitle {
   color: var(--muted);
+  text-decoration: line-through;
 }
-.chip small {
-  font-size: 11.5px;
+.step[data-state='next'] {
+  background: var(--peach-soft);
+  box-shadow: inset 0 0 0 2px var(--accent-line);
+}
+.step[data-state='next'] .check {
+  border-color: var(--accent-line);
+}
+.step[data-state='wait'] .stepTitle {
   color: var(--muted);
 }
 .slim {

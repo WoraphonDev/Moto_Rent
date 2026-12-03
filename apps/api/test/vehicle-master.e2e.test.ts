@@ -51,6 +51,55 @@ afterAll(async () => {
   await app.close();
 });
 
+describe('ประเภทเลือกรุ่นรถ (mock เพิ่มประเภท 3 ธ.ค. 2569)', () => {
+  let typed = '';
+  it('เพิ่มประเภทพร้อมรุ่น → รถที่เพิ่มโดยไม่เลือกรุ่นได้รุ่นของประเภท · เลือกรุ่นเองได้', async () => {
+    const t = await owner.post('/v1/asset-types').set(json).send({ name: 'Honda Click 125', tracking: 'unit', codePrefix: 'CK-', pricePerDay: 25_000, modelId: click125 });
+    expect(t.status).toBe(201);
+    expect(t.body).toMatchObject({ modelId: click125, modelRequestId: null });
+    typed = t.body.id;
+    expect((await owner.post('/v1/assets').set(json).send({ assetTypeId: typed, plate: `T1${s}` })).body).toMatchObject({ modelId: click125, model: 'Click 125' });
+    expect((await owner.post('/v1/assets').set(json).send({ assetTypeId: typed, modelId: pcx160 })).body).toMatchObject({ modelId: pcx160 });
+    const bulk = await owner.post('/v1/assets/bulk').set(json).send({ assetTypeId: typed, count: 2 });
+    expect(bulk.status).toBe(201);
+    const rows = (await owner.get('/v1/assets')).body as Array<{ id: string; modelId: string | null }>;
+    for (const c of bulk.body.created as Array<{ id: string }>) expect(rows.find((r) => r.id === c.id)?.modelId).toBe(click125);
+    // เลือก "ไม่มีรุ่น" เอง (null) = ไม่ใช้รุ่นตามประเภท
+    expect((await owner.post('/v1/assets').set(json).send({ assetTypeId: typed, modelId: null })).body).toMatchObject({ modelId: null, model: null });
+    // ประเภทไม่ผูกรุ่น = รถไม่มีรุ่น (เหมือนเดิม)
+    expect((await owner.post('/v1/assets').set(json).send({ assetTypeId: typeId })).body).toMatchObject({ modelId: null });
+  });
+  it('ของนับจำนวนผูกรุ่นไม่ได้ · ส่งทั้งรุ่นและคำขอไม่ได้ · พนักงานแก้รุ่นของประเภทไม่ได้', async () => {
+    expect((await owner.post('/v1/asset-types').set(json).send({ name: 'Fins', tracking: 'quantity', pricePerDay: 5_000, modelId: click125 })).body).toMatchObject({ error: 'type_not_unit' });
+    expect((await owner.post('/v1/asset-types').set(json).send({ name: 'X', tracking: 'unit', codePrefix: 'XX-', pricePerDay: 1, modelId: click125, newModel: { brandId: honda, name: 'Y' } })).status).toBe(400);
+    expect((await staff.patch(`/v1/asset-types/${typed}`).set(json).send({ modelId: pcx160 })).status).toBe(403);
+  });
+  it('ขอเพิ่มรุ่นตอนเพิ่มประเภท → รอทีมงานตรวจ · รถใหม่ผูกคำขอเดียวกัน · ทีมงานจับคู่แล้วประเภทชี้รุ่นจริง', async () => {
+    const t = await owner.post('/v1/asset-types').set(json).send({ name: 'ATV 300', tracking: 'unit', codePrefix: 'AT-', pricePerDay: 120_000, newModel: { brandName: `Linhai ${s}`, name: 'ATV 300' } });
+    expect(t.status).toBe(201);
+    expect(t.body.modelRequestId).toBeTruthy();
+    const listed = ((await owner.get('/v1/asset-types')).body as Array<{ id: string; modelRequestStatus: string | null; modelRequestName: string | null }>).find((x) => x.id === t.body.id);
+    expect(listed).toMatchObject({ modelRequestStatus: 'pending', modelRequestName: 'ATV 300' });
+    const v = await owner.post('/v1/assets').set(json).send({ assetTypeId: t.body.id });
+    expect(v.body).toMatchObject({ model: 'ATV 300', modelRequestId: t.body.modelRequestId });
+    expect((await sup.post(`/v1/ops/master/requests/${t.body.modelRequestId}`).set(json).send({ action: 'match', modelId: pcx160 })).status).toBeLessThan(300);
+    const after = ((await owner.get('/v1/asset-types')).body as Array<{ id: string; modelId: string | null; modelRequestId: string | null; name: string }>).find((x) => x.id === t.body.id);
+    expect(after).toMatchObject({ name: 'ATV 300', modelId: pcx160, modelRequestId: null });
+  });
+  it('ประเภทเดิมที่รถทุกคันเป็นรุ่นเดียวกัน → ระบบเสนอรุ่น · เจ้าของกดใช้ · เลิกผูกได้', async () => {
+    const t = (await owner.post('/v1/asset-types').set(json).send({ name: 'Old', tracking: 'unit', codePrefix: 'OL-', pricePerDay: 1 })).body.id;
+    await owner.post('/v1/assets').set(json).send({ assetTypeId: t, modelId: pcx160 });
+    await owner.post('/v1/assets').set(json).send({ assetTypeId: t, modelId: pcx160 });
+    const find = async () => ((await owner.get('/v1/asset-types')).body as Array<{ id: string; suggestedModelId: string | null; modelId: string | null }>).find((x) => x.id === t)!;
+    expect((await find()).suggestedModelId).toBe(pcx160);
+    expect((await owner.patch(`/v1/asset-types/${t}`).set(json).send({ modelId: pcx160 })).status).toBe(200);
+    expect(await find()).toMatchObject({ modelId: pcx160, suggestedModelId: null });
+    // ส่งรุ่นเดิมซ้ำ = ไม่เปลี่ยน · null = เลิกผูก
+    expect((await owner.patch(`/v1/asset-types/${t}`).set(json).send({ modelId: pcx160 })).status).toBe(200);
+    expect((await owner.patch(`/v1/asset-types/${t}`).set(json).send({ modelId: null })).body).toMatchObject({ modelId: null });
+  });
+});
+
 describe('ร้าน: แบรนด์ → รุ่นจากข้อมูลหลัก', () => {
   it('ทุกคนในร้านอ่านรายการได้ · มีข้อมูลตั้งต้นจากผู้ผลิต', async () => {
     const cat = (await staff.get('/v1/vehicle-catalog')).body;

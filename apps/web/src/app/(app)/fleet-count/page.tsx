@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
+import { HelpButton } from '@/components/help-button';
 import { AssetPopup } from '@/components/asset-popup';
 import { Modal, PageSkeleton } from '@/components/motion';
 import { parseScan, QrScanner } from '@/components/qr-scanner';
@@ -105,7 +106,7 @@ export default function FleetCountPage() {
   if (noFleet)
     return (
       <div className={styles.page}>
-        <PageHeader kicker="หน้าร้าน" title="นับรถ" />
+        <PageHeader kicker="หน้าร้าน" title="นับรถ" actions={<HelpButton screen="fleet-count" />} />
         <div className="card card-body">
           <Empty>
             ยังไม่มีรถให้นับ · เพิ่มรถก่อนที่ <Link href="/fleet">รถและของ</Link>
@@ -116,7 +117,7 @@ export default function FleetCountPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader kicker="หน้าร้าน" title="นับรถ" />
+      <PageHeader kicker="หน้าร้าน" title="นับรถ" actions={<HelpButton screen="fleet-count" />} />
       {t.morningOverdue && !count && <div className="alert alert-warn">เลย 9:00 แล้ว ยังไม่ได้นับรถเช้า</div>}
       <Notice notice={notice} />
 

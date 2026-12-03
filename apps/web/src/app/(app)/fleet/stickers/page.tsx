@@ -8,6 +8,7 @@ import { PageSkeleton } from '@/components/motion';
 import { useMe } from '@/components/shell';
 import { LoadFailed, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api, type Asset, type AssetType } from '@/lib/api';
+import { messageFor } from '@/lib/messages';
 import { qrLink } from '@/lib/api-assets';
 import styles from './stickers.module.css';
 
@@ -41,19 +42,45 @@ function StickersPage() {
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [size, setSize] = useState<Size>('m');
   const [svgs, setSvgs] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<{
+    kind: 'ok' | 'warn' | 'danger';
+    text: string;
+  } | null>(() => {
+    // มาจาก "เพิ่มหลายคัน" (?added=N&skipped=M)
+    const added = Number(params.get('added'));
+    const skipped = Number(params.get('skipped'));
+    if (!added) return null;
+    return {
+      kind: skipped ? 'warn' : 'ok',
+      text: `เพิ่มรถแล้ว ${added} คัน${skipped ? ` · ข้าม ${skipped} คัน (ทะเบียนซ้ำหรือยาวเกิน)` : ''} · พิมพ์สติกเกอร์แล้วติดรถได้เลย`,
+    };
+  });
 
   const list = useMemo(() => (assets.data ?? []).filter((a) => a.qrToken), [assets.data]);
+  const unprinted = useMemo(() => list.filter((a) => !a.qrPrintedAt), [list]);
   const unitTypes = (types.data ?? []).filter((t) => t.tracking === 'unit');
   useEffect(() => {
     if (!assets.data || picked) return;
-    setPicked(new Set(only ?? list.map((a) => a.id)));
-  }, [assets.data, list, only, picked]);
+    // เลือกให้ก่อน: ที่ส่งมา (?ids) → ที่ยังไม่เคยพิมพ์ → ทุกคัน
+    setPicked(new Set(only ?? (unprinted.length ? unprinted : list).map((a) => a.id)));
+  }, [assets.data, list, unprinted, only, picked]);
 
   useEffect(() => {
     let alive = true;
     const origin = window.location.origin;
     void Promise.all(
-      list.map(async (a) => [a.id, await QRCode.toString(qrLink(origin, a.qrToken!), { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#1a1a1a', light: '#ffffff' } })] as const),
+      list.map(
+        async (a) =>
+          [
+            a.id,
+            await QRCode.toString(qrLink(origin, a.qrToken!), {
+              type: 'svg',
+              margin: 0,
+              errorCorrectionLevel: 'M',
+              color: { dark: '#1a1a1a', light: '#ffffff' },
+            }),
+          ] as const,
+      ),
     ).then((pairs) => alive && setSvgs(Object.fromEntries(pairs)));
     return () => {
       alive = false;
@@ -77,6 +104,25 @@ function StickersPage() {
   if (!assets.data || !types.data || !picked) return <PageSkeleton />;
 
   const chosen = list.filter((a) => picked.has(a.id));
+  // จดว่าสั่งพิมพ์แล้ว (ติ๊กขั้นเตรียมร้าน) พร้อม token ที่อยู่บนแผ่น · เปิดหน้าพิมพ์ทันทีในคลิกเดียวกัน (Safari)
+  // จดไม่สำเร็จก็ยังพิมพ์ได้ · โหลดรายการใหม่หลังปิดหน้าพิมพ์ (ไม่วาด QR ใหม่ระหว่างพิมพ์)
+  function print() {
+    const items = chosen.map((a) => ({ id: a.id, qrToken: a.qrToken! }));
+    const saved = api.post('/v1/assets/qr-printed', { items }).then(
+      () => true,
+      (e: unknown) => {
+        setNotice({
+          kind: 'warn',
+          text: `พิมพ์ได้ตามปกติ แต่ระบบยังไม่ได้จดว่าพิมพ์แล้ว (${messageFor(e)})`,
+        });
+        return false;
+      },
+    );
+    window.print();
+    void saved.then((ok) => {
+      if (ok) void assets.reload();
+    });
+  }
   const toggleType = (t: AssetType, on: boolean) => {
     const next = new Set(picked);
     for (const a of list.filter((x) => x.assetTypeId === t.id)) on ? next.add(a.id) : next.delete(a.id);
@@ -94,11 +140,12 @@ function StickersPage() {
         }
         title="สติกเกอร์ QR ติดรถ"
         actions={
-          <button type="button" className="btn btn-primary" disabled={!chosen.length || Object.keys(svgs).length === 0} onClick={() => window.print()}>
+          <button type="button" className="btn btn-primary" disabled={!chosen.length || Object.keys(svgs).length === 0} onClick={print}>
             พิมพ์ {chosen.length} ดวง (A4)
           </button>
         }
       />
+      <Notice notice={notice} />
       <div className="split">
         <section className="card split-main">
           <div className="card-head">
@@ -129,6 +176,23 @@ function StickersPage() {
               <h2>เลือกที่จะพิมพ์</h2>
             </div>
             <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {unprinted.length > 0 && unprinted.length < list.length && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span className="muted" style={{ fontSize: 13, flex: 1 }}>
+                    ยังไม่เคยพิมพ์ {unprinted.length} คัน
+                  </span>
+                  <button type="button" className="btn btn-sm" onClick={() => setPicked(new Set(unprinted.map((a) => a.id)))}>
+                    เลือกเฉพาะที่ยังไม่พิมพ์
+                  </button>
+                </div>
+              )}
               {unitTypes.map((t) => {
                 const mine = list.filter((a) => a.assetTypeId === t.id);
                 if (!mine.length) return null;
@@ -153,6 +217,7 @@ function StickersPage() {
                       }}
                     />
                     {a.code}
+                    {!a.qrPrintedAt && <small className="muted"> · ยังไม่พิมพ์</small>}
                   </label>
                 ))}
               </div>
