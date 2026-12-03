@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { HelpButton } from '@/components/help-button';
 import { PageSkeleton, Segmented } from '@/components/motion';
 import { useMe } from '@/components/shell';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
@@ -59,15 +60,18 @@ export default function BillingPage() {
         kicker="ตั้งค่า · เจ้าของ"
         title="ค่าบริการระบบ"
         actions={
-          <Segmented
-            label="เดือน"
-            value={month}
-            onChange={setMonth}
-            options={[
-              { value: 'this', label: 'เดือนนี้' },
-              { value: 'last', label: 'เดือนก่อน' },
-            ]}
-          />
+          <>
+            <Segmented
+              label="เดือน"
+              value={month}
+              onChange={setMonth}
+              options={[
+                { value: 'this', label: 'เดือนนี้' },
+                { value: 'last', label: 'เดือนก่อน' },
+              ]}
+            />
+            <HelpButton screen="billing" />
+          </>
         }
       />
       <span className={`badge badge-info ${styles.note}`}>

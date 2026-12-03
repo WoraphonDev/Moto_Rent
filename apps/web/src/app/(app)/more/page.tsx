@@ -38,7 +38,7 @@ export default function MorePage() {
       ))}
       <nav className="card" aria-label="ตั้งค่าและช่วยเหลือ">
         {settingsFor(me.role).length > 0 && link('/settings', 'ตั้งค่า', ICONS.gear)}
-        {link('/help', 'ขอความช่วยเหลือ', ICONS.help)}
+        {link('/help', 'ช่วยเหลือ', ICONS.help)}
       </nav>
       <button type="button" className="btn btn-block" onClick={logout}>
         ออกจากระบบ

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { HelpButton } from '@/components/help-button';
 import { useRentalPhotos } from '@/components/photo-slots';
 import { RELEASE_SLOTS, ReleaseCamera, type CameraProgress, type Unit } from '@/components/release-camera';
 import { PageSkeleton } from '@/components/motion';
@@ -103,6 +104,7 @@ export default function ReleasePage() {
           <b>ปล่อยรถ · ถ่ายรูปรอบคัน</b>
           <small>{customerName}</small>
         </span>
+        <HelpButton screen="release" className={styles.help} />
       </div>
 
       <div className={styles.cam}>
