@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { isVehicleColor, lateFee } from '@rental/core';
+import { BULK_ADD_MAX, cleanPlate, isVehicleColor, lateFee, nextCodes, PLATE_MAX, plateKey } from '@rental/core';
 import { assets, assetTypes, assetVariants, bookingItems, bookings, customers, media, rentalItems, rentals, users, vehicleModelRequests, withTenant, type Db, type Tx } from '@rental/db';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -65,7 +65,7 @@ const assetBody = z.object({
   modelId: z.string().uuid().optional(),
   newModel: newModel.optional(),
   modelYear: modelYear.optional(),
-  plate: z.string().trim().max(20).optional(),
+  plate: z.string().trim().max(PLATE_MAX).optional(),
   /** สีจากรายการกลาง (ADR 0004 · packages/core VEHICLE_COLORS) */
   color: z.string().trim().refine(isVehicleColor, 'color_invalid').optional(),
   odometer: z.number().int().min(0).max(ODOMETER_MAX).optional(),
@@ -90,6 +90,30 @@ const assetPatch = z.object({
   coverMediaId: z.null().optional(),
 });
 const qrToken = z.string().regex(/^[0-9a-f]{32}$/);
+/**
+ * เพิ่มรถหลายคันในครั้งเดียว (mock "ร้านเปิดใช้เอง" ส่วนที่ 2)
+ * plates = ทะเบียนทีละคัน · count = ยังไม่มีทะเบียน ใส่จำนวนคัน (อย่างใดอย่างหนึ่ง)
+ * รุ่น/ปีรุ่น/สี ใช้กับทุกคันในชุด
+ */
+const bulkBody = z
+  .object({
+    assetTypeId: z.string().uuid(),
+    modelId: z.string().uuid().optional(),
+    newModel: newModel.optional(),
+    modelYear: modelYear.optional(),
+    color: z.string().trim().refine(isVehicleColor, 'color_invalid').optional(),
+    plates: z.array(z.string().max(200)).min(1).max(BULK_ADD_MAX).optional(),
+    count: z.number().int().min(1).max(BULK_ADD_MAX).optional(),
+  })
+  .refine((v) => (v.plates ? !v.count : !!v.count), 'plates_or_count')
+  .refine((v) => !(v.modelId && v.newModel), 'model_or_new_model');
+/** สติกเกอร์ที่สั่งพิมพ์: ส่ง token ที่อยู่บนแผ่นมาด้วย · ถ้ามีคนออก QR ใหม่ระหว่างนั้น คันนั้นไม่ถูกจด (สติกเกอร์ที่พิมพ์ใช้ไม่ได้แล้ว) */
+const printedBody = z.object({ items: z.array(z.object({ id: z.string().uuid(), qrToken: qrToken })).min(1).max(1000) });
+
+/** เพิ่มรถของร้านทีละชุด (เพิ่มรายคัน/หลายคัน) · กันรหัสถัดไปชนกันและตรวจทะเบียนซ้ำแบบเห็นของล่าสุด */
+async function lockAssetAdd(tx: Tx, orgId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`assets_add:${orgId}`}, 0))`);
+}
 
 /** สถานะที่กระดานรถแสดง · "ถูกเช่า/เลยกำหนด" ดูจากสัญญาที่ยังไม่คืน */
 function boardState(status: string, rentalDue: Date | null | undefined, now = Date.now()) {
@@ -269,6 +293,7 @@ export class AssetsController {
           coverMediaId: sql<string | null>`coalesce(${assets.coverMediaId}, ${assetTypes.coverMediaId})`,
           ownCover: sql<boolean>`${assets.coverMediaId} is not null`,
           qrToken: assets.qrToken,
+          qrPrintedAt: assets.qrPrintedAt,
           notes: assets.notes,
           marks: assets.marks,
           rentalId: rentals.id,
@@ -309,7 +334,8 @@ export class AssetsController {
         if (t.tracking !== 'unit') throw new AppError(HttpStatus.BAD_REQUEST, 'type_not_unit');
         // ประเภทที่เก็บเข้ากรุแล้ว เพิ่มรถไม่ได้ (ล็อก shared กันจังหวะเดียวกับการเก็บเข้ากรุ)
         await assertTypesActive(tx, [t.id]);
-        const code = input.code ?? (await nextCode(tx, t.id, t.codePrefix ?? ''));
+        await lockAssetAdd(tx, a.orgId);
+        const code = input.code ?? (await nextCode(tx, t.codePrefix ?? ''));
         const [row] = await tx
           .insert(assets)
           .values({ orgId: a.orgId, assetTypeId: t.id, code, ...(model ?? {}), modelYear: input.modelYear, plate: input.plate, color: input.color, odometer: input.odometer, pricePerDay: input.pricePerDay ?? null, marks: input.marks || null })
@@ -318,6 +344,107 @@ export class AssetsController {
         return row;
       }),
     );
+  }
+
+  /**
+   * เพิ่มรถหลายคันในครั้งเดียว · ทะเบียนที่ซ้ำกันเองหรือซ้ำกับรถในร้าน (ที่ยังไม่ปลดระวาง) ข้ามและบอกกลับ
+   * ทั้งชุดอยู่ในธุรกรรมเดียว · บันทึกประวัติ 1 รายการ · ไม่เกิดค่าบริการ (คิดตอนปล่อยรถเท่านั้น)
+   */
+  @Post('assets/bulk')
+  @Roles('owner', 'manager')
+  async bulkCreate(@Auth() a: AuthCtx, @Body() body: unknown) {
+    const { modelId, newModel: nm, plates, count, ...input } = parse(bulkBody, body);
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        // ลำดับล็อกเดียวกับเพิ่มรายคัน (รุ่น → ประเภท → ล็อกเพิ่มรถ) กัน deadlock เมื่อขอรุ่นใหม่ชื่อเดียวกันพร้อมกัน
+        const model = await resolveModel(tx, a, modelId, nm);
+        const [t] = await tx.select().from(assetTypes).where(eq(assetTypes.id, input.assetTypeId));
+        if (!t) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+        if (t.tracking !== 'unit') throw new AppError(HttpStatus.BAD_REQUEST, 'type_not_unit');
+        await assertTypesActive(tx, [t.id]);
+        await lockAssetAdd(tx, a.orgId);
+
+        // ทะเบียน: ตรวจซ้ำกับรถที่ยังใช้งาน (ปลดระวางแล้วไม่นับ) และซ้ำกันเองในชุด
+        const skipped: Array<{ plate: string; issue: 'too_long' | 'dup_line' | 'dup_existing' }> = [];
+        let wanted: Array<string | null>;
+        if (plates) {
+          const have = new Set(
+            (await tx.select({ plate: assets.plate }).from(assets).where(sql`${assets.status} <> 'retired' and ${assets.plate} is not null`)).map((r) => plateKey(r.plate)),
+          );
+          const seen = new Set<string>();
+          wanted = [];
+          for (const raw of plates) {
+            const plate = cleanPlate(raw);
+            if (!plate) continue;
+            const k = plateKey(plate);
+            if (plate.length > PLATE_MAX) skipped.push({ plate, issue: 'too_long' });
+            else if (have.has(k)) skipped.push({ plate, issue: 'dup_existing' });
+            else if (seen.has(k)) skipped.push({ plate, issue: 'dup_line' });
+            else {
+              seen.add(k);
+              wanted.push(plate);
+            }
+          }
+        } else wanted = Array.from({ length: count! }, () => null);
+        if (!wanted.length) throw new AppError(HttpStatus.BAD_REQUEST, 'nothing_to_add', { skipped });
+
+        const prefix = t.codePrefix ?? '';
+        const codes = nextCodes(await codesWithPrefix(tx, prefix), prefix, wanted.length);
+        const rows = await tx
+          .insert(assets)
+          .values(wanted.map((plate, i) => ({ orgId: a.orgId, assetTypeId: t.id, code: codes[i]!, ...(model ?? {}), modelYear: input.modelYear, plate, color: input.color })))
+          .returning({ id: assets.id, code: assets.code, plate: assets.plate });
+        await audit(tx, a, {
+          action: 'asset.bulk_created',
+          entityType: 'asset_type',
+          entityId: t.id,
+          after: { count: rows.length, codes: rows.map((r) => r.code), skipped: skipped.length, ...(model ?? {}), modelYear: input.modelYear ?? null, color: input.color ?? null },
+        });
+        return { created: rows, skipped };
+      }),
+    );
+  }
+
+  /**
+   * สั่งพิมพ์สติกเกอร์ QR แล้ว (หน้าสติกเกอร์เรียกตอนกดพิมพ์) · ใช้ติ๊กขั้นเตรียมร้าน
+   * รถร้านอื่นมองไม่เห็นใต้ RLS → ไม่ถูกนับ · ออก QR ใหม่แล้วฐานข้อมูลล้างเวลาพิมพ์เอง
+   */
+  @Post('assets/qr-printed')
+  @HttpCode(200)
+  @Roles('owner', 'manager')
+  async qrPrinted(@Auth() a: AuthCtx, @Body() body: unknown) {
+    const { items } = parse(printedBody, body);
+    const pairs = sql.join(
+      items.map((i) => sql`(${i.id}::uuid, ${i.qrToken}::text)`),
+      sql`, `,
+    );
+    return dbCall(() =>
+      withTenant(this.db, a, async (tx) => {
+        const rows = (
+          await tx.execute<{ code: string }>(sql`
+            update assets set qr_printed_at = now()
+            from (values ${pairs}) as v(id, token)
+            where assets.id = v.id and assets.qr_token = v.token and assets.status <> 'retired'
+            returning assets.code`)
+        ).rows;
+        if (rows.length) await audit(tx, a, { action: 'asset.qr_printed', entityType: 'asset', entityId: null, after: { count: rows.length, codes: rows.map((r) => r.code) } });
+        return { marked: rows.length };
+      }),
+    );
+  }
+
+  /**
+   * รหัสที่ใช้ไปแล้วของรหัสนำหน้าของประเภทนี้ (ทั้งร้าน รวมรถที่ปลดระวาง)
+   * หน้าเพิ่มหลายคันใช้คำนวณรหัสตัวอย่างให้ตรงกับที่ระบบจะตั้งจริง
+   */
+  @Get('asset-types/:id/codes')
+  async typeCodes(@Auth() a: AuthCtx, @Param('id', ParseUUIDPipe) id: string) {
+    return withTenant(this.db, a, async (tx) => {
+      const [t] = await tx.select({ prefix: assetTypes.codePrefix }).from(assetTypes).where(eq(assetTypes.id, id));
+      if (!t) throw new AppError(HttpStatus.NOT_FOUND, 'not_found');
+      const prefix = t.prefix ?? '';
+      return { prefix, codes: await codesWithPrefix(tx, prefix) };
+    });
   }
 
   @Patch('assets/:id')
@@ -609,11 +736,14 @@ async function bookedPeak(tx: Tx, variantIds: string[], days: number): Promise<M
 }
 
 /** รหัสถัดไปของประเภท เช่น มี C-01..C-12 → C-13 */
-async function nextCode(tx: Parameters<Parameters<typeof withTenant>[2]>[0], typeId: string, prefix: string): Promise<string> {
-  const rows = await tx.select({ code: assets.code }).from(assets).where(eq(assets.assetTypeId, typeId));
-  const nums = rows.map((r) => Number(r.code.slice(prefix.length))).filter((n) => Number.isInteger(n));
-  const next = (nums.length ? Math.max(...nums) : 0) + 1;
-  return `${prefix}${String(next).padStart(2, '0')}`;
+async function nextCode(tx: Tx, prefix: string): Promise<string> {
+  return nextCodes(await codesWithPrefix(tx, prefix), prefix, 1)[0]!;
+}
+
+/** รหัสของรถทั้งร้าน (รวมปลดระวาง) ที่ขึ้นต้นด้วยรหัสนำหน้า · รหัสไม่ซ้ำทั้งร้าน (assets_org_code_key) แม้คนละประเภท */
+async function codesWithPrefix(tx: Tx, prefix: string): Promise<string[]> {
+  const rows = await tx.select({ code: assets.code }).from(assets).where(sql`upper(${assets.code}) like ${prefix.toUpperCase().replace(/[\\%_]/g, '\\$&') + '%'}`);
+  return rows.map((r) => r.code);
 }
 
 /**

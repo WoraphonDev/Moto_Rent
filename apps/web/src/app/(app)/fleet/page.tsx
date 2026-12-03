@@ -23,6 +23,7 @@ import { onlyDigits } from '@rental/core';
 import { TextArea } from '@/components/fields';
 import { COLOR_NAMES } from '@/lib/choices';
 import { initialChoice, ModelPicker, modelPayload, useCatalog, type ModelChoice } from './model-picker';
+import { BulkAdd } from './bulk-add';
 
 type Filter = 'all' | AssetState;
 const FILTERS: Array<[Filter, string]> = [
@@ -52,6 +53,8 @@ function FleetPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  // เพิ่มหลายคัน (การ์ดเตรียมร้านลิงก์มาที่ /fleet?add=bulk)
+  const [bulk, setBulk] = useState(params.get('add') === 'bulk');
   const [openId, setOpenId] = useState<string | null>(params.get('asset'));
   const [fromScan, setFromScan] = useState(params.get('scan') === '1');
   const [gearId, setGearId] = useState<string | null>(null);
@@ -99,6 +102,14 @@ function FleetPage() {
     () => router.replace('/fleet', { scroll: false }),
   );
 
+  // ?add=bulk เปิดหน้าต่างเพิ่มหลายคัน (กดจากหน้าเดิมก็เปิด) แล้วล้าง query
+  const addParam = params.get('add');
+  useEffect(() => {
+    if (addParam !== 'bulk') return;
+    setBulk(true);
+    router.replace('/fleet', { scroll: false });
+  }, [addParam, router]);
+
   // โหลดรายการรถหรือประเภทไม่ได้ → บอก + ลองใหม่ (เดิมประเภทล้มแล้ว skeleton ค้างตลอด · FIX-SET-04a)
   if (!assets.data || !types.data) {
     const err = assets.error ?? types.error;
@@ -132,9 +143,14 @@ function FleetPage() {
               </Link>
             )}
             {canEdit && unitTypes.length > 0 && (
-              <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-                + เพิ่มรถ/ของ
-              </button>
+              <>
+                <button type="button" className="btn" onClick={() => setAdding(true)}>
+                  + เพิ่มรายชิ้น
+                </button>
+                <button type="button" className="btn btn-primary" onClick={() => setBulk(true)}>
+                  + เพิ่มหลายคัน
+                </button>
+              </>
             )}
           </>
         }
@@ -253,6 +269,20 @@ function FleetPage() {
             setAdding(false);
             await Promise.all([assets.reload(), types.reload()]);
             if (id) setEditId(id);
+          }}
+        />
+      </Modal>
+
+      <Modal open={bulk && canEdit && unitTypes.length > 0} onClose={() => setBulk(false)} title="เพิ่มรถหลายคัน" width={900} labelledBy="bulk-add-title">
+        <BulkAdd
+          types={unitTypes}
+          assets={list}
+          onCancel={() => setBulk(false)}
+          onDone={async (r) => {
+            setBulk(false);
+            const q = new URLSearchParams({ ids: r.created.map((x) => x.id).join(','), added: String(r.created.length) });
+            if (r.skipped.length) q.set('skipped', String(r.skipped.length));
+            router.push(`/fleet/stickers?${q}`);
           }}
         />
       </Modal>

@@ -187,6 +187,8 @@ export interface Asset {
   ownCover?: boolean;
   /** รหัสใน QR ที่ติดรถ */
   qrToken?: string;
+  /** สั่งพิมพ์สติกเกอร์ของ QR ปัจจุบันแล้วเมื่อไร · null = ยังไม่เคยพิมพ์ */
+  qrPrintedAt?: string | null;
   notes?: string | null;
   /** จุดสังเกต (รอย/สติกเกอร์) ไว้แยกคันที่หน้าตาเหมือนกัน */
   marks?: string | null;

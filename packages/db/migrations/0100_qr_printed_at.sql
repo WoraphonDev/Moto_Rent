@@ -1,0 +1,1 @@
+ALTER TABLE "assets" ADD COLUMN "qr_printed_at" timestamp with time zone;

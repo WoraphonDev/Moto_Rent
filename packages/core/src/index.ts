@@ -13,3 +13,4 @@ export * from './risk.ts';
 export * from './chat-translation.ts';
 export * from './chat-quick.ts';
 export * from './fields.ts';
+export * from './fleet-add.ts';

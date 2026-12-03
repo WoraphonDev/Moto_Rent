@@ -701,6 +701,27 @@
       "when": 1796237658921,
       "tag": "0099_ops_mail_settings_security",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796272715425,
+      "tag": "0100_qr_printed_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796272716545,
+      "tag": "0101_qr_printed_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796273551085,
+      "tag": "0102_qr_printed_backfill",
+      "breakpoints": true
     }
   ]
 }

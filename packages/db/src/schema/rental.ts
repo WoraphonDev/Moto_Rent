@@ -86,6 +86,8 @@ export const assets = pgTable(
     qrToken: text()
       .notNull()
       .default(sql`replace(gen_random_uuid()::text, '-', '')`),
+    /** สั่งพิมพ์สติกเกอร์ QR ของ token ปัจจุบันแล้วเมื่อไร · null = ยังไม่เคยพิมพ์ (ออก QR ใหม่แล้วกลับเป็น null) · ติ๊กขั้นเตรียมร้าน */
+    qrPrintedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

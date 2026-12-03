@@ -134,6 +134,21 @@ describe('สติกเกอร์ QR', () => {
     expect(new Set(rows.map((r) => r.qr_token)).size).toBe(rows.length);
   });
 
+  it('เวลาสั่งพิมพ์สติกเกอร์: พนักงานตั้งเองไม่ได้ · เจ้าของตั้งได้ · ออก QR ใหม่แล้วกลับเป็นยังไม่พิมพ์ (migration 0101)', async () => {
+    await rejects(as(a, 'staff', (tx) => tx.execute(sql`update assets set qr_printed_at = now() where id = ${a.assetId}`)), /forbidden_field/);
+    await as(a, 'owner', (tx) => tx.execute(sql`update assets set qr_printed_at = now() where id = ${a.assetId}`));
+    const printed = await as(a, 'owner', (tx) => one<{ p: Date | null }>(tx.execute(sql`select qr_printed_at as p from assets where id = ${a.assetId}`)));
+    expect(printed.p).not.toBeNull();
+    // แก้ช่องอื่น (เลขไมล์) ไม่ล้าง
+    await as(a, 'staff', (tx) => tx.execute(sql`update assets set odometer = 1200 where id = ${a.assetId}`));
+    expect((await as(a, 'owner', (tx) => one<{ p: Date | null }>(tx.execute(sql`select qr_printed_at as p from assets where id = ${a.assetId}`)))).p).not.toBeNull();
+    // ออก token ใหม่พร้อมพยายามคงเวลาพิมพ์ไว้ → ยังถูกล้าง
+    await as(a, 'owner', (tx) => tx.execute(sql`update assets set qr_token = replace(gen_random_uuid()::text, '-', ''), qr_printed_at = now() where id = ${a.assetId}`));
+    const after = await as(a, 'owner', (tx) => one<{ p: Date | null; t: string }>(tx.execute(sql`select qr_printed_at as p, qr_token as t from assets where id = ${a.assetId}`)));
+    expect(after.p).toBeNull();
+    a.token = after.t;
+  });
+
   it('ร้าน A มองไม่เห็น token ของร้าน B', async () => {
     const r = await as(a, 'owner', (tx) => tx.execute(sql`select id from assets where qr_token = ${b.token}`));
     expect(r.rows).toHaveLength(0);
