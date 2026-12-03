@@ -214,7 +214,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
       </div>
       {/* หน้าปล่อยเช่า/ถ่ายรูปปล่อยรถมีปุ่มของตัวเองติดล่าง (mock checkout · release) → ซ่อนปุ่มล่างของแอป */}
-      <nav className={styles.bottom} data-bottom-nav="" inert={blocked} aria-label="เมนูหลัก (มือถือ)" hidden={pathname.startsWith('/checkout') || /^\/rentals\/[^/]+\/release/.test(pathname) || undefined}>
+      <nav className={styles.bottom} data-bottom-nav="" inert={blocked} aria-label="เมนูหลัก (มือถือ)" hidden={pathname.startsWith('/checkout') || pathname.startsWith('/practice') || /^\/rentals\/[^/]+\/release/.test(pathname) || undefined}>
         {BOTTOM_NAV.map((n) => (
           <Link
             key={n.href}
@@ -306,6 +306,11 @@ function UserMenu({ me, onLock, onLogout }: { me: Me; onLock: () => void; onLogo
           <Link href="/help" className={styles.menuItem}>
             {ICONS.help}
             ขอความช่วยเหลือ
+          </Link>
+          {/* โหมดฝึกปล่อยรถ (ร้านเปิดใช้เอง ส่วนที่ 3) · ทุกบทบาท · ไม่คิดเงิน */}
+          <Link href="/practice" className={styles.menuItem} onClick={() => setOpen(false)}>
+            {ICONS.practice}
+            เปิดโหมดฝึก
           </Link>
           <button
             type="button"
