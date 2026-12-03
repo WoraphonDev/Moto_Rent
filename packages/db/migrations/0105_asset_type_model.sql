@@ -1,0 +1,5 @@
+ALTER TABLE "asset_types" ADD COLUMN "model_id" uuid;--> statement-breakpoint
+ALTER TABLE "asset_types" ADD COLUMN "model_request_id" uuid;--> statement-breakpoint
+ALTER TABLE "asset_types" ADD CONSTRAINT "asset_types_model_id_vehicle_models_id_fk" FOREIGN KEY ("model_id") REFERENCES "platform"."vehicle_models"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "asset_types" ADD CONSTRAINT "asset_types_model_request_id_vehicle_model_requests_id_fk" FOREIGN KEY ("model_request_id") REFERENCES "public"."vehicle_model_requests"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "asset_types" ADD CONSTRAINT "asset_types_model_unit_check" CHECK ("asset_types"."tracking" = 'unit' or ("asset_types"."model_id" is null and "asset_types"."model_request_id" is null));

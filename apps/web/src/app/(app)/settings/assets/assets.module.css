@@ -88,7 +88,7 @@
   padding: 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
-  cursor: pointer;
+  cursor: pointer;  transition: background-color var(--m-dur) var(--m-ease), border-color var(--m-dur) var(--m-ease), box-shadow var(--m-dur) var(--m-ease);
 }
 .mode[data-on='true'] {
   border-color: var(--accent-line);
@@ -277,4 +277,55 @@
   .coverRow {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+/* ปุ่มชื่อที่ใช้บ่อย (ของนับจำนวน) */
+.chip {
+  transition: background-color var(--m-dur-s), border-color var(--m-dur-s), box-shadow var(--m-dur-s), scale 80ms ease;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tile);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
+}
+.created {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.createdActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chip:active {
+  scale: 0.96;
+}
+/* motion (ชุด v28 · token ใน globals.css · ลดการเคลื่อนไหวถูกปิดให้ทั้งแอปแล้ว) */
+/* ฟอร์มเพิ่มประเภท/ส่วนที่สลับตามวิธี (เลือกรุ่น ↔ ตั้งชื่อเอง ↔ นับจำนวน) ลอยขึ้นเข้า */
+.rise {
+  animation: m-rise var(--m-dur-swap) var(--m-ease) backwards;
+}
+/* ช่องที่ระบบเติมให้: แสงสีหลักจาง ๆ แล้วคืนสีเดิม (บอกว่าระบบเพิ่งเติม) */
+.filled {
+  animation: type-filled 900ms var(--m-ease);
+}
+@keyframes type-filled {
+  from {
+    background-color: var(--primary-soft);
+    border-color: var(--primary);
+  }
+}
+/* ป้าย "ระบบเติมให้" / "ไม่ซ้ำ" เด้งเบา ๆ ตอนโผล่ */
+.autoBadge {
+  animation: m-pop 260ms var(--m-ease);
 }

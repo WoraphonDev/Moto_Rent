@@ -38,7 +38,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
     {
       key: 'types',
       title: 'ตั้งประเภทรถและราคา',
-      detail: 'เช่น Honda Click 125 · ราคาต่อวัน · มัดจำ',
+      detail: 'เลือกรุ่นรถจากรายการ · ใส่ราคาต่อวัน',
       minutes: '3 นาที',
       done: types,
       ready: true,
@@ -79,9 +79,9 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
     },
     {
       key: 'staff',
-      title: 'เชิญพนักงาน',
-      detail: 'ส่งลิงก์ให้พนักงานตั้งรหัสเอง แล้วอนุมัติเครื่อง',
-      minutes: '5 นาที/คน',
+      title: 'เชิญพนักงาน แล้วให้ฝึกปล่อยรถในโหมดฝึก',
+      detail: 'ส่งลิงก์ให้พนักงานตั้งรหัสเอง อนุมัติเครื่อง แล้วพนักงานฝึกเองได้จากเมนูผู้ใช้ (ไม่บังคับ)',
+      minutes: '10 นาที/คน',
       done: staff,
       ready: f.totpEnabled || staff,
       waitFor: 'ทำหลังเปิด 2 ชั้น',

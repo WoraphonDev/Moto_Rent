@@ -14,3 +14,5 @@ export * from './chat-translation.ts';
 export * from './chat-quick.ts';
 export * from './fields.ts';
 export * from './fleet-add.ts';
+export * from './asset-type.ts';
+export * from './practice.ts';

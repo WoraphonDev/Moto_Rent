@@ -722,6 +722,41 @@
       "when": 1796273551085,
       "tag": "0102_qr_printed_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796274488004,
+      "tag": "0103_practice_steps",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796274498450,
+      "tag": "0104_practice_steps_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796288397641,
+      "tag": "0105_asset_type_model",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796288403210,
+      "tag": "0106_asset_type_model_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796289194405,
+      "tag": "0107_model_usage_types",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { HelpButton } from '@/components/help-button';
 import { AssetPopup, GearPopup } from '@/components/asset-popup';
 import { AssetImage, visualKind, type VisualKind } from '@/components/asset-visual';
 import { CountUp, PageSkeleton, Segmented, Skeleton } from '@/components/motion';
@@ -420,9 +421,12 @@ export default function CheckoutPage() {
         kicker="1/2 · เลือกรถ แล้วกรอกสัญญา"
         title="ปล่อยเช่า"
         actions={
-          <button type="button" className="btn" onClick={() => setScanning(true)}>
-            ⌗ สแกน QR
-          </button>
+          <>
+            <button type="button" className="btn" onClick={() => setScanning(true)}>
+              ⌗ สแกน QR
+            </button>
+            <HelpButton screen="checkout" />
+          </>
         }
       />
       {booking && (

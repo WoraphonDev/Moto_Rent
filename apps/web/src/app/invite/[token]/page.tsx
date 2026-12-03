@@ -65,6 +65,7 @@ export default function InvitePage() {
           <span className="now-label">ตั้งรหัสแล้ว</span>
           <h1 style={{ fontSize: 22 }}>ชื่อผู้ใช้ของคุณคือ {info.username}</h1>
           <span className="now-sub">ขั้นต่อไป: เข้าสู่ระบบบนเครื่องนี้ แล้วรอเจ้าของร้านอนุมัติเครื่อง</span>
+          {!isReset && <span className="now-sub">เมื่อเข้าระบบได้แล้ว ลองฝึกปล่อยรถ 1 รอบ (ประมาณ 10 นาที) จากเมนูผู้ใช้ · ไม่คิดเงิน ไม่บันทึกสัญญาจริง</span>}
         </section>
         <Link className="btn btn-primary btn-block" href="/login">เข้าสู่ระบบ</Link>
       </main>

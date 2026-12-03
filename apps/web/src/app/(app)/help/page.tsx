@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { PageSkeleton } from '@/components/motion';
 import { Empty, Notice, PageHeader, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -10,6 +10,10 @@ import { dateTimeText } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import { SAFETY_NOTE, STATUS_BADGE, STATUS_LABEL, TOPIC_LABEL, type SupportStatus, type SupportTopic } from '@/lib/support';
 import { Busy } from '@/components/busy';
+import { HELP_ARTICLES } from '@/lib/help/articles';
+import { hasQuery, searchHelp } from '@/lib/help/search';
+import { HELP_GROUPS } from '@/lib/help/types';
+import styles from './help.module.css';
 
 interface CaseRow {
   id: string;
@@ -23,7 +27,10 @@ interface CaseRow {
 
 const TOPICS: SupportTopic[] = ['usage', 'billing', 'account', 'other'];
 
-/** SUP-01 · ขอความช่วยเหลือ (ทุกบทบาท · Q10 LINE เวลาทำการ) · โต้แย้งบิลเปิดจากหน้าบิล (BIL-04) */
+/**
+ * SUP-01 · ขอความช่วยเหลือ (ทุกบทบาท · Q10 LINE เวลาทำการ) · โต้แย้งบิลเปิดจากหน้าบิล (BIL-04)
+ * ร้านเปิดใช้เอง ส่วนที่ 4: ช่องค้นและบทความขึ้นก่อน · ยังไม่เจอคำตอบค่อยส่งเรื่อง (ย้ายไปล่าง)
+ */
 export default function HelpPage() {
   const router = useRouter();
   const contact = useLoad(() => api.get<{ line: string | null; hours: string }>('/v1/support/contact').then((r) => r.data));
@@ -32,6 +39,9 @@ export default function HelpPage() {
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const found = useMemo(() => searchHelp(HELP_ARTICLES, q), [q]);
+  const anyDraft = HELP_ARTICLES.some((a) => a.draft);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -48,8 +58,59 @@ export default function HelpPage() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 720 }}>
-      <PageHeader kicker="ตั้งค่า" title="ขอความช่วยเหลือ" />
+    <div className={styles.page}>
+      <PageHeader kicker="ตั้งค่า" title="ช่วยเหลือ" />
+      <div className={styles.search}>
+        <input
+          id="help-search"
+          type="search"
+          className="input"
+          placeholder="พิมพ์สิ่งที่อยากทำ เช่น ต่อเวลา ปิดกะ ลืมรหัส"
+          aria-label="ค้นวิธีใช้"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        {hasQuery(q) && <span className="muted">{found.length ? `พบ ${found.length} เรื่อง` : 'ไม่พบ'}</span>}
+      </div>
+      {anyDraft && <span className="muted" style={{ fontSize: 12.5 }}>บทความที่ติดป้าย “ร่าง” ยังรอเจ้าของระบบตรวจ · ถ้าไม่ตรงกับที่ระบบทำจริง ส่งเรื่องบอกทีมงานได้</span>}
+
+      {hasQuery(q) ? (
+        <section className="card" aria-label="ผลค้นหา">
+          {found.length === 0 ? (
+            <Empty>ไม่พบเรื่องที่ค้น · ลองคำอื่น หรือส่งเรื่องหาทีมงานด้านล่าง</Empty>
+          ) : (
+            <ul className={styles.results}>
+              {found.map((a) => (
+                <li key={a.slug}>
+                  <Link href={`/help/guide/${a.slug}`}>
+                    <b>{a.title}</b>
+                    <span className="muted">{a.summary}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <div className={styles.groups}>
+          {HELP_GROUPS.map((g) => (
+            <section key={g.key} className={`card ${styles.group}`} aria-labelledby={`hg-${g.key}`}>
+              <h2 id={`hg-${g.key}`}>{g.title}</h2>
+              <div className={styles.links}>
+                {HELP_ARTICLES.filter((a) => a.group === g.key).map((a) => (
+                  <Link key={a.slug} href={`/help/guide/${a.slug}`}>
+                    {a.title}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <h2 className={styles.sendH} id="send">
+        ยังไม่เจอคำตอบ? ส่งเรื่องหาทีมงาน
+      </h2>
       <section className="card">
         <div className="card-head">
           <h2>ติดต่อทีมผู้ให้บริการ</h2>

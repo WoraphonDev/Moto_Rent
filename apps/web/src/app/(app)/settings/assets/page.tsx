@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { visualKind } from '@/components/asset-visual';
 import { CoverUpload } from '@/components/cover-upload';
 import { useMe } from '@/components/shell';
@@ -13,7 +13,8 @@ import { baht, dateTimeText, parseBaht } from '@/lib/format';
 import { messageFor } from '@/lib/messages';
 import styles from './assets.module.css';
 import { Busy } from '@/components/busy';
-import { moneyInput, onlyDigits } from '@rental/core';
+import { moneyInput, onlyDigits, suggestCodePrefix, TYPE_NAME_MAX, typeNameFromModel } from '@rental/core';
+import { initialChoice, ModelPicker, modelPayload, NEW_MODEL, OTHER_BRAND, useCatalog, type Catalog, type ModelChoice } from '../../fleet/model-picker';
 import { TextArea } from '@/components/fields';
 import { emptyReason, ReasonPicker, reasonPayload, reasonReady, useReasons, type ReasonValue } from '@/components/reason-picker';
 
@@ -33,14 +34,20 @@ export default function AssetTypesPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<NoticeT>(null);
+  // ประเภทรถที่เพิ่งเพิ่ม → ปุ่ม "เพิ่มรถรุ่นนี้" (mock ขั้น 3)
+  const [created, setCreated] = useState<AssetType | null>(null);
+  const catalog = useCatalog();
 
   const list = types.data ?? [];
   const sel = list.find((t) => t.id === selected) ?? list[0] ?? null;
   const missingEnglish = list.filter(needsEnglish).length;
+  // รหัสนำหน้าที่ใช้แล้ว (รวมประเภทที่เก็บเข้ากรุ · รหัสรถไม่ซ้ำทั้งร้าน)
+  const usedPrefixes = [...list, ...(archived.data ?? [])].flatMap((t) => (t.codePrefix ? [t.codePrefix] : []));
   const typesReady = useReady(types.data !== null || types.error !== null);
 
   async function run(action: () => Promise<unknown>, ok: string) {
     setNotice(null);
+    setCreated(null);
     try {
       await action();
       setNotice({ kind: 'ok', text: ok });
@@ -73,7 +80,23 @@ export default function AssetTypesPage() {
           </button>
         }
       />
-      <Notice notice={notice ?? (types.error ? { kind: 'danger', text: types.error } : null)} />
+      {created ? (
+        <div className={`alert alert-ok ${styles.created} ${styles.rise}`} role="status">
+          <span>
+            <b>เพิ่ม “{created.name}” แล้ว</b> · รหัส {created.codePrefix} · {baht(created.pricePerDay)}/วัน
+          </span>
+          <span className={styles.createdActions}>
+            <Link className="btn btn-primary" href={`/fleet?add=one&type=${created.id}`}>
+              {created.modelId || created.modelRequestId ? 'เพิ่มรถรุ่นนี้' : 'เพิ่มรถประเภทนี้'}
+            </Link>
+            <button type="button" className="btn" onClick={() => setCreated(null)}>
+              ไว้ทีหลัง
+            </button>
+          </span>
+        </div>
+      ) : (
+        <Notice notice={notice ?? (types.error ? { kind: 'danger', text: types.error } : null)} />
+      )}
       {missingEnglish > 0 && (
         <div className="alert alert-warn" role="note">
           {missingEnglish} ประเภทยังไม่มีชื่อภาษาอังกฤษ · ลูกค้าต่างชาติบนหน้าจองออนไลน์จะเห็นเป็นภาษาไทย
@@ -82,10 +105,15 @@ export default function AssetTypesPage() {
 
       {adding && (
         <NewType
+          usedPrefixes={usedPrefixes}
+          catalog={catalog.data}
           onCreated={async (t) => {
             setAdding(false);
             setSelected(t.id);
-            setNotice({ kind: 'ok', text: `เพิ่ม “${t.name}” แล้ว${t.tracking === 'unit' ? ' · เพิ่มรถ/ของรายชิ้นได้ที่หน้า “รถและของ”' : ' · เพิ่มไซส์ด้านขวา'}` });
+            if (t.tracking === 'unit') {
+              setNotice(null);
+              setCreated(t);
+            } else setNotice({ kind: 'ok', text: `เพิ่ม “${t.name}” แล้ว · เพิ่มไซส์ด้านขวา` });
             await types.reload();
           }}
         />
@@ -115,6 +143,7 @@ export default function AssetTypesPage() {
                           ยังไม่ตั้งชื่ออังกฤษ · ลูกค้าเห็นภาษาไทย
                         </span>
                       )}
+                      <TypeModelBadge type={t} catalog={catalog.data} />
                       <span className="muted">
                         {t.tracking === 'unit' ? `${t.codePrefix ?? ''}… · ${t.unitCount} ชิ้น` : `${t.variants.length} ไซส์ · ${t.variants.reduce((s, v) => s + v.quantity, 0)} ชิ้น`}
                         {t.deposit !== null ? ` · มัดจำ ${baht(t.deposit)}` : ''}
@@ -146,7 +175,8 @@ export default function AssetTypesPage() {
 
         {sel && (
           <aside className={styles.side}>
-            <EditType key={sel.id} type={sel} run={run} />
+            {/* key รวมรุ่น: บันทึกรุ่นแล้วฟอร์มเริ่มใหม่ (ไม่ส่งรุ่นเดิมซ้ำทุกครั้งที่แก้ราคา) */}
+            <EditType key={`${sel.id}:${sel.modelId ?? ''}:${sel.modelRequestId ?? ''}`} type={sel} catalog={catalog.data} run={run} />
             {sel.tracking === 'unit' && <ServiceInterval key={`si-${sel.id}`} type={sel} run={run} />}
             {sel.tracking === 'quantity' && <Variants key={`v-${sel.id}`} type={sel} run={run} />}
             {sel.tracking === 'unit' && (
@@ -168,21 +198,112 @@ export default function AssetTypesPage() {
   );
 }
 
+/** รุ่นของประเภท: แบรนด์ · รุ่น / รอทีมงานตรวจ / ทีมงานไม่เพิ่ม · ประเภทที่ไม่ผูกรุ่นไม่แสดงอะไร */
+function modelLabel(id: string | null | undefined, catalog: Catalog | null): string | null {
+  const m = id ? catalog?.models.find((x) => x.id === id) : undefined;
+  if (!m) return null;
+  const b = catalog?.brands.find((x) => x.id === m.brandId);
+  return b ? `${b.name} · ${m.name}` : m.name;
+}
+
+function TypeModelBadge({ type, catalog }: { type: AssetType; catalog: Catalog | null }) {
+  const style = { alignSelf: 'flex-start' as const };
+  if (type.modelRequestStatus === 'pending')
+    return (
+      <span className="badge badge-warn" style={style}>
+        {type.modelRequestName} · รุ่นรอทีมงานตรวจ
+      </span>
+    );
+  if (type.modelRequestStatus === 'rejected')
+    return (
+      <span className="badge badge-danger" style={style}>
+        ทีมงานไม่เพิ่มรุ่น · เลือกรุ่นใหม่
+      </span>
+    );
+  const label = modelLabel(type.modelId, catalog);
+  // รุ่นที่ทีมงานปิดใช้แล้ว: ระบบหยุดเติมรุ่นให้รถใหม่ของประเภทนี้
+  if (type.modelId && catalog && !label)
+    return (
+      <span className="badge badge-neutral" style={style}>
+        รุ่นถูกปิดใช้ · เลือกรุ่นใหม่ได้
+      </span>
+    );
+  return label ? (
+    <span className="badge badge-info" style={style}>
+      {label}
+    </span>
+  ) : null;
+}
+
 const PREFIX_RE = /^[A-Z0-9]{1,4}-?$/;
 
-function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) {
+/** ของนับจำนวนที่ร้านใช้บ่อย (แตะใส่ชื่อ) */
+const QUICK_GEAR = ['ตีนกบ', 'หน้ากาก', 'ชูชีพ', 'หมวกกันน็อก', 'เว็ตสูท', 'เสื้อกันฝน'];
+
+/** ชื่อแบรนด์/รุ่นของตัวเลือก (จากรายการ หรือที่พิมพ์ขอเพิ่ม) */
+function choiceNames(c: ModelChoice, catalog: Catalog | null): { brand: string; model: string } | null {
+  if (!catalog) return null;
+  const brand = c.brandId === OTHER_BRAND ? c.otherBrand.trim() : (catalog.brands.find((b) => b.id === c.brandId)?.name ?? '');
+  const model = c.modelId === NEW_MODEL || c.brandId === OTHER_BRAND ? c.newName.trim() : (catalog.models.find((m) => m.id === c.modelId)?.name ?? '');
+  return model ? { brand, model } : null;
+}
+
+/**
+ * เพิ่มประเภท (mock "เพิ่มประเภท: เลือกรุ่นจากรายการ" เจ้าของอนุมัติ 3 ธ.ค. 2569)
+ * รถรายคัน: เลือกรุ่นรถ (ระบบเติมชื่อ + รหัสนำหน้าที่ไม่ซ้ำ · แก้ได้ · กรอกแค่ราคา) หรือ ตั้งชื่อเอง (หลายรุ่นราคาเดียว / ไม่ใช่รถ)
+ * นับจำนวน: พิมพ์ชื่อ + ปุ่มชื่อที่ใช้บ่อย
+ */
+function NewType({ usedPrefixes, catalog, onCreated }: { usedPrefixes: string[]; catalog: Catalog | null; onCreated: (t: AssetType) => Promise<void> }) {
   const [name, setName] = useState('');
+  const [nameTouched, setNameTouched] = useState(false);
   const [tracking, setTracking] = useState<'unit' | 'quantity'>('unit');
+  const [byModel, setByModel] = useState(true);
+  const [choice, setChoice] = useState<ModelChoice>(() => initialChoice());
   const [prefix, setPrefix] = useState('');
+  const [prefixTouched, setPrefixTouched] = useState(false);
+  // เพิ่มทุกครั้งที่ระบบเติมชื่อ/รหัสให้ → เล่นแสง "เพิ่งเติม" ใหม่ (ช่องที่ร้านแก้เองไม่เล่น)
+  const [fillTick, setFillTick] = useState(0);
   const [price, setPrice] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // รหัสนำหน้า: กฎเดียวกับ server ^[A-Z0-9]{1,4}-?$ (FIX-SET-03a)
   const [prefixErr, setPrefixErr] = useState<string | null>(null);
+  const picking = tracking === 'unit' && byModel;
+  const names = picking ? choiceNames(choice, catalog) : null;
+  const firstPrefix = names ? suggestCodePrefix(names.model, []) : '';
+
+  // เลือกรุ่นแล้วเติมชื่อ/รหัสให้ (เฉพาะช่องที่ยังไม่ได้แก้เอง)
+  function pick(c: ModelChoice) {
+    setChoice(c);
+    const n = choiceNames(c, catalog);
+    if (!nameTouched) setName(n ? typeNameFromModel(n.brand, n.model) : '');
+    if (!prefixTouched) setPrefix(n ? suggestCodePrefix(n.model, usedPrefixes) : '');
+    if (n && (!nameTouched || !prefixTouched)) setFillTick((k) => k + 1);
+    setPrefixErr(null);
+  }
+
+  // เปลี่ยนวิธีนับ: ล้างชื่อ/รหัสที่ระบบเติมไว้ (รีวิว: เคยติดชื่อรถไปเป็นชื่อของนับจำนวน)
+  function switchTracking(t: 'unit' | 'quantity') {
+    setTracking(t);
+    if (!nameTouched) setName('');
+    if (!prefixTouched) setPrefix('');
+    if (t === 'unit' && byModel) pick(choice);
+  }
+
+  function switchMode(model: boolean) {
+    setByModel(model);
+    // สลับวิธี: ล้างชื่อ/รหัสที่ระบบเติมไว้ (ที่ร้านพิมพ์เองคงไว้)
+    if (!nameTouched) setName('');
+    if (!prefixTouched) setPrefix('');
+    if (model) pick(choice);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const m = picking ? modelPayload(choice, false) : {};
+    if (picking && (!m || !('modelId' in m || 'newModel' in m))) return setError('เลือกรุ่นจากรายการ หรือเลือก “ตั้งชื่อเอง”');
+    if (!name.trim()) return setError('ใส่ชื่อประเภท');
     if (tracking === 'unit' && !PREFIX_RE.test(prefix.trim())) {
       setPrefixErr('ใช้ A–Z หรือตัวเลข 1–4 ตัว ตามด้วย - ได้ · ตัวอย่าง C-');
       document.getElementById('new-type-prefix')?.focus();
@@ -198,6 +319,7 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
         tracking,
         pricePerDay: minor,
         ...(tracking === 'unit' ? { codePrefix: prefix.trim() } : {}),
+        ...(picking ? m : {}),
       });
       await onCreated(data);
     } catch (err) {
@@ -207,39 +329,84 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
     }
   }
 
+  const auto = <span className={`badge badge-info ${styles.autoBadge}`}>ระบบเติมให้</span>;
+  // แสง "เพิ่งเติม" เฉพาะช่องที่ระบบเติม · key เปลี่ยนเฉพาะตอนเลือกรุ่น (ไม่ใช่ตอนพิมพ์) จึงไม่เสียโฟกัส
+  const fillName = picking && !nameTouched && fillTick > 0;
+  const fillPrefix = picking && !prefixTouched && fillTick > 0;
   return (
-    <form className={`card ${styles.form}`} onSubmit={submit}>
+    <form className={`card ${styles.form} ${styles.rise}`} onSubmit={submit}>
       <h2 style={{ fontSize: 16 }}>เพิ่มประเภทของให้เช่า</h2>
       <fieldset className={styles.modes}>
         <legend className="field" style={{ marginBottom: 6 }}>
           วิธีนับ
         </legend>
         <label className={styles.mode} data-on={tracking === 'unit'}>
-          <input type="radio" name="tracking" checked={tracking === 'unit'} onChange={() => setTracking('unit')} />
+          <input type="radio" name="tracking" checked={tracking === 'unit'} onChange={() => switchTracking('unit')} />
           <span>
-            <b>รายชิ้น</b>
-            <span className="muted">มีรหัส/ทะเบียนทุกชิ้น เช่น รถ ATV</span>
+            <b>รถรายคัน</b>
+            <span className="muted">มีทะเบียน/รหัสทุกคัน เช่น รถ ATV</span>
           </span>
         </label>
         <label className={styles.mode} data-on={tracking === 'quantity'}>
-          <input type="radio" name="tracking" checked={tracking === 'quantity'} onChange={() => setTracking('quantity')} />
+          <input type="radio" name="tracking" checked={tracking === 'quantity'} onChange={() => switchTracking('quantity')} />
           <span>
             <b>นับจำนวน</b>
             <span className="muted">แยกไซส์ ไม่ต้องติดตามทีละชิ้น เช่น ตีนกบ หน้ากาก</span>
           </span>
         </label>
       </fieldset>
+      {tracking === 'unit' && (
+        <fieldset className={`${styles.modes} ${styles.rise}`}>
+          <legend className="field" style={{ marginBottom: 6 }}>
+            ประเภทนี้คือรถรุ่นไหน
+          </legend>
+          <label className={styles.mode} data-on={byModel}>
+            <input type="radio" name="by-model" checked={byModel} onChange={() => switchMode(true)} />
+            <span>
+              <b>เลือกรุ่นรถ</b>
+              <span className="muted">รุ่นเดียว ราคาเดียว</span>
+            </span>
+          </label>
+          <label className={styles.mode} data-on={!byModel}>
+            <input type="radio" name="by-model" checked={!byModel} onChange={() => switchMode(false)} />
+            <span>
+              <b>ตั้งชื่อเอง</b>
+              <span className="muted">หลายรุ่นราคาเดียว หรือของที่ไม่ใช่รถ</span>
+            </span>
+          </label>
+        </fieldset>
+      )}
+      {picking && (
+        <div className={`${styles.formGrid} ${styles.rise}`}>
+          <ModelPicker value={choice} onChange={pick} catalog={catalog} withYear={false} />
+        </div>
+      )}
       <div className={styles.formGrid}>
         <label className="field">
-          ชื่อประเภท
-          <input className="input" required maxLength={60} placeholder={tracking === 'unit' ? 'เช่น Honda Click 125' : 'เช่น ตีนกบ'} value={name} onChange={(e) => setName(e.target.value)} />
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>ชื่อประเภท {picking && !nameTouched && name && auto}</span>
+          <input
+            key={`name-${fillTick}`}
+            className={`input ${fillName ? styles.filled : ''}`}
+            required
+            maxLength={TYPE_NAME_MAX}
+            placeholder={tracking === 'quantity' ? 'เช่น ตีนกบ' : picking ? 'เลือกรุ่นแล้วระบบเติมให้' : 'เช่น สกู๊ตเตอร์ 125'}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setNameTouched(true);
+            }}
+          />
+          <span className="muted" style={{ fontSize: 12, fontWeight: 'var(--w-body)' }}>
+            {tracking === 'quantity' ? 'ชื่อนี้ขึ้นในใบเช่า' : picking ? 'ชื่อนี้ขึ้นในใบเช่าและหน้าจอง · แก้ได้' : 'รุ่นของแต่ละคัน เลือกตอนเพิ่มรถ'}
+          </span>
         </label>
         {tracking === 'unit' && (
           <label className="field">
-            รหัสนำหน้า
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>รหัสนำหน้า {picking && !prefixTouched && prefix && <span className={`badge badge-info ${styles.autoBadge}`}>ไม่ซ้ำ</span>}</span>
             <input
+              key={`prefix-${fillTick}`}
               id="new-type-prefix"
-              className="input"
+              className={`input ${fillPrefix ? styles.filled : ''}`}
               required
               maxLength={5}
               placeholder="เช่น C-"
@@ -248,6 +415,7 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
               aria-describedby={prefixErr ? 'new-type-prefix-err' : 'new-type-prefix-hint'}
               onChange={(e) => {
                 setPrefix(e.target.value.toUpperCase());
+                setPrefixTouched(true);
                 setPrefixErr(null);
               }}
             />
@@ -257,7 +425,7 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
               </span>
             ) : (
               <span id="new-type-prefix-hint" className="muted" style={{ fontSize: 12, fontWeight: 'var(--w-body)' }}>
-                A–Z หรือตัวเลข 1–4 ตัว ตามด้วย - ได้
+                {picking && !prefixTouched && prefix && firstPrefix && firstPrefix !== prefix ? `“${firstPrefix}” ใช้กับประเภทอื่นแล้ว` : 'A–Z หรือตัวเลข 1–4 ตัว ตามด้วย - ได้'}
               </span>
             )}
           </label>
@@ -267,6 +435,29 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
           <input className="input" required inputMode="decimal" placeholder="250" value={price} onChange={(e) => setPrice(moneyInput(e.target.value))} />
         </label>
       </div>
+      {tracking === 'quantity' && (
+        <div className={styles.rise} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="muted" style={{ fontSize: 12 }}>
+            แตะเพื่อใส่ชื่อที่ร้านใช้บ่อย
+          </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {QUICK_GEAR.map((g) => (
+              <button
+                key={g}
+                type="button"
+                className={styles.chip}
+                aria-pressed={name.trim() === g}
+                onClick={() => {
+                  setName(g);
+                  setNameTouched(true);
+                }}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {error && (
         <div className="alert alert-danger" role="alert">
           {error}
@@ -279,8 +470,14 @@ function NewType({ onCreated }: { onCreated: (t: AssetType) => Promise<void> }) 
   );
 }
 
-function EditType({ type, run }: { type: AssetType; run: (a: () => Promise<unknown>, ok: string) => Promise<void> }) {
+function EditType({ type, catalog, run }: { type: AssetType; catalog: Catalog | null; run: (a: () => Promise<unknown>, ok: string) => Promise<void> }) {
   const [name, setName] = useState(type.name);
+  // รุ่นของประเภท (รถรายคัน) · รายการรุ่นโหลดเสร็จทีหลัง: เติมรุ่นเดิมให้ถ้ายังไม่ได้แตะ
+  const [choice, setChoice] = useState<ModelChoice>(() => initialChoice({ modelId: type.modelId }, catalog));
+  useEffect(() => {
+    if (catalog) setChoice((c) => (c.modelTouched ? c : initialChoice({ modelId: type.modelId }, catalog)));
+  }, [catalog, type.modelId]);
+  const suggested = modelLabel(type.suggestedModelId, catalog);
   const [publicName, setPublicName] = useState(type.publicName ?? '');
   const [price, setPrice] = useState(String(type.pricePerDay / 100));
   const [deposit, setDeposit] = useState(type.deposit === null ? '' : String(type.deposit / 100));
@@ -294,9 +491,11 @@ function EditType({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
     const d = deposit.trim() ? parseBaht(deposit) : null;
     if (!name.trim()) return setError('ใส่ชื่อในร้าน');
     if (p === null || (deposit.trim() && d === null)) return setError('ราคาและมัดจำต้องเป็นตัวเลข');
+    const m = type.tracking === 'unit' ? modelPayload(choice, true) : {};
+    if (!m) return setError('เลือกรุ่นจากรายการ หรือกรอกชื่อรุ่นที่ขอเพิ่มให้ครบ');
     setError(null);
     void run(
-      () => api.patch(`/v1/asset-types/${type.id}`, { name: name.trim(), publicName: publicName.trim() || null, pricePerDay: p, deposit: d }),
+      () => api.patch(`/v1/asset-types/${type.id}`, { name: name.trim(), publicName: publicName.trim() || null, pricePerDay: p, deposit: d, ...m }),
       `บันทึก “${name.trim()}” แล้ว`,
     );
   }
@@ -320,6 +519,35 @@ function EditType({ type, run }: { type: AssetType; run: (a: () => Promise<unkno
             รูปหน้าปกใช้กับทุกคันในประเภทนี้ และบนหน้าจองของลูกค้า · คันที่สีต่างตั้งรูปเฉพาะคันได้ที่หน้า “รถและของ”
           </span>
         </div>
+        {type.tracking === 'unit' && (
+          <div className={styles.formGrid}>
+            <ModelPicker
+              value={choice}
+              onChange={setChoice}
+              catalog={catalog}
+              withYear={false}
+              legacy={type.modelRequestId ? type.modelRequestName : null}
+              requestStatus={type.modelRequestStatus}
+            />
+            <span className="muted" style={{ gridColumn: '1 / -1', fontSize: 12 }}>
+              ใช้เติมรุ่นตอนเพิ่มรถใหม่ · เปลี่ยนรุ่นของประเภทไม่เปลี่ยนรุ่นของรถที่มีอยู่ · ไม่เลือก = ตั้งชื่อเอง (หลายรุ่นราคาเดียว)
+            </span>
+            {suggested && !choice.modelTouched && (
+              <div className="alert alert-info" style={{ gridColumn: '1 / -1', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ flex: 1, minWidth: 180 }}>
+                  รถทั้ง {type.unitCount} คันเป็น <b>{suggested}</b>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void run(() => api.patch(`/v1/asset-types/${type.id}`, { modelId: type.suggestedModelId }), `“${type.name}” ใช้รุ่น ${suggested} แล้ว`)}
+                >
+                  ใช้รุ่นนี้
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <label className="field">
           ชื่อในร้าน (พนักงานเห็น)
           <input className="input" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />

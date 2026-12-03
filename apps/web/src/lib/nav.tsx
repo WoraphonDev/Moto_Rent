@@ -47,11 +47,13 @@ const P = {
   x: 'M6 6l12 12M18 6 6 18',
   chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  practice: 'M3 9l9-4 9 4-9 4zM7 11v4c0 1.5 2.2 3 5 3s5-1.5 5-3v-4M21 9v5',
 };
 
 export const ICONS = {
   gear: icon(P.gear),
   help: icon(P.help),
+  practice: icon(P.practice),
   menu: icon(P.menu),
   lock: icon(P.lock),
   out: icon(P.out),

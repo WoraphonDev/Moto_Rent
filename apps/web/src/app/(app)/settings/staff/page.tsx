@@ -10,6 +10,7 @@ import { api, ApiError, type Device, type Member, type PendingInvitation } from 
 import { dateTimeOf, messageFor, ROLE_LABEL } from '@/lib/messages';
 import { normalizePhone, phoneProblem, usernameProblem } from '@/lib/signup';
 import Link from 'next/link';
+import type { StaffPractice } from '@/lib/practice';
 import styles from './staff.module.css';
 import { Busy } from '@/components/busy';
 
@@ -53,6 +54,8 @@ function StaffAdmin() {
   const [members, setMembers] = useState<Member[]>(first?.members ?? []);
   const [invites, setInvites] = useState<PendingInvitation[]>(first?.invites ?? []);
   const [devices, setDevices] = useState<Device[]>(first?.devices ?? []);
+  // โหมดฝึกปล่อยรถ: ใครฝึกถึงไหน (ไม่บังคับ · ดูอย่างเดียว) · โหลดไม่ได้ = คอลัมน์ว่าง ไม่บังหน้า
+  const [practice, setPractice] = useState<Map<string, StaffPractice> | null>(null);
   const [twoFactor] = useState<TwoFactorStatus | null>(first?.twoFactor ?? null);
   const [loaded, setLoaded] = useState(!!first);
   const [tfDone, setTfDone] = useState(!!first || !isOwner);
@@ -65,10 +68,12 @@ function StaffAdmin() {
   const [loadError, setLoadError] = useState<{ members: string | null; devices: string | null }>({ members: null, devices: null });
   const load = useCallback(async () => {
     const owner = pageCacheOwner();
-    const [m, d] = await Promise.allSettled([
+    const [m, d, pr] = await Promise.allSettled([
       api.get<{ members: Member[]; pendingInvitations: PendingInvitation[] }>('/v1/members'),
       api.get<Device[]>('/v1/devices'),
+      api.get<{ members: StaffPractice[] }>('/v1/practice/staff'),
     ]);
+    if (pr.status === 'fulfilled' && Array.isArray(pr.value.data?.members)) setPractice(new Map(pr.value.data.members.map((x) => [x.userId, x])));
     if (m.status === 'fulfilled') {
       setMembers(m.value.data.members);
       setInvites(m.value.data.pendingInvitations);
@@ -184,6 +189,7 @@ function StaffAdmin() {
                   <th scope="col">ชื่อผู้ใช้</th>
                   <th scope="col">สิทธิ์</th>
                   <th scope="col">สถานะ</th>
+                  <th scope="col">ฝึกปล่อยรถ</th>
                   {isOwner && <th scope="col"><span className="sr-only">จัดการ</span></th>}
                 </tr>
               </thead>
@@ -206,6 +212,9 @@ function StaffAdmin() {
                       ) : (
                         <span className="badge badge-neutral">ปิดแล้ว {m.closedAt ? dateTimeOf(m.closedAt) : ''}</span>
                       )}
+                    </td>
+                    <td data-label="ฝึกปล่อยรถ">
+                      <PracticeBadge role={m.role} p={practice?.get(m.userId)} loaded={!!practice} />
                     </td>
                     {isOwner && (
                       <td>
@@ -253,6 +262,9 @@ function StaffAdmin() {
                     <td data-label="สถานะ">
                       <span className="badge badge-info">{i.kind === 'reset' ? 'รอตั้งรหัสใหม่' : 'รอตั้งรหัส'} · ถึง {dateTimeOf(i.expiresAt)}</span>
                     </td>
+                    <td data-label="ฝึกปล่อยรถ" className="muted">
+                      –
+                    </td>
                     {isOwner && (
                       <td>
                         <ConfirmButton label="ยกเลิกลิงก์" danger onConfirm={() => run(() => api.post(`/v1/invitations/${i.id}/revoke`), 'ยกเลิกลิงก์แล้ว')} />
@@ -265,6 +277,8 @@ function StaffAdmin() {
           </div>
           <p className="muted" style={{ fontSize: 12, padding: '10px 16px' }}>
             ลบบัญชีไม่ได้ ทำได้แค่ปิด เพื่อให้บิลและประวัติเดิมยังบอกได้ว่าใครทำ
+            <br />
+            พนักงานฝึกปล่อยรถเองได้จากเมนูผู้ใช้ › เปิดโหมดฝึก (ไม่บังคับ ไม่คิดเงิน) · ดูว่าพนักงานเห็นอะไร: <Link href="/practice">เปิดโหมดฝึก</Link>
           </p>
         </section>
 
@@ -564,4 +578,13 @@ function ConfirmButton({ label, danger, onConfirm }: { label: string; danger?: b
       {armed ? `ยืนยัน${label}?` : label}
     </button>
   );
+}
+
+/** คอลัมน์ "ฝึกปล่อยรถ" (ร้านเปิดใช้เอง ส่วนที่ 3) · เจ้าของไม่ต้องฝึก */
+function PracticeBadge({ role, p, loaded }: { role: Member['role']; p: StaffPractice | undefined; loaded: boolean }) {
+  if (role === 'owner') return <span className="badge badge-neutral">ไม่ต้องฝึก</span>;
+  if (!loaded) return <span className="muted">–</span>;
+  if (p?.complete && p.completedAt) return <span className="badge badge-ok">ฝึกครบ {dateTimeOf(p.completedAt)}</span>;
+  if (p?.done.length) return <span className="badge badge-warn">ฝึกถึงขั้น {p.done.length}/5</span>;
+  return <span className="badge badge-neutral">ยังไม่เริ่ม</span>;
 }

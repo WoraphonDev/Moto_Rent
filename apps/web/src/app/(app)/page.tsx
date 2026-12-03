@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMe } from '@/components/shell';
 import { AssetPopup } from '@/components/asset-popup';
 import { ShopSetupCard } from '@/components/shop-setup';
+import { PracticeCard } from '@/components/practice-card';
 import { Skeleton } from '@/components/motion';
 import { VehicleRow, VehicleTile } from '@/components/vehicle-chip';
 import { Empty, Notice, useLoad } from '@/components/ui';
@@ -181,6 +182,7 @@ export default function HomePage() {
       )}
 
       {me.role === 'owner' && <ShopSetupCard orgId={me.org.id} />}
+      {me.role !== 'owner' && <PracticeCard userId={me.user.id} />}
 
       <div className={styles.cols}>
         <div className={styles.left}>
