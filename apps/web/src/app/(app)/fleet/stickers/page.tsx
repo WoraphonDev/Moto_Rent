@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import { useSearchParams } from 'next/navigation';
+import { flushSync } from 'react-dom';
 import { Suspense, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Modal, PageSkeleton, Segmented } from '@/components/motion';
 import { QrScanner } from '@/components/qr-scanner';
@@ -18,8 +19,8 @@ import styles from './stickers.module.css';
 type Size = 'm' | 's';
 type View = 'new' | 'all';
 
-/** ดวงต่อแผ่น A4 (ขอบ 10 มม. · กลาง 3 × 7 · เล็ก 4 × 10) */
-const PER_SHEET: Record<Size, number> = { m: 21, s: 40 };
+/** ดวงต่อแผ่น A4 (พื้นที่พิมพ์ 190 × 277 มม. · ระยะห่าง 4 มม. · กลาง 30 มม. = 3 × 8 · เล็ก 22 มม. = 4 × 10) */
+const PER_SHEET: Record<Size, number> = { m: 24, s: 40 };
 
 /** พิมพ์เฉพาะแผ่นสติกเกอร์ (CSS module ห้าม selector ระดับ body จึงใส่เป็น style ของหน้านี้)
  * มือถือซ่อนตัวอย่างแผ่นบนจอ (ดูผ่าน "ดูแผ่นก่อนพิมพ์") แต่ตอนพิมพ์ต้องแสดงเสมอ */
@@ -28,7 +29,7 @@ const PRINT_CSS = `
 @media print {
   body * { visibility: hidden; }
   [data-print-wrap] { display: block !important; }
-  [data-sheet], [data-sheet] * { visibility: visible; }
+  [data-sheet], [data-sheet] * { visibility: visible; animation: none !important; }
   [data-sheet] { position: absolute; left: 0; top: 0; width: 190mm; background: #fff !important; padding: 0 !important; border: 0 !important;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }`;
@@ -60,6 +61,9 @@ function StickersPage() {
   const [preview, setPreview] = useState(false);
   const [printed, setPrinted] = useState<number | null>(null);
   const [savedTick, setSavedTick] = useState(0);
+  const [saveState, setSaveState] = useState<'pending' | 'ok' | 'failed'>('pending');
+  // คันของการพิมพ์ครั้งล่าสุด ("พิมพ์ใหม่" ใช้ชุดเดิม แม้เอาออกจากที่เลือกแล้ว)
+  const [lastIds, setLastIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<{
     kind: 'ok' | 'warn' | 'danger';
     text: string;
@@ -85,6 +89,11 @@ function StickersPage() {
     // แสดง "ยังไม่พิมพ์" เมื่อคันที่เลือกให้อยู่ในนั้นทั้งหมด ไม่งั้นแสดงทั้งหมด
     setView(unprinted.length && unprinted.length < list.length && first.every((a) => !a.qrPrintedAt) ? 'new' : 'all');
   }, [assets.data, list, unprinted, only, picked]);
+
+  // พิมพ์ครบทุกคันที่ยังไม่พิมพ์แล้ว → แท็บ "ยังไม่พิมพ์" ว่าง (ปุ่มสลับหาย) → กลับไปแสดงทั้งหมด
+  useEffect(() => {
+    if (view === 'new' && assets.data && unprinted.length === 0) setView('all');
+  }, [view, assets.data, unprinted.length]);
 
   useEffect(() => {
     let alive = true;
@@ -137,9 +146,14 @@ function StickersPage() {
 
   // จดว่าสั่งพิมพ์แล้ว (ติ๊กขั้นเตรียมร้าน) พร้อม token ที่อยู่บนแผ่น · เปิดหน้าพิมพ์ทันทีในคลิกเดียวกัน (Safari)
   // จดไม่สำเร็จก็ยังพิมพ์ได้ · โหลดรายการใหม่หลังปิดหน้าพิมพ์ (ไม่วาด QR ใหม่ระหว่างพิมพ์)
-  function print() {
-    if (!ready) return;
-    const items = chosen.map((a) => ({ id: a.id, qrToken: a.qrToken! }));
+  function print(ids: string[] = chosen.map((a) => a.id)) {
+    const target = list.filter((a) => ids.includes(a.id));
+    if (!target.length || Object.keys(svgs).length === 0) return;
+    // พิมพ์ใหม่จากหน้าหลังพิมพ์: แผ่นต้องเป็นชุดเดิม
+    // flushSync: แผ่นต้องเปลี่ยนก่อน window.print() (เปิดหน้าพิมพ์ทันที ไม่รอวาดรอบถัดไป)
+    if (target.length !== chosen.length || target.some((a) => !picked!.has(a.id))) flushSync(() => setPicked(new Set(ids)));
+    const items = target.map((a) => ({ id: a.id, qrToken: a.qrToken! }));
+    setSaveState('pending');
     const saved = api.post('/v1/assets/qr-printed', { items }).then(
       () => true,
       (e: unknown) => {
@@ -152,11 +166,15 @@ function StickersPage() {
     );
     setPreview(false);
     window.print();
-    setPrinted(chosen.length);
+    setLastIds(ids);
+    setPrinted(target.length);
     void saved.then((ok) => {
+      setSaveState(ok ? 'ok' : 'failed');
       if (!ok) return;
       void assets.reload();
       setSavedTick((t) => t + 1);
+      // คันที่พิมพ์แล้วออกจากที่เลือก (พิมพ์รอบต่อไปไม่ซ้ำโดยไม่ตั้งใจ)
+      setPicked((p) => new Set([...(p ?? [])].filter((id) => !ids.includes(id))));
     });
   }
   const setMany = (ids: string[], on: boolean) => {
@@ -165,9 +183,9 @@ function StickersPage() {
     setPicked(next);
   };
 
-  const sheet = (props: { 'data-sheet'?: true }) => (
+  const sheet = (props: { 'data-sheet'?: true }, items: Asset[] = chosen) => (
     <div className={styles.sheet} data-size={size} {...props}>
-      {chosen.map((a, i) => (
+      {items.map((a, i) => (
         <div key={a.id} className={styles.sticker} style={{ '--i': Math.min(i, 12) } as CSSProperties}>
           <span className={styles.qr} dangerouslySetInnerHTML={{ __html: svgs[a.id] ?? '' }} role="img" aria-label={`QR ของ ${a.code}`} />
           <span className={styles.text}>
@@ -192,7 +210,7 @@ function StickersPage() {
         }
         title="สติกเกอร์ QR ติดรถ"
         actions={
-          <button type="button" className={`btn btn-primary ${styles.headPrint}`} disabled={!ready} onClick={print}>
+          <button type="button" className={`btn btn-primary ${styles.headPrint}`} disabled={!ready} onClick={() => print()}>
             {printLabel}
           </button>
         }
@@ -218,7 +236,7 @@ function StickersPage() {
               </span>
             </div>
             <div className={`card-body ${styles.pickBody}`}>
-              {unprinted.length > 0 && unprinted.length < list.length && (
+              {((unprinted.length > 0 && unprinted.length < list.length) || view === 'new') && (
                 <Segmented<View>
                   label="แสดง"
                   value={view}
@@ -319,25 +337,31 @@ function StickersPage() {
       </div>
 
       <div className={styles.foot}>
-        <button type="button" className="btn btn-primary" disabled={!ready} onClick={print}>
+        <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => print()}>
           {printLabel}
         </button>
       </div>
 
       <Modal open={preview} onClose={() => setPreview(false)} title={`แผ่นก่อนพิมพ์ · ${chosen.length} ดวง · ${sheets} แผ่น`} labelledBy="sticker-preview-title" width={560}>
         <div className={`dialog-body ${styles.previewBody}`}>
-          <div className={styles.thumb}>{sheet({})}</div>
+          {/* หนึ่งรูปต่อหนึ่งแผ่น A4 */}
+          {Array.from({ length: sheets }, (_, k) => (
+            <div key={k} className={styles.thumb}>
+              {sheets > 1 && <span className={styles.thumbNo}>แผ่น {k + 1}</span>}
+              {sheet({}, chosen.slice(k * PER_SHEET[size], (k + 1) * PER_SHEET[size]))}
+            </div>
+          ))}
           <span className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
             ขนาดจริง {size === 'm' ? 'กลาง 6 × 3' : 'เล็ก 4.5 × 2.2'} ซม. · ตัดตามเส้นประ
           </span>
           <PrintTip />
-          <button type="button" className="btn btn-primary" disabled={!ready} onClick={print} style={{ minHeight: 48 }}>
+          <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => print()} style={{ minHeight: 48 }}>
             พิมพ์ {chosen.length} ดวง
           </button>
         </div>
       </Modal>
 
-      <AfterPrint count={printed} saved={savedTick} assets={assets.data} onClose={() => setPrinted(null)} onReprint={print} />
+      <AfterPrint count={printed} saved={savedTick} saveState={saveState} assets={assets.data} onClose={() => setPrinted(null)} onReprint={() => print(lastIds)} />
     </>
   );
 }
@@ -354,7 +378,21 @@ function PrintTip() {
 }
 
 /** หลังกดพิมพ์ (mock ฏ): จุดติด · สแกนทดสอบ · ความคืบหน้าตั้งร้าน */
-function AfterPrint({ count, saved, assets, onClose, onReprint }: { count: number | null; saved: number; assets: Asset[]; onClose: () => void; onReprint: () => void }) {
+function AfterPrint({
+  count,
+  saved,
+  saveState,
+  assets,
+  onClose,
+  onReprint,
+}: {
+  count: number | null;
+  saved: number;
+  saveState: 'pending' | 'ok' | 'failed';
+  assets: Asset[];
+  onClose: () => void;
+  onReprint: () => void;
+}) {
   // โหลดหลังระบบจดว่าพิมพ์แล้ว (ขั้นสติกเกอร์จะติ๊ก)
   const progress = useSetupProgress(saved, saved > 0);
   const resolve = useScanResolver(assets);
@@ -363,11 +401,18 @@ function AfterPrint({ count, saved, assets, onClose, onReprint }: { count: numbe
   const next = progress?.next && progress.next.key !== 'stickers' ? progress.next : undefined;
   return (
     <>
-      <Modal open={count !== null && !scanning} onClose={onClose} title={`พิมพ์แล้ว ${count ?? 0} ดวง · ติดรถได้เลย`} labelledBy="sticker-after-title" width={520}>
+      {/* ตัวสแกนเต็มจอทับ popup นี้ (ไม่ปิด popup → โฟกัสไม่กลับไปปุ่มพิมพ์ข้างหลัง · Enter ไม่สั่งพิมพ์ซ้ำ) */}
+      <Modal open={count !== null} onClose={() => !scanning && onClose()} title={`พิมพ์แล้ว ${count ?? 0} ดวง · ติดรถได้เลย`} labelledBy="sticker-after-title" width={520}>
         <div className={`dialog-body ${styles.after}`}>
-          <span className="muted" style={{ fontSize: 13 }}>
-            ระบบจดแล้วว่าพิมพ์ · ติดให้ตรงรหัสบนรถ
-          </span>
+          {saveState === 'failed' ? (
+            <div className="alert alert-warn" role="alert">
+              พิมพ์ได้ตามปกติ แต่ระบบยังไม่ได้จดว่าพิมพ์แล้ว · คันเหล่านี้ยังขึ้นว่า “ยังไม่พิมพ์” จนกว่าจะพิมพ์ใหม่สำเร็จ
+            </div>
+          ) : (
+            <span className="muted" style={{ fontSize: 13 }}>
+              {saveState === 'ok' ? 'ระบบจดแล้วว่าพิมพ์' : 'กำลังจดว่าพิมพ์แล้ว…'} · ติดให้ตรงรหัสบนรถ
+            </span>
+          )}
           <div className={styles.spots}>
             <Spot x={34} title="ใต้เบาะ" text="ไม่โดนแดดฝน ลูกค้าเปิดเบาะก็เห็น" />
             <Spot x={52} y={22} w={10} title="บังโคลนหลัง" text="สแกนง่ายตอนรับคืน" />

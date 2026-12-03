@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { VEHICLE_COLORS } from '@rental/core';
+import { lockBody } from './body-lock';
 import styles from './picker.module.css';
 
 export interface PickOption<T extends string = string> {
@@ -171,11 +172,7 @@ export function PopupLayer({
 
   useEffect(() => {
     if (!sheet || state === 'closed') return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return lockBody();
   }, [sheet, state]);
 
   if (state === 'closed' || typeof document === 'undefined') return null;

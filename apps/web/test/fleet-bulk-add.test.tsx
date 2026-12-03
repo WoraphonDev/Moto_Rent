@@ -196,7 +196,9 @@ describe('หน้าสติกเกอร์', () => {
     await waitFor(() => expect((btn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(btn);
     await waitFor(() => expect(print).toHaveBeenCalled());
-    expect(screen.getByText(/ระบบยังไม่ได้จดว่าพิมพ์แล้ว/)).toBeTruthy();
+    // บอกทั้งในหน้า และในหน้าหลังพิมพ์ (ไม่บอกว่า "จดแล้ว")
+    expect(await screen.findAllByText(/ระบบยังไม่ได้จดว่าพิมพ์แล้ว/)).toHaveLength(2);
+    expect(screen.queryByText(/ระบบจดแล้วว่าพิมพ์/)).toBeNull();
     print.mockRestore();
   });
   it('ปุ่มรหัสแยกตามประเภท · เลือก/ยกเลิกทั้งประเภท · สลับยังไม่พิมพ์/ทั้งหมด · บอกจำนวนแผ่น', async () => {
@@ -238,6 +240,30 @@ describe('หน้าสติกเกอร์', () => {
     fireEvent.submit(within(again).getByLabelText('พิมพ์รหัสรถ').closest('form')!);
     expect(await screen.findByText('สแกนไม่ผ่าน')).toBeTruthy();
     expect(screen.getByText('ไม่พบรหัส X-99')).toBeTruthy();
+    print.mockRestore();
+  });
+  it('พิมพ์แล้ว (จดสำเร็จ) → คันที่พิมพ์ออกจากที่เลือก · พิมพ์ใหม่ใช้ชุดเดิม · ดูแผ่น → พิมพ์ → เสร็จ หน้าเลื่อนได้ตามเดิม', async () => {
+    serve([a1, a2]);
+    post.mockResolvedValue({ data: { marked: 1 } });
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    render(<StickersPage />);
+    const btn = (await screen.findAllByRole('button', { name: 'พิมพ์ 1 ดวง · 1 แผ่น A4' }))[0]!;
+    await waitFor(() => expect((btn as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: /ดูแผ่นก่อนพิมพ์/ }));
+    const prev = await screen.findByRole('dialog', { name: /แผ่นก่อนพิมพ์/ });
+    fireEvent.click(within(prev).getByRole('button', { name: 'พิมพ์ 1 ดวง' }));
+    const after = await screen.findByRole('dialog', { name: 'พิมพ์แล้ว 1 ดวง · ติดรถได้เลย' });
+    expect(await within(after).findByText(/ระบบจดแล้วว่าพิมพ์/)).toBeTruthy();
+    expect(post).toHaveBeenCalledWith('/v1/assets/qr-printed', { items: [{ id: 'a2', qrToken: 'q2' }] });
+    // เอาออกจากที่เลือกแล้ว
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'เลือกคันก่อนพิมพ์' }).length).toBeGreaterThan(0));
+    // พิมพ์ใหม่ = ชุดเดิม
+    fireEvent.click(within(after).getByRole('button', { name: /พิมพ์ใหม่/ }));
+    expect(print).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenLastCalledWith('/v1/assets/qr-printed', { items: [{ id: 'a2', qrToken: 'q2' }] });
+    fireEvent.click(await within(after).findByRole('button', { name: 'เสร็จ' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.body.style.overflow).toBe('');
     print.mockRestore();
   });
 });
