@@ -23,17 +23,40 @@ beforeEach(() => {
   get.mockImplementation(async (url: string) => {
     if (url === '/v1/asset-types') return { data: [atv, fins] };
     if (url === '/v1/asset-types?archived=1') return { data: [wave] };
+    if (url === '/v1/vehicle-catalog')
+      return { data: { brands: [{ id: 'h', name: 'Honda' }], models: [{ id: 'm1', brandId: 'h', name: 'Click 125', category: 'scooter', ccClass: 125, discontinued: false }], pendingRequests: [] } };
     return { data: [] };
   });
   patch.mockResolvedValue({ data: {} });
 });
 afterEach(cleanup);
 
+describe('เพิ่มประเภทแบบเลือกรุ่นรถ (mock 3 ธ.ค. 2569)', () => {
+  it('เลือกแบรนด์ → รุ่น = ระบบเติมชื่อ + รหัสที่ไม่ซ้ำ (A- มีแล้ว ไม่ชน) · ส่ง modelId · บันทึกแล้วมีปุ่มเพิ่มรถรุ่นนี้', async () => {
+    post.mockResolvedValue({ data: { ...atv, id: 'n1', name: 'Honda Click 125', codePrefix: 'C-', pricePerDay: 25_000, modelId: 'm1' } });
+    render(<AssetTypesPage />);
+    fireEvent.click(await screen.findByRole('button', { name: '+ เพิ่มประเภท' }));
+    const form = screen.getByRole('heading', { name: 'เพิ่มประเภทของให้เช่า' }).closest('form')!;
+    const selects = form.querySelectorAll('select');
+    await waitFor(() => expect(selects[0]!.disabled).toBe(false));
+    fireEvent.change(selects[0]!, { target: { value: 'h' } });
+    fireEvent.change(form.querySelectorAll('select')[1]!, { target: { value: 'm1' } });
+    expect((screen.getByLabelText(/^ชื่อประเภท/) as HTMLInputElement).value).toBe('Honda Click 125');
+    expect((form.querySelector('#new-type-prefix') as HTMLInputElement).value).toBe('C-');
+    fireEvent.change(screen.getByLabelText('ราคาต่อวัน (บาท)', { selector: 'form input[placeholder="250"]' }), { target: { value: '250' } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/v1/asset-types', expect.objectContaining({ name: 'Honda Click 125', codePrefix: 'C-', modelId: 'm1', pricePerDay: 25_000 })));
+    expect((await screen.findByRole('link', { name: 'เพิ่มรถรุ่นนี้' })).getAttribute('href')).toBe('/fleet?add=one&type=n1');
+  });
+});
+
 describe('SET-03', () => {
   it('03a รหัสนำหน้า 5 ตัว → แจ้งตรงช่องตามกฎ server · ไม่ส่ง', async () => {
     render(<AssetTypesPage />);
     fireEvent.click(await screen.findByRole('button', { name: '+ เพิ่มประเภท' }));
-    fireEvent.change(screen.getByLabelText('ชื่อประเภท'), { target: { value: 'Scoopy' } });
+    // ตั้งชื่อเอง (ค่าเริ่มต้นคือเลือกรุ่นรถ · ทดสอบกฎรหัสนำหน้าอย่างเดียว)
+    fireEvent.click(screen.getByRole('radio', { name: /ตั้งชื่อเอง/ }));
+    fireEvent.change(screen.getByLabelText(/^ชื่อประเภท/), { target: { value: 'Scoopy' } });
     const prefix = screen.getByLabelText(/รหัสนำหน้า/) as HTMLInputElement;
     fireEvent.change(prefix, { target: { value: 'ABCDE' } });
     fireEvent.change(screen.getByLabelText('ราคาต่อวัน (บาท)', { selector: 'form input[placeholder="250"]' }), { target: { value: '250' } });
