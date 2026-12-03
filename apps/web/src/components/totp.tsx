@@ -6,7 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import styles from './totp.module.css';
 import { Modal } from './motion';
-import { TotpSetup } from './totp-setup';
+import { PrintCodesStyle, printCodes, TotpSetup, type PendingSetup } from './totp-setup';
 import { Busy } from '@/components/busy';
 import { onlyDigits } from '@rental/core';
 
@@ -170,7 +170,7 @@ function CodeDialog({
   );
 }
 
-type Phase = { kind: 'idle' } | { kind: 'codes'; codes: string[] } | { kind: 'disable' };
+type Phase = { kind: 'idle' } | { kind: 'codes'; codes: string[]; first?: boolean } | { kind: 'disable' };
 
 /** การ์ดยืนยันตัวตน 2 ชั้น (mock 7.W1) */
 export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: () => Promise<T>) => Promise<T>; initial?: TwoFactorStatus | null; onSettled?: () => void }) {
@@ -182,6 +182,9 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wizard, setWizard] = useState(false);
+  // รหัสตั้งค่าที่ขอแล้วแต่ยังไม่เปิด: ปิด popup แล้วเปิดใหม่ใช้ชุดเดิม (ไม่ขอใหม่ทับ · บัญชีที่เพิ่มในแอปแล้วยังใช้ได้)
+  const [pending, setPending] = useState<PendingSetup | null>(null);
+  const linkChecked = useRef(false);
 
   const onSettledRef = useRef(onSettled);
   onSettledRef.current = onSettled;
@@ -191,6 +194,17 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
       const s = (await api.get<Status>('/v1/auth/2fa')).data;
       putCached('2fa', s, owner);
       setStatus(s);
+      // มาจากการ์ดตั้งร้าน (?2fa=1): ตัดสินจากสถานะที่โหลดจริงครั้งแรก (ไม่ใช่ค่าที่จำไว้) · ล้าง query เสมอ (ปิด 2 ชั้นทีหลังไม่เด้งเปิดเอง)
+      if (!linkChecked.current && typeof window !== 'undefined') {
+        linkChecked.current = true;
+        const q = new URLSearchParams(window.location.search);
+        if (q.get('2fa') === '1') {
+          q.delete('2fa');
+          const qs = q.toString();
+          window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+          if (!s.enabled) setWizard(true);
+        }
+      }
     } catch (e) {
       setError(messageFor(e));
     } finally {
@@ -200,16 +214,6 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
   useEffect(() => {
     void load();
   }, [load]);
-  // มาจากการ์ดตั้งร้าน (?2fa=1) และยังไม่เปิด → เปิดขั้นตั้งค่าเลย · ล้าง query (รีเฟรชไม่เปิดซ้ำ)
-  const enabled = status?.enabled;
-  useEffect(() => {
-    if (enabled !== false || typeof window === 'undefined') return;
-    const q = new URLSearchParams(window.location.search);
-    if (q.get('2fa') !== '1') return;
-    setWizard(true);
-    q.delete('2fa');
-    window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}${window.location.hash}`);
-  }, [enabled]);
 
   async function regenerate() {
     setError(null);
@@ -279,20 +283,22 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
         </div>
       )}
 
-      {/* สร้างรหัสสำรองใหม่ (เปิดอยู่แล้ว): แสดงครั้งเดียวในการ์ด */}
+      {/* รหัสสำรอง (ตั้งครั้งแรกที่ปิด popup ก่อนยืนยันว่าเก็บ / สร้างชุดใหม่): แสดงครั้งเดียวในการ์ด */}
       {phase.kind === 'codes' && (
         <div className={styles.step}>
-          <span className={styles.stepHead}>รหัสสำรองชุดใหม่ (ชุดเก่าใช้ไม่ได้แล้ว)</span>
+          <PrintCodesStyle />
+          <span className={styles.stepHead}>{phase.first ? 'รหัสสำรอง · แสดงครั้งเดียว ยังไม่ได้ยืนยันว่าเก็บแล้ว' : 'รหัสสำรองชุดใหม่ (ชุดเก่าใช้ไม่ได้แล้ว)'}</span>
           <p className="muted" style={{ fontSize: 13 }}>
             ใช้แทนเมื่อมือถือหายหรือเปลี่ยนเครื่อง · ใช้ได้รหัสละ 1 ครั้ง · ระบบแสดงครั้งเดียว
           </p>
-          <div className={styles.codes}>
+          {/* popup เปิดอยู่ = พิมพ์จาก popup (ไม่ให้มีสองกล่องตอนพิมพ์) */}
+          <div className={styles.codes} data-codes-print={wizard ? undefined : ''}>
             {phase.codes.map((c) => (
               <code key={c}>{c}</code>
             ))}
           </div>
           <span className={styles.row}>
-            <button type="button" className="btn btn-sm" onClick={() => window.print()}>
+            <button type="button" className="btn btn-sm" onClick={printCodes}>
               พิมพ์
             </button>
             <button type="button" className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(phase.codes.join('\n'))}>
@@ -310,7 +316,20 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
       )}
 
       <Modal open={wizard} onClose={() => setWizard(false)} title="เปิดยืนยันตัวตน 2 ชั้น" labelledBy="tfa-wizard-title" width={560}>
-        <TotpSetup onEnabled={() => void load()} onClose={() => setWizard(false)} />
+        <TotpSetup
+          pending={pending}
+          onPending={setPending}
+          codes={phase.kind === 'codes' && phase.first ? phase.codes : null}
+          onEnabled={(codes) => {
+            // รหัสสำรองเก็บที่การ์ด: ปิด popup ก่อนติ๊กเก็บแล้ว รหัสยังแสดงในการ์ดจนกดเสร็จ
+            setPending(null);
+            setSaved(false);
+            setPhase({ kind: 'codes', codes, first: true });
+            void load();
+          }}
+          onFinish={() => setPhase({ kind: 'idle' })}
+          onClose={() => setWizard(false)}
+        />
       </Modal>
 
       {status.enabled && !codesShown && (
