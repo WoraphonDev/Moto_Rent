@@ -175,8 +175,9 @@ describe('หน้าสติกเกอร์', () => {
     post.mockResolvedValue({ data: { marked: 1 } });
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     render(<StickersPage />);
-    expect(await screen.findByText('ยังไม่เคยพิมพ์ 1 คัน')).toBeTruthy();
-    const btn = await screen.findByRole('button', { name: 'พิมพ์ 1 ดวง (A4)' });
+    // เปิดมาที่แท็บ "ยังไม่พิมพ์" (1 คัน) และเลือกไว้ให้
+    expect((await screen.findByRole('button', { name: /^ยังไม่พิมพ์/ })).getAttribute('aria-pressed')).toBe('true');
+    const btn = (await screen.findAllByRole('button', { name: 'พิมพ์ 1 ดวง · 1 แผ่น A4' }))[0]!;
     await waitFor(() => expect((btn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(btn);
     await waitFor(() => expect(print).toHaveBeenCalled());
@@ -191,11 +192,52 @@ describe('หน้าสติกเกอร์', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     render(<StickersPage />);
     expect(await screen.findByText(/เพิ่มรถแล้ว 1 คัน · ข้าม 2 คัน \(ทะเบียนซ้ำหรือยาวเกิน\)/)).toBeTruthy();
-    const btn = await screen.findByRole('button', { name: 'พิมพ์ 1 ดวง (A4)' });
+    const btn = (await screen.findAllByRole('button', { name: 'พิมพ์ 1 ดวง · 1 แผ่น A4' }))[0]!;
     await waitFor(() => expect((btn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(btn);
     await waitFor(() => expect(print).toHaveBeenCalled());
     expect(screen.getByText(/ระบบยังไม่ได้จดว่าพิมพ์แล้ว/)).toBeTruthy();
+    print.mockRestore();
+  });
+  it('ปุ่มรหัสแยกตามประเภท · เลือก/ยกเลิกทั้งประเภท · สลับยังไม่พิมพ์/ทั้งหมด · บอกจำนวนแผ่น', async () => {
+    const a3 = { ...a2, id: 'a3', code: 'C-03', qrToken: 'q3', qrPrintedAt: null };
+    serve([a1, a2, a3]);
+    render(<StickersPage />);
+    const g = await screen.findByRole('group', { name: 'Click' });
+    // เปิดมา: แสดงเฉพาะที่ยังไม่พิมพ์ และเลือกไว้ให้
+    expect(within(g).getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual(['✓ C-02', '✓ C-03']);
+    expect(screen.getAllByRole('button', { name: 'พิมพ์ 2 ดวง · 1 แผ่น A4' }).length).toBeGreaterThan(0);
+    fireEvent.click(within(g).getByRole('button', { name: 'ยกเลิกทั้งหมด' }));
+    expect(screen.getAllByRole('button', { name: 'เลือกคันก่อนพิมพ์' })[0]!.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /^ทั้งหมด/ }));
+    const all = screen.getByRole('group', { name: 'Click' });
+    fireEvent.click(within(all).getByRole('button', { name: 'C-01' }));
+    expect(screen.getAllByRole('button', { name: 'พิมพ์ 1 ดวง · 1 แผ่น A4' }).length).toBeGreaterThan(0);
+    fireEvent.click(within(all).getByRole('button', { name: 'เลือกทั้งหมด' }));
+    expect(screen.getAllByRole('button', { name: 'พิมพ์ 3 ดวง · 1 แผ่น A4' }).length).toBeGreaterThan(0);
+  });
+
+  it('พิมพ์แล้ว → จุดติด + สแกนทดสอบ (รหัสตรง / ไม่ใช่รถในร้าน)', async () => {
+    serve([a1, a2]);
+    post.mockResolvedValue({ data: { marked: 1 } });
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    render(<StickersPage />);
+    const btn = (await screen.findAllByRole('button', { name: 'พิมพ์ 1 ดวง · 1 แผ่น A4' }))[0]!;
+    await waitFor(() => expect((btn as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(btn);
+    const dlg = await screen.findByRole('dialog', { name: 'พิมพ์แล้ว 1 ดวง · ติดรถได้เลย' });
+    expect(within(dlg).getByText('ใต้เบาะ')).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole('button', { name: /สแกนทดสอบ/ }));
+    const scanner = await screen.findByRole('dialog', { name: 'สแกน QR ที่รถ' });
+    fireEvent.change(within(scanner).getByLabelText('พิมพ์รหัสรถ'), { target: { value: 'c-02' } });
+    fireEvent.submit(within(scanner).getByLabelText('พิมพ์รหัสรถ').closest('form')!);
+    expect(await screen.findByText('C-02 ตรงกับรถ')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /สแกนอีกดวง/ }));
+    const again = await screen.findByRole('dialog', { name: 'สแกน QR ที่รถ' });
+    fireEvent.change(within(again).getByLabelText('พิมพ์รหัสรถ'), { target: { value: 'X-99' } });
+    fireEvent.submit(within(again).getByLabelText('พิมพ์รหัสรถ').closest('form')!);
+    expect(await screen.findByText('สแกนไม่ผ่าน')).toBeTruthy();
+    expect(screen.getByText('ไม่พบรหัส X-99')).toBeTruthy();
     print.mockRestore();
   });
 });

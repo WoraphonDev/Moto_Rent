@@ -1,7 +1,24 @@
+/* สติกเกอร์ QR (mock 10.W1 · ปรับ mock ญ–ฏ 3 ธ.ค. 2569) · คอม = ซ้ายแผ่น A4 ขวาเลือก · มือถือ = เลือกก่อน แผ่นดูผ่านแผ่นเลื่อนขึ้น */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 16px;
+  align-items: start;
+}
+.side {
+  position: sticky;
+  top: var(--sticky-top, 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
 .sheetWrap {
   background: var(--sunk);
   overflow-x: auto;
 }
+
+/* แผ่นสติกเกอร์ (ขนาดจริงเป็นมิลลิเมตร) */
 .sheet {
   display: grid;
   gap: 4mm;
@@ -10,7 +27,8 @@
   padding: 6mm;
   margin: 0 auto;
   background: #fff;
-  border-radius: var(--radius-badge);
+  /* ไม่ใช้ --radius-badge (ป้ายเป็นแคปซูล 999px → แผ่นกลายเป็นวงรี) */
+  border-radius: var(--radius-tile);
 }
 .sheet[data-size='m'] {
   grid-template-columns: repeat(3, 60mm);
@@ -28,6 +46,8 @@
   background: #fff;
   color: #1a1a1a;
   break-inside: avoid;
+  animation: m-fade var(--m-dur-load) var(--m-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 25ms);
 }
 .sheet[data-size='m'] .sticker {
   height: 30mm;
@@ -69,20 +89,303 @@
 .sheet[data-size='s'] .code {
   font-size: 15pt;
 }
-.pick {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 4px 8px;
-  max-height: 200px;
-  overflow: auto;
-  padding: 8px;
-  border-radius: var(--radius-control);
-  background: var(--sunk);
+
+/* เลือกคัน: ปุ่มรหัสแยกตามประเภท */
+.pickBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-.pickItem {
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.groupHead {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: 8px;
+}
+.groupHead b {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--w-head);
+}
+.groupHead :global(.muted) {
+  font-weight: var(--w-body);
+  font-size: 12.5px;
+}
+.link {
   min-height: 32px;
+  border: 0;
+  background: none;
+  color: var(--primary-hover);
+  font: inherit;
+  font-size: 13px;
+  font-weight: var(--w-name);
+  cursor: pointer;
+}
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+.codeBtn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tile);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--w-name);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--m-dur-s),
+    border-color var(--m-dur-s),
+    scale 80ms ease;
+}
+.codeBtn:active {
+  scale: 0.95;
+}
+.codeBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.codeBtn[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--peach-soft);
+  animation: m-pop 220ms var(--m-ease);
+}
+.newDot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.strong {
+  color: var(--ink);
+  font-weight: var(--w-head);
+}
+
+/* มือถือเท่านั้น: ปุ่มดูแผ่น + ปุ่มพิมพ์ติดล่าง */
+.previewBtn,
+.foot {
+  display: none;
+}
+.previewBtn {
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.previewBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.previewIcon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-tile);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.previewText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.previewText b {
+  font-weight: var(--w-name);
+  font-size: 13.5px;
+}
+.previewText small {
+  font-size: 12px;
+}
+.previewBody {
+  align-items: stretch;
+}
+.thumb {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-radius: var(--radius-inner);
+  background: var(--sunk);
+  overflow: hidden;
+}
+.thumb .sheet {
+  zoom: 0.36;
+  /* ย่อทั้งแผ่น A4 (กว้างตามดวง · สูงตามสัดส่วนกระดาษ) */
+  width: auto;
+  max-width: none;
+  aspect-ratio: 210 / 297;
+  align-content: start;
+  box-shadow: 0 10px 24px -12px rgb(16 40 90 / 0.35);
+}
+.tip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--primary-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.tip b {
+  font-weight: var(--w-head);
+}
+
+/* หลังพิมพ์ */
+.after {
+  gap: 14px;
+}
+.spots {
+  display: flex;
+  gap: 8px;
+}
+.spot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+.spot b {
+  color: var(--ink);
+  font-weight: var(--w-name);
+}
+.spot small {
+  font-size: 11.5px;
+}
+.spotMark {
+  fill: var(--accent);
+  stroke: var(--accent-line);
+  animation: m-pop 600ms var(--m-ease) 200ms backwards;
+}
+.scan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-inner);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12.5px;
+}
+.scan > b {
+  font-size: 14px;
+  font-weight: var(--w-head);
+}
+.result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  animation: m-rise var(--m-dur) var(--m-ease);
+}
+.result[data-ok] {
+  background: var(--ok-soft);
+  color: var(--ok-text);
+}
+.result > span:last-child {
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+}
+.result b {
+  font-weight: var(--w-head);
+  color: var(--ink);
+}
+.result small {
+  font-size: 12px;
+}
+.resultIcon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: var(--w-num);
+  animation: m-pop 320ms var(--spring, var(--m-ease));
+}
+.result[data-ok] .resultIcon {
+  background: var(--ok-dot);
+}
+.afterFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.afterFoot :global(.btn) {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+}
+
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    position: static;
+  }
+  /* แผ่นตัวอย่างดูผ่าน "ดูแผ่นก่อนพิมพ์" · ตอนพิมพ์ PRINT_CSS แสดงกลับ */
+  .sheetCard {
+    display: none;
+  }
+  .headPrint {
+    display: none;
+  }
+  .previewBtn {
+    display: flex;
+  }
+  .foot {
+    position: sticky;
+    bottom: var(--bottom-nav-space);
+    z-index: 15;
+    display: flex;
+    margin-top: 12px;
+  }
+  .foot :global(.btn) {
+    flex: 1;
+    min-height: 50px;
+    font-size: 15.5px;
+    box-shadow: 0 10px 20px -12px rgb(0 108 228 / 0.7);
+  }
 }
