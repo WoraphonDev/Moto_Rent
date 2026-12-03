@@ -159,3 +159,10 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+/* ยังไม่เปิด: เหตุผล + ปุ่มเริ่ม (ขั้นตั้งค่าอยู่ใน popup ทีละขั้น · mock ฐ–ฒ) */
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}

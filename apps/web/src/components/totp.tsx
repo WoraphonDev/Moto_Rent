@@ -1,11 +1,12 @@
 'use client';
 
 import { getCached, pageCacheOwner, putCached } from './ui';
-import QRCode from 'qrcode';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import styles from './totp.module.css';
+import { Modal } from './motion';
+import { PrintCodesStyle, printCodes, TotpSetup, type PendingSetup } from './totp-setup';
 import { Busy } from '@/components/busy';
 import { onlyDigits } from '@rental/core';
 
@@ -169,7 +170,7 @@ function CodeDialog({
   );
 }
 
-type Phase = { kind: 'idle' } | { kind: 'setup'; secret: string; svg: string } | { kind: 'codes'; codes: string[] } | { kind: 'disable' };
+type Phase = { kind: 'idle' } | { kind: 'codes'; codes: string[]; first?: boolean } | { kind: 'disable' };
 
 /** การ์ดยืนยันตัวตน 2 ชั้น (mock 7.W1) */
 export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: () => Promise<T>) => Promise<T>; initial?: TwoFactorStatus | null; onSettled?: () => void }) {
@@ -180,7 +181,10 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
   const [code, setCode] = useState('');
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [wizard, setWizard] = useState(false);
+  // รหัสตั้งค่าที่ขอแล้วแต่ยังไม่เปิด: ปิด popup แล้วเปิดใหม่ใช้ชุดเดิม (ไม่ขอใหม่ทับ · บัญชีที่เพิ่มในแอปแล้วยังใช้ได้)
+  const [pending, setPending] = useState<PendingSetup | null>(null);
+  const linkChecked = useRef(false);
 
   const onSettledRef = useRef(onSettled);
   onSettledRef.current = onSettled;
@@ -190,6 +194,17 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
       const s = (await api.get<Status>('/v1/auth/2fa')).data;
       putCached('2fa', s, owner);
       setStatus(s);
+      // มาจากการ์ดตั้งร้าน (?2fa=1): ตัดสินจากสถานะที่โหลดจริงครั้งแรก (ไม่ใช่ค่าที่จำไว้) · ล้าง query เสมอ (ปิด 2 ชั้นทีหลังไม่เด้งเปิดเอง)
+      if (!linkChecked.current && typeof window !== 'undefined') {
+        linkChecked.current = true;
+        const q = new URLSearchParams(window.location.search);
+        if (q.get('2fa') === '1') {
+          q.delete('2fa');
+          const qs = q.toString();
+          window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+          if (!s.enabled) setWizard(true);
+        }
+      }
     } catch (e) {
       setError(messageFor(e));
     } finally {
@@ -199,38 +214,6 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function start() {
-    setError(null);
-    setBusy(true);
-    try {
-      const { data } = await api.post<{ secret: string; uri: string }>('/v1/auth/2fa/setup');
-      const svg = await QRCode.toString(data.uri, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-      setPhase({ kind: 'setup', secret: data.secret, svg });
-      setCode('');
-    } catch (e) {
-      setError(messageFor(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function enable(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const { data } = await api.post<{ backupCodes: string[] }>('/v1/auth/2fa/enable', { code: code.replace(/\s/g, '') });
-      setSaved(false);
-      setPhase({ kind: 'codes', codes: data.backupCodes });
-      await load();
-    } catch (err) {
-      setError(messageFor(err));
-      setCode('');
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function regenerate() {
     setError(null);
@@ -268,7 +251,6 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
     );
   }
   if (!status) return null;
-  const setupActive = phase.kind === 'setup';
   const codesShown = phase.kind === 'codes';
 
   return (
@@ -288,96 +270,67 @@ export function TwoFactorCard({ guard, initial, onSettled }: { guard: <T>(fn: ()
       )}
 
       {!status.enabled && !codesShown && (
-        <div className="alert alert-warn" role="note">
-          <span>
-            <b>ทำไมต้องเปิด</b> ถ้ารหัสผ่านของเจ้าของร้านหลุด คนอื่นจะเข้าระบบจากเครื่องใหม่และเห็นข้อมูลลูกค้าทั้งหมดได้ · เปิดแล้วต้องมีรหัส 6 หลักจากมือถือของคุณด้วย ·
-            ต้องเปิดก่อนจึงจะอนุมัติเครื่องหรือเชิญพนักงานได้
-          </span>
+        <div className={styles.start}>
+          <div className="alert alert-warn" role="note">
+            <span>
+              <b>ทำไมต้องเปิด</b> ถ้ารหัสผ่านของเจ้าของร้านหลุด คนอื่นจะเข้าระบบจากเครื่องใหม่และเห็นข้อมูลลูกค้าทั้งหมดได้ · เปิดแล้วต้องมีรหัส 6 หลักจากมือถือของคุณด้วย ·
+              ต้องเปิดก่อนจึงจะอนุมัติเครื่องหรือเชิญพนักงานได้
+            </span>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => setWizard(true)}>
+            เริ่มตั้งค่า
+          </button>
         </div>
       )}
 
-      {(setupActive || codesShown || !status.enabled) && (
-        <div className={styles.steps}>
-          <div className={styles.step}>
-            <span className={styles.stepHead}>
-              <span className={styles.sn} data-on={setupActive || !status.enabled}>1</span>สแกน QR ด้วยแอปยืนยันตัวตน
-            </span>
-            <p className="muted" style={{ fontSize: 13 }}>
-              ใช้ Google Authenticator, Microsoft Authenticator หรือ 1Password ก็ได้ (ฟรี)
-            </p>
-            {phase.kind === 'setup' ? (
-              <div className={styles.qrRow}>
-                <div className={styles.qr} role="img" aria-label="QR สำหรับสแกนด้วยแอปยืนยันตัวตน" dangerouslySetInnerHTML={{ __html: phase.svg }} />
-                <div style={{ minWidth: 0, fontSize: 13 }}>
-                  <div className="muted">สแกนไม่ได้? พิมพ์รหัสนี้แทน</div>
-                  <code className={styles.secret}>{phase.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
-                </div>
-              </div>
-            ) : (
-              !status.enabled && (
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void start()}>
-                  {busy ? <Busy>กำลังเตรียม…</Busy> : 'เริ่มตั้งค่า'}
-                </button>
-              )
-            )}
+      {/* รหัสสำรอง (ตั้งครั้งแรกที่ปิด popup ก่อนยืนยันว่าเก็บ / สร้างชุดใหม่): แสดงครั้งเดียวในการ์ด */}
+      {phase.kind === 'codes' && (
+        <div className={styles.step}>
+          <PrintCodesStyle />
+          <span className={styles.stepHead}>{phase.first ? 'รหัสสำรอง · แสดงครั้งเดียว ยังไม่ได้ยืนยันว่าเก็บแล้ว' : 'รหัสสำรองชุดใหม่ (ชุดเก่าใช้ไม่ได้แล้ว)'}</span>
+          <p className="muted" style={{ fontSize: 13 }}>
+            ใช้แทนเมื่อมือถือหายหรือเปลี่ยนเครื่อง · ใช้ได้รหัสละ 1 ครั้ง · ระบบแสดงครั้งเดียว
+          </p>
+          {/* popup เปิดอยู่ = พิมพ์จาก popup (ไม่ให้มีสองกล่องตอนพิมพ์) */}
+          <div className={styles.codes} data-codes-print={wizard ? undefined : ''}>
+            {phase.codes.map((c) => (
+              <code key={c}>{c}</code>
+            ))}
           </div>
-
-          <form className={styles.step} onSubmit={enable}>
-            <span className={styles.stepHead}>
-              <span className={styles.sn} data-on={setupActive}>2</span>ใส่รหัส 6 หลักที่แอปแสดง
-            </span>
-            <label className="field">
-              รหัสจากแอป
-              <input
-                className={`input ${styles.otp}`}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={7}
-                disabled={!setupActive}
-                value={code}
-                onChange={(e) => setCode(onlyDigits(e.target.value).replace(/[^0-9 ]/g, ''))}
-              />
-              <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>รหัสเปลี่ยนทุก 30 วินาที</span>
-            </label>
-            <button className="btn btn-primary" disabled={!setupActive || busy || code.replace(/\s/g, '').length !== 6}>
-              ยืนยันและเปิดใช้
+          <span className={styles.row}>
+            <button type="button" className="btn btn-sm" onClick={printCodes}>
+              พิมพ์
             </button>
-          </form>
-
-          <div className={styles.step}>
-            <span className={styles.stepHead}>
-              <span className={styles.sn} data-on={codesShown}>3</span>เก็บรหัสสำรองไว้
-            </span>
-            <p className="muted" style={{ fontSize: 13 }}>
-              ใช้แทนเมื่อมือถือหายหรือเปลี่ยนเครื่อง · ใช้ได้รหัสละ 1 ครั้ง · ระบบแสดงครั้งเดียว
-            </p>
-            {phase.kind === 'codes' && (
-              <>
-                <div className={styles.codes}>
-                  {phase.codes.map((c) => (
-                    <code key={c}>{c}</code>
-                  ))}
-                </div>
-                <span className={styles.row}>
-                  <button type="button" className="btn btn-sm" onClick={() => window.print()}>
-                    พิมพ์
-                  </button>
-                  <button type="button" className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(phase.codes.join('\n'))}>
-                    คัดลอก
-                  </button>
-                </span>
-                <label className="check">
-                  <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-                  เก็บไว้ในที่ปลอดภัยแล้ว
-                </label>
-                <button type="button" className="btn btn-primary" disabled={!saved} onClick={() => setPhase({ kind: 'idle' })}>
-                  เสร็จ
-                </button>
-              </>
-            )}
-          </div>
+            <button type="button" className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(phase.codes.join('\n'))}>
+              คัดลอก
+            </button>
+          </span>
+          <label className="check">
+            <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
+            เก็บไว้ในที่ปลอดภัยแล้ว
+          </label>
+          <button type="button" className="btn btn-primary" disabled={!saved} onClick={() => setPhase({ kind: 'idle' })}>
+            เสร็จ
+          </button>
         </div>
       )}
+
+      <Modal open={wizard} onClose={() => setWizard(false)} title="เปิดยืนยันตัวตน 2 ชั้น" labelledBy="tfa-wizard-title" width={560}>
+        <TotpSetup
+          pending={pending}
+          onPending={setPending}
+          codes={phase.kind === 'codes' && phase.first ? phase.codes : null}
+          onEnabled={(codes) => {
+            // รหัสสำรองเก็บที่การ์ด: ปิด popup ก่อนติ๊กเก็บแล้ว รหัสยังแสดงในการ์ดจนกดเสร็จ
+            setPending(null);
+            setSaved(false);
+            setPhase({ kind: 'codes', codes, first: true });
+            void load();
+          }}
+          onFinish={() => setPhase({ kind: 'idle' })}
+          onClose={() => setWizard(false)}
+        />
+      </Modal>
 
       {status.enabled && !codesShown && (
         <div className={styles.enabled}>
