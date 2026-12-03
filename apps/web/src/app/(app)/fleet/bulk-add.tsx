@@ -17,9 +17,10 @@ import styles from './bulk-add.module.css';
 
 type Mode = 'plates' | 'count';
 
-const ISSUE: Record<NonNullable<PlateItem['issue']>, (p: PlateItem) => string> = {
+// ข้อความปัญหา · "ซ้ำบรรทัด N" นับตามบรรทัดที่พิมพ์ (ตรงกับเลขข้างกล่อง) ไม่ใช่ลำดับคัน
+const ISSUE: Record<NonNullable<PlateItem['issue']>, (p: PlateItem, lineOf: Map<number, number>) => string> = {
   too_long: () => 'ยาวเกิน 20 ตัว · ข้าม',
-  dup_line: (p) => `ซ้ำกับลำดับ ${p.dupOf} · ข้าม`,
+  dup_line: (p, lineOf) => `ซ้ำบรรทัด ${lineOf.get(p.dupOf ?? 0) ?? p.dupOf} · ข้าม`,
   dup_existing: () => 'มีรถทะเบียนนี้ในร้านแล้ว · ข้าม',
 };
 const QUICK_COUNTS = [5, 10, 20];
@@ -60,12 +61,13 @@ export function BulkAdd({
 
   if (phase === 'done' && last) {
     const all = batch.flatMap((b) => b.created);
+    const doneTypes = new Set(batch.map((b) => b.typeId));
     const skipped = batch.reduce((s, b) => s + b.skipped.length, 0);
     return (
       <Done
         last={last}
         total={all.length}
-        types={types}
+        types={types.filter((t) => !doneTypes.has(t.id) || t.id === last.typeId)}
         onMore={(id) => {
           setTypeId(id);
           setRound((r) => r + 1);
@@ -81,6 +83,9 @@ export function BulkAdd({
       key={round}
       types={types}
       assets={assets}
+      // ทะเบียนที่เพิ่งเพิ่มรอบก่อน (กันกรณีโหลดรถใหม่ไม่สำเร็จแล้วตรวจซ้ำด้วยข้อมูลเก่า)
+      addedPlates={batch.flatMap((b) => b.created.map((c) => c.plate))}
+      refocus={round > 0}
       typeId={typeId}
       setTypeId={setTypeId}
       onCancel={() => onCancel(batch.reduce((s, b) => s + b.created.length, 0))}
@@ -100,9 +105,13 @@ function BulkForm({
   setTypeId,
   onCancel,
   onSaved,
+  addedPlates,
+  refocus,
 }: {
   types: AssetType[];
   assets: Asset[];
+  addedPlates: Array<string | null>;
+  refocus: boolean;
   typeId: string;
   setTypeId: (id: string) => void;
   onCancel: () => void;
@@ -123,18 +132,24 @@ function BulkForm({
   const [count, setCount] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  // "เพิ่มรถต่อ": ฟอร์มใหม่ใน popup เดิม (Modal โฟกัสเองแค่ตอนเปิด) → โฟกัสช่องประเภทเอง
+  useEffect(() => {
+    if (!refocus) return;
+    const id = requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus());
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const existing = useMemo(() => [...assets.map((a) => a.plate), ...addedPlates], [assets, addedPlates]);
   // รหัสที่ใช้ไปแล้วทั้งร้าน (รวมรถที่ปลดระวาง) · ตัวอย่างจะได้ตรงกับรหัสที่ระบบตั้งจริง
   const taken = useLoad(() => (typeId ? api.get<{ prefix: string; codes: string[] }>(`/v1/asset-types/${typeId}/codes`).then((r) => r.data) : Promise.resolve(null)), [typeId]);
 
   const lines = useMemo(
     () =>
       mode === 'plates'
-        ? parsePlateLines(
-            text,
-            assets.map((a) => a.plate),
-          )
+        ? parsePlateLines(text, existing)
         : [],
-    [mode, text, assets],
+    [mode, text, existing],
   );
   const items = useMemo(() => lines.flat(), [lines]);
   const n = mode === 'plates' ? items.filter((i) => !i.issue).length : Math.min(Number(count) || 0, BULK_ADD_MAX + 1);
@@ -203,7 +218,7 @@ function BulkForm({
   const swatch = color ? colorSwatch(color) : null;
 
   return (
-    <form className={`dialog-body ${styles.wrap}`} onSubmit={submit}>
+    <form ref={formRef} className={`dialog-body ${styles.wrap}`} onSubmit={submit}>
       <div className={styles.grid}>
         <div className={styles.form}>
           <label className="field">
@@ -266,7 +281,16 @@ function BulkForm({
                     </span>
                   )}
                   {problems.length > 0 && (
-                    <button type="button" className={styles.link} onClick={() => setText(dropPlateIssues(text, assets.map((a) => a.plate)))}>
+                    <ul className="sr-only">
+                      {problems.map((p) => (
+                        <li key={p.no}>
+                          บรรทัด {lineOf.get(p.no)} {p.plate}: {p.issue ? ISSUE[p.issue](p, lineOf) : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {problems.length > 0 && (
+                    <button type="button" className={styles.link} onClick={() => setText(dropPlateIssues(text, existing))}>
                       {allDup ? 'ลบบรรทัดที่ซ้ำ' : 'ลบบรรทัดที่ข้าม'}
                     </button>
                   )}
@@ -353,7 +377,7 @@ function BulkForm({
                       <td>{r.code ?? (r.issue ? '–' : '…')}</td>
                       <td>{r.plate || <span className="muted">เติมภายหลัง</span>}</td>
                       <td>{r.issue ? '–' : modelName}</td>
-                      <td>{r.issue ? ISSUE[r.issue](r) : <span className="badge badge-ok">พร้อม</span>}</td>
+                      <td>{r.issue ? ISSUE[r.issue](r, lineOf) : <span className="badge badge-ok">พร้อม</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -408,6 +432,7 @@ function PlateBox({
   lineOf: Map<number, number>;
 }) {
   const gutter = useRef<HTMLSpanElement>(null);
+  const tint = useRef<HTMLSpanElement>(null);
   const shown = text ? lines : [];
   const mark = (l: PlateItem[]): { kind: 'ok' | 'warn'; text: string } | null => {
     if (!l.length) return null;
@@ -426,7 +451,13 @@ function PlateBox({
         <span className="muted">วางจาก LINE ได้</span>
       </span>
       <span className={styles.box}>
-        <span ref={gutter} className={styles.gutter} aria-hidden="true">
+        {/* ชั้นล่าง: พื้นของบรรทัดที่ข้าม · ชั้นบน (เหนือข้อความ): เลขบรรทัด + ผล มีพื้นทึบ ข้อความยาวไม่ทับ */}
+        <span ref={tint} className={styles.gutter} aria-hidden="true">
+          {(shown.length ? shown : [[]]).map((l, i) => (
+            <span key={i} className={styles.gl} data-kind={mark(l)?.kind} />
+          ))}
+        </span>
+        <span ref={gutter} className={`${styles.gutter} ${styles.front}`} aria-hidden="true">
           {(shown.length ? shown : [[]]).map((l, i) => {
             const m = mark(l);
             return (
@@ -450,7 +481,7 @@ function PlateBox({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onScroll={(e) => {
-            if (gutter.current) gutter.current.style.translate = `0 ${-e.currentTarget.scrollTop}px`;
+            for (const g of [gutter.current, tint.current]) if (g) g.style.translate = `0 ${-e.currentTarget.scrollTop}px`;
           }}
           placeholder={'1กข 1234\n1กข 1235\n1กค 5501'}
         />
@@ -486,6 +517,11 @@ function Done({
   const empty = types.filter((t) => t.id !== last.typeId && t.tracking === 'unit' && t.unitCount === 0);
   const first = created[0]?.code;
   const end = created[created.length - 1]?.code;
+  // ฟอร์มถูกถอดออก (ปุ่มที่กดหายไป) → ย้ายโฟกัสมาที่หัวข้อ ผู้ใช้โปรแกรมอ่านจอได้ยินผล · Tab ยังวนใน popup
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    head.current?.focus();
+  }, []);
   return (
     <div className={`dialog-body ${styles.done}`}>
       <div className={styles.doneHead}>
@@ -494,7 +530,9 @@ function Done({
             <path d="M5 12l5 5 9-10" />
           </svg>
         </span>
-        <h3 role="status">เพิ่มแล้ว {created.length} คัน</h3>
+        <h3 ref={head} tabIndex={-1} className={styles.doneTitle}>
+          เพิ่มแล้ว {created.length} คัน
+        </h3>
         <span className="muted">
           {type?.name ?? ''}
           {first ? ` · ${first}${end && end !== first ? ` ถึง ${end}` : ''}` : ''}

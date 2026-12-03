@@ -42,7 +42,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('เพิ่มรถหลายคัน', () => {
-  const marks = () => Array.from(document.querySelectorAll('[aria-hidden="true"] > span[data-kind]')).map((el) => el.textContent);
+  const marks = () =>
+    Array.from(document.querySelectorAll('[aria-hidden="true"] > span[data-kind]'))
+      .map((el) => el.textContent)
+      .filter(Boolean);
 
   it('วางทะเบียน → ทุกบรรทัดบอกผล (รหัสต่อจากรหัสสูงสุดทั้งร้าน รวมปลดระวาง · ซ้ำบรรทัด · มีในร้านแล้ว) · ส่งเฉพาะคันที่ถูกต้อง', async () => {
     serve();
@@ -58,15 +61,16 @@ describe('เพิ่มรถหลายคัน', () => {
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows.map((r) => within(r).getAllByRole('cell')[1]!.textContent)).toEqual(['C-10', '–', 'C-11', '–']);
     expect(screen.getByText('มีรถทะเบียนนี้ในร้านแล้ว · ข้าม')).toBeTruthy();
-    expect(screen.getByText('ซ้ำกับลำดับ 1 · ข้าม')).toBeTruthy();
+    expect(screen.getByText('ซ้ำบรรทัด 1 · ข้าม')).toBeTruthy();
+    // โปรแกรมอ่านจอรู้ว่าบรรทัดไหนมีปัญหา (ผลข้างกล่องซ่อนจากโปรแกรมอ่านจอ)
+    expect(screen.getByText('บรรทัด 5 1กข 1235: ซ้ำบรรทัด 1 · ข้าม')).toBeTruthy();
     expect(screen.getByText('2 คันพร้อม')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'เพิ่ม 2 คัน' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(post).toHaveBeenCalledWith('/v1/assets/bulk', { assetTypeId: 't1', plates: ['1กข 1235', '1กข 1236'] });
     // หน้าสำเร็จ
-    expect(await screen.findByRole('status')).toBeTruthy();
-    expect(screen.getByText('เพิ่มแล้ว 2 คัน')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'เพิ่มแล้ว 2 คัน' }));
     expect(screen.getByText(/Click · C-10 ถึง C-11/)).toBeTruthy();
   });
 
@@ -148,6 +152,20 @@ describe('เพิ่มรถหลายคัน', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'เพิ่ม 1 คัน' }));
     fireEvent.click(await screen.findByRole('button', { name: 'พิมพ์สติกเกอร์ QR 1 ใบ' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/fleet/stickers?ids=n1&added=1&skipped=1'));
+  });
+
+  it('เพิ่มแล้วปิดด้วย × = หน้ารถบอกว่าเพิ่มกี่คัน', async () => {
+    serve();
+    params = new URLSearchParams('add=bulk');
+    post.mockResolvedValue({ data: { created: [{ id: 'n1', code: 'C-02', plate: '1กข 1235' }], skipped: [] } });
+    render(<FleetPage />);
+    const dlg = await screen.findByRole('dialog', { name: 'เพิ่มรถหลายคัน' });
+    fireEvent.change(within(dlg).getByLabelText(/ทะเบียน ทีละบรรทัด/), { target: { value: '1กข 1235' } });
+    fireEvent.click(await within(dlg).findByRole('button', { name: 'เพิ่ม 1 คัน' }));
+    await within(dlg).findByRole('heading', { name: 'เพิ่มแล้ว 1 คัน' });
+    fireEvent.click(within(dlg).getAllByRole('button', { name: 'ปิด' })[0]!);
+    expect(await screen.findByText('เพิ่มรถแล้ว 1 คัน')).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
   });
 });
 

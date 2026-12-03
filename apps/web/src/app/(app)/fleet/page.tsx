@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AssetPanel, AssetPopup, GearPopup } from '@/components/asset-popup';
 import { visualKind } from '@/components/asset-visual';
 import { CoverUpload } from '@/components/cover-upload';
@@ -58,6 +58,13 @@ function FleetPage() {
   const [addType, setAddType] = useState<string | null>(null);
   // เพิ่มหลายคัน (การ์ดเตรียมร้านลิงก์มาที่ /fleet?add=bulk)
   const [bulk, setBulk] = useState(params.get('add') === 'bulk');
+  // คันที่เพิ่มใน popup เพิ่มหลายคันรอบนี้ · ปิดด้วย × / Esc / พื้นหลัง ก็ยังบอกผล
+  const bulkAdded = useRef(0);
+  const closeBulk = (added: number) => {
+    setBulk(false);
+    bulkAdded.current = 0;
+    if (added) setNotice({ kind: 'ok', text: `เพิ่มรถแล้ว ${added} คัน` });
+  };
   const [openId, setOpenId] = useState<string | null>(params.get('asset'));
   const [fromScan, setFromScan] = useState(params.get('scan') === '1');
   const [gearId, setGearId] = useState<string | null>(null);
@@ -286,21 +293,21 @@ function FleetPage() {
         />
       </Modal>
 
-      <Modal open={bulk && canEdit && unitTypes.length > 0} onClose={() => setBulk(false)} title="เพิ่มรถหลายคัน" width={900} labelledBy="bulk-add-title">
+      <Modal open={bulk && canEdit && unitTypes.length > 0} onClose={() => closeBulk(bulkAdded.current)} title="เพิ่มรถหลายคัน" width={900} labelledBy="bulk-add-title">
         <BulkAdd
           types={unitTypes}
           assets={list}
-          onCancel={(added) => {
-            setBulk(false);
-            if (added) setNotice({ kind: 'ok', text: `เพิ่มรถแล้ว ${added} คัน` });
-          }}
+          onCancel={closeBulk}
           // แต่ละรอบ: โหลดรถ/ประเภทใหม่ (ทะเบียนซ้ำ · ประเภทที่ยังไม่มีรถ ตรงกับของจริง) · หน้าต่างยังเปิดที่หน้าสำเร็จ
-          onDone={async () => {
+          onDone={async (r) => {
+            bulkAdded.current += r.created.length;
             await Promise.all([assets.reload(), types.reload()]);
           }}
           onStickers={(ids, added, skipped) => {
+            bulkAdded.current = 0;
             setBulk(false);
-            const q = new URLSearchParams({ ids: ids.join(','), added: String(added) });
+            // id ยาวคันละ ~37 ตัว: เกิน 100 คัน URL ยาวเกินที่ server รับ → ไม่ส่ง id หน้าสติกเกอร์เลือก "ยังไม่เคยพิมพ์" ให้เอง (คันใหม่ทั้งหมดอยู่ในนั้น)
+            const q = new URLSearchParams(ids.length <= 100 ? { ids: ids.join(','), added: String(added) } : { added: String(added) });
             if (skipped) q.set('skipped', String(skipped));
             router.push(`/fleet/stickers?${q}`);
           }}
