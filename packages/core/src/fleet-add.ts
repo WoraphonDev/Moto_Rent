@@ -35,29 +35,48 @@ export interface PlateItem {
  * existing = ทะเบียนของรถที่มีในร้านอยู่แล้ว
  */
 export function parsePlateList(text: string, existing: Iterable<string | null | undefined> = []): PlateItem[] {
+  return parsePlateLines(text, existing).flat();
+}
+
+/**
+ * แยกเหมือน parsePlateList แต่คืนตามบรรทัดที่พิมพ์ (บรรทัดละ 0..n คัน) · หน้าเว็บใช้แสดงผลข้างแต่ละบรรทัด (mock ช 3 ธ.ค. 2569)
+ * ลำดับ no นับต่อกันทั้งรายการ เหมือน parsePlateList
+ */
+export function parsePlateLines(text: string, existing: Iterable<string | null | undefined> = []): PlateItem[][] {
   const have = new Set<string>();
   for (const p of existing) {
     const k = plateKey(p);
     if (k) have.add(k);
   }
   const seen = new Map<string, number>();
-  const out: PlateItem[] = [];
-  for (const raw of text.split(/[\r\n,;]+/)) {
-    const plate = cleanPlate(raw.replace(/^\s*(?:\d{1,3}[.)]\s+|[-•*·]\s*)/, ''));
-    if (!plate) continue;
-    const no = out.length + 1;
-    const key = plateKey(plate);
-    let issue: PlateIssue | null = null;
-    let dupOf: number | undefined;
-    if (plate.length > PLATE_MAX) issue = 'too_long';
-    else if (have.has(key)) issue = 'dup_existing';
-    else if (seen.has(key)) {
-      issue = 'dup_line';
-      dupOf = seen.get(key);
-    } else seen.set(key, no);
-    out.push(dupOf ? { no, plate, issue, dupOf } : { no, plate, issue });
-  }
-  return out;
+  let n = 0;
+  return text.split(/\r?\n|\r/).map((line) => {
+    const items: PlateItem[] = [];
+    for (const raw of line.split(/[,;]+/)) {
+      const plate = cleanPlate(raw.replace(/^\s*(?:\d{1,3}[.)]\s+|[-•*·]\s*)/, ''));
+      if (!plate) continue;
+      const no = ++n;
+      const key = plateKey(plate);
+      let issue: PlateIssue | null = null;
+      let dupOf: number | undefined;
+      if (plate.length > PLATE_MAX) issue = 'too_long';
+      else if (have.has(key)) issue = 'dup_existing';
+      else if (seen.has(key)) {
+        issue = 'dup_line';
+        dupOf = seen.get(key);
+      } else seen.set(key, no);
+      items.push(dupOf ? { no, plate, issue, dupOf } : { no, plate, issue });
+    }
+    return items;
+  });
+}
+
+/** "ลบบรรทัดที่ซ้ำ": เหลือเฉพาะคันที่เพิ่มได้ บรรทัดละคัน (ตัวแรกของทะเบียนที่ซ้ำยังอยู่) */
+export function dropPlateIssues(text: string, existing: Iterable<string | null | undefined> = []): string {
+  return parsePlateList(text, existing)
+    .filter((i) => !i.issue)
+    .map((i) => i.plate)
+    .join('\n');
 }
 
 /**

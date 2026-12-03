@@ -42,53 +42,106 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('เพิ่มรถหลายคัน', () => {
-  it('วางทะเบียน → ตัวอย่างมีรหัสต่อจากรหัสสูงสุดทั้งร้าน (รวมปลดระวาง) · ซ้ำกันเอง/ซ้ำกับรถในร้านถูกข้าม · ส่งเฉพาะคันที่ถูกต้อง', async () => {
+  const marks = () =>
+    Array.from(document.querySelectorAll('[aria-hidden="true"] > span[data-kind]'))
+      .map((el) => el.textContent)
+      .filter(Boolean);
+
+  it('วางทะเบียน → ทุกบรรทัดบอกผล (รหัสต่อจากรหัสสูงสุดทั้งร้าน รวมปลดระวาง · ซ้ำบรรทัด · มีในร้านแล้ว) · ส่งเฉพาะคันที่ถูกต้อง', async () => {
     serve();
-    post.mockResolvedValue({ data: { created: [{ id: 'n1', code: 'C-02', plate: '1กข 1235' }, { id: 'n2', code: 'C-03', plate: '1กข 1236' }], skipped: [] } });
+    post.mockResolvedValue({ data: { created: [{ id: 'n1', code: 'C-10', plate: '1กข 1235' }, { id: 'n2', code: 'C-11', plate: '1กข 1236' }], skipped: [] } });
     const onDone = vi.fn(async () => {});
     render(<BulkAdd types={[type] as never} assets={[a1] as never} onDone={onDone} onCancel={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText(/ทะเบียน ทีละบรรทัด/), { target: { value: '1. 1กข 1235\n1กข-1234\n1กข 1236\n1กข 1235' } });
+    fireEvent.change(screen.getByLabelText(/ทะเบียน ทีละบรรทัด/), { target: { value: '1. 1กข 1235\n1กข-1234\n\n1กข 1236\n1กข 1235' } });
 
     expect(screen.getByText('พร้อมเพิ่ม 2 คัน · มีปัญหา 2 บรรทัด')).toBeTruthy();
     await screen.findByText('C-10');
+    // ผลข้างบรรทัด (เลขบรรทัด + ผล): นับตามบรรทัดที่เห็น · บรรทัด 3 ว่างไม่มีผล
+    expect(marks()).toEqual(['1✓ C-10', '2⚠ มีในร้านแล้ว', '4✓ C-11', '5⚠ ซ้ำบรรทัด 1']);
     const rows = screen.getAllByRole('row').slice(1);
-    expect(rows.map((r) => within(r).getAllByRole('cell')[0]!.textContent)).toEqual(['C-10', '–', 'C-11', '–']);
+    expect(rows.map((r) => within(r).getAllByRole('cell')[1]!.textContent)).toEqual(['C-10', '–', 'C-11', '–']);
     expect(screen.getByText('มีรถทะเบียนนี้ในร้านแล้ว · ข้าม')).toBeTruthy();
-    expect(screen.getByText('ซ้ำกับลำดับ 1 · ข้าม')).toBeTruthy();
+    expect(screen.getByText('ซ้ำบรรทัด 1 · ข้าม')).toBeTruthy();
+    // โปรแกรมอ่านจอรู้ว่าบรรทัดไหนมีปัญหา (ผลข้างกล่องซ่อนจากโปรแกรมอ่านจอ)
+    expect(screen.getByText('บรรทัด 5 1กข 1235: ซ้ำบรรทัด 1 · ข้าม')).toBeTruthy();
+    expect(screen.getByText('2 คันพร้อม')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'เพิ่ม 2 คัน แล้วพิมพ์สติกเกอร์' }));
+    fireEvent.click(screen.getByRole('button', { name: 'เพิ่ม 2 คัน' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(post).toHaveBeenCalledWith('/v1/assets/bulk', { assetTypeId: 't1', plates: ['1กข 1235', '1กข 1236'] });
+    // หน้าสำเร็จ
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'เพิ่มแล้ว 2 คัน' }));
+    expect(screen.getByText(/Click · C-10 ถึง C-11/)).toBeTruthy();
   });
 
-  it('ปุ่มยกเลิกปิดหน้าต่าง · เกิน 100 บรรทัดแต่คันที่เพิ่มได้ไม่เกิน 100 ยังกดได้', async () => {
+  it('ลบบรรทัดที่ซ้ำทีเดียว · เกิน 100 บรรทัดแต่คันที่เพิ่มได้ไม่เกิน 100 ยังกดได้ · ยกเลิกปิดหน้าต่าง', async () => {
     serve();
     const onCancel = vi.fn();
     render(<BulkAdd types={[type] as never} assets={[a1] as never} onDone={vi.fn(async () => {})} onCancel={onCancel} />);
+    const box = screen.getByLabelText(/ทะเบียน ทีละบรรทัด/) as HTMLTextAreaElement;
     const lines = [...Array.from({ length: 95 }, (_, i) => `1กข ${2000 + i}`), ...Array.from({ length: 10 }, () => '1กข 1234')].join('\n');
-    fireEvent.change(screen.getByLabelText(/ทะเบียน ทีละบรรทัด/), { target: { value: lines } });
+    fireEvent.change(box, { target: { value: lines } });
     expect(screen.getByText('พร้อมเพิ่ม 95 คัน · มีปัญหา 10 บรรทัด')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'เพิ่ม 95 คัน แล้วพิมพ์สติกเกอร์' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'เพิ่ม 95 คัน' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'ลบบรรทัดที่ซ้ำ' }));
+    expect(box.value.split('\n')).toHaveLength(95);
+    expect(screen.getByText('พร้อมเพิ่ม 95 คัน')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'ลบบรรทัดที่ซ้ำ' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'ยกเลิก' }));
-    expect(onCancel).toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledWith(0);
   });
 
-  it('ยังไม่มีทะเบียน → ใส่จำนวนคัน · เกิน 100 คันกดไม่ได้', async () => {
+  it('ยังไม่มีทะเบียน → − / + / ปุ่มลัด · เห็นรหัสที่จะได้ · เกิน 100 คันกดไม่ได้', async () => {
     serve();
     post.mockResolvedValue({ data: { created: [], skipped: [] } });
     render(<BulkAdd types={[type] as never} assets={[a1] as never} onDone={vi.fn(async () => {})} onCancel={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'ยังไม่มีทะเบียน · ใส่จำนวน' }));
-    const count = screen.getByLabelText(/จำนวนคัน/);
+    fireEvent.click(screen.getByRole('button', { name: 'ยังไม่มีทะเบียน' }));
+    const count = screen.getByLabelText('จำนวนคัน') as HTMLInputElement;
     fireEvent.change(count, { target: { value: '101' } });
-    expect(screen.getByText('เพิ่มได้ครั้งละไม่เกิน 100 คัน')).toBeTruthy();
+    expect(screen.getAllByText('เพิ่มได้ครั้งละไม่เกิน 100 คัน').length).toBeGreaterThan(0);
     expect((screen.getByRole('button', { name: /เพิ่ม 101 คัน/ }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(count, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+    expect(count.value).toBe('5');
+    fireEvent.click(screen.getByRole('button', { name: 'ลดจำนวนคัน' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ลดจำนวนคัน' }));
+    expect(count.value).toBe('3');
     expect(await screen.findAllByText('เติมภายหลัง')).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button', { name: 'เพิ่ม 3 คัน แล้วพิมพ์สติกเกอร์' }));
+    expect(screen.getAllByText('C-12').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'เพิ่ม 3 คัน' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/v1/assets/bulk', { assetTypeId: 't1', count: 3 }));
   });
 
-  it('หน้ารถ ?add=bulk → เปิดหน้าต่างเพิ่มหลายคันเอง · เพิ่มแล้วไปหน้าสติกเกอร์ของคันใหม่', async () => {
+  it('หน้าสำเร็จ: เพิ่มประเภทที่ยังไม่มีรถต่อ → พิมพ์สติกเกอร์ทีเดียวทุกคันที่เพิ่มรอบนี้', async () => {
+    serve();
+    const atv = { ...type, id: 't2', name: 'ATV 300', codePrefix: 'A-', unitCount: 0, pricePerDay: 120_000 };
+    get.mockImplementation(async (url: string) => {
+      if (url === '/v1/vehicle-catalog') return { data: catalog };
+      if (url === '/v1/asset-types/t1/codes') return { data: { prefix: 'C-', codes: ['C-01'] } };
+      if (url === '/v1/asset-types/t2/codes') return { data: { prefix: 'A-', codes: [] } };
+      throw new Error('unexpected ' + url);
+    });
+    post
+      .mockResolvedValueOnce({ data: { created: [{ id: 'n1', code: 'C-02', plate: '1กข 1235' }], skipped: [{ plate: 'x', issue: 'dup_existing' }] } })
+      .mockResolvedValueOnce({ data: { created: [{ id: 'n2', code: 'A-01', plate: null }, { id: 'n3', code: 'A-02', plate: null }], skipped: [] } });
+    const onStickers = vi.fn();
+    render(<BulkAdd types={[type, atv] as never} assets={[a1] as never} onDone={vi.fn(async () => {})} onCancel={vi.fn()} onStickers={onStickers} />);
+    fireEvent.change(screen.getByLabelText(/ทะเบียน ทีละบรรทัด/), { target: { value: '1กข 1235' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'เพิ่ม 1 คัน' }));
+    expect(await screen.findByText('เพิ่มแล้ว 1 คัน')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'เพิ่มรถ ATV 300 ต่อ' }));
+    // กลับมาที่ฟอร์ม ประเภท ATV เลือกไว้แล้ว
+    expect(screen.getByRole('combobox', { name: /ประเภท/ }).getAttribute('data-value')).toBe('t2');
+    fireEvent.click(screen.getByRole('button', { name: 'ยังไม่มีทะเบียน' }));
+    fireEvent.change(screen.getByLabelText('จำนวนคัน'), { target: { value: '2' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'เพิ่ม 2 คัน' }));
+    expect(await screen.findByText('เพิ่มแล้ว 2 คัน')).toBeTruthy();
+    expect(screen.getByText('รอบนี้เพิ่มแล้วทั้งหมด 3 คัน')).toBeTruthy();
+    expect(post).toHaveBeenLastCalledWith('/v1/assets/bulk', { assetTypeId: 't2', count: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'พิมพ์สติกเกอร์ QR 3 ใบ' }));
+    expect(onStickers).toHaveBeenCalledWith(['n1', 'n2', 'n3'], 3, 1);
+  });
+
+  it('หน้ารถ ?add=bulk → เปิดหน้าต่างเพิ่มหลายคันเอง · เพิ่มแล้วพิมพ์สติกเกอร์ของคันใหม่', async () => {
     serve();
     params = new URLSearchParams('add=bulk');
     post.mockResolvedValue({ data: { created: [{ id: 'n1', code: 'C-02', plate: '1กข 1235' }], skipped: [{ plate: 'x', issue: 'dup_existing' }] } });
@@ -96,8 +149,23 @@ describe('เพิ่มรถหลายคัน', () => {
     expect(await screen.findByRole('dialog', { name: 'เพิ่มรถหลายคัน' })).toBeTruthy();
     expect(replace).toHaveBeenCalledWith('/fleet', { scroll: false });
     fireEvent.change(screen.getByLabelText(/ทะเบียน ทีละบรรทัด/), { target: { value: '1กข 1235' } });
-    fireEvent.click(screen.getByRole('button', { name: 'เพิ่ม 1 คัน แล้วพิมพ์สติกเกอร์' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'เพิ่ม 1 คัน' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'พิมพ์สติกเกอร์ QR 1 ใบ' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/fleet/stickers?ids=n1&added=1&skipped=1'));
+  });
+
+  it('เพิ่มแล้วปิดด้วย × = หน้ารถบอกว่าเพิ่มกี่คัน', async () => {
+    serve();
+    params = new URLSearchParams('add=bulk');
+    post.mockResolvedValue({ data: { created: [{ id: 'n1', code: 'C-02', plate: '1กข 1235' }], skipped: [] } });
+    render(<FleetPage />);
+    const dlg = await screen.findByRole('dialog', { name: 'เพิ่มรถหลายคัน' });
+    fireEvent.change(within(dlg).getByLabelText(/ทะเบียน ทีละบรรทัด/), { target: { value: '1กข 1235' } });
+    fireEvent.click(await within(dlg).findByRole('button', { name: 'เพิ่ม 1 คัน' }));
+    await within(dlg).findByRole('heading', { name: 'เพิ่มแล้ว 1 คัน' });
+    fireEvent.click(within(dlg).getAllByRole('button', { name: 'ปิด' })[0]!);
+    expect(await screen.findByText('เพิ่มรถแล้ว 1 คัน')).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
   });
 });
 
