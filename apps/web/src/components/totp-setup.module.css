@@ -1,0 +1,284 @@
+/* เปิด 2 ชั้นทีละขั้น (mock ฐ–ฒ · 4 ธ.ค. 2569) */
+.wrap {
+  gap: 14px;
+}
+.progressRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.dots {
+  display: flex;
+  gap: 6px;
+}
+.dots i {
+  width: 28px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  transition: background-color var(--m-dur) var(--m-ease);
+}
+.dots i[data-on] {
+  background: var(--primary);
+}
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.step[data-dir='in'] {
+  animation: tfa-in var(--m-dur) var(--m-ease);
+}
+.step[data-dir='back'] {
+  animation: tfa-back var(--m-dur) var(--m-ease);
+}
+@keyframes tfa-in {
+  from {
+    opacity: 0;
+    translate: 28px 0;
+  }
+}
+@keyframes tfa-back {
+  from {
+    opacity: 0;
+    translate: -28px 0;
+  }
+}
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.intro h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: var(--w-head);
+}
+.intro p {
+  margin: 0;
+  font-size: 13px;
+}
+.intro b {
+  font-weight: var(--w-head);
+  color: var(--ink);
+}
+.center {
+  text-align: center;
+  font-size: 12.5px;
+}
+.open {
+  min-height: 54px;
+  gap: 10px;
+  font-size: 15.5px;
+  justify-content: center;
+}
+.qrRow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  text-align: center;
+  animation: m-rise var(--m-dur) var(--m-ease);
+}
+.qr {
+  width: 200px;
+  height: 200px;
+  padding: 8px;
+  border-radius: var(--radius-control);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.apps,
+.other {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.apps h4,
+.other h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: var(--w-head);
+  color: var(--muted);
+}
+.app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.app span {
+  flex: 1;
+}
+.app b {
+  color: var(--primary-hover);
+  font-weight: var(--w-name);
+}
+.other {
+  padding: 12px;
+  border-radius: var(--radius-inner);
+  background: var(--field);
+}
+.otherBtns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.otherBtns :global(.btn) {
+  flex: 1;
+  min-height: 44px;
+}
+.secret {
+  font: 500 13px ui-monospace, Menlo, monospace;
+  letter-spacing: 0.04em;
+  text-align: center;
+  word-break: break-all;
+  color: var(--ink-soft);
+  user-select: all;
+}
+
+/* รหัส 6 กล่อง: ช่องกรอกจริงโปร่งใสทับกล่อง */
+.otp {
+  position: relative;
+  align-self: center;
+  display: block;
+}
+.otp input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  font-size: 16px;
+  caret-color: transparent;
+  cursor: text;
+}
+.boxes {
+  display: flex;
+  gap: 8px;
+}
+.box {
+  width: 46px;
+  height: 58px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: var(--w-num);
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color var(--m-dur-s),
+    box-shadow var(--m-dur-s);
+}
+.otp:focus-within .box[data-cur] {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+.otp[data-bad] .box {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.boxes[data-shake] {
+  animation: tfa-shake 360ms ease;
+}
+@keyframes tfa-shake {
+  20%,
+  60% {
+    translate: -6px 0;
+  }
+  40%,
+  80% {
+    translate: 6px 0;
+  }
+}
+.bad {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: var(--w-name);
+  color: var(--danger-text);
+}
+
+/* รหัสสำรอง */
+.codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.codes code {
+  padding: 7px 0;
+  border-radius: var(--radius-tile);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: 500 14px ui-monospace, Menlo, monospace;
+  letter-spacing: 0.06em;
+  text-align: center;
+  user-select: all;
+}
+.where {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.where b {
+  font-weight: var(--w-head);
+}
+.done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-inner);
+  background: var(--ok-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  animation: m-rise var(--m-dur) var(--m-ease);
+}
+.done b {
+  font-size: 14px;
+  font-weight: var(--w-head);
+}
+.tick {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ok-dot);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: m-pop 420ms var(--spring, var(--m-ease));
+}
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.foot :global(.btn) {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+}

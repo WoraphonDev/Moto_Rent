@@ -74,7 +74,8 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
       minutes: '3 นาที',
       done: f.totpEnabled,
       ready: true,
-      href: '/settings/staff',
+      // ?2fa=1 = เปิดขั้นตั้งค่า 2 ชั้นให้เลย (mock ฐ)
+      href: '/settings/staff?2fa=1',
       cta: 'เปิด 2 ชั้น',
     },
     {
