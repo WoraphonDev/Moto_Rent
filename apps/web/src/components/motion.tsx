@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { CloseIcon } from './ui';
+import { lockBody } from './body-lock';
 
 /**
  * พื้น/เส้นใต้ที่เลื่อนตามรายการที่เลือก (mock 8.W2 ข้อ 3)
@@ -179,6 +180,8 @@ export function Modal({
   const [closing, setClosing] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     if (open) {
@@ -200,7 +203,7 @@ export function Modal({
   useEffect(() => {
     if (!mounted) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
       if (e.key === 'Tab' && box.current) {
         const f = box.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])');
         if (!f.length) return;
@@ -216,14 +219,14 @@ export function Modal({
       }
     };
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockBody();
     requestAnimationFrame(() => box.current?.querySelector<HTMLElement>('[data-autofocus], .dialog-head .icon-btn')?.focus());
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      unlock();
     };
-  }, [mounted, onClose]);
+    // onClose อ่านผ่าน ref: ผู้เรียกส่งฟังก์ชันใหม่ทุกรอบ ไม่ให้ล็อก/โฟกัสปุ่มปิดซ้ำทุกครั้งที่หน้าอัปเดต
+  }, [mounted]);
 
   if (!mounted) return null;
   return (

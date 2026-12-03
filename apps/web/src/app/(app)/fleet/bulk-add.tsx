@@ -5,12 +5,11 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEven
 import { Busy } from '@/components/busy';
 import { Segmented } from '@/components/motion';
 import { ColorPicker, Picker } from '@/components/picker';
-import { useMe } from '@/components/shell';
 import { useLoad } from '@/components/ui';
 import { api, type Asset, type AssetType } from '@/lib/api';
 import { typeOptions } from '@/lib/choices';
 import { messageFor } from '@/lib/messages';
-import { setupSteps, type SetupFacts } from '@/lib/shop-setup';
+import { SetupProgress, useSetupProgress } from '@/components/setup-progress';
 import { colorSwatch } from '@/lib/vehicle';
 import { initialChoice, ModelPicker, modelPayload, NEW_MODEL, OTHER_BRAND, useCatalog, type ModelChoice } from './model-picker';
 import styles from './bulk-add.module.css';
@@ -506,12 +505,7 @@ function Done({
   onStickers: () => void;
   onClose: () => void;
 }) {
-  const { me } = useMe();
-  const owner = me?.role === 'owner';
-  const setup = useLoad(() => (owner ? api.get<SetupFacts & { released: boolean }>('/v1/owner/setup').then((r) => r.data).catch(() => null) : Promise.resolve(null)), [owner]);
-  const steps = setup.data && !setup.data.released ? setupSteps(setup.data) : null;
-  const doneCount = steps?.filter((s) => s.done).length ?? 0;
-  const next = steps?.find((s) => !s.done);
+  const progress = useSetupProgress();
   const type = types.find((t) => t.id === last.typeId);
   const created = last.created;
   const empty = types.filter((t) => t.id !== last.typeId && t.tracking === 'unit' && t.unitCount === 0);
@@ -551,19 +545,7 @@ function Done({
         </div>
       )}
 
-      {steps && (
-        <div className={styles.progress}>
-          <div className={styles.progressHead}>
-            <b>
-              ตั้งร้าน {doneCount} จาก {steps.length}
-            </b>
-            {next && <span className="muted">ต่อไป: {next.title}</span>}
-          </div>
-          <div className={styles.bar} role="progressbar" aria-label="ความคืบหน้าการตั้งร้าน" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
-            <span style={{ width: `${Math.round((doneCount / steps.length) * 100)}%` }} />
-          </div>
-        </div>
-      )}
+      {progress && <SetupProgress data={progress} />}
 
       {empty.length > 0 && (
         <section className={styles.emptyTypes} aria-labelledby="bulk-empty-types">

@@ -29,6 +29,9 @@ export function QrScanner({ open, onClose, onResult, footer }: { open: boolean; 
   const stream = useRef<MediaStream | null>(null);
   const cb = useRef(onResult);
   cb.current = onResult;
+  // ปิดผ่าน ref: ผู้เรียกส่ง onClose ใหม่ทุกรอบ ไม่ให้กล้องปิด-เปิดใหม่ทุกครั้งที่หน้าอัปเดต
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -98,7 +101,7 @@ export function QrScanner({ open, onClose, onResult, footer }: { open: boolean; 
       }
     })();
 
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
     window.addEventListener('keydown', onKey);
     return () => {
       stop = true;
@@ -107,7 +110,7 @@ export function QrScanner({ open, onClose, onResult, footer }: { open: boolean; 
       stream.current?.getTracks().forEach((t) => t.stop());
       stream.current = null;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   async function toggleTorch() {
     const track = stream.current?.getVideoTracks()[0];
