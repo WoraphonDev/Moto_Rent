@@ -134,11 +134,7 @@ function ScanStep({ assets, assetsFailed, onDone }: { assets: Asset[]; assetsFai
     const hit = r && 'token' in r ? assets.find((a) => a.qrToken === r.token) : r && 'code' in r ? assets.find((a) => a.code.toUpperCase() === r.code.toUpperCase()) : undefined;
     if (hit) return done(hit.code);
     if (r && 'code' in r && r.code.toUpperCase() === PRACTICE_BIKE) return done(PRACTICE_BIKE);
-    setError(
-      assetsFailed
-        ? `โหลดรายการรถของร้านไม่ได้ จึงเทียบสติกเกอร์ไม่ได้ · พิมพ์รหัสรถฝึก ${PRACTICE_BIKE} แทน`
-        : `ไม่พบรถนี้ในร้าน · ลองสติกเกอร์บนรถคันอื่น หรือพิมพ์รหัสรถฝึก ${PRACTICE_BIKE}`,
-    );
+    setError(assetsFailed ? `โหลดรายการรถของร้านไม่ได้ จึงเทียบสติกเกอร์ไม่ได้ · พิมพ์รหัสรถฝึก ${PRACTICE_BIKE} แทน` : `ไม่พบรถนี้ในร้าน · ลองสติกเกอร์บนรถคันอื่น หรือพิมพ์รหัสรถฝึก ${PRACTICE_BIKE}`);
   }
   function done(code: string) {
     setOpen(false);
@@ -309,19 +305,28 @@ function ReturnStep({ bike, deposit, onDone }: { bike: string; deposit: Deposit;
       <div className={styles.fields}>
         <label className="field">
           <span>
-            เลขไมล์ <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ)</span>
+            เลขไมล์{' '}
+            <span className="muted" style={{ fontWeight: 400 }}>
+              (ไม่บังคับ)
+            </span>
           </span>
           <input className="input" inputMode="numeric" value={odo} onChange={(e) => setOdo(onlyDigits(e.target.value).slice(0, 7))} />
         </label>
         <label className="field">
           <span>
-            ค่าน้ำมัน (บาท) <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ)</span>
+            ค่าน้ำมัน (บาท){' '}
+            <span className="muted" style={{ fontWeight: 400 }}>
+              (ไม่บังคับ)
+            </span>
           </span>
           <input className="input" inputMode="decimal" value={fuel} onChange={(e) => setFuel(moneyInput(e.target.value))} placeholder="0" />
         </label>
         <label className="field">
           <span>
-            ค่าเสียหาย (บาท) <span className="muted" style={{ fontWeight: 400 }}>(ไม่บังคับ · เทียบรูปตอนปล่อย)</span>
+            ค่าเสียหาย (บาท){' '}
+            <span className="muted" style={{ fontWeight: 400 }}>
+              (ไม่บังคับ · เทียบรูปตอนปล่อย)
+            </span>
           </span>
           <input className="input" inputMode="decimal" value={damage} onChange={(e) => setDamage(moneyInput(e.target.value))} placeholder="0" />
         </label>
@@ -418,7 +423,14 @@ function ShiftStep({ deposit, paid, onDone }: { deposit: Deposit; paid: number; 
         {DENOMS.map((d) => (
           <label key={d} className="field">
             แบงก์ {d}
-            <input className="input" inputMode="numeric" aria-label={`แบงก์ ${d} จำนวนใบ`} value={counts[d] ?? ''} onChange={(e) => setCounts({ ...counts, [d]: e.target.value.replace(/\D/g, '').slice(0, 4) })} placeholder="0" />
+            <input
+              className="input"
+              inputMode="numeric"
+              aria-label={`แบงก์ ${d} จำนวนใบ`}
+              value={counts[d] ?? ''}
+              onChange={(e) => setCounts({ ...counts, [d]: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+              placeholder="0"
+            />
           </label>
         ))}
         <label className="field">
