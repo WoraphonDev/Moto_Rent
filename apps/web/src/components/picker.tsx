@@ -72,8 +72,11 @@ export function usePopup(anchor: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (state !== 'closing') return;
     const t = setTimeout(() => {
+      // คืนโฟกัสที่ช่องเฉพาะเมื่อโฟกัสยังอยู่ในตัวเลือก/ไม่มีที่ไป (ผู้ใช้แตะช่องอื่นแล้ว = ไม่แย่ง)
+      const a = document.activeElement;
+      const back = !a || a === document.body || !!a.closest('[data-picker-layer]');
       setState('closed');
-      anchor.current?.focus();
+      if (back) anchor.current?.focus();
     }, reduced() ? 0 : 200);
     return () => clearTimeout(t);
   }, [state, anchor]);
@@ -145,7 +148,8 @@ export function PopupLayer({
         close();
       } else if (e.key === 'Tab' && panel.current) {
         e.stopPropagation();
-        const f = [...panel.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex="0"]')].filter((el, i, all) => all.indexOf(el) === i);
+        // เฉพาะที่ Tab ไปถึงจริง (ตัวเลือก tabIndex -1 ไม่นับ ไม่งั้นวนไม่ครบแล้วโฟกัสหลุดออกนอกแผ่น)
+        const f = [...panel.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex="0"]')].filter((el, i, all) => all.indexOf(el) === i && el.tabIndex >= 0);
         if (!f.length) return;
         const first = f[0]!;
         const last = f[f.length - 1]!;
@@ -178,6 +182,7 @@ export function PopupLayer({
   return createPortal(
     <div
       className={styles.layer}
+      data-picker-layer=""
       data-sheet={sheet || undefined}
       data-closing={state === 'closing' || undefined}
       onMouseDown={(e) => {

@@ -356,6 +356,13 @@ function ModelSheet({
     return () => cancelAnimationFrame(id);
   }, [step]);
 
+  // ค้นไม่เจอ → ขอเพิ่มรุ่น: คำค้นขึ้นต้นด้วยชื่อแบรนด์ที่มี ("Honda PCX 170") = ใช้แบรนด์นั้น ตัดชื่อแบรนด์ออก · ชื่อรุ่นไม่เกิน 60 ตัว (กติกา API)
+  const requestFromSearch = () => {
+    const text = q.trim();
+    const brand = step ? null : catalog.brands.find((b) => text.toLowerCase().startsWith(`${b.name.toLowerCase()} `));
+    const name = (brand ? text.slice(brand.name.length).trim() : text).slice(0, 60);
+    onRequest(step ?? brand?.id ?? OTHER_BRAND, name);
+  };
   const go = (b: string | null) => {
     setQ('');
     setDir(b ? 'in' : 'back');
@@ -409,6 +416,7 @@ function ModelSheet({
         <input
           ref={box}
           type="search"
+          maxLength={80}
           aria-label={step ? `ค้นรุ่น ${brandName(step)}` : 'ค้นรุ่นทุกแบรนด์'}
           placeholder={step ? `ค้นรุ่น ${brandName(step)}` : 'พิมพ์ค้นรุ่น ทุกแบรนด์'}
           autoComplete="off"
@@ -434,7 +442,7 @@ function ModelSheet({
         ) : (
           <div className={s.miss} role="status">
             <span>ไม่มี “{q.trim()}” ในรายการ</span>
-            <button type="button" className="btn btn-primary" onClick={() => onRequest(step ?? OTHER_BRAND, q.trim())}>
+            <button type="button" className="btn btn-primary" onClick={() => requestFromSearch()}>
               ขอเพิ่มรุ่น “{q.trim()}”
             </button>
             <small className="muted">บันทึกรถได้เลย รุ่นขึ้น “รอทีมงานตรวจ” จนทีมงานเพิ่มเข้ารายการ</small>

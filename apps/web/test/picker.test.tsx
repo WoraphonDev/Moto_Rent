@@ -90,6 +90,22 @@ describe('Picker', () => {
     await closed();
   });
 
+  it('Tab วนอยู่ในแผ่น (ตัวเลือก tabIndex -1 ไม่ทำให้หลุด)', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ value: `v${i}`, label: `รายการ ${i}` }));
+    render(<Harness options={many} initial="v3" />);
+    fireEvent.click(screen.getByRole('combobox', { name: 'ประเภท' }));
+    await screen.findByRole('listbox');
+    const sel = screen.getByRole('option', { selected: true });
+    sel.focus();
+    // ตัวสุดท้ายที่ Tab ถึง = ตัวที่เลือก (tabIndex 0) → Tab ต่อวนกลับไปปุ่มปิด
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    sel.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'ปิด' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await closed();
+  });
+
   it('ค้นไม่เจอ = บอกว่าไม่พบ', async () => {
     const many = Array.from({ length: 10 }, (_, i) => ({ value: `v${i}`, label: `รายการ ${i}` }));
     render(<Harness options={many} initial="v0" />);
@@ -250,6 +266,22 @@ describe('ModelPicker · แผ่นแบรนด์ → รุ่น', () =>
     await closed();
     expect(field().textContent).toContain('ไม่ระบุรุ่น');
     expect(modelPayload(last, true)).toEqual({ modelId: null });
+  });
+
+  it('ค้นไม่เจอแต่ขึ้นต้นด้วยชื่อแบรนด์ที่มี = ขอเพิ่มรุ่นของแบรนด์นั้น (ตัดชื่อแบรนด์ออก) · ชื่อไม่เกิน 60 ตัว', async () => {
+    render(<MP />);
+    fireEvent.click(field());
+    const box = await screen.findByRole('searchbox', { name: 'ค้นรุ่นทุกแบรนด์' });
+    fireEvent.change(box, { target: { value: 'honda PCX 170' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ขอเพิ่มรุ่น “honda PCX 170”' }));
+    await closed();
+    expect(modelPayload(last, false)).toEqual({ newModel: { brandId: 'h', name: 'PCX 170' } });
+    fireEvent.click(field());
+    fireEvent.click(await screen.findByRole('button', { name: 'ทุกแบรนด์' }));
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'ค้นรุ่นทุกแบรนด์' }), { target: { value: 'x'.repeat(75) } });
+    fireEvent.click(screen.getByRole('button', { name: /^ขอเพิ่มรุ่น/ }));
+    await closed();
+    expect(last.newName).toHaveLength(60);
   });
 
   it('ไม่เจอรุ่นในแบรนด์ = ขอเพิ่มรุ่นของแบรนด์นั้น', async () => {
