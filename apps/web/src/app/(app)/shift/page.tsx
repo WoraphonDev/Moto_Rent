@@ -1,5 +1,6 @@
 'use client';
 
+import { HelpButton } from '@/components/help-button';
 import { emptyReason, ReasonPicker, reasonPayload, reasonReady, type ReasonValue } from '@/components/reason-picker';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -59,7 +60,7 @@ export default function ShiftPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader kicker="หน้าร้าน" title={shift ? `ปิดยอด · ${shift.userName}` : 'ปิดยอดเงินสด'} />
+      <PageHeader kicker="หน้าร้าน" title={shift ? `ปิดยอด · ${shift.userName}` : 'ปิดยอดเงินสด'} actions={<HelpButton screen="shift" />} />
       <Notice notice={notice} />
 
       {closed && <ClosedResult shift={closed} />}

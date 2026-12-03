@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { HelpButton } from '@/components/help-button';
 import { latestBySlot, PhotoSlots, PHOTO_SLOTS, REQUIRED_RELEASE_SLOTS, useRentalPhotos } from '@/components/photo-slots';
 import { useMe } from '@/components/shell';
 import { Fold } from '@/components/fold';
@@ -105,11 +106,14 @@ export default function RentalPage() {
         }
         title={r.customer.fullName}
         actions={
-          billId && (
-            <Link className="btn" href={`/bills/${billId}`} style={{ minHeight: 44 }}>
-              ดูบิล
-            </Link>
-          )
+          <>
+            {billId && (
+              <Link className="btn" href={`/bills/${billId}`} style={{ minHeight: 44 }}>
+                ดูบิล
+              </Link>
+            )}
+            <HelpButton screen="rental" />
+          </>
         }
       />
       <Notice notice={notice} />
