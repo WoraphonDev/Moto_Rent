@@ -7,6 +7,7 @@ import { messageFor, OUTBOX_UNREADABLE_BLOCKED, UNRESOLVED_STORAGE_BLOCKED } fro
 import { clearUnresolved, getUnresolved, listQueuedStrict, OUTBOX_EVENT, outboxOwner, removeQueued, saveUnresolved, type OutboxOwner, type QueuedRequest, type Unresolved } from '@/lib/offline';
 import styles from './bill.module.css';
 import { Busy } from '@/components/busy';
+import { shake, shakeInvalid } from '@/components/shake';
 import { isValidPaymentRef, moneyInput, normalizePaymentRef } from '@rental/core';
 
 const METHODS: PaymentMethod[] = ['cash', 'promptpay', 'transfer', 'card'];
@@ -16,6 +17,8 @@ interface PayRow {
   amount: string;
   /** ADR 0004 ขั้น 5: เลขอ้างอิงจากสลิป (โอน/PromptPay) · รหัสอนุมัติ (บัตร) · เงินสดไม่ใช้ */
   reference: string;
+  /** กดรับเงินแล้วแถวนี้ยังผิด (mock p15) · เลขอ้างอิงที่ยังว่างจึงขึ้นแดง · เปลี่ยนวิธีจ่ายแล้วเริ่มใหม่ · ไม่ส่งไป API */
+  tried?: boolean;
 }
 
 /** การกดรับเงินหนึ่งรอบ · clientId สร้างครั้งเดียว ใช้ซ้ำจนกว่าจะรู้ผลแน่นอน (ส่งซ้ำแล้วระบบไม่รับเงินซ้ำ) */
@@ -282,6 +285,10 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
   const cash = rows.reduce((s, r, i) => s + (r.method === 'cash' ? (parsed[i] ?? 0) : 0), 0);
   const receivedMinor = received.trim() ? parseBaht(received) : null;
   const change = receivedMinor !== null ? receivedMinor - cash : null;
+  // mock p15: แถวเดียวเกินยอด = บอกที่ช่องเลย (บรรทัดเทา "ยอดค้าง" กลายเป็นเหตุผลสีแดงที่บรรทัดเดิม) · หลายแถว = บอกรวมใต้ยอด
+  const amountIssue = (i: number) => rowIssue(i) ?? (rows.length === 1 && remaining < 0 ? `เกินยอดค้าง ${baht(-remaining)} · รับได้ไม่เกิน ${baht(bill.balance)}` : null);
+  const sumOver = rows.length > 1 && remaining < 0;
+  const showRefIssue = (i: number) => (rows[i]!.reference.trim() !== '' || !!rows[i]!.tried) && !!refIssue(i);
 
   function update(i: number, patch: Partial<PayRow>) {
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -335,8 +342,18 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (submitting.current || busy) return;
-    if (!valid) return onError('จำนวนเงินไม่ถูกรูปแบบ');
-    if (remaining < 0) return onError('รับเงินเกินยอดค้าง');
+    if (!valid || remaining < 0 || paying <= 0) {
+      // ยังรับไม่ได้: เหตุผลอยู่ที่ช่องแล้ว · ช่องที่ผิดสั่นหลังหน้าวาดข้อความเสร็จ (mock p15)
+      const form = e.currentTarget as HTMLFormElement;
+      setRows((rs) => rs.map((r) => ({ ...r, tried: true })));
+      requestAnimationFrame(() => {
+        shakeInvalid(form);
+        // ไปที่ช่องแรกที่ผิด: เลื่อนมาให้เห็น + โปรแกรมอ่านจออ่านเหตุผล (aria-describedby) · เหมือน FormHints
+        form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+        if (sumOver) shake(document.getElementById('pay-why'));
+      });
+      return;
+    }
     submitting.current = true;
     userActed();
     try {
@@ -606,7 +623,14 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
           <div key={i} className={styles.payRow}>
             <div className={styles.methods} role="radiogroup" aria-label={`วิธีจ่ายรายการที่ ${i + 1}`}>
               {METHODS.map((m) => (
-                <button key={m} type="button" className={styles.method} aria-pressed={r.method === m} onClick={() => update(i, { method: m })}>
+                <button
+                  key={m}
+                  type="button"
+                  className={styles.method}
+                  aria-pressed={r.method === m}
+                  // เปลี่ยนวิธีจ่าย = ช่องเลขอ้างอิงใหม่ของแถวนี้ · ยังไม่แดงจนกว่าจะกดรับเงินอีกครั้ง (แถวอื่นคงเดิม)
+                  onClick={() => update(i, r.method === m ? {} : { method: m, tried: false })}
+                >
                   {METHOD_LABEL[m]}
                 </button>
               ))}
@@ -619,12 +643,12 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
                   inputMode="decimal"
                   value={r.amount}
                   onChange={(e) => update(i, { amount: moneyInput(e.target.value) })}
-                  aria-invalid={rowIssue(i) ? true : undefined}
-                  aria-describedby={rowIssue(i) ? `pay-row-${i}-err` : undefined}
+                  aria-invalid={amountIssue(i) ? true : undefined}
+                  aria-describedby={amountIssue(i) || rows.length === 1 ? `pay-row-${i}-err` : undefined}
                 />
-                {rowIssue(i) && (
-                  <small id={`pay-row-${i}-err`} className={styles.over} style={{ fontWeight: 400 }}>
-                    {rowIssue(i)}
+                {(amountIssue(i) || rows.length === 1) && (
+                  <small id={`pay-row-${i}-err`} className={amountIssue(i) ? styles.over : 'muted'} style={{ fontWeight: 400 }}>
+                    {amountIssue(i) ?? `ยอดค้าง ${baht(bill.balance)}`}
                   </small>
                 )}
               </label>
@@ -646,11 +670,11 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
                   placeholder={r.method === 'card' ? 'รหัสอนุมัติ (APPR CODE)' : 'เลขอ้างอิงจากสลิป'}
                   value={r.reference}
                   onChange={(e) => update(i, { reference: e.target.value })}
-                  aria-invalid={r.reference.trim() && refIssue(i) ? true : undefined}
+                  aria-invalid={showRefIssue(i) ? true : undefined}
                   aria-describedby={`pay-ref-${i}-hint`}
                 />
-                <small id={`pay-ref-${i}-hint`} className={r.reference.trim() && refIssue(i) ? styles.over : 'muted'} style={{ fontWeight: 400 }}>
-                  {r.reference.trim() && refIssue(i) ? refIssue(i) : r.method === 'card' ? 'จากสลิปเครื่องรูด · ตัวอังกฤษ/ตัวเลข' : 'Ref/เลขที่รายการบนสลิป · เว้นวรรค/ขีดใส่มาได้'}
+                <small id={`pay-ref-${i}-hint`} className={showRefIssue(i) ? styles.over : 'muted'} style={{ fontWeight: 400 }}>
+                  {showRefIssue(i) ? refIssue(i) : r.method === 'card' ? 'จากสลิปเครื่องรูด · ตัวอังกฤษ/ตัวเลข' : 'Ref/เลขที่รายการบนสลิป · เว้นวรรค/ขีดใส่มาได้'}
                 </small>
               </label>
             )}
@@ -700,12 +724,14 @@ export function PayCard({ bill, byName, onDone, onError }: { bill: Bill; byName?
             )}
           </div>
         )}
-        {!busy && (remaining < 0 || paying <= 0 || !valid) && (
-          <span id="pay-why" className="muted" role="status" style={{ fontSize: 13 }}>
-            {!valid ? (rows.some((_, i) => refIssue(i)) && parsed.every((v) => v !== null && v > 0) ? 'ยังรับเงินไม่ได้: ใส่เลขอ้างอิงของรายการที่ไม่ใช่เงินสด' : 'ยังรับเงินไม่ได้: แก้จำนวนเงินในรายการที่มีข้อความด้านบน') : remaining < 0 ? `ยังรับเงินไม่ได้: รวมเกินยอดค้าง ${baht(-remaining)} · ลดจำนวนในรายการใดรายการหนึ่ง` : 'ยังรับเงินไม่ได้: ใส่จำนวนเงิน'}
+        {/* หลายแถวรวมเกินยอด: ไม่มีช่องเดียวให้บอก → บอกรวมตรงนี้ (เหตุผลอื่นอยู่ที่ช่องของมันแล้ว) */}
+        {!busy && sumOver && (
+          <span id="pay-why" className={styles.over} role="status" style={{ fontSize: 13 }}>
+            รวมเกินยอดค้าง {baht(-remaining)} · ลดจำนวนในรายการใดรายการหนึ่ง
           </span>
         )}
-        <button className="btn btn-primary btn-block" aria-describedby={!busy && (remaining < 0 || paying <= 0 || !valid) ? 'pay-why' : undefined} disabled={busy || !valid || remaining < 0 || paying <= 0}>
+        {/* mock p15: ปุ่มกดได้เสมอ (ยกเว้นกำลังบันทึก) · กดตอนยังผิด = ไม่ส่ง ช่องที่ผิดแดง + สั่น */}
+        <button className="btn btn-primary btn-block" aria-describedby={!busy && sumOver ? 'pay-why' : undefined} disabled={busy}>
           {busy ? <Busy>กำลังบันทึก…</Busy> : remaining === 0 ? `รับ ${baht(paying)} · ปิดบิล` : `รับ ${baht(paying)}`}
         </button>
       </div>

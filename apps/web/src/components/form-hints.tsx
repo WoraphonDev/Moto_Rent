@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { shake, shakeHost } from './shake';
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
@@ -172,6 +173,7 @@ export function FormHints() {
       if (!isField(e.target)) return;
       e.preventDefault(); // ไม่ให้เบราว์เซอร์เด้งกล่องเตือนของตัวเอง
       showHint(e.target);
+      shake(shakeHost(e.target)); // ทุกช่องที่ยังผิดสั่นพร้อมกัน (mock p15)
       if (!batch) {
         batch = true;
         firstInvalid(e.target).focus();

@@ -30,10 +30,16 @@ describe('เลขอ้างอิงการรับเงิน', () => {
     const onDone = vi.fn();
     render(<PayCard bill={bill} onDone={onDone} onError={vi.fn()} />);
     await u.click(screen.getByRole('button', { name: 'PromptPay' }));
-    expect(submit().disabled).toBe(true);
-    expect(screen.getByRole('status').textContent).toContain('ใส่เลขอ้างอิง');
-    await u.type(screen.getByPlaceholderText('เลขอ้างอิงจากสลิป'), 'ab-12 34');
+    const ref = screen.getByPlaceholderText('เลขอ้างอิงจากสลิป');
+    // ยังไม่กด = คำใบ้สีเทา · กดตอนยังว่าง (mock p15) = ไม่ส่ง · คำใบ้กลายเป็นเหตุผลสีแดงที่บรรทัดเดิม
+    expect(ref.getAttribute('aria-invalid')).toBeNull();
     expect(submit().disabled).toBe(false);
+    await u.click(submit());
+    expect(post).not.toHaveBeenCalled();
+    expect(ref.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('textbox', { description: 'ใส่เลขอ้างอิงจากสลิป' })).toBe(ref);
+    await u.type(ref, 'ab-12 34');
+    expect(ref.getAttribute('aria-invalid')).toBeNull();
     await u.click(submit());
     await waitFor(() => expect(post).toHaveBeenCalled());
     const body = post.mock.calls[0]![1] as { payments: Array<{ method: string; reference?: string }> };
@@ -46,7 +52,9 @@ describe('เลขอ้างอิงการรับเงิน', () => {
     const ref = screen.getByPlaceholderText('รหัสอนุมัติ (APPR CODE)');
     await u.type(ref, 'ก1');
     expect(ref.getAttribute('aria-invalid')).toBe('true');
-    expect(submit().disabled).toBe(true);
+    await u.click(submit());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(post).not.toHaveBeenCalled();
   });
   it('เลขซ้ำ (409) = บอกลูกค้า/ใบเสร็จของบิลเดิม', async () => {
     const u = userEvent.setup();

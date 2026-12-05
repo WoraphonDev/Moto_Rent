@@ -763,6 +763,8 @@ input[type='radio'] {
 @keyframes m-grow { from { transform: scaleX(0); } }
 @keyframes m-grow-v { from { transform: scaleY(0); } }
 @keyframes m-pop { 40% { scale: 1.18; } }
+/* ช่องที่ยังผิดตอนกดส่ง สั่นสั้น ๆ 1 ครั้ง (mock p15 · Gecko UI Kit validation) · ไม่สั่นตอนพิมพ์ */
+@keyframes m-shake { 20% { translate: -6px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
 @keyframes m-skel { 50% { opacity: 0.55; } }
 
 /* 1 · เปลี่ยนหมวด (ส่วนแรกของ path เปลี่ยน เช่น สัญญา → บิล) จางเข้าเบา ๆ อย่างเดียว ทุกขนาดจอ
@@ -830,6 +832,13 @@ input[type='checkbox']:checked:active {
 }
 .alert {
   animation: m-fade var(--m-dur-s) ease;
+}
+.shake {
+  animation: m-shake 320ms var(--m-ease);
+}
+/* แถบแดงที่ขึ้นหลังกดส่ง (เช่น รหัสผ่านผิด) จางเข้าแล้วสั่น */
+.alert.shake {
+  animation: m-fade var(--m-dur-s) ease, m-shake 320ms var(--m-ease);
 }
 /* 6 · แถบโตจาก 0 · ทุกแท่งพร้อมกัน 0.12 วินาที (ไม่ไล่ทีละแท่ง · ข้อมูลมาแล้วนิ่งเร็ว) */
 .motion-bar {
