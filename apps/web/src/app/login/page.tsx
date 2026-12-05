@@ -133,7 +133,7 @@ export default function LoginPage() {
               </div>
 
               {error && (
-                <div className={`alert alert-danger ${styles.alert}`} role="alert">
+                <div className={`alert alert-danger shake ${styles.alert}`} role="alert">
                   {error}
                 </div>
               )}
@@ -443,7 +443,7 @@ function TotpStep({ username, onDone, onBack }: { username: string; onDone: (r: 
         <p className={styles.sub}>{useBackup ? 'ใส่รหัสสำรองที่เก็บไว้ (ใช้ได้รหัสละครั้ง)' : 'เปิดแอปยืนยันตัวตนในมือถือ แล้วใส่รหัส 6 หลัก'}</p>
       </div>
       {error && (
-        <div className={`alert alert-danger ${styles.alert}`} role="alert">
+        <div className={`alert alert-danger shake ${styles.alert}`} role="alert">
           {error}
         </div>
       )}

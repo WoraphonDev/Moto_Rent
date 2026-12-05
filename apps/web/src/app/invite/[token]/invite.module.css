@@ -52,3 +52,41 @@
   color: var(--ok-text);
   font-weight: var(--w-name);
 }
+.checks li[data-miss='true'] {
+  color: var(--danger-text);
+  font-weight: var(--w-name);
+}
+/* แถบผ่านเงื่อนไข (mock p15) · ไม่ไล่เฉด สีทึบตามจำนวนข้อที่ผ่าน */
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: -6px;
+  font-size: 12px;
+  font-weight: var(--w-name);
+  color: var(--muted);
+}
+.meter[data-level='ok'] {
+  color: var(--ok-text);
+}
+.bars {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.bars i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  transition: background-color var(--m-dur) var(--m-ease);
+}
+.meter[data-level='low'] .bars i[data-on='true'] {
+  background: var(--danger);
+}
+.meter[data-level='mid'] .bars i[data-on='true'] {
+  background: var(--accent);
+}
+.meter[data-level='ok'] .bars i[data-on='true'] {
+  background: var(--ok-dot);
+}

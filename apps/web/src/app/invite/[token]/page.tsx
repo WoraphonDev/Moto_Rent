@@ -8,6 +8,7 @@ import { dateTimeOf, messageFor, passwordChecks, ROLE_LABEL } from '@/lib/messag
 import { writeLocal, REMEMBERED_USERNAME } from '@/lib/storage';
 import styles from './invite.module.css';
 import { Busy } from '@/components/busy';
+import { shakeInvalid } from '@/components/shake';
 
 /** เปิดลิงก์เชิญ / ลิงก์ตั้งรหัสใหม่ (mock 1.01b) · ตั้งรหัสเองแล้วไปเข้าระบบ ซึ่งจะขออนุมัติเครื่อง */
 export default function InvitePage() {
@@ -19,6 +20,8 @@ export default function InvitePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  /** กดบันทึกตอนเงื่อนไขยังไม่ครบ (mock p15): ข้อที่ยังไม่ผ่านเป็นสีแดง · ช่องที่ผิดสั่น */
+  const [tried, setTried] = useState(false);
 
   useEffect(() => {
     api
@@ -29,10 +32,24 @@ export default function InvitePage() {
 
   const checks = useMemo(() => passwordChecks(password, confirm, [info?.username]), [password, confirm, info?.username]);
   const ready = checks.every((c) => c.ok);
+  const passed = checks.filter((c) => c.ok).length;
+  // 2 ข้อแรกเป็นของรหัส · ข้อ 3 (ตรงกัน) เป็นของช่องยืนยัน · ชี้แดงทีละช่องที่ต้องแก้ก่อน
+  const pwBad = tried && (!checks[0]!.ok || !checks[1]!.ok);
+  const confirmBad = tried && !pwBad && !checks[2]!.ok;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!ready || !info) return;
+    if (!info || busy) return;
+    if (!ready) {
+      const form = e.currentTarget as HTMLFormElement;
+      setTried(true);
+      requestAnimationFrame(() => {
+        shakeInvalid(form);
+        // ไปที่ช่องที่ต้องแก้: เลื่อนมาให้เห็น + โปรแกรมอ่านจออ่านรายการเงื่อนไข (aria-describedby)
+        form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      });
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -93,22 +110,49 @@ export default function InvitePage() {
         <input type="text" name="username" autoComplete="username" value={info.username} readOnly hidden />
         <label className="field">
           รหัสผ่านใหม่
-          <input className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input
+            className="input"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            aria-invalid={pwBad || undefined}
+            aria-describedby="invite-pw-checks"
+          />
         </label>
+        {/* แถบนับจากเงื่อนไข 3 ข้อด้านล่างเท่านั้น (ไม่มีกฎใหม่) · โปรแกรมอ่านจออ่านรายการเงื่อนไขแทน */}
+        <div className={styles.meter} data-level={!password ? 'none' : passed === 3 ? 'ok' : passed === 2 ? 'mid' : 'low'} aria-hidden="true">
+          <span className={styles.bars}>
+            {[1, 2, 3].map((n) => (
+              <i key={n} data-on={!!password && passed >= n} />
+            ))}
+          </span>
+          <span>{!password ? 'ยังไม่ได้พิมพ์' : passed === 3 ? 'ผ่านครบ' : `ผ่าน ${passed}/3`}</span>
+        </div>
         <label className="field">
           ใส่รหัสผ่านอีกครั้ง
-          <input className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+          <input
+            className="input"
+            type="password"
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            aria-invalid={confirmBad || undefined}
+            aria-describedby="invite-pw-checks"
+          />
         </label>
-        <ul className={styles.checks} aria-label="เงื่อนไขรหัสผ่าน">
+        <ul id="invite-pw-checks" className={styles.checks} aria-label="เงื่อนไขรหัสผ่าน">
           {checks.map((c) => (
-            <li key={c.label} data-ok={c.ok}>
-              <span aria-hidden="true">{c.ok ? '✓' : '·'}</span> {c.label}
+            <li key={c.label} data-ok={c.ok} data-miss={tried && !c.ok}>
+              <span aria-hidden="true">{c.ok ? '✓' : tried ? '✕' : '·'}</span> {c.label}
               <span className="sr-only">{c.ok ? 'ผ่าน' : 'ยังไม่ผ่าน'}</span>
             </li>
           ))}
         </ul>
         {error && <div className="alert alert-danger" role="alert">{error}</div>}
-        <button className="btn btn-primary btn-block" disabled={!ready || busy}>
+        {/* mock p15: กดได้เสมอ · ยังไม่ครบ = ไม่ส่ง บอกข้อที่ยังไม่ผ่าน (เดิมปุ่มกดไม่ได้และไม่บอกว่าเพราะอะไร) */}
+        <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? <Busy>กำลังบันทึก…</Busy> : 'บันทึกรหัสผ่าน'}
         </button>
       </form>
